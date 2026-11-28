@@ -18454,7 +18454,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 126;
+const SV124 = 127;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -19184,6 +19184,224 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .cv126p header select,.cv126p header input{width:auto;max-width:200px;flex:0 1 auto}
 .cv126av{display:inline-flex;align-items:center;justify-content:center;border-radius:12px;font-weight:800;color:#02315B;flex:none}
 .nw117r b{font-weight:800}
+</style>`);
+
+/* ===================== p127: Purchase ▸ Inward tracker (every PO from order → dispatch / courier → reached reception → store → GRN → QC pass / not pass → bill),
+   courier tracking links + ETA from the supplier's town, Store ↔ Purchase alerts, GRN quality check, Management ▸ Bank accounts repository (locked) ===================== */
+const CRTRK127 = [[/dtdc/i, "DTDC", n => `https://www.17track.net/en/track?nums=${n}&fc=100070`], [/blue\s?dart/i, "Blue Dart", n => `https://www.bluedart.com/web/guest/trackdartresultthirdparty?trackFor=0&trackNo=${n}`], [/delhivery/i, "Delhivery", n => `https://www.delhivery.com/track/package/${n}`], [/\bdhl\b/i, "DHL", n => `https://www.dhl.com/in-en/home/tracking.html?tracking-id=${n}`], [/fed\s?-?ex/i, "FedEx", n => `https://www.fedex.com/fedextrack/?trknbr=${n}`], [/india\s?post|speed\s?post/i, "India Post / Speed Post", n => `https://www.17track.net/en/track?nums=${n}`], [/professional|tpc/i, "Professional Couriers", n => `https://www.17track.net/en/track?nums=${n}`], [/\bst\b|s\.t\./i, "ST Courier", n => `https://www.17track.net/en/track?nums=${n}`], [/trackon/i, "Trackon", n => `https://www.17track.net/en/track?nums=${n}`], [/xpressbees/i, "XpressBees", n => `https://www.xpressbees.com/shipment/tracking?awbNo=${n}`], [/ecom/i, "Ecom Express", n => `https://www.17track.net/en/track?nums=${n}`], [/lorry|transport|road|lr\b/i, "Lorry / transport", null]];
+const trk127 = (company, docket) => { if (!docket) return ""; const n = encodeURIComponent(String(docket).replace(/\s+/g, "")); const h = CRTRK127.find(([re]) => re.test(company || "")); return h ? (h[2] ? h[2](n) : "") : `https://www.17track.net/en/track?nums=${n}`; };
+/* typical transit days to Erode from the supplier's town / state */
+const ZONE127 = [[/erode|perundurai|bhavani|gobi|chennimalai|kangeyam|tiruppur|tirupur/i, 1], [/coimbatore|salem|namakkal|karur|tiruchengode|kumarapalayam|pollachi|dindigul|trichy|tiruchi|madurai|mettupalayam|ooty|nilgiri|dharapuram/i, 1], [/chennai|hosur|krishnagiri|dharmapuri|vellore|thanjavur|tirunelveli|thoothukudi|tuticorin|nagercoil|sivakasi|virudhunagar|kanchipuram|cuddalore|villupuram|pondicherry|puducherry|tamil\s?nadu/i, 2], [/bangalore|bengaluru|kerala|kochi|cochin|palakkad|thrissur|calicut|kozhikode|trivandrum|karnataka|mysore|mysuru|andhra|hyderabad|telangana|vijayawada|vizag|visakhapatnam/i, 3], [/mumbai|pune|maharashtra|gujarat|ahmedabad|vadodara|surat|rajkot|goa|nagpur|nashik|indore|madhya/i, 4], [/delhi|noida|gurgaon|gurugram|faridabad|ghaziabad|haryana|punjab|ludhiana|rajasthan|jaipur|uttar|lucknow|kanpur|kolkata|west bengal|bihar|patna|odisha|bhubaneswar|jharkhand|ranchi|chandigarh|himachal|uttarakhand|assam|guwahati/i, 5]];
+const etaDays127 = (place, company) => { const z = ZONE127.find(([re]) => re.test(place || "")); let d = z ? z[1] : 4; if (/post/i.test(company || "")) d += 1; if (/lorry|transport|road/i.test(company || "")) d += 1; return d; };
+const addDays127 = (iso, n) => { const d = new Date((iso || todayISO()) + "T12:00"); let k = 0; while (k < n) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) k++; } return d.toISOString().slice(0, 10); };
+const supPlace127 = s => { const k = String(s || "").toLowerCase().trim(); if (!k) return ""; const v = all28("dc").find(d => d.reg116 === "vend" && String(d.name || "").toLowerCase().trim() === k) || all28("vend").find?.(d => String(d.name || "").toLowerCase().trim() === k); return v ? (v.city || v.place || v.address || v.addr || "") : ""; };
+const nk127 = s => String(s || "").toLowerCase().replace(/m\/s\.?|pvt|private|ltd|limited|\(.*?\)|[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+/* a courier at reception that is for this PO: same supplier name (first word) or the PO number on it, after the PO date */
+const key127 = s => { const w = nk127(s).split(" ").filter(Boolean); return w[0] && w[0].length >= 4 ? w[0] : w.slice(0, 2).join(" "); };
+const crFor127 = po => { const a = key127(po.supplier), no = String(po.no || "").toLowerCase(); return all28("cr").filter(c => c.dir === "in" && String(c.date || "") >= String(po.date || "").slice(0, 10) && (c.po127 === po.id || (no && JSON.stringify([c.ref, c.contents, c.note, c.docket]).toLowerCase().includes(no)) || (a.length >= 4 && nk127(c.party).startsWith(a)))).sort((x, y) => String(y.date).localeCompare(String(x.date))); };
+const rnsOf127 = po => all28("rn").filter(r => r.po === po.id).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+function inw127(po) {
+  const s = po.ship || {}, rns = rnsOf127(po), cr = crFor127(po)[0], bills = all28("bill").filter(b => b.po === po.id);
+  const qcFail = rns.some(r => r.qc === "fail" || r.status === "rej"), qcPend = rns.some(r => !r.qc && r.status !== "rej"), recd = ["received", "closed"].includes(po.status);
+  const eta = s.eta || po.needBy || "";
+  let stage, tone;
+  if (bills.length && recd) { stage = "Bill entered"; tone = "ok"; }
+  else if (qcFail) { stage = "GRN - NOT PASSED"; tone = "bad"; }
+  else if (rns.length && qcPend) { stage = "GRN done - QC pending"; tone = "warn"; }
+  else if (recd) { stage = "Received & passed"; tone = "ok"; }
+  else if (po.status === "part") { stage = "Part received"; tone = "warn"; }
+  else if (s.arrivedAt) { stage = "At store - GRN pending"; tone = "warn"; }
+  else if (cr) { stage = "Reached reception"; tone = "navy"; }
+  else if (s.docket || s.dispDate) { stage = "Dispatched / in transit"; tone = "navy"; }
+  else { stage = "Ordered - not dispatched"; tone = ""; }
+  const open = !recd && !["cancelled", "closed"].includes(po.status);
+  const late = open && eta && eta < todayISO() && !s.arrivedAt && !cr;
+  return { s, rns, cr, bills, stage, tone, eta, late, open, qcFail, qcPend };
+}
+const STEPS127 = ["Ordered", "Dispatched", "Reception", "Store", "GRN", "QC", "Bill"];
+function pipe127(po, x) {
+  const s = x.s, done = [true, !!(s.docket || s.dispDate), !!(x.cr || s.arrivedAt || x.rns.length), !!(s.arrivedAt || x.rns.length), !!x.rns.length, x.rns.length && !x.qcPend && !x.qcFail, !!x.bills.length];
+  return `<div class="pp127">${STEPS127.map((t, i) => `<span class="${done[i] ? (i === 5 && x.qcFail ? "bad" : "ok") : i === 5 && x.qcFail ? "bad" : ""}">${i === 5 && x.qcFail ? "✖ " : done[i] ? "✓ " : ""}${t}</span>`).join("")}</div>`;
+}
+function shipPanel127(po) {
+  const P = JSON.parse(JSON.stringify(BIZ.rows[po.id] || po)), s = P.ship = P.ship || {};
+  if (!s.from) s.from = supPlace127(P.supplier);
+  const D = panel28({
+    title: "Dispatch & tracking · " + (P.no || ""), chips: `<span class="chip navy">${esc(P.supplier || "")}</span>`,
+    body: `<p class="small muted" style="margin-top:0">Fill from the supplier's dispatch mail / WhatsApp or the courier slip. The expected date is worked out from the town - change it if the supplier said another date.</p>
+      <div class="fields">${field28(["company", "Courier / transporter", "list", CRTRK127.map(c => c[1])], s)}${field28(["docket", "Docket / AWB / LR no", "text"], s)}${field28(["from", "Sent from (town)", "text"], s)}${field28(["dispDate", "Dispatched on", "date"], s)}${field28(["eta", "Expected at Rivera", "date"], s)}${field28(["inv", "Supplier invoice no", "text"], s)}${field28(["pkgs", "No. of packages", "number"], s)}${field28(["vehicle", "Vehicle no / driver phone", "text"], s)}${field28(["note", "Remarks", "textarea"], s)}</div>
+      <div class="small" id="eta127"></div>`,
+    foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Close</button><button class="btn primary" id="sh127s" type="button">Save</button>`
+  });
+  const calc = () => { const f = readForm28(D, {}), d = etaDays127(f.from, f.company), e = addDays127(f.dispDate || todayISO(), d), el = $('[data-k="eta"]', D); if (!el.dataset.man && f.dispDate) el.value = e; $("#eta127", D).innerHTML = f.from ? `Usually <b>${d} working day${d > 1 ? "s" : ""}</b> from ${esc(f.from)} to Erode${f.dispDate ? ` → expected <b>${dmy(e)}</b>` : ""}.${trk127(f.company, f.docket) ? ` <a href="${trk127(f.company, f.docket)}" target="_blank" rel="noopener">Track now ↗</a>` : ""}` : ""; };
+  $$("[data-k]", D).forEach(i => i.addEventListener("input", () => { if (i.dataset.k === "eta") i.dataset.man = 1; calc(); })); calc();
+  $("#sh127s", D).onclick = async e => { readForm28(D, s); if (!s.docket && !s.dispDate && !s.company) return toast("Write the courier / docket or the dispatch date", "bad"); s.by = me28(); s.at = now62(); logAdd28(P, "Dispatched", [s.company, s.docket, s.from && "from " + s.from, s.eta && "ETA " + dmy(s.eta)].filter(Boolean).join(" · ")); if (await save28(e.target, P, "Dispatch saved - Store can see it's coming")) { closeDrawer26(); render(); } };
+}
+async function arrived127(po, btn) {
+  const P = JSON.parse(JSON.stringify(BIZ.rows[po.id])); P.ship = { ...(P.ship || {}), arrivedAt: now62(), arrivedBy: me28(), arrivedName: AUTH.user?.name || me28() }; logAdd28(P, "Arrived at store", "GRN to be made");
+  if (await save28(btn, P, "Marked arrived - Purchase is told")) render();
+}
+const canStore127 = () => isAdmin28() || isMyDept85("store") || okRoute32?.("purchase");
+const canPur127 = () => isAdmin28() || isMyDept85("purchase");
+try {
+  ROUTES.push(["inw127", "Inward tracker", "truck"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "inw127") return _al.call(this, "purchase") || isMyDept85("store") || isMyDept85("purchase"); return _al.apply(this, arguments); }; }
+  [["purchase", "Transactions", ["Inward tracker (what is coming)", "inw127", {}, "Every PO: dispatched, courier, ETA, reached store, GRN, QC pass / not pass"]], ["store", "Transactions", ["Inward tracker (what is coming)", "inw127", {}, "What reaches today - mark arrived, make GRN, QC"]]].forEach(([m, g, c]) => { const M = MODS32.find(x => x.id === m); if (!M) return; const L = (M.groups[g] ||= []); if (!L.some(x => x[1] === "inw127")) L.unshift(c); try { CARDMOD64.set(c, m); } catch { } });
+  const coming = () => all28("po").filter(p => ["approved", "sent", "part"].includes(p.status));
+  DASHK111.push(
+    ["purchase", "Material at store - GRN pending", () => coming().filter(p => inw127(p).stage.startsWith("At store")).length, "inw127", { iw127: "store" }, "warn"],
+    ["purchase", "GRN not passed (QC)", () => all28("rn").filter(r => r.qc === "fail" || r.status === "rej").filter(r => !r.ret127).length, "inw127", { iw127: "fail" }, "bad"],
+    ["purchase", "Late deliveries", () => coming().filter(p => inw127(p).late).length, "inw127", { iw127: "late" }, "bad"],
+    ["store", "Material coming today", () => coming().filter(p => inw127(p).eta === todayISO()).length, "inw127", { iw127: "today" }, "warn"],
+    ["store", "Arrived - make GRN", () => coming().filter(p => /reception|At store/.test(inw127(p).stage)).length, "inw127", { iw127: "store" }, "warn"],
+    ["store", "QC pending", () => all28("rn").filter(r => !r.qc && r.status !== "rej").length, "inw127", { iw127: "qc" }, "warn"]);
+  HELP110.push([/courier|track|dispatch|docket|awb|inward|arriv|grn|material com/i, "Purchase ▸ Inward tracker", "inw127", {}, "Every PO: dispatch details, courier tracking, expected date, reached reception / store, GRN, QC pass or not."]);
+  VIEWS.inw127 = v => {
+    bizSync28(); const U = BIZ.ui, f = U.iw127 || "open", q = U.iw127q || "";
+    const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+    const POS = all28("po").filter(p => !["draft", "indent", "pending", "cancelled"].includes(p.status) && (["approved", "sent", "part"].includes(p.status) || String(p.date || "") >= since)).map(p => ({ p, x: inw127(p) }));
+    const F = { open: z => z.x.open, today: z => z.x.open && z.x.eta === todayISO(), late: z => z.x.late, transit: z => /Dispatched/.test(z.x.stage), store: z => /reception|At store/.test(z.x.stage), qc: z => z.x.qcPend, fail: z => z.x.qcFail, all: () => true };
+    const R = POS.filter(F[f] || F.open).filter(z => has71([z.p.no, z.p.supplier, z.x.s.docket, z.x.s.company, (z.p.lines || []).map(l => BIZ.rows[l.item]?.name || l.desc).join(" ")], q)).sort((a, b) => String(a.x.eta || "9").localeCompare(String(b.x.eta || "9")));
+    const tabs = [["open", "Open", F.open], ["today", "Reaching today", F.today], ["late", "Late", F.late], ["transit", "In transit", F.transit], ["store", "Arrived - GRN pending", F.store], ["qc", "QC pending", F.qc], ["fail", "Not passed", F.fail], ["all", "All (45 days)", F.all]];
+    v.innerHTML = top62("Purchase ▸ Store", "Inward tracker", "Every PO from order to bill: Purchase adds the dispatch / courier details, the expected date comes by itself, reception's courier entry shows here, Store marks arrived, makes the GRN and QC passes or rejects - Purchase sees every step.", `<button class="btn" id="iw127x" type="button">⬇ Sheet</button>`)
+      + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${tabs.map(([k, t, fn]) => `<button type="button" class="btn sm ${f === k ? "primary" : ""}" data-iw127="${k}">${t} <b>${POS.filter(fn).length}</b></button>`).join("")}<span style="flex:1"></span>${srch71(U, "iw127q", "Search PO, supplier, docket, item…")}</div>
+      <div class="iw127l">${R.map(({ p, x }) => { const lines = (p.lines || []).map(l => `${esc(BIZ.rows[l.item]?.name || l.desc || "")} <span class="muted">${Number(l.recd) || 0}/${l.qty} ${esc(l.unit || "")}</span>`).slice(0, 4).join(" · "), t = trk127(x.s.company, x.s.docket);
+        return `<section class="iw127c ${x.late ? "late" : ""}"><div class="row" style="gap:8px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b class="mono" data-iwpo="${p.id}" style="cursor:pointer;text-decoration:underline">${esc(p.no || "")}</b> · <b>${esc(p.supplier || "")}</b> <span class="chip ${x.tone}">${esc(x.stage)}</span>${x.late ? ' <span class="chip bad">LATE</span>' : ""}<div class="small" style="margin-top:3px">${lines}</div>
+          <div class="small muted" style="margin-top:3px">PO ${dmy(p.date)}${x.eta ? ` · expected <b style="color:${x.late ? "#c0392b" : "#02315B"}">${dmy(x.eta)}</b>` : ""}${x.s.company || x.s.docket ? ` · ${esc(x.s.company || "")} <span class="mono">${esc(x.s.docket || "")}</span>` : ""}${x.s.from ? ` · from ${esc(x.s.from)}` : ""}${x.cr ? ` · 📥 reception ${esc(x.cr.no || "")} ${dmy(x.cr.date)}` : ""}${x.s.arrivedAt ? ` · 🏬 store ${esc(dt62(x.s.arrivedAt))} (${esc(x.s.arrivedName || "")})` : ""}${x.rns.length ? ` · GRN ${x.rns.map(r => `<a href="#" data-iwrn="${r.id}">${esc(r.no)}</a> ${r.qc === "pass" ? "✅" : r.qc === "fail" || r.status === "rej" ? "❌" : "⏳QC"}`).join(", ")}` : ""}</div></div>
+          <div class="row" style="gap:6px;flex-wrap:wrap">${x.open && canPur127() ? `<button class="btn sm" type="button" data-iwsh="${p.id}">🚚 ${x.s.docket || x.s.dispDate ? "Edit dispatch" : "Add dispatch / tracking"}</button>` : ""}${t ? `<a class="btn sm" target="_blank" rel="noopener" href="${t}">📍 Track</a>` : ""}${x.open && !x.s.arrivedAt && !x.rns.length && canStore127() ? `<button class="btn sm" type="button" data-iwar="${p.id}">🏬 Arrived at store</button>` : ""}${x.open && canStore127() ? `<button class="btn sm primary" type="button" data-iwgrn="${p.id}">📦 Make GRN</button>` : ""}${p.supplierPhone && x.open ? `<a class="btn sm" target="_blank" href="https://wa.me/91${esc(String(p.supplierPhone).replace(/\D/g, "").slice(-10))}?text=${encodeURIComponent(`Dear Sir, kindly share the dispatch details (courier, docket no, date) for our PO ${p.no}. - Rivera Purchase`)}">💬 Ask dispatch</a>` : ""}</div></div>${pipe127(p, x)}</section>`; }).join("") || '<div class="empty"><b>Nothing here</b><p class="small muted">Approved / sent POs show up here by themselves.</p></div>'}</div>`;
+    wireSrch71(v, U);
+    $$("[data-iw127]", v).forEach(b => b.onclick = () => { U.iw127 = b.dataset.iw127; render(); });
+    $$("[data-iwpo]", v).forEach(b => b.onclick = () => poPanel28(BIZ.rows[b.dataset.iwpo]));
+    $$("[data-iwsh]", v).forEach(b => b.onclick = () => shipPanel127(BIZ.rows[b.dataset.iwsh]));
+    $$("[data-iwar]", v).forEach(b => b.onclick = e => arrived127(BIZ.rows[b.dataset.iwar], e.target));
+    $$("[data-iwgrn]", v).forEach(b => b.onclick = () => rnPanel83(null, BIZ.rows[b.dataset.iwgrn]));
+    $$("[data-iwrn]", v).forEach(a => a.onclick = e => { e.preventDefault(); rnPanel83(BIZ.rows[a.dataset.iwrn]); });
+    $("#iw127x", v).onclick = () => xlsx71("inward-tracker.xlsx", [["PO", "Supplier", "PO date", "Stage", "Expected", "Late", "Courier", "Docket", "From", "Reception", "Arrived at store", "GRN", "QC"], ...R.map(({ p, x }) => [p.no, p.supplier || "", p.date || "", x.stage, x.eta || "", x.late ? "LATE" : "", x.s.company || "", x.s.docket || "", x.s.from || "", x.cr ? x.cr.no + " " + x.cr.date : "", x.s.arrivedAt ? String(x.s.arrivedAt).slice(0, 16).replace("T", " ") : "", x.rns.map(r => r.no).join(", "), x.rns.map(r => r.qc || (r.status === "rej" ? "fail" : "pending")).join(", ")])]);
+  };
+} catch (e) { console.warn("p127 inw", e); }
+
+/* PO page: dispatch / tracking and where the goods are */
+{
+  const _p = poPanel28;
+  poPanel28 = function (src) {
+    const out = _p.apply(this, arguments);
+    try {
+      const D = $("#dr26"), r = src?.id && BIZ.rows[src.id]; if (!D || !r || r.kind !== "po" || ["draft", "indent", "pending", "cancelled"].includes(r.status)) return out;
+      const x = inw127(r), t = trk127(x.s.company, x.s.docket), b = $(".dr26-b", D), v = $(".v126", D);
+      const html = `<section class="dr26-sec"><h3>Inward - where are the goods? <span class="chip ${x.tone}">${esc(x.stage)}</span>${x.late ? ' <span class="chip bad">LATE</span>' : ""}</h3>${pipe127(r, x)}<div class="small" style="margin:6px 0">${x.eta ? `Expected <b>${dmy(x.eta)}</b>` : "No expected date yet"}${x.s.docket ? ` · ${esc(x.s.company || "")} <b class="mono">${esc(x.s.docket)}</b>` : ""}${x.s.from ? ` · from ${esc(x.s.from)}` : ""}${x.cr ? ` · reached reception ${esc(x.cr.no || "")} on ${dmy(x.cr.date)}` : ""}${x.s.arrivedAt ? ` · at store ${esc(dt62(x.s.arrivedAt))}` : ""}</div><div class="row" style="gap:6px;flex-wrap:wrap">${x.open ? `<button class="btn sm" type="button" id="po127sh">🚚 ${x.s.docket ? "Edit dispatch" : "Add dispatch / tracking"}</button>` : ""}${t ? `<a class="btn sm" target="_blank" rel="noopener" href="${t}">📍 Track</a>` : ""}${x.open && !x.s.arrivedAt && !x.rns.length && canStore127() ? `<button class="btn sm" type="button" id="po127ar">🏬 Arrived at store</button>` : ""}<a class="btn sm" href="#inw127">Inward tracker →</a></div></section>`;
+      v ? v.insertAdjacentHTML("afterend", html) : b.insertAdjacentHTML("afterbegin", html);
+      $("#po127sh", D) && ($("#po127sh", D).onclick = () => shipPanel127(r));
+      $("#po127ar", D) && ($("#po127ar", D).onclick = async e => { await arrived127(r, e.target); poPanel28(BIZ.rows[r.id]); });
+    } catch (e) { console.warn("p127 po", e); }
+    return out;
+  };
+}
+/* GRN page: quality check pass / not pass → Purchase is told; not passed → return to supplier */
+{
+  const _rn = rnPanel83;
+  rnPanel83 = function (src, po) {
+    const out = _rn.apply(this, arguments);
+    try {
+      const D = $("#dr26"), r = src?.id && BIZ.rows[src.id]; if (!D || !r) return out;
+      const qc = r.qc || (r.status === "rej" ? "fail" : ""), can = isAdmin28() || isMyDept85("store") || isMyDept85("quality") || isMyDept85("purchase");
+      const rej = (r.lines || []).reduce((a, l) => a + (Number(l.rej) || 0), 0);
+      const html = `<section class="dr26-sec qc127 ${qc}"><h3>Quality check (QC) ${qc === "pass" ? '<span class="chip ok">✅ PASSED</span>' : qc === "fail" ? '<span class="chip bad">❌ NOT PASSED</span>' : '<span class="chip warn">⏳ Pending</span>'}</h3>
+        ${r.qcAt ? `<p class="small" style="margin:0 0 6px">${esc(r.qcName || nm62(r.qcBy || ""))} · ${esc(dt62(r.qcAt))}${r.qcNote ? " - " + esc(r.qcNote) : ""}</p>` : ""}${rej ? `<p class="small" style="margin:0 0 6px"><b>${rej}</b> rejected at receipt${r.rejReason ? " - " + esc(r.rejReason) : ""}</p>` : ""}
+        ${can ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input id="qc127n" placeholder="QC remarks (needed for not passed)" value="${esc(r.qcNote || "")}" style="flex:1;min-width:200px"><button class="btn sm primary" type="button" id="qc127p">✅ Passed</button><button class="btn sm" type="button" id="qc127f" style="color:#c0392b">❌ Not passed</button></div>` : ""}
+        ${qc === "fail" && r.po ? `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" type="button" id="qc127r">↩ Return to supplier / debit note</button>${BIZ.rows[r.po]?.supplierPhone ? `<a class="btn sm" target="_blank" href="https://wa.me/91${esc(String(BIZ.rows[r.po].supplierPhone).replace(/\D/g, "").slice(-10))}?text=${encodeURIComponent(`Dear Sir, material received against our PO ${r.poNo || ""} (GRN ${r.no}) did not pass our quality check: ${r.qcNote || r.rejReason || ""}. Kindly arrange replacement / collect the material. - Rivera Purchase`)}">💬 Tell supplier</a>` : ""}</div>` : ""}</section>`;
+      const b = $(".dr26-b", D); b.insertAdjacentHTML("afterbegin", html);
+      const set = async (val, btn) => { const n = $("#qc127n", D).value.trim(); if (val === "fail" && !n) return toast("Write why it did not pass", "bad"); const R = JSON.parse(JSON.stringify(BIZ.rows[r.id])); R.qc = val; R.qcNote = n; R.qcBy = me28(); R.qcName = AUTH.user?.name || me28(); R.qcAt = now62(); logAdd28(R, val === "pass" ? "QC passed" : "QC NOT passed", n); const recs = [R];
+        if (R.po && BIZ.rows[R.po]) { const P = JSON.parse(JSON.stringify(BIZ.rows[R.po])); logAdd28(P, val === "pass" ? "QC passed" : "QC NOT passed", `${R.no}${n ? " · " + n : ""}`); recs.push(P); }
+        if (await save28(btn, recs, val === "pass" ? "QC passed - Purchase is told" : "Not passed - Purchase is told")) { render(); rnPanel83(BIZ.rows[r.id]); } };
+      $("#qc127p", D) && ($("#qc127p", D).onclick = e => set("pass", e.target));
+      $("#qc127f", D) && ($("#qc127f", D).onclick = e => set("fail", e.target));
+      $("#qc127r", D) && ($("#qc127r", D).onclick = () => { BIZ.ui.pu62 = "ret"; location.hash = "pur62"; closeDrawer26(); render(); toast("Purchase return: choose " + (r.poNo || "the PO") + " and the rejected items", "ok"); });
+    } catch (e) { console.warn("p127 rn", e); }
+    return out;
+  };
+}
+/* in-app alerts: Purchase hears when goods reach the store / GRN / QC; Store hears about dispatches */
+function inwAlert127() {
+  try {
+    if (!AUTH.user || !BIZ.loaded) return; const P = canPur127() && !!myD85(), S = isMyDept85("store") && !!myD85(); if (!P && !S && !isAdmin28()) return;
+    const seen = JSON.parse(localStorage.getItem("rqs.iw127") || "{}"), first = !Object.keys(seen).length, now = Date.now(), msgs = [];
+    const say = (k, m) => { if (seen[k]) return; seen[k] = now; if (!first) msgs.push(m); };
+    all28("po").forEach(p => { const s = p.ship || {}; if ((P || isAdmin28()) && s.arrivedAt) say(p.id + ":ar", `🏬 ${p.no} (${p.supplier}) reached the store`); if (S && s.docket) say(p.id + ":dp", `🚚 ${p.no} dispatched - ${s.company || ""} ${s.docket}${s.eta ? ", expected " + dmy(s.eta) : ""}`); });
+    all28("rn").forEach(r => { if (P || isAdmin28()) { say(r.id + ":grn", `📦 GRN ${r.no} made for ${r.poNo || r.supplier}`); if (r.qc) say(r.id + ":qc" + r.qc, r.qc === "pass" ? `✅ ${r.no} QC passed` : `❌ ${r.no} QC NOT passed - ${r.qcNote || ""}`); } });
+    localStorage.setItem("rqs.iw127", JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([, t]) => now - t < 60 * 864e5))));
+    msgs.slice(0, 4).forEach((m, i) => setTimeout(() => toast(m, /❌/.test(m) ? "bad" : "ok"), i * 1800));
+    if (msgs.length) try { if ("Notification" in window && Notification.permission === "granted") new Notification("Rivera ERP - inward", { body: msgs.slice(0, 4).join("\n"), tag: "iw127" }); } catch { }
+  } catch (e) { console.warn("iw127", e); }
+}
+setInterval(inwAlert127, 5 * 6e4); setTimeout(inwAlert127, 20000);
+
+/* ---------- Management ▸ Bank accounts repository (locked with the vault's master password; account numbers encrypted) ---------- */
+const BKF127 = [["bank", "Bank *", "text"], ["branch", "Branch", "text"], ["acc", "Account no *", "text"], ["ifsc", "IFSC", "text"], ["type", "Account type", "select", ["Current", "Savings", "OD / CC", "Fixed deposit", "Loan", "EMI / term loan", "Other"]], ["co", "Company", "select", ["RCM", "RCR", "Rivera group", "MD personal", "Other"]], ["holder", "Account name", "text"], ["sign", "Signatories", "text"], ["nbUser", "Net-banking user ID (no password here)", "text"], ["mobile", "Registered mobile", "text"], ["email", "Registered email", "text"], ["rm", "Relationship manager / branch phone", "text"], ["opened", "Opened on", "date"], ["status", "Status", "select", ["Active", "Dormant", "Closed"]], ["folder", "Synology folder (path)", "text", null, 1], ["notes", "Notes", "textarea"]];
+const NAS127 = "https://rivera123.sg4.quickconnect.to/";
+const nasLink127 = p => { p = String(p || "").trim(); if (!p) return ""; if (/^https?:/i.test(p)) return p; p = p.replace(/\\/g, "/").replace(/^\/\/[^/]+/, ""); if (!p.startsWith("/")) p = "/" + p; return `${NAS127}?launchApp=SYNO.SDS.App.FileStation3.Instance&launchParam=${encodeURIComponent("openfile=" + encodeURIComponent(p))}`; };
+const bkOk127 = () => isAdmin28() || ((myD85() || []).some(d => ["mgmt", "accounts"].includes(d))) || AUTH.user?.role === "finance";
+const mask127 = a => { const s = String(a || "").replace(/\s/g, ""); return s.length > 4 ? "•••• " + s.slice(-4) : s; };
+function bkPanel127(it) {
+  const d = it ? it.d : { type: "Current", co: "RCM", status: "Active", files: [] };
+  const D = panel28({
+    title: it ? `${d.bank} · ${mask127(d.acc)}` : "Add bank account", chips: it ? `<span class="chip">${esc(d.co || "")}</span><span class="chip ${d.status === "Active" ? "ok" : ""}">${esc(d.status || "")}</span>` : "",
+    body: `<p class="small muted" style="margin-top:0">Details only - do not keep net-banking passwords here (keep them in Admin ▸ Password vault). Everything below is encrypted with the master password.</p><div class="fields">${BKF127.map(f => field28(f, d)).join("")}</div>
+      <section class="dr26-sec"><h3>Files (passbook, cheque, KYC, sanction letter…)</h3>${(d.files || []).map((f, i) => `<div class="a89r"><span><b>${esc(f.name)}</b><br><span class="small muted">${esc(f.label || "")}</span></span><button class="btn sm" type="button" data-bk127o="${i}">Open</button></div>`).join("") || '<p class="small muted">No files yet.</p>'}<label class="btn sm" style="margin-top:6px">⬆ Add file<input type="file" id="bk127f" multiple hidden></label></section>`,
+    foot: `${it ? '<button class="btn ghost" id="bk127d" type="button">Delete</button>' : ""}<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Close</button><button class="btn primary" id="bk127s" type="button">Save</button>`
+  });
+  const files = [...(d.files || [])];
+  $$("[data-bk127o]", D).forEach(b => b.onclick = () => { const f = files[+b.dataset.bk127o]; openFile62(f.id, f.name); });
+  $("#bk127f", D).onchange = async ev => { for (const f of ev.target.files) { try { toast("Uploading " + f.name + "…"); const id = "bank_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await DSTORE.put(id, f, { kind: "bank", title: "bank document" }); files.push({ id, name: f.name, label: "" }); } catch (e) { toast(e.message, "bad"); } } toast("Added - press Save"); };
+  $("#bk127s", D).onclick = async e => {
+    const f = readForm28(D, {}); if (!f.bank || !f.acc) return toast("Bank and account no are needed", "bad");
+    const enc = await vEnc62({ ...f, files, bank127: 1 });
+    const r = { ...(it ? { id: it.id } : {}), kind: "vlt", title: `${f.bank} · ${mask127(f.acc)}`, category: "Finance / Bank", bank127: 1, co: f.co, ...enc };
+    if (await save28(e.target, r, "Saved")) { closeDrawer26(); render(); }
+  };
+  $("#bk127d", D) && ($("#bk127d", D).onclick = ev => sure71(ev.target, async () => { await bizDel28(it.id); closeDrawer26(); render(); toast("Deleted"); }));
+}
+try {
+  ROUTES.push(["bank127", "Bank accounts", "lock"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "bank127") return bkOk127(); return _al.apply(this, arguments); }; }
+  const mm = MODS32.find(m => m.id === "mgmt"); if (mm) { const L = (mm.groups.Masters ||= []), c = ["Bank accounts repository", "bank127", {}, "Every bank account - details, files, Synology folder. Locked."]; if (!L.some(x => x[1] === "bank127")) L.unshift(c); try { CARDMOD64.set(c, "mgmt"); } catch { } }
+  HELP110.push([/bank account|ifsc|passbook|account number/i, "Management ▸ Bank accounts repository", "bank127", {}, "Every bank account with IFSC, branch, signatories, files and the Synology folder. Opens with the master password."]);
+  VIEWS.bank127 = async v => {
+    bizSync28();
+    const head = top62("Management", "Bank accounts repository", "Every company bank account - number, IFSC, branch, signatories, files, and a button that opens its Synology folder. Locked with the master password (same as the Password vault); it is never sent to the server.", VT62.key ? `<button class="btn primary" id="bk127n" type="button">＋ Add bank account</button><button class="btn" id="bk127k" type="button">🔒 Lock</button>` : "");
+    if (!window.crypto?.subtle) { v.innerHTML = head + '<div class="empty"><b>Needs a secure (https) page</b></div>'; return; }
+    if (loadNote28()) { v.innerHTML = head + loadNote28(); return; }
+    const M = vMeta62();
+    if (!M) { v.innerHTML = head + `<section class="panel" style="max-width:520px"><div class="body"><h3 style="margin-top:0">Set the master password first</h3><p class="small muted">Admin ▸ Password vault - create the master password once. The same password opens this page.</p><a class="btn primary" href="#vault">Open Password vault</a></div></section>`; return; }
+    if (!VT62.key) {
+      v.innerHTML = head + `<section class="panel" style="max-width:420px"><div class="body"><h3 style="margin-top:0">🔒 Locked</h3><input type="password" id="bk127p" placeholder="Master password" autocomplete="current-password"><button class="btn primary block" id="bk127u" type="button" style="margin-top:10px">Unlock</button><p class="small muted">Locks again after 10 minutes.</p></div></section>`;
+      const go = async () => { try { const k = await vKey62($("#bk127p", v).value, M.salt, M.iter); await vDec62(M.iv, M.ct, k); VT62.key = k; render(); } catch { toast("Wrong master password", "bad"); } };
+      $("#bk127u", v).onclick = go; $("#bk127p", v).onkeydown = e => { if (e.key === "Enter") go(); }; $("#bk127p", v).focus(); return;
+    }
+    vLock62();
+    const items = []; for (const x of all28("vlt").filter(x => x.bank127)) { try { items.push({ ...x, d: await vDec62(x.iv, x.ct) }); } catch { } }
+    /* bank accounts already in Accounts ▸ Bank & payments that are not here yet */
+    let known = []; try { known = (all28("sig").find(s => s.type === "cfg-bank117")?.banks || []).filter(b => b.name && !items.some(i => String(i.d.acc).replace(/\s/g, "").slice(-4) === String(b.acc || "").replace(/\s/g, "").slice(-4))); } catch { }
+    const sh = BIZ.ui.bk127s || new Set(); BIZ.ui.bk127s = sh;
+    v.innerHTML = head + `${known.length ? `<div class="note warn" style="margin-bottom:10px">${known.length} bank account${known.length > 1 ? "s" : ""} from Accounts ▸ Bank & payments are not in this repository yet. <button class="btn sm" id="bk127i" type="button">Bring them in</button></div>` : ""}
+      <div class="bk127g">${items.sort((a, b) => (a.d.co + a.d.bank).localeCompare(b.d.co + b.d.bank)).map(i => `<section class="bk127c"><div class="row" style="justify-content:space-between;gap:6px"><b>🏦 ${esc(i.d.bank)}</b><span class="chip ${i.d.status === "Active" ? "ok" : ""}">${esc(i.d.co || "")} · ${esc(i.d.type || "")}</span></div>
+        <div class="mono" style="font-size:1.05rem;margin:6px 0">${sh.has(i.id) ? esc(i.d.acc) : esc(mask127(i.d.acc))} <button class="btn sm ghost" type="button" data-bk127v="${i.id}">${sh.has(i.id) ? "Hide" : "👁 Show"}</button><button class="btn sm ghost" type="button" data-bk127c="${i.id}">Copy</button></div>
+        <div class="small muted">${esc([i.d.holder, i.d.branch, i.d.ifsc && "IFSC " + i.d.ifsc].filter(Boolean).join(" · "))}</div>${i.d.sign ? `<div class="small">Signatories: ${esc(i.d.sign)}</div>` : ""}${i.d.rm ? `<div class="small">📞 ${esc(i.d.rm)}</div>` : ""}
+        <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${i.d.folder ? `<a class="btn sm primary" target="_blank" rel="noopener" href="${esc(nasLink127(i.d.folder))}">📂 Open folder</a>` : ""}${(i.d.files || []).length ? `<button class="btn sm" type="button" data-bk127fo="${i.id}">📄 ${i.d.files.length} file${i.d.files.length > 1 ? "s" : ""}</button>` : ""}<button class="btn sm" type="button" data-bk127e="${i.id}">Edit</button></div></section>`).join("") || '<div class="empty"><b>No bank accounts yet</b><p class="small muted">Add each account once - number, IFSC, signatories, files and its Synology folder.</p></div>'}</div>`;
+    $("#bk127k", v).onclick = () => { VT62.key = null; render(); };
+    $("#bk127n", v).onclick = () => bkPanel127(null);
+    $$("[data-bk127e]", v).forEach(b => b.onclick = () => bkPanel127(items.find(i => i.id === b.dataset.bk127e)));
+    $$("[data-bk127fo]", v).forEach(b => b.onclick = () => bkPanel127(items.find(i => i.id === b.dataset.bk127fo)));
+    $$("[data-bk127v]", v).forEach(b => b.onclick = () => { const id = b.dataset.bk127v; sh.has(id) ? sh.delete(id) : sh.add(id); render(); });
+    $$("[data-bk127c]", v).forEach(b => b.onclick = async () => { const i = items.find(x => x.id === b.dataset.bk127c); try { await navigator.clipboard.writeText(String(i.d.acc)); toast("Account no copied"); } catch { toast("Copy not allowed here", "bad"); } });
+    $("#bk127i", v) && ($("#bk127i", v).onclick = async e => { const recs = []; for (const b of known) { const d = { bank: b.name, acc: b.acc || "", ifsc: b.ifsc || "", branch: b.branch || "", type: "Current", co: "RCM", status: "Active", files: [], bank127: 1 }; recs.push({ kind: "vlt", title: `${d.bank} · ${mask127(d.acc)}`, category: "Finance / Bank", bank127: 1, co: d.co, ...(await vEnc62(d)) }); } if (await save28(e.target, recs, `${recs.length} added - open each to add IFSC, signatories and folder`)) render(); });
+  };
+} catch (e) { console.warn("p127 bank", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+.iw127l{display:flex;flex-direction:column;gap:10px}.iw127c{border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:12px}.iw127c.late{border-left:4px solid #c0392b}
+.pp127{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}.pp127 span{font-size:.72rem;padding:3px 8px;border-radius:999px;background:#eef1f5;color:#5b6b80}.pp127 span.ok{background:#e3f5ea;color:#1e7b45;font-weight:700}.pp127 span.bad{background:#fde8e6;color:#c0392b;font-weight:700}
+.qc127{border-radius:12px;padding:10px 12px;background:#fffaf2;border:1px solid #f1dfc0}.qc127.pass{background:#effaf3;border-color:#b8e0c6}.qc127.fail{background:#fff1ef;border-color:#f3c7bf}
+.bk127g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.bk127c{border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:12px}
 </style>`);
 boot();
 

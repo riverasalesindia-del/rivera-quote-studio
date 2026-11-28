@@ -237,6 +237,7 @@ function hourlyWatch() {
     P.setProperty("ALERTED", JSON.stringify(keep));
   }
   try { wkDue126(); } catch (e) { log("automation", "wk-due-error", String(e)); }
+  try { shipMail127(); } catch (e) { log("automation", "ship-mail-error", String(e)); }
   CacheService.getScriptCache().remove("tenderAlerts");
   log("automation", "hourly-watch", alerts.length + " alerts, " + res.added.length + " added, " + res.changed.length + " date changes, " + hot.length + " mailed; database +" + tw.email + " email, +" + tw.gem + " GeM, +" + tw.results + " results");
   return { alerts: alerts.length, added: res.added.length, changed: res.changed.length, mailed: hot.length, db: { email: tw.email, gem: tw.gem, results: tw.results } };
@@ -1149,7 +1150,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 126, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 127, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1199,6 +1200,7 @@ function recPut(d, me) {
       if (kind === "po" && data.noManual) r.no = String(data.noManual).slice(0, 40);
       out.push(recOut(r));
       try { mails62(kind, data, before, r, me, mails); } catch (e62) { }
+      try { mails127(kind, data, before, r, me, mails); } catch (e127) { }
       if (kind === "task" && /@/.test(data.assignee || "") && data.assignee !== me.email && (!before || before.assignee !== data.assignee)) mails.push([data.assignee, "New task for you: " + clean(data.title, 120), "<p><b>" + esc(me.name || me.email) + "</b> gave you a task:</p><p style=\"font-size:16px\"><b>" + esc(data.title || "") + "</b></p><p>" + esc(data.note || "") + "</p><p>Due: <b>" + esc(data.due || "—") + "</b></p><p>" + btn(LINKS.site + "#tasks", "Open My work", "#02315B") + "</p>"]);
       if (kind === "cmt" && data.mentions && data.mentions.length) data.mentions.forEach(function (to) { if (/@/.test(to) && to !== me.email) mails.push([to, (me.name || me.email) + " mentioned you", "<p><b>" + esc(me.name || me.email) + "</b> wrote on <b>" + esc(data.onTitle || "") + "</b>:</p><blockquote style=\"border-left:3px solid #E26A0C;margin:0;padding:6px 12px\">" + esc(data.text || "") + "</blockquote><p>" + btn(LINKS.site + "#" + (data.route || "tasks"), "Open in Rivera", "#02315B") + "</p>"]); });
       if (kind === "leave" && data.status === "applied" && (!before || before.status !== "applied")) mails.push([ADMIN, "Leave request: " + clean(data.empName, 60) + " " + clean(data.from, 12) + " to " + clean(data.to, 12), "<p>" + esc(data.empName || "") + " asked for " + esc(data.type || "leave") + " from <b>" + esc(data.from || "") + "</b> to <b>" + esc(data.to || "") + "</b>.</p><p>" + esc(data.reason || "") + "</p><p>" + btn(LINKS.site + "#hr", "Open HR", "#02315B") + "</p>"]);
@@ -1584,5 +1586,46 @@ function wkDue126() {
   });
   var keep = {}; Object.keys(sent).forEach(function (k) { if (live[k.split(":")[0]]) keep[k] = sent[k]; });
   P.setProperty("WKREM126", JSON.stringify(keep));
+  return n;
+}
+
+/* p127: Purchase <-> Store mails - material coming, dispatched, reached store, GRN made, QC pass / not pass */
+function mails127(kind, x, before, r, me, mails) {
+  var nm = esc(me.name || me.email), b = before || {}, open = btn(SITE + "#inw127", "Open inward tracker", "#02315B");
+  var others = function (L) { return L.filter(function (e, i, a) { return /@/.test(e || "") && e !== me.email && a.indexOf(e) === i; }); };
+  var items = function (L) { return (L || []).slice(0, 8).map(function (l) { return "<li>" + esc(l.desc || "") + " - " + esc(String(l.qty || "")) + " " + esc(l.unit || "") + "</li>"; }).join(""); };
+  if (kind === "po") {
+    var s = x.ship || {}, bs = b.ship || {};
+    if (x.status === "sent" && b.status !== "sent") others(deptMails85("store")).forEach(function (to) { mails.push([to, "Material coming: " + r.no + " from " + clean(x.supplier, 50), "<p>Purchase sent PO <b>" + esc(r.no) + "</b> to <b>" + esc(x.supplier || "") + "</b>." + (x.needBy ? " Needed by <b>" + esc(x.needBy) + "</b>." : "") + "</p><ul>" + items(x.lines) + "</ul>" + open]); });
+    if (s.docket && s.docket !== bs.docket) others(deptMails85("store")).forEach(function (to) { mails.push([to, "Dispatched: " + r.no + " - " + clean(s.company, 30) + " " + clean(s.docket, 30), "<p><b>" + esc(x.supplier || "") + "</b> dispatched PO <b>" + esc(r.no) + "</b> by <b>" + esc(s.company || "") + "</b> docket <b>" + esc(s.docket) + "</b>" + (s.from ? " from " + esc(s.from) : "") + ".</p>" + (s.eta ? "<p>Expected at Rivera: <b>" + esc(s.eta) + "</b></p>" : "") + open]); });
+    if (s.arrivedAt && s.arrivedAt !== bs.arrivedAt) others(deptMails85("purchase")).forEach(function (to) { mails.push([to, "Reached store: " + r.no + " (" + clean(x.supplier, 50) + ")", "<p><b>" + nm + "</b> marked PO <b>" + esc(r.no) + "</b> from <b>" + esc(x.supplier || "") + "</b> as <b>arrived at store</b>. GRN and QC next.</p>" + open]); });
+  }
+  if (kind === "rn") {
+    var acc = 0, rej = 0; (x.lines || []).forEach(function (l) { acc += Number(l.acc) || 0; rej += Number(l.rej) || 0; });
+    if (!before) others(deptMails85("purchase")).forEach(function (to) { mails.push([to, "GRN " + r.no + " made - " + clean(x.poNo || x.supplier, 50) + (rej ? " (" + rej + " rejected)" : ""), "<p><b>" + nm + "</b> received goods from <b>" + esc(x.supplier || "") + "</b> against <b>" + esc(x.poNo || "-") + "</b>.</p><p>Accepted <b>" + acc + "</b>" + (rej ? " · Rejected <b style='color:#c0392b'>" + rej + "</b> - " + esc(x.rejReason || "") : "") + "</p><p>QC is next.</p>" + open]); });
+    if (x.qc && x.qc !== b.qc) others(deptMails85("purchase").concat(deptMails85("store"))).forEach(function (to) { mails.push([to, (x.qc === "pass" ? "QC passed: " : "QC NOT passed: ") + r.no + " - " + clean(x.poNo || x.supplier, 50), "<p>GRN <b>" + esc(r.no) + "</b> (" + esc(x.supplier || "") + ", " + esc(x.poNo || "") + ") - quality check <b style='color:" + (x.qc === "pass" ? "#1e8e3e" : "#c0392b") + "'>" + (x.qc === "pass" ? "PASSED" : "NOT PASSED") + "</b> by " + nm + ".</p>" + (x.qcNote ? "<p>" + esc(x.qcNote) + "</p>" : "") + (x.qc === "fail" ? "<p>Purchase: return the material / raise a debit note and tell the supplier.</p>" : "") + open]); });
+  }
+}
+/* p127: supplier dispatch mails in this mailbox → docket / courier / date go onto the matching PO by themselves (PO number must be in the mail) */
+function shipMail127() {
+  var P = props(), seen = {}; try { seen = JSON.parse(P.getProperty("SHIP127") || "{}"); } catch (e) { }
+  var pos = rows62("po").filter(function (p) { return ["approved", "sent", "part"].indexOf(p.status) >= 0 && p.no; }); if (!pos.length) return 0;
+  var th = GmailApp.search('newer_than:4d (dispatch OR dispatched OR docket OR AWB OR "tracking" OR consignment OR "LR no" OR courier OR shipped)', 0, 40), sys = { email: "automation@rivera", name: "Rivera ERP (mail)", role: "admin", status: "approved" }, n = 0;
+  var CO = [["DTDC", /dtdc/i], ["Blue Dart", /blue\s?dart/i], ["Professional Couriers", /professional\s+courier|tpc/i], ["India Post / Speed Post", /speed\s?post|india\s?post/i], ["ST Courier", /\bst\s+courier/i], ["Trackon", /trackon/i], ["Delhivery", /delhivery/i], ["DHL", /\bdhl\b/i], ["FedEx", /fedex/i], ["XpressBees", /xpressbees/i], ["Lorry / transport", /transport|lorry|\blr\b/i]];
+  th.forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      var id = m.getId(); if (seen[id]) return; seen[id] = Date.now();
+      var txt = m.getSubject() + "\n" + m.getPlainBody().slice(0, 6000), low = txt.toLowerCase();
+      var po = pos.filter(function (p) { return low.indexOf(String(p.no).toLowerCase()) >= 0 || (p.noManual && low.indexOf(String(p.noManual).toLowerCase()) >= 0); })[0]; if (!po || (po.ship && po.ship.docket)) return;
+      var dk = txt.match(/(?:awb|docket|consignment|tracking|waybill|lr|c\.?\s?note|cn)\s*(?:no\.?|number|#)?\s*[:#-]?\s*([A-Z0-9][A-Z0-9-]{5,18})/i); if (!dk) return;
+      var co = ""; CO.forEach(function (c) { if (!co && c[1].test(txt)) co = c[0]; });
+      var full = recRows().filter(function (x) { return x.id === po.id; })[0]; if (!full) return; var d = {}; try { d = JSON.parse(full.data || "{}"); } catch (e) { }
+      d.ship = d.ship || {}; d.ship.docket = dk[1].toUpperCase(); d.ship.company = d.ship.company || co; d.ship.dispDate = d.ship.dispDate || Utilities.formatDate(m.getDate(), "Asia/Kolkata", "yyyy-MM-dd"); d.ship.src = "mail: " + clean(m.getFrom(), 80) + " · " + clean(m.getSubject(), 80); d.ship.at = new Date().toISOString();
+      d.log = (d.log || []).concat([{ at: new Date().toISOString(), by: sys.email, type: "Dispatched (from supplier mail)", text: (co ? co + " " : "") + d.ship.docket }]).slice(-80);
+      d.id = po.id; d.kind = "po";
+      try { recPut({ recs: [d] }, sys); n++; } catch (e) { log("automation", "ship127-save", String(e)); }
+    });
+  });
+  var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 600), keep = {}; keys.forEach(function (k) { keep[k] = seen[k]; }); P.setProperty("SHIP127", JSON.stringify(keep));
   return n;
 }
