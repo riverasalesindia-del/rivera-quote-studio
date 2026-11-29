@@ -19665,6 +19665,47 @@ tr.h131 button.x131:hover{color:var(--copper,#E26A0C);border-color:var(--copper,
 .b131{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);font-size:.88rem;background:var(--soft,#f4f6f9)}
 </style>`);
 
+/* ===================== p134: Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
+   (type in "Buyer contains" or tap a buyer's name in a row), a small card on top shows that buyer's history from the database —
+   tenders, live now, total and average value, first – last, usual items, how many Rivera tracked / won, and the competitors seen there.
+   Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
+function buyerCard134(B, S) {
+  const org = String(S.f.org || "").trim(); if (org.length < 2 || $(".by134", B)) return;
+  const c = tdbStatsLoad(S), d = c?.d;
+  const panels = $$("section.panel", B), res = panels.find(p => /^\s*([\d,]+ tenders?|Searching)/.test(p.querySelector("header h2")?.textContent || "")) || panels[1];
+  if (!res) return;
+  if (!d) { if (!c?.err) res.insertAdjacentHTML("beforebegin", `<div class="by134 by134-l small muted">Reading ${esc(org)}'s history…</div>`); return; }
+  const lo = org.toLowerCase(), all = (d.buyers || []).filter(b => b.org && b.org !== "(buyer not given)" && b.org.toLowerCase().includes(lo));
+  if (!all.length) return;
+  const exact = all.filter(b => b.org.toLowerCase() === lo), L = (exact.length ? exact : all).slice(0, 6);
+  const sum = k => L.reduce((a, b) => a + (num(b[k]) || 0), 0), n = sum("n"), live = sum("live"), val = sum("value"), trk = sum("tracked"), won = sum("won");
+  const first = L.map(b => b.first).filter(Boolean).sort()[0] || "", last = L.map(b => b.last).filter(Boolean).sort().pop() || "";
+  const items = [...new Set(L.flatMap(b => b.items || []))].slice(0, 5);
+  const comps = (d.competitors || []).filter(x => (x.buyers || []).some(o => String(o).toLowerCase().includes(lo))).sort((a, b) => b.l1 - a.l1 || b.bids - a.bids).slice(0, 5);
+  const it = (l, v) => `<div class="s89-i"><span>${l}</span><b>${v}</b></div>`;
+  res.insertAdjacentHTML("beforebegin", `<section class="panel by134" style="margin-top:16px"><header style="flex-wrap:wrap;gap:8px"><div><h2>Buyer snapshot · ${esc(L.length === 1 ? L[0].org : org)}</h2>
+    <span class="muted small">${L.length > 1 ? `${L.length} buyer names match: ${esc(L.map(b => b.org).join(", "))}` : esc([...(L[0].states || []), ...(L[0].portals || [])].join(", "))}</span></div>
+    <div class="row" style="gap:6px"><button type="button" class="btn sm" id="by134b">All buyers</button><button type="button" class="btn sm" id="by134x">Clear buyer ✕</button></div></header>
+    <div class="s89" style="border-bottom:0">${it("Tenders", n.toLocaleString("en-IN"))}${it("Live now", live || "0")}${it("Total value", tdbMoney(val))}${it("Average value", tdbMoney(n ? val / n : 0))}
+    ${it("First – last", first || last ? `<small>${dmy(first)} – ${dmy(last)}</small>` : "—")}${it("Rivera tracked / won", trk ? `${trk} / ${won}${trk ? ` <small>(${Math.round(won / trk * 100)}% won)</small>` : ""}` : "—")}</div>
+    <div class="body small" style="padding-top:0">${items.length ? `<div><span class="muted">Usually buys:</span> ${items.map(x => `<span class="chip">${esc(x)}</span>`).join(" ")}</div>` : ""}
+    ${comps.length ? `<div style="margin-top:6px"><span class="muted">Competitors seen here:</span> ${comps.map(x => `<a href="#tdb" class="chip navy" data-by134c="${esc(x.name)}" title="${x.bids} bids · L1 ${x.l1} times">${esc(x.name)}${x.l1 ? ` · L1 ×${x.l1}` : ""}</a>`).join(" ")}</div>` : ""}</div></section>`);
+  $("#by134x", B).onclick = () => { S.f.org = ""; S.page = 1; render(); };
+  $("#by134b", B).onclick = () => { S.bq = org; S.tab = "buyers"; render(); };
+  $$("[data-by134c]", B).forEach(a => a.onclick = e => { e.preventDefault(); S.rq = { q: "", bidder: a.dataset.by134c, bid: "", page: 1 }; S.tab = "results"; render(); });
+}
+{
+  const _tdb134 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb134(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { buyerCard134(B, S); } catch (e) { console.warn("p134", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.by134-l{padding:10px 16px}.by134 .chip.navy{text-decoration:none;cursor:pointer}
+</style>`);
+
 boot();
 
 </script>
