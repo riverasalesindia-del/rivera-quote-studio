@@ -11871,7 +11871,7 @@ assign62 = function () {
 { const _wa = wireAssign62; wireAssign62 = function (v) { _wa(v); const q = $("#as65q", v); if (!q) return; const cnt = () => { const n = $$("[data-to62]:checked", v).length; $("#as65n", v).textContent = n ? `(${n} ticked)` : ""; }; q.oninput = () => { const s = q.value.trim().toLowerCase(); $$("[data-p65]", v).forEach(l => { l.hidden = !!s && !l.dataset.p65.includes(s); }); }; $$("[data-to62]", v).forEach(c => c.onchange = cnt); }; }
 
 /* ---------- Reminder: a small sheet like the "Pending Approval List" — kept in the app, sent only when the person taps Send ---------- */
-const rmMine65 = () => all28("rm").filter(x => x.who === me28()).sort((a, b) => String(b.date || b.at).localeCompare(String(a.date || a.at)));
+const rmMine65 = () => all28("rm").filter(x => x.who === me28() && !x.ap117).sort((a, b) => String(b.date || b.at).localeCompare(String(a.date || a.at)));
 function rmCur65() {
   if (W62.r65) return W62.r65;
   const last = rmMine65()[0], dept = AUTH.user?.name?.replace(/^Rivera\s+/i, "") || "";
@@ -17721,6 +17721,7 @@ function apList117(L, md) {
     ${!md && x.status === "query" && x.who === me28() ? `<div class="row" style="gap:8px;margin-top:10px"><input data-apr="${x.id}" placeholder="Your answer to Management" style="flex:1"><button type="button" class="btn primary sm" data-aps="${x.id}">Send answer</button></div>` : ""}
   </div></section>`; }).join("")}</div>`;
 }
+const rem0_138 = rem65, wire0_138 = wireRem65;
 rem65 = function () {
   const md = isMD117(), mine = AP117().filter(x => x.who === me28()).sort((a, b) => String(b.sentAt || b.at).localeCompare(String(a.sentAt || a.at)));
   const wait = AP117().filter(x => ["pending", "query"].includes(x.status) && x.who !== me28()).sort((a, b) => String(a.sentAt || a.at).localeCompare(String(b.sentAt || b.at)));
@@ -20150,23 +20151,6 @@ try {
   }
 } catch (e) { console.warn("p135 mgmt", e); }
 
-/* --- 6. Work update: yesterday's entries shown + a Save button --- */
-try {
-  const _w = VIEWS.work;
-  VIEWS.work = v => {
-    _w(v);
-    try {
-      if (BIZ.ui.w62 !== "upd") return;
-      const prev = all28("wd").filter(x => x.who === me28() && x.day < todayISO() && (x.items || []).length).sort((a, b) => String(b.day).localeCompare(String(a.day)))[0];
-      const st = s => ({ done: "✅ Completed", progress: "🔄 In progress", pending: "⏳ Pending" })[s] || esc(s || "");
-      const html = `<div class="row" style="gap:8px;margin:0 0 10px;flex-wrap:wrap"><button class="btn primary" type="button" id="wu135s">💾 Save</button><span class="small muted">Saves now (it also saves by itself as you type). Come back any time today - it is all still here.</span></div>
-        ${prev ? `<details class="panel wu135" open><summary style="cursor:pointer;padding:12px 16px;font-weight:700">📅 What you entered on ${esc(dmy(prev.day))} (${prev.items.length})</summary><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Work</th><th>From - To</th><th>Status</th></tr></thead><tbody>${prev.items.map(i => `<tr><td>${esc(i.title)}</td><td>${esc([i.from, i.to].filter(Boolean).join(" - "))}</td><td>${st(i.state)}${i.pct && i.state !== "done" ? ` · ${i.pct}%` : ""}</td></tr>`).join("")}</tbody></table>${prev.remarks ? `<p class="small"><b>Remarks:</b> ${esc(prev.remarks)}</p>` : ""}</div></details>` : ""}`;
-      const top = $(".topbar", v); top ? top.insertAdjacentHTML("afterend", html) : v.insertAdjacentHTML("afterbegin", html);
-      $("#wu135s", v).onclick = () => { try { keep65(); toast("Saved ✓"); } catch (e) { toast("Could not save: " + e.message, "bad"); } };
-    } catch (e) { console.warn("p135 wu", e); }
-  };
-} catch (e) { console.warn("p135 wu0", e); }
-
 document.head.insertAdjacentHTML("beforeend", `<style>.rg135{margin-top:14px}.rg135g h4{margin:12px 0 6px}.wu135 table td{vertical-align:top}</style>`);
 
 
@@ -20312,6 +20296,33 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .sum137 .bad b{color:#d23b3b}.sum137 .warn b{color:#e07b13}.sum137 .ok b{color:#1d9a5b}.sum137 button[disabled]{cursor:default}
 .vt137 td.ad137{cursor:pointer;text-align:center;border-radius:8px}.vt137 td.ad137 small{display:block;font-size:.72rem}.vt137 td.bad{background:#fdecec;color:#b42323}.vt137 td.warn{background:#fff4e5;color:#a85a00}.vt137 td.ok{background:#eaf7ef;color:#17784a}.vt137 td.none{color:#8a97a8;font-weight:600}.vt137 td.none:hover{background:#f2f5f9}
 </style>`);
+
+
+/* =============== p138: Work Board ▸ Approval - the first "Pending Approval List" sheet is back as the first tab:
+   last list's rows come back the next day, 💾 Save, yesterday's list shown under it. Approve / reject tabs stay. =============== */
+try {
+  const _r117 = rem65, _w117 = wireRem65;
+  const waitN = () => AP117().filter(x => ["pending", "query"].includes(x.status) && x.who !== me28()).length;
+  rem65 = function () {
+    if (!W117.tab) W117.tab = isMD117() && waitN() ? "wait" : "list";
+    const isL = W117.tab === "list"; if (isL) W117.tab = "new";
+    let h = _r117(); if (isL) W117.tab = "list";
+    h = h.replace('<div class="tabs-row" role="tablist">', m => m + `<button role="tab" class="tab ${isL ? "on" : ""}" aria-selected="${isL}" data-ap117t="list">📋 Pending approval list</button>`);
+    if (!isL) return h;
+    h = h.replace('class="tab on" aria-selected="true" data-ap117t="new"', 'class="tab" aria-selected="false" data-ap117t="new"');
+    const cut = h.indexOf('<div style="margin-top:12px">'), tabs = cut > 0 ? h.slice(0, cut) : "";
+    const prev = all28("rm").filter(x => x.who === me28() && !x.ap117 && String(x.date || "") < todayISO() && (x.rows || []).some(r => (r.item || "").trim())).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    return `${tabs}<div style="margin-top:12px">${rem0_138()}${prev ? `<section class="panel"><header><h2>📅 Your list of ${esc(dmy(prev.date))}</h2><button type="button" class="btn sm" data-rc="${prev.id}">Use these rows again</button></header><div class="body"><div class="r65v">${rmHtml65(prev)}</div></div></section>` : ""}</div>`;
+  };
+  wireRem65 = function (v) {
+    if (W117.tab !== "list") return _w117(v);
+    $$("[data-ap117t]", v).forEach(b => b.onclick = () => { W117.tab = b.dataset.ap117t; render(); });
+    wire0_138(v);
+    /* typing then tapping Save straight away used to redraw the page first and lose the tap */
+    $$('[data-rf="item"]', v).forEach(i => i.onchange = null);
+    $$('[data-rf="dept"]', v).forEach(i => i.onchange = () => setTimeout(() => { if (!document.activeElement?.matches?.("#r65s,#r65e,#r65w,#r65x")) render(); }, 150));
+  };
+} catch (e) { console.warn("p138", e); }
 
 boot();
 
