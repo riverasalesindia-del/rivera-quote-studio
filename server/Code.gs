@@ -238,6 +238,7 @@ function hourlyWatch() {
   }
   try { wkDue126(); } catch (e) { log("automation", "wk-due-error", String(e)); }
   try { attFill127(); } catch (e) { log("automation", "att127-error", String(e)); }
+  try { lateMail139(); } catch (e) { log("automation", "late139-error", String(e)); }
   try { shipMail127(); } catch (e) { log("automation", "ship-mail-error", String(e)); }
   CacheService.getScriptCache().remove("tenderAlerts");
   log("automation", "hourly-watch", alerts.length + " alerts, " + res.added.length + " added, " + res.changed.length + " date changes, " + hot.length + " mailed; database +" + tw.email + " email, +" + tw.gem + " GeM, +" + tw.results + " results");
@@ -1153,7 +1154,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 134, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 139, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1668,4 +1669,23 @@ function attFill127() {
   var sys = { email: "device@rivera.att", name: "Fingerprint machine", role: "admin", status: "approved" };
   for (var i = 0; i < recs.length; i += 40) recPut({ recs: recs.slice(i, i + 40), _att127: 1 }, sys);
   return recs.length;
+}
+
+
+/* p139: late check-in mail to AGM + HR (once per person per day, between 9:20 and 13:00 IST) */
+function lateMail139() {
+  var ist = new Date(Date.now() + 5.5 * 36e5), today = ist.toISOString().slice(0, 10), hm = ist.toISOString().slice(11, 16);
+  if (hm < "09:20" || hm > "13:00") return 0;
+  var LATE = String(props().getProperty("LATE_AFTER") || "09:15"), P = props(), sent = {}; try { sent = JSON.parse(P.getProperty("LATE139") || "{}"); } catch (e) { }
+  if (sent.day !== today) sent = { day: today, ids: [] };
+  var nm = function (x) { return String(x || "").toLowerCase().replace(/^(mr|ms|mrs)\.?\s+/, "").replace(/[^a-z]/g, ""); };
+  var E = rows62("emp").filter(function (e) { return e.status !== "left"; });
+  var empOf = function (p) { var b = E.filter(function (e) { return e.bioId && String(e.bioId) === String(p.uid); })[0]; if (b) return b; var n = nm(p.devName); return n ? E.filter(function (e) { return !e.bioId && nm(e.name) === n; })[0] : null; };
+  var L = rows62("pd").filter(function (p) { return p.day === today && p.in && String(p.in).slice(0, 5) > LATE && sent.ids.indexOf(String(p.uid)) < 0; });
+  if (!L.length) return 0;
+  var rowsH = L.sort(function (a, b) { return String(a.in).localeCompare(String(b.in)); }).map(function (p) { var e = empOf(p); return "<tr><td style='padding:6px 10px;border:1px solid #ddd'>" + esc(e ? e.name : (p.devName || "ID " + p.uid)) + "</td><td style='padding:6px 10px;border:1px solid #ddd'>" + esc(e ? (e.designation || e.dept || "") : "") + "</td><td style='padding:6px 10px;border:1px solid #ddd;color:#b35c00'><b>" + esc(String(p.in).slice(0, 5)) + "</b></td></tr>"; }).join("");
+  var html = "<p>These people checked in after " + LATE + " today (" + today.split("-").reverse().join(".") + "):</p><table style='border-collapse:collapse;font-family:Arial'><tr><th style='padding:6px 10px;border:1px solid #ddd'>Name</th><th style='padding:6px 10px;border:1px solid #ddd'>Role</th><th style='padding:6px 10px;border:1px solid #ddd'>Check-in</th></tr>" + rowsH + "</table>";
+  ["agm@rivera.co.in", "hr@rivera.co.in"].forEach(function (a) { mail(a, APP + " — Late check-in today: " + L.length + " person" + (L.length > 1 ? "s" : ""), html); });
+  L.forEach(function (p) { sent.ids.push(String(p.uid)); }); P.setProperty("LATE139", JSON.stringify(sent));
+  return L.length;
 }
