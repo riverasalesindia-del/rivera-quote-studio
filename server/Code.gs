@@ -26,7 +26,7 @@ function findUser(email) {
   for (var i = 1; i < v.length; i++) if (String(v[i][0]).toLowerCase() === email) { var u = { row: i + 1 }; UH.forEach(function (k, j) { u[k] = v[i][j]; }); return u; }
   return null;
 }
-function saveUser(u) { var sh = users(), row = UH.map(function (k) { return u[k] === undefined ? "" : u[k]; }); if (u.row) sh.getRange(u.row, 1, 1, UH.length).setValues([row]); else { sh.appendRow(row); u.row = sh.getLastRow(); } }
+function saveUser(u) { var sh = users(), row = UH.map(function (k) { return k === "role" && u.role0 ? u.role0 : u[k] === undefined ? "" : u[k]; }); if (u.row) sh.getRange(u.row, 1, 1, UH.length).setValues([row]); else { sh.appendRow(row); u.row = sh.getLastRow(); } }
 function log(email, action, detail) { try { sheet("Log", ["time", "email", "action", "detail"]).appendRow([new Date(), email || "", action, detail || ""]); } catch (e) { } }
 function b64(bytes) { return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, ""); }
 function hmac(s) { return b64(Utilities.computeHmacSha256Signature(s, secret())); }
@@ -41,12 +41,13 @@ function auth(t, needAdmin) {
   if (!eq(hmac(body), p[1])) throw "AUTH";
   var f = body.split("|"); if (Number(f[1]) < Date.now()) throw "AUTH";
   var u = findUser(f[0]); if (!u || u.status !== "approved") throw "AUTH";
+  if (u.role === "management") { u.role0 = "management"; u.role = "finance"; } /* p140: Management works with Finance rights, limited by its pages */
   var s = findSession(f[3]); if (!s || s.status !== "approved" || s.user !== u.email) throw "AUTH";
   u.sid = s.sid; if (!s.lastSeen || Date.now() - new Date(s.lastSeen).getTime() > 36e5) { s.lastSeen = new Date(); saveSession(s); }
   if (needAdmin && u.role !== "admin") throw "Admin only";
   return u;
 }
-function pub(u) { return { email: u.email, contact: u.contact || "", name: u.name, status: u.status, role: u.role, created: u.created ? new Date(u.created).toISOString() : "", lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : "", approvedBy: u.approvedBy || "", mustChange: String(u.mustChange || "") === "1", pages: userPages(u), access: u.access === "view" ? "view" : "full" }; }
+function pub(u) { return { email: u.email, contact: u.contact || "", name: u.name, status: u.status, role: u.role0 || u.role, created: u.created ? new Date(u.created).toISOString() : "", lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : "", approvedBy: u.approvedBy || "", mustChange: String(u.mustChange || "") === "1", pages: userPages(u), access: u.access === "view" ? "view" : "full" }; }
 /* per-person page permissions (GrowSmart-style). Empty = the role's default pages. */
 function userPages(u) { try { var p = JSON.parse(u.pages || "[]"); return Array.isArray(p) ? p.filter(function (x) { return /^[a-z0-9]+(\.[a-z0-9]+)?$/.test(x); }).slice(0, 120) : []; } catch (e) { return []; } }
 function setPerms(u, d) { if (d.pages !== undefined) { var L = Array.isArray(d.pages) ? d.pages : []; u.pages = L.length ? JSON.stringify(userPages({ pages: JSON.stringify(L) })) : ""; } if (d.access !== undefined) u.access = d.access === "view" ? "view" : ""; }
@@ -718,7 +719,7 @@ function gemSweepInstall() {
 }
 
 /* ---- team logins: role list, first-sign-in password change, login mail ---- */
-var ROLES = ["admin", "sales", "finance", "operation", "viewer"];
+var ROLES = ["admin", "sales", "finance", "operation", "viewer", "management"];
 var ROLE_NAME = { admin: "Admin", sales: "Sales", finance: "Finance", operation: "Operations", viewer: "View only" };
 function loginMailHtml(u, pw) {
   return "<p>Hello " + esc(u.name) + ",</p><p>Your login for <b>" + APP + "</b> is ready. Role: <b>" + esc(ROLE_NAME[u.role] || u.role) + "</b>.</p>" +
@@ -1154,7 +1155,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 139, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 140, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
