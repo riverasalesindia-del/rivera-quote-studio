@@ -19839,7 +19839,7 @@ async function dfUpload133(files, preset) {
   }
   bar.remove(); toast(`${ok} file${ok === 1 ? "" : "s"} filed`); render();
 }
-const dfAll133 = () => DSTORE.list.filter(f => f.kind === "doc133" || f.meta?.folder);
+const dfAll133 = () => DSTORE.list.filter(f => (f.kind === "doc133" || f.meta?.folder) && !f.meta?.bf135 && (!f.meta?.mgmt || (typeof mgmtOK120 === "function" && mgmtOK120())) && (!window.__dg136 || (f.meta?.group || "Uploaded here") === window.__dg136));
 try {
   ROUTES.push(["docs133", "Documents (smart upload)", "folder"]);
   { const _al = allowed21; allowed21 = function (r) { if (r === "docs133") return !!AUTH.user; return _al.apply(this, arguments); }; }
@@ -19873,10 +19873,12 @@ try {
       const F = dfAll133();
       $$("[data-ve]", v).forEach(b => {
         const id = b.dataset.ve, a = BIZ.rows[id], reg = String(a?.regNo || "").replace(/\s/g, "").toUpperCase();
-        const mine = F.filter(f => f.meta?.veh === id || (reg && String(f.meta?.vehNo || "").replace(/\s/g, "").toUpperCase() === reg));
-        b.parentElement.insertAdjacentHTML("beforebegin", `<div class="vd133">${mine.map(f => `<button type="button" class="chip" data-vdo="${f.id}">${dfIcon133(f.meta?.folder)} ${esc(f.meta?.folder || f.name)}</button>`).join("")}<label class="chip" style="cursor:pointer">＋ add paper<input type="file" multiple hidden data-vdu="${id}"></label></div>`);
+        const k4 = x => { const r = String(x || "").replace(/[^A-Z0-9]/gi, "").toUpperCase(), m = r.match(/^([A-Z]{2}\d{2}).*?(\d{3,4})$/); return m ? m[1] + "-" + m[2].padStart(4, "0") : r; }, mine = F.filter(f => f.meta?.veh === id || (reg && f.meta?.vehNo && k4(f.meta.vehNo) === k4(reg)));
+        const gp = {}; mine.forEach(f => { const g = f.meta?.folder || "Other"; (gp[g] ||= []).push(f); });
+        b.parentElement.insertAdjacentHTML("beforebegin", `<div class="vd133">${Object.entries(gp).map(([g, L]) => L.length === 1 ? `<button type="button" class="chip" data-vdo="${L[0].id}">${dfIcon133(g)} ${esc(g)}</button>` : `<button type="button" class="chip" data-vdg="${esc(g)}" data-vdr="${esc(reg)}">${dfIcon133(g)} ${esc(g)} <b>${L.length}</b></button>`).join("")}<label class="chip" style="cursor:pointer">＋ add paper<input type="file" multiple hidden data-vdu="${id}"></label></div>`);
       });
       $$("[data-vdo]", v).forEach(b => b.onclick = () => { const f = F.find(x => x.id === b.dataset.vdo); openFile62(f.id, f.name); });
+      $$("[data-vdg]", v).forEach(b => b.onclick = () => { const box = b.closest(".vd133"), old = box.querySelector(".vd136"); if (old) { old.remove(); if (old.dataset.g === b.dataset.vdg) return; } const k4 = x => { const r = String(x || "").replace(/[^A-Z0-9]/gi, "").toUpperCase(), m = r.match(/^([A-Z]{2}\d{2}).*?(\d{3,4})$/); return m ? m[1] + "-" + m[2].padStart(4, "0") : r; }; const L = F.filter(f => (f.meta?.folder || "Other") === b.dataset.vdg && f.meta?.vehNo && k4(f.meta.vehNo) === k4(b.dataset.vdr)); box.insertAdjacentHTML("beforeend", `<div class="vd136" data-g="${esc(b.dataset.vdg)}">${L.map(f => `<button type="button" class="chip" data-vdo2="${f.id}">📄 ${esc(f.meta?.title || f.name)}</button>`).join("")}</div>`); $$("[data-vdo2]", box).forEach(x => x.onclick = () => { const f = F.find(y => y.id === x.dataset.vdo2); openFile62(f.id, f.name); }); });
       $$("[data-vdu]", v).forEach(i => i.onchange = e => { const a = BIZ.rows[i.dataset.vdu]; dfUpload133(e.target.files, { veh: a.id, vehNo: a.regNo }); });
     } catch (e) { console.warn("p133 veh", e); }
   };
@@ -20166,6 +20168,28 @@ try {
 } catch (e) { console.warn("p135 wu0", e); }
 
 document.head.insertAdjacentHTML("beforeend", `<style>.rg135{margin-top:14px}.rg135g h4{margin:12px 0 6px}.wu135 table td{vertical-align:top}</style>`);
+
+
+/* =============== p136: Documents grouped like Synology folders (Vehicles, Legal & compliance, Rental shops, Loans & EMI…) ·
+   loans / legal / rental / asset registers visible to Management, Finance and Admin only · vehicle papers grouped in the card =============== */
+try {
+  const _d = VIEWS.docs133;
+  VIEWS.docs133 = v => {
+    const all = DSTORE.list.filter(f => (f.kind === "doc133" || f.meta?.folder) && !f.meta?.bf135 && (!f.meta?.mgmt || mgmtOK120()));
+    const cnt = {}; all.forEach(f => { const g = f.meta?.group || "Uploaded here"; cnt[g] = (cnt[g] || 0) + 1; });
+    let g = BIZ.ui.dg136 || ""; if (g && !cnt[g]) g = BIZ.ui.dg136 = "";
+    window.__dg136 = g; try { _d(v); } finally { window.__dg136 = ""; }
+    try {
+      const IC = { "Vehicles": "🚗", "Legal & compliance": "⚖", "Rental shops": "🏬", "Loans & EMI": "💳", "Maintenance": "🛠", "Assets": "🧰", "Registrations & certificates": "🏅", "Safety certificates": "🦺", "Uploaded here": "⬆" };
+      const row = `<div class="dg136"><button type="button" class="${!g ? "on" : ""}" data-dg136="">📚 Everything <small>${all.length}</small></button>${Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).map(k => `<button type="button" class="${g === k ? "on" : ""}" data-dg136="${esc(k)}">${IC[k] || "📁"} ${esc(k)} <small>${cnt[k]}</small></button>`).join("")}</div>`;
+      const f = $(".df133f", v); f ? f.insertAdjacentHTML("beforebegin", row) : v.insertAdjacentHTML("beforeend", row);
+      $$("[data-dg136]", v).forEach(b => b.onclick = () => { BIZ.ui.dg136 = b.dataset.dg136; BIZ.ui.df133 = ""; render(); });
+      /* show the Synology sub-folder under each file name */
+      $$(".df133c[data-dfo]", v).forEach(b => { const x = all.find(y => y.id === b.dataset.dfo), s = x?.meta?.sub; if (s) { const sm = b.querySelector("small"); sm && sm.insertAdjacentText("beforeend", " · " + s); } });
+    } catch (e) { console.warn("p136 docs", e); }
+  };
+} catch (e) { console.warn("p136", e); }
+document.head.insertAdjacentHTML("beforeend", `<style>.dg136{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.dg136 button{border:1px solid #dfe5ee;background:#fff;border-radius:12px;padding:9px 14px;font-weight:700;cursor:pointer}.dg136 button.on{background:#02315B;color:#fff;border-color:#02315B}.dg136 small{opacity:.7;margin-left:4px}.vd136{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding:8px;background:#f6f8fb;border-radius:10px;width:100%}</style>`);
 
 boot();
 
