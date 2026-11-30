@@ -237,6 +237,7 @@ function hourlyWatch() {
     P.setProperty("ALERTED", JSON.stringify(keep));
   }
   try { wkDue126(); } catch (e) { log("automation", "wk-due-error", String(e)); }
+  try { attFill127(); } catch (e) { log("automation", "att127-error", String(e)); }
   try { shipMail127(); } catch (e) { log("automation", "ship-mail-error", String(e)); }
   CacheService.getScriptCache().remove("tenderAlerts");
   log("automation", "hourly-watch", alerts.length + " alerts, " + res.added.length + " added, " + res.changed.length + " date changes, " + hot.length + " mailed; database +" + tw.email + " email, +" + tw.gem + " GeM, +" + tw.results + " results");
@@ -1150,7 +1151,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 127, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 128, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1213,6 +1214,7 @@ function recPut(d, me) {
     writeTable(sh, RCH, all);
   } finally { lock.releaseLock(); }
   mails.forEach(function (m) { try { mail(m[0], APP + " — " + m[1], m[2], m[3]); } catch (e) { try { mail(m[0], APP + " — " + m[1], m[2]); } catch (e2) { } } });
+  if (!d._att127 && list.some(function (x) { return x.kind === "pd"; })) { try { attFill127(); } catch (e127) { log("automation", "att127-error", String(e127)); } }
   return { ok: true, recs: out };
 }
 function recDel(d, me) {
@@ -1628,4 +1630,37 @@ function shipMail127() {
   });
   var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 600), keep = {}; keys.forEach(function (k) { keep[k] = seen[k]; }); P.setProperty("SHIP127", JSON.stringify(keep));
   return n;
+}
+
+/* p128: attendance grid fills on the server the moment the fingerprint machine sends punches (and every hour) - no one needs to open the app */
+function attFill127() {
+  var ist = new Date(Date.now() + 5.5 * 36e5), today = ist.toISOString().slice(0, 10), mms = [today.slice(0, 7)];
+  if (+today.slice(8, 10) <= 7) { var pm = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)); mms.push(pm.toISOString().slice(0, 7)); }
+  var nm = function (x) { return String(x || "").toLowerCase().replace(/^(mr|ms|mrs)\.?\s+/, "").replace(/[^a-z]/g, ""); };
+  var E = rows62("emp").filter(function (e) { return e.status !== "left"; }), PD = rows62("pd"), ATT = rows62("att"), recs = [];
+  var empOf = function (p) { var b = E.filter(function (e) { return e.bioId && String(e.bioId) === String(p.uid); })[0]; if (b) return b; if (!p.devName) return null; var n = nm(p.devName); return E.filter(function (e) { return !e.bioId && (nm(e.name) === n || (n.length >= 4 && nm(e.name).indexOf(n) === 0)); })[0] || null; };
+  var mins = function (t) { var a = String(t).split(":"); return (+a[0]) * 60 + (+a[1] || 0); };
+  mms.forEach(function (mm) {
+    var P = PD.filter(function (p) { return String(p.day || "").indexOf(mm) === 0; }), devDays = {}; P.forEach(function (p) { devDays[p.day] = 1; });
+    var byEmp = {}; P.forEach(function (p) { var e = empOf(p); if (e) (byEmp[e.id] = byEmp[e.id] || {})[p.day] = p; });
+    var last = new Date(Date.UTC(+mm.slice(0, 4), +mm.slice(5, 7), 0)).getUTCDate();
+    E.forEach(function (e) {
+      var a = ATT.filter(function (x) { return x.emp === e.id && x.month === mm; })[0], days = (a && a.days) || {}, ch = {}, n = 0;
+      for (var d = 1; d <= last; d++) {
+        var dd = (d < 10 ? "0" : "") + d, iso = mm + "-" + dd; if (iso > today) break;
+        var cur = days[dd] || "", sun = new Date(iso + "T12:00:00Z").getUTCDay() === 0;
+        if (["L", "WO", "HO", "CL", "SL", "EL", "OD"].indexOf(cur) >= 0) continue;
+        var p = (byEmp[e.id] || {})[iso];
+        if (p) { var h = p.in && p.out ? Math.max(0, (mins(p.out) - mins(p.in)) / 60) : 0, code = p.out && h > 0 && h < 4.5 ? "H" : "P"; if (cur !== code && ["", "A", "P", "H"].indexOf(cur) >= 0) { ch[dd] = code; n++; } }
+        else if (iso < today && !sun && !cur && devDays[iso]) { ch[dd] = "A"; n++; }
+      }
+      if (!n) return;
+      var rec = a ? JSON.parse(JSON.stringify(a)) : { kind: "att", emp: e.id, month: mm, days: {} };
+      Object.keys(ch).forEach(function (k) { rec.days[k] = ch[k]; }); rec.auto122 = new Date().toISOString();
+      if (!a) { delete rec.id; } recs.push(rec);
+    });
+  });
+  var sys = { email: "device@rivera.att", name: "Fingerprint machine", role: "admin", status: "approved" };
+  for (var i = 0; i < recs.length; i += 40) recPut({ recs: recs.slice(i, i + 40), _att127: 1 }, sys);
+  return recs.length;
 }

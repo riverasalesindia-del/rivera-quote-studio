@@ -18385,7 +18385,7 @@ async function autoAtt122(force) {
   try {
     if (!(typeof can29 === "function" && can29("att")) || !BIZ.loaded) return 0;
     const key = "rqs.att122", lastRun = +localStorage.getItem(key) || 0;
-    if (!force && Date.now() - lastRun < 20 * 60e3) return 0;
+    if (!force && Date.now() - lastRun < 5 * 60e3) return 0;
     localStorage.setItem(key, String(Date.now()));
     const today = todayISO(), mms = [today.slice(0, 7)];
     if (+today.slice(8, 10) <= 7) { const d = new Date(today); d.setDate(0); mms.push(d.toISOString().slice(0, 7)); }
@@ -18454,7 +18454,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 127;
+const SV124 = 128;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
