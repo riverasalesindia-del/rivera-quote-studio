@@ -18200,8 +18200,8 @@ try {
 
 /* (3) Asset due dates */
 const FADUE119 = [["calLast", "Last calibration", "date"], ["calNext", "Calibration due", "date"], ["calBy", "Calibrated by (lab)", "text"], ["calCert", "Calibration certificate no", "text"], ["insNo", "Insurance policy no", "text"], ["insBy", "Insurer", "text"], ["insExp", "Insurance expiry", "date"], ["fcExp", "FC / permit expiry", "date"], ["pucExp", "PUC expiry", "date"], ["taxExp", "Road tax till", "date"], ["amcExp", "AMC / service till", "date"], ["svcNext", "Next service", "date"]];
-const FADK119 = [["calNext", "Calibration"], ["insExp", "Insurance"], ["fcExp", "FC / permit"], ["pucExp", "PUC"], ["taxExp", "Road tax"], ["amcExp", "AMC"], ["svcNext", "Service"], ["warranty", "Warranty"]];
-const faDue119 = () => { const L = []; all28("fa").filter(a => !a.del && !/scrap|sold|disposed/i.test(a.status || "") && !/vehicle/i.test(a.category || "")).forEach(a => FADK119.forEach(([k, t]) => { if (a[k] && a[k] >= todayISO()) L.push({ a, k, t, d: a[k], st: dueSt116(a[k]) }); })); return L.sort((x, y) => String(x.d).localeCompare(String(y.d))); };
+const FADK119 = [["insExp", "Insurance"], ["fcExp", "FC / permit"], ["pucExp", "PUC"], ["taxExp", "Road tax"], ["calNext", "Calibration"], ["amcExp", "AMC"], ["svcNext", "Service"], ["warranty", "Warranty"]];
+const faDue119 = () => { const L = []; all28("fa").filter(a => !a.del && !/scrap|sold|disposed/i.test(a.status || "")).filter((a, i, A) => { const r = String(a.regNo || "").replace(/\s/g, "").toUpperCase(); return !r || A.findIndex(b => String(b.regNo || "").replace(/\s/g, "").toUpperCase() === r) === i; }).forEach(a => FADK119.forEach(([k, t]) => { if (a[k]) L.push({ a, k, t, d: a[k], st: dueSt116(a[k]) }); })); return L.sort((x, y) => String(x.d).localeCompare(String(y.d))); };
 {
   const _p = faPanel62;
   faPanel62 = function (src) {
@@ -18217,7 +18217,7 @@ VIEWS.fadue119 = v => {
   bizSync28(); const L = faDue119(), f = BIZ.ui.fd119 || "", L2 = L.filter(x => !f || (f === "due" ? ["bad", "warn"].includes(x.st[0]) : x.k === f));
   const n = k => L.filter(x => x.k === k && ["bad", "warn"].includes(x.st[0])).length;
   v.innerHTML = top62("Assets", "Asset due dates", "Calibration, insurance, FC / permit, PUC, road tax, AMC and warranty of every asset - expired in red, due in 30 days in orange.", `<button class="btn" type="button" data-go='["assets62",{}]'>Open assets</button>`)
-    + (loadNote28() || `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm ${!f ? "primary" : ""}" data-fd="">All (${L.length})</button><button type="button" class="btn sm ${f === "due" ? "primary" : ""}" data-fd="due">Expired / due (${L.filter(x => ["bad", "warn"].includes(x.st[0])).length})</button>${FADK119.map(([k, t]) => `<button type="button" class="btn sm ${f === k ? "primary" : ""}" data-fd="${k}">${t}${n(k) ? ` · ${n(k)} due` : ""}</button>`).join("")}</div>
+    + (loadNote28() || `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm ${!f ? "primary" : ""}" data-fd="">All (${L.length})</button><button type="button" class="btn sm ${f === "due" ? "primary" : ""}" data-fd="due">Expired / due (${L.filter(x => ["bad", "warn"].includes(x.st[0])).length})</button>${FADK119.filter(([k]) => L.some(x => x.k === k)).map(([k, t]) => `<button type="button" class="btn sm ${f === k ? "primary" : ""}" data-fd="${k}">${t}${n(k) ? ` · ${n(k)} due` : ""}</button>`).join("")}</div>
     <section class="panel"><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Due</th><th>What</th><th>Asset</th><th>Category</th><th>Tag / reg no</th><th>With</th><th>Status</th></tr></thead><tbody>${L2.map(x => `<tr data-fa="${esc(x.a.id)}" style="cursor:pointer"><td><b>${esc(dmy(x.d))}</b></td><td>${esc(x.t)}</td><td>${esc(x.a.name || "")}</td><td>${esc(x.a.category || "")}</td><td>${esc(x.a.regNo || x.a.tag || x.a.no || "")}</td><td>${esc(nm62(x.a.holder) || x.a.location || "")}</td><td><span class="chip ${x.st[0]}">${x.st[1]}</span></td></tr>`).join("") || `<tr><td colspan="7" class="muted">No due dates yet - open an asset and fill "Due dates" (calibration, insurance…).</td></tr>`}</tbody></table></div></section>`);
   $$("[data-fd]", v).forEach(b => b.onclick = () => { BIZ.ui.fd119 = b.dataset.fd; render(); });
   $$("[data-fa]", v).forEach(tr => tr.onclick = () => faPanel62(BIZ.rows[tr.dataset.fa]));
@@ -19548,7 +19548,7 @@ const isHead129 = d => !!d && ((myD85() || []).includes(d) || isAdmin28());
 
 /* ---------- Management ▸ Vehicles (own page) - insurance, FC, PUC, road tax, permit; expired papers leave the due list ---------- */
 const VK129 = [["insExp", "Insurance"], ["fcExp", "FC"], ["pucExp", "PUC"], ["taxExp", "Road tax"], ["permitExp", "Permit"]];
-const vehs129 = () => all28("fa").filter(a => /vehicle/i.test(a.category || "") && !/scrap|sold|disposed/i.test(a.status || ""));
+const vehs129 = () => { const A = all28("fa").filter(a => /vehicle/i.test(a.category || "") && !/scrap|sold|disposed/i.test(a.status || "")), key = a => String(a.regNo || a.name || a.id).replace(/\s/g, "").toUpperCase(), M = new Map(); A.forEach(a => { const o = M.get(key(a)); if (!o || String(a.updated || a.at || "") > String(o.updated || o.at || "")) M.set(key(a), a); }); return [...M.values()]; };
 try {
   ROUTES.push(["veh129", "Vehicles", "truck"]);
   { const _al = allowed21; allowed21 = function (r) { if (r === "veh129") return _al.call(this, "assets62") || isMyDept85("mgmt"); return _al.apply(this, arguments); }; }
@@ -19594,7 +19594,7 @@ try {
     if (tab === "veh") { VIEWS.veh129(v); } else _fd(v);
     const head = $(".topbar", v) || v.firstElementChild;
     const bar = document.createElement("div"); bar.className = "fd132";
-    bar.innerHTML = `<button type="button" class="${tab === "assets" ? "on" : ""}" data-fd132="assets">🧰 Machines & equipment</button><button type="button" class="${tab === "veh" ? "on" : ""}" data-fd132="veh">🚗 Vehicles <b>${vehs129().length}</b></button>`;
+    bar.innerHTML = `<button type="button" class="${tab === "assets" ? "on" : ""}" data-fd132="assets">📅 All due dates</button><button type="button" class="${tab === "veh" ? "on" : ""}" data-fd132="veh">🚗 Vehicles <b>${vehs129().length}</b></button>`;
     (head && head.nextSibling) ? v.insertBefore(bar, head.nextSibling) : v.prepend(bar);
     $$("[data-fd132]", bar).forEach(b => b.onclick = () => { BIZ.ui.fd132 = b.dataset.fd132; render(); });
   };
@@ -19851,7 +19851,7 @@ try {
     const R = F.filter(f => (!fo || (f.meta?.folder || "Other") === fo) && has71([f.name, f.meta?.title, f.meta?.snip, f.meta?.vehNo, f.meta?.empName, f.meta?.vendName, f.meta?.folder], q)).sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || "")));
     v.innerHTML = top62("Documents", fo ? `${dfIcon133(fo)} ${fo}` : "All documents", "Drop any file - PDF, Word, Excel, photo, scan. It is read (scans too), put into the right folder, and linked to the vehicle, employee or supplier it mentions. Nothing to type.", `<label class="btn primary">⬆ Upload files<input type="file" id="df133u" multiple hidden></label><label class="btn">📁 Upload a folder<input type="file" id="df133f" webkitdirectory multiple hidden></label><button class="btn" id="df133r" type="button">↻</button>`)
       + `<div class="df133drop" id="df133d">Drop files here</div>
-      <div class="df133f">${[["", "📚", "All", F.length], ...DF133.filter(x => cnt[x[0]]).map(x => [x[0], x[1], x[0], cnt[x[0]]])].map(([k, ic, t, n]) => `<button type="button" class="${fo === k ? "on" : ""}" data-df133="${esc(k)}"><span>${ic}</span><b>${esc(t)}</b><small>${n}</small></button>`).join("")}</div>
+      <div class="df133f">${[["", "📚", "All", F.length], ...DF133.filter(x => cnt[x[0]]).map(x => [x[0], x[1], x[0], cnt[x[0]]]), ...Object.keys(cnt).filter(k => !DF133.some(x => x[0] === k)).sort().map(k => [k, "📁", k, cnt[k]])].map(([k, ic, t, n]) => `<button type="button" class="${fo === k ? "on" : ""}" data-df133="${esc(k)}"><span>${ic}</span><b>${esc(t)}</b><small>${n}</small></button>`).join("")}</div>
       <div class="row" style="margin:10px 0">${srch71(U, "df133q", "Search name, vehicle no, employee, supplier, text inside…")}</div>
       <div class="df133g">${R.slice(0, 400).map(f => `<button type="button" class="df133c" data-dfo="${f.id}"><span class="df133i">${dfIcon133(f.meta?.folder)}</span><span style="min-width:0;flex:1"><b>${esc(f.meta?.title || f.name)}</b><small>${esc(f.meta?.folder || "")}${f.meta?.vehNo ? " · 🚗 " + esc(f.meta.vehNo) : ""}${f.meta?.empName ? " · 👤 " + esc(f.meta.empName) : ""}${f.meta?.vendName ? " · 🏭 " + esc(f.meta.vendName) : ""}</small><small class="muted">${esc(String(f.updated || "").slice(0, 10))} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</small></span></button>`).join("") || '<div class="empty"><b>No documents here yet</b><p class="small muted">Upload or drop files above.</p></div>'}</div>`;
     wireSrch71(v, U);
@@ -20051,6 +20051,121 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .acc134w{overflow:auto;max-height:72vh;border:1px solid #dfe5ee;border-radius:12px;background:#fff}.acc134{border-collapse:separate;border-spacing:0;font-size:.85rem}.acc134 th,.acc134 td{border-bottom:1px solid #eef1f5;padding:6px 8px;text-align:center;background:#fff}.acc134 thead th{position:sticky;top:0;z-index:2;background:#f7f9fc;height:120px;vertical-align:bottom}.acc134 thead th span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:700}.acc134 td:first-child,.acc134 th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:200px}.acc134 thead th:first-child{z-index:3}
 .ac134{width:34px;height:30px;border-radius:8px;border:1px solid #dfe5ee;background:#fff;cursor:pointer;font-size:1rem}.ac134.r{background:#eef4fb;border-color:#8fb3dd}.ac134.w{background:#e3f5ea;border-color:#7cc59a}
 </style>`);
+
+
+/* =============== p135: Management made clear for the MD · vehicles back in Asset due dates (Insurance / FC / PUC / Road tax first,
+   expired in red, empty tabs hidden) · Rental shops + rent receipts on one page · upload (any format) on every register,
+   filed by topic · bank repository: Rivera's own accounts pre-filled + any-format files · Client data card removed ·
+   Work update: yesterday's entries shown + Save button =============== */
+try {
+  /* --- 1. Client data card removed everywhere (files already uploaded stay in Documents) --- */
+  MODS32.forEach(m => Object.keys(m.groups).forEach(g => { m.groups[g] = m.groups[g].filter(c => c[2]?.df133 !== "Client data"); }));
+  { const i = DF133.findIndex(x => x[0] === "Client data"); if (i >= 0) DF133.splice(i, 1); }
+  /* folders that come from Synology get proper icons */
+  [["Vehicle service & bills", "🔧", /service bill|job card|job order|tyre|battery/i], ["Vehicle checklist", "✅", /vehicle check ?list/i], ["Vehicle papers", "🚗", null], ["HR / HRD", "👥", null], ["Legal & compliance", "⚖", null], ["Maintenance", "🛠", /breakdown|preventive maintenance|maintenance (check|log|record)/i], ["Asset registers", "🧰", null]]
+    .forEach(x => { if (!DF133.some(y => y[0] === x[0])) DF133.splice(DF133.length - 3, 0, x); });
+} catch (e) { console.warn("p135 cd", e); }
+
+/* --- 2. Rental shops + rent receipts = one page with two tabs --- */
+try {
+  const mm = MODS32.find(x => x.id === "mgmt");
+  if (mm) Object.keys(mm.groups).forEach(g => { mm.groups[g] = mm.groups[g].filter(c => !(c[1] === "reg116" && c[2]?.rg116 === "rentrc")); });
+  if (REG116.shop) REG116.shop.t = "Rental shops & rent received";
+  const _rv = VIEWS.reg116;
+  VIEWS.reg116 = function (v) {
+    _rv.apply(this, arguments);
+    try {
+      const k = BIZ.ui.rg116;
+      if (k === "shop" || k === "rentrc") {
+        const top = $(".topbar", v), h = top && $("h1", top); if (h) h.textContent = "Rental shops & rent received";
+        top && top.insertAdjacentHTML("afterend", `<div class="fd132"><button type="button" class="${k === "shop" ? "on" : ""}" data-rg135="shop">🏬 Shops (tenants) <b>${regRows116("shop").length}</b></button><button type="button" class="${k === "rentrc" ? "on" : ""}" data-rg135="rentrc">🧾 Rent receipts (month-wise) <b>${regRows116("rentrc").length}</b></button></div>`);
+        $$("[data-rg135]", v).forEach(b => b.onclick = () => { BIZ.ui.rg116 = b.dataset.rg135; render(); });
+      }
+      /* --- 3. any-format upload on every register, filed by topic --- */
+      if (k && REG116[k]) {
+        const F = DSTORE.list.filter(f => f.meta?.reg === k || (k === "shop" && f.meta?.reg === "rentrc") || (k === "rentrc" && f.meta?.reg === "shop")).sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || "")));
+        const by = {}; F.forEach(f => { const g = f.meta?.folder || "Other"; (by[g] ||= []).push(f); });
+        v.insertAdjacentHTML("beforeend", `<section class="panel rg135"><header><h2>📎 Files - ${esc(REG116[k].t)}</h2><span class="row" style="gap:6px"><label class="btn sm primary">⬆ Upload any file<input type="file" multiple hidden data-rg135u></label><label class="btn sm">📁 Folder<input type="file" webkitdirectory multiple hidden data-rg135u></label></span></header>
+          <div class="body"><div class="df133drop" data-rg135d>Drop PDF, Word, Excel, photos, scans here - each is read and put under the right topic</div>
+          ${Object.keys(by).length ? Object.entries(by).map(([g, L]) => `<div class="rg135g"><h4>${dfIcon133(g)} ${esc(g)} <small class="muted">${L.length}</small></h4><div class="df133g">${L.map(f => `<button type="button" class="df133c" data-rg135o="${f.id}"><span class="df133i">${dfIcon133(g)}</span><span style="min-width:0;flex:1"><b>${esc(f.meta?.title || f.name)}</b><small>${esc(dmy(String(f.updated || f.meta?.at || "").slice(0, 10)))}${f.meta?.vehNo ? " · 🚗 " + esc(f.meta.vehNo) : ""}</small></span></button>`).join("")}</div></div>`).join("") : '<p class="small muted" style="margin:8px 0 0">No files yet.</p>'}</div></section>`);
+        const go = fs => dfUpload133(fs, { reg: k });
+        $$("[data-rg135u]", v).forEach(i => i.onchange = e => go(e.target.files));
+        const d = $("[data-rg135d]", v); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on"); d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); go(e.dataTransfer.files); }; }
+        $$("[data-rg135o]", v).forEach(b => b.onclick = () => { const f = F.find(x => x.id === b.dataset.rg135o); openFile62(f.id, f.name); });
+      }
+    } catch (e) { console.warn("p135 reg", e); }
+  };
+} catch (e) { console.warn("p135 rent", e); }
+
+/* --- 4. Bank accounts repository: Rivera's own accounts pre-filled + files of any format --- */
+try {
+  const _bk = VIEWS.bank127;
+  VIEWS.bank127 = async v => {
+    await _bk(v);
+    try {
+      if (!VT62.key) return;
+      const items = []; for (const x of all28("vlt").filter(x => x.bank127)) { try { items.push(await vDec62(x.iv, x.ct)); } catch { } }
+      const tail = a => String(a || "").replace(/\s/g, "").slice(-4);
+      const own = (cbCfg132().banks || []).filter(b => b.acc && !items.some(i => tail(i.acc) === tail(b.acc)));
+      const host = $(".bk127g", v) || v;
+      if (own.length) {
+        host.insertAdjacentHTML("beforebegin", `<div class="note" style="margin-bottom:10px">${own.length} Rivera account${own.length > 1 ? "s" : ""} from Company bank details (${own.map(b => esc(b.bank + " · " + mask127(b.acc))).join(", ")}) can be added here in one click. <button class="btn sm primary" id="bk135i" type="button">Add now</button></div>`);
+        $("#bk135i", v).onclick = async e => { const recs = []; for (const b of own) { const d = { bank: b.bank, acc: b.acc, ifsc: b.ifsc || "", branch: b.branch || "", holder: b.holder || "", swift: b.swift || "", type: "Current", co: b.co || "RCM", status: "Active", files: [], bank127: 1 }; recs.push({ kind: "vlt", title: `${d.bank} · ${mask127(d.acc)}`, category: "Finance / Bank", bank127: 1, co: d.co, ...(await vEnc62(d)) }); } await save28(e.target, recs, `${recs.length} added`); render(); };
+      }
+      const F = DSTORE.list.filter(f => f.meta?.bf135).sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || "")));
+      v.insertAdjacentHTML("beforeend", `<section class="panel" style="margin-top:14px"><header><h2>📎 Bank files - any format</h2><span class="row" style="gap:6px"><label class="btn sm primary">⬆ Upload<input type="file" multiple hidden data-bk135u></label><label class="btn sm">📁 Folder<input type="file" webkitdirectory multiple hidden data-bk135u></label></span></header>
+        <div class="body"><div class="df133drop" data-bk135d>Drop statements, cheques, sanction letters, KYC, Excel - anything. Kept with the bank accounts (only people who can open this page see them).</div>
+        <div class="df133g" style="margin-top:10px">${F.map(f => `<button type="button" class="df133c" data-bk135o="${f.id}"><span class="df133i">${dfIcon133(f.meta?.topic || "Bank / cheque")}</span><span style="min-width:0;flex:1"><b>${esc(f.meta?.title || f.name)}</b><small>${esc(f.meta?.topic || "")} · ${esc(dmy(String(f.updated || "").slice(0, 10)))}</small></span></button>`).join("") || '<p class="small muted">No bank files yet.</p>'}</div></div></section>`);
+      const up = async fs => { const L = [...fs]; let ok = 0; for (const f of L) { try { toast(`Uploading ${f.name}…`); const id = "bk_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); let topic = "Bank / cheque"; try { topic = /statement/i.test(f.name) ? "Bank statement" : /sanction|loan|emi/i.test(f.name) ? "Loan / EMI" : /cheque|chq/i.test(f.name) ? "Cheque" : /kyc|aadhaar|pan|board resolution/i.test(f.name) ? "KYC" : /\.(xlsx?|csv)$/i.test(f.name) ? "Excel / data" : "Bank / cheque"; } catch { } await DSTORE.put(id, f, { kind: "bank", bf135: 1, topic, title: f.name.replace(/\.[a-z0-9]+$/i, ""), by: me28(), at: now62() }); ok++; } catch (e) { toast(f.name + ": " + e.message, "bad"); } } toast(`${ok} file${ok === 1 ? "" : "s"} saved`); render(); };
+      $$("[data-bk135u]", v).forEach(i => i.onchange = e => up(e.target.files));
+      const d = $("[data-bk135d]", v); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on"); d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); up(e.dataTransfer.files); }; }
+      $$("[data-bk135o]", v).forEach(b => b.onclick = () => { const f = F.find(x => x.id === b.dataset.bk135o); openFile62(f.id, f.name); });
+    } catch (e) { console.warn("p135 bank", e); }
+  };
+} catch (e) { console.warn("p135 bank0", e); }
+
+/* --- 5. Management - clear names, in the order the MD reads them --- */
+try {
+  const M = MODS32.find(x => x.id === "mgmt");
+  if (M) {
+    M.blurb = "Everything for MD sir - team work, approvals, all files, vehicles & assets, banks, loans, rent";
+    const all = Object.values(M.groups).flat(), pick = (r, p) => all.find(c => c[1] === r && (!p || Object.entries(p).every(([a, b]) => c[2]?.[a] === b)));
+    const nm = (c, t, d) => { if (c) { c[0] = t; if (d) c[3] = d; } return c; };
+    const T = [nm(pick("work"), "Team work - everyone's daily update", "Who did what today, pending work, plans"), nm(pick("rq85"), "Requests between departments", "Work order, material, payment requests - who asked, who answered"), nm(pick("handover"), "Handover approvals"), nm(pick("courier"), "Courier register - all in & out")].filter(Boolean);
+    const Ms = [nm(pick("docs133"), "📂 All files - open inside the app", "Vehicle papers, HR, legal, bills, certificates - sorted into folders, opens here (no Synology)"),
+      nm(pick("fadue119"), "🚗 Vehicle & asset due dates", "Insurance, FC, PUC, road tax, calibration, AMC - expired in red"),
+      nm(pick("assets62"), "🧰 Asset repository", "Every asset and vehicle - who has it, where, value, papers"),
+      nm(pick("bank127"), "🏦 Bank accounts", "Every account - number, IFSC, files. Locked with the master password"),
+      nm(pick("reg116", { rg116: "noe" }), "💳 Loans & EMI", "Every loan - EMI, date, bank, outstanding"),
+      nm(pick("reg116", { rg116: "shop" }), "🏬 Rental shops & rent received", "Tenants, rent, TDS, deposit + month-wise receipts"),
+      nm(pick("reg116", { rg116: "rent" }), "🔑 Rental & password links", "Monthly - due dates in colour"),
+      nm(pick("vault"), "🔐 Password repository", "Bank, portal and email logins - encrypted"),
+      nm(pick("reg116", { rg116: "bond" }), "📜 Bond sheets", "Value, party, validity - with the scanned copy"),
+      nm(pick("cobank132"), "🏦 Rivera bank details to give customers", "NEFT (domestic) / SWIFT (export) - copy or PDF")].filter(Boolean);
+    const used = new Set([...T, ...Ms]);
+    M.groups.Transactions = [...T, ...M.groups.Transactions.filter(c => !used.has(c))];
+    M.groups.Masters = [...Ms, ...M.groups.Masters.filter(c => !used.has(c))];
+  }
+} catch (e) { console.warn("p135 mgmt", e); }
+
+/* --- 6. Work update: yesterday's entries shown + a Save button --- */
+try {
+  const _w = VIEWS.work;
+  VIEWS.work = v => {
+    _w(v);
+    try {
+      if (BIZ.ui.w62 !== "upd") return;
+      const prev = all28("wd").filter(x => x.who === me28() && x.day < todayISO() && (x.items || []).length).sort((a, b) => String(b.day).localeCompare(String(a.day)))[0];
+      const st = s => ({ done: "✅ Completed", progress: "🔄 In progress", pending: "⏳ Pending" })[s] || esc(s || "");
+      const html = `<div class="row" style="gap:8px;margin:0 0 10px;flex-wrap:wrap"><button class="btn primary" type="button" id="wu135s">💾 Save</button><span class="small muted">Saves now (it also saves by itself as you type). Come back any time today - it is all still here.</span></div>
+        ${prev ? `<details class="panel wu135" open><summary style="cursor:pointer;padding:12px 16px;font-weight:700">📅 What you entered on ${esc(dmy(prev.day))} (${prev.items.length})</summary><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Work</th><th>From - To</th><th>Status</th></tr></thead><tbody>${prev.items.map(i => `<tr><td>${esc(i.title)}</td><td>${esc([i.from, i.to].filter(Boolean).join(" - "))}</td><td>${st(i.state)}${i.pct && i.state !== "done" ? ` · ${i.pct}%` : ""}</td></tr>`).join("")}</tbody></table>${prev.remarks ? `<p class="small"><b>Remarks:</b> ${esc(prev.remarks)}</p>` : ""}</div></details>` : ""}`;
+      const top = $(".topbar", v); top ? top.insertAdjacentHTML("afterend", html) : v.insertAdjacentHTML("afterbegin", html);
+      $("#wu135s", v).onclick = () => { try { keep65(); toast("Saved ✓"); } catch (e) { toast("Could not save: " + e.message, "bad"); } };
+    } catch (e) { console.warn("p135 wu", e); }
+  };
+} catch (e) { console.warn("p135 wu0", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>.rg135{margin-top:14px}.rg135g h4{margin:12px 0 6px}.wu135 table td{vertical-align:top}</style>`);
 
 boot();
 
