@@ -20191,6 +20191,128 @@ try {
 } catch (e) { console.warn("p136", e); }
 document.head.insertAdjacentHTML("beforeend", `<style>.dg136{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.dg136 button{border:1px solid #dfe5ee;background:#fff;border-radius:12px;padding:9px 14px;font-weight:700;cursor:pointer}.dg136 button.on{background:#02315B;color:#fff;border-color:#02315B}.dg136 small{opacity:.7;margin-left:4px}.vd136{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding:8px;background:#f6f8fb;border-radius:10px;width:100%}</style>`);
 
+
+/* =============== p137: (1) Management - pages that belong together are ONE card with tabs on top
+   (Banks & passwords: Bank accounts · Passwords · Login links · Rivera bank details) (Assets & vehicles: Due dates · Asset repository)
+   (2) Import the bank-login PDF: bank accounts go to the Bank repository (old ones replaced), logins to the Password repository.
+       Read in this browser only, saved encrypted with the master password. CVV and ATM PIN are never imported.
+   (3) Asset due dates: at-a-glance boxes + a vehicle table (Insurance · FC · PUC · Road tax) where an empty box says "＋ add" =============== */
+const HUB137 = [
+  { id: "bp", name: "🏦 Banks & passwords", blurb: "Bank accounts, net-banking logins, portal links, Rivera bank details - one place, locked", items: [["🏦 Bank accounts", "bank127", {}], ["🔐 Passwords", "vault", {}], ["🔑 Login & rental links", "reg116", { rg116: "rent" }], ["📤 Bank details for customers", "cobank132", {}]] },
+  { id: "av", name: "🚗 Assets & vehicles", blurb: "Insurance, FC, PUC, road tax, calibration due dates + every asset and vehicle", items: [["📅 Due dates", "fadue119", {}], ["🧰 Asset repository", "assets62", {}]] }];
+const hubOf137 = () => { const r = STATE.route; for (const H of HUB137) { const i = H.items.findIndex(([, rr, p]) => rr === r && Object.entries(p).every(([k, v]) => BIZ.ui[k] === v)); if (i >= 0) return [H, i]; } return null; };
+function hubBar137(v) {
+  try {
+    const h = hubOf137(); if (!h || $(".hub137", v)) return; const [H, i] = h;
+    const bar = `<div class="hub137"><span class="hub137n">${esc(H.name)}</span>${H.items.map(([t], j) => `<button type="button" class="${i === j ? "on" : ""}" data-hub137="${H.id}|${j}">${esc(t)}</button>`).join("")}</div>`;
+    const top = $(".topbar", v); top ? top.insertAdjacentHTML("afterend", bar) : v.insertAdjacentHTML("afterbegin", bar);
+    $$("[data-hub137]", v).forEach(b => b.onclick = () => { const [hid, j] = b.dataset.hub137.split("|"), it = HUB137.find(x => x.id === hid).items[+j]; Object.assign(BIZ.ui, it[2]); if (location.hash.slice(1) === it[1]) render(); else location.hash = it[1]; });
+  } catch (e) { console.warn("p137 hub", e); }
+}
+try {
+  [...new Set(HUB137.flatMap(H => H.items.map(x => x[1])))].forEach(r => { const _f = VIEWS[r]; if (!_f) return; VIEWS[r] = async function (v) { await _f.apply(this, arguments); hubBar137(v); }; });
+  const M = MODS32.find(x => x.id === "mgmt");
+  if (M) {
+    const isIn = (c, H) => H.items.some(([, r, p]) => c[1] === r && Object.entries(p).every(([k, v]) => c[2]?.[k] === v));
+    Object.keys(M.groups).forEach(g => {
+      const L = M.groups[g], out = [];
+      L.forEach(c => { const H = HUB137.find(H => isIn(c, H)); if (!H) { out.push(c); return; } if (out.some(x => x.__hub === H.id)) return; const it = H.items[0], card = [H.name, it[1], { ...it[2] }, H.blurb]; card.__hub = H.id; out.push(card); try { CARDMOD64.set(card, "mgmt"); } catch { } });
+      M.groups[g] = out;
+    });
+  }
+} catch (e) { console.warn("p137 menu", e); }
+
+/* ---------- (2) bank-login PDF → Bank repository + Password repository ---------- */
+async function bankPdf137(file) {
+  const lib = await getPdfjs(), pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const pages = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const pg = await pdf.getPage(n), H = pg.getViewport({ scale: 1 }).height, tc = await pg.getTextContent();
+    pages.push(tc.items.filter(t => String(t.str).trim()).map(t => ({ s: String(t.str).trim(), x: t.transform[4], top: H - t.transform[5] - (t.height || 10), w: t.width })));
+  }
+  const p1 = pages[0] || [], sno = p1.filter(w => /^\d{1,2}$/.test(w.s) && w.x < 75).sort((a, b) => a.top - b.top);
+  const hy = (p1.find(w => /^s\.?\s?no/i.test(w.s))?.top ?? 100);
+  const rows = sno.filter(w => w.top > hy + 8), starts = rows.map(w => w.top), hdrY = (starts[0] || 130) - 6;
+  if (!rows.length) throw new Error("Could not find the S.NO column on page 1");
+  const rowOf = y => { let r = -1; starts.forEach((s, i) => { if (y >= s - 8) r = i; }); return r; };
+  const recs = rows.map(() => ({}));
+  pages.forEach(W => {
+    const Hd = W.filter(w => w.top < hdrY && w.top > hdrY - 60).sort((a, b) => a.x - b.x), cols = [];
+    Hd.forEach(w => { const c = cols[cols.length - 1]; if (c && w.x - c.x1 < 6) { c.t += " " + w.s; c.x1 = Math.max(c.x1, w.x + w.w); } else cols.push({ t: w.s, x0: w.x, x1: w.x + w.w }); });
+    if (!cols.length) return;
+    W.filter(w => w.top >= hdrY).forEach(w => { const r = rowOf(w.top); if (r < 0) return; const c = cols.filter(c => c.x0 <= w.x + 25).pop() || cols[0]; (recs[r][c.t] ||= []).push(w.s); });
+  });
+  const get = (r, re) => { const k = Object.keys(r).find(k => re.test(k)); return k ? r[k].join(" ").replace(/\s+/g, " ").trim() : ""; };
+  const BN = { SBI: "State Bank of India", IOB: "Indian Overseas Bank", ICICI: "ICICI Bank", AXIS: "Axis Bank", CUB: "City Union Bank", CANARA: "Canara Bank", BOB: "Bank of Baroda", PNB: "Punjab National Bank", HDFC: "HDFC Bank", KVB: "Karur Vysya Bank", TMB: "Tamilnad Mercantile Bank" };
+  return recs.map(r => {
+    const name = get(r, /^name/i), b0 = get(r, /^bank/i), bm = b0.match(/^([A-Za-z]+)\s+(.*\d.*)$/), bank = bm ? bm[1] : b0, acc = [bm ? bm[2] : "", get(r, /account/i)].filter(Boolean).join(" ");
+    const skip = Object.keys(r).filter(k => /cvv|atm\s*pin/i.test(k));
+    return { no: get(r, /s\.?\s?no/i), name, bank, bankFull: BN[bank.toUpperCase()] || bank, acc, type: /\bOD\b/i.test(acc) ? "OD" : /\bKCC\b/i.test(acc) ? "KCC" : /\bCA\b/i.test(acc) ? "Current" : /\bSB\b/i.test(acc) ? "Savings" : /^(RCM|RCR)$/i.test(name) ? "Current" : "Savings",
+      user: get(r, /user|login/i), pass: get(r, /^password/i), branch: get(r, /branch/i), ifsc: get(r, /ifsc/i), phone: get(r, /phone|mobile/i), email: get(r, /mail/i), card: get(r, /debit|card/i).replace(/\b(cvv|expiry date)\b/ig, "").trim(), expiry: get(r, /expiry/i).replace(/\d{3}$/, "").trim(), cash: get(r, /cash|withdraw/i), cheque: get(r, /cheque/i), txn: get(r, /txn/i), skipped: skip.length };
+  }).filter(x => x.bank || x.acc);
+}
+try {
+  const _bk = VIEWS.bank127;
+  VIEWS.bank127 = async v => {
+    await _bk(v);
+    try {
+      if (!VT62.key) return;
+      const host = $(".bk127g", v); if (!host) return;
+      host.insertAdjacentHTML("beforebegin", `<section class="panel bp137"><div class="body row" style="gap:10px;flex-wrap:wrap;align-items:center"><b>📄 Bring in from the bank-login PDF</b><span class="small muted">Bank accounts come here (the ones here now are replaced), logins + passwords go to the Password repository. Read only in this browser, saved locked. CVV and ATM PIN are never kept.</span><label class="btn primary">Choose PDF<input type="file" accept=".pdf,application/pdf" hidden data-keep-accept id="bp137f"></label></div></section>`);
+      $("#bp137f", v).onchange = async e => {
+        const f = e.target.files[0]; if (!f) return;
+        let L; try { toast("Reading the PDF…"); L = await bankPdf137(f); } catch (er) { return toast("Could not read: " + er.message, "bad"); }
+        if (!L.length) return toast("No bank rows found in this PDF", "bad");
+        const co = n => /^(RCM|RCR)$/i.test(n);
+        const body = `<p class="small muted">${L.length} rows found. Untick anything you don't want. Company accounts (RCM / RCR) and personal accounts are kept apart.</p><div style="overflow:auto"><table class="t"><thead><tr><th></th><th>Whose</th><th>Bank</th><th>Account</th><th>IFSC</th><th>Branch</th><th>Login</th></tr></thead><tbody>${L.map((x, i) => `<tr><td><input type="checkbox" data-bp137="${i}" checked></td><td><b>${esc(x.name)}</b> <span class="chip ${co(x.name) ? "ok" : ""}">${co(x.name) ? "Company" : "Personal"}</span></td><td>${esc(x.bank)}</td><td class="mono">${esc(mask127(x.acc))} <small>${esc(x.type)}</small></td><td>${esc(x.ifsc)}</td><td>${esc(x.branch)}</td><td>${x.user ? "✓ id" : ""}${x.pass ? " ✓ password" : ""}</td></tr>`).join("")}</tbody></table></div>
+          <label class="row" style="gap:6px;margin-top:10px"><input type="checkbox" id="bp137r" checked> Remove the bank accounts that are in the repository now</label>`;
+        panel28({ title: "Bank-login PDF", body, foot: `<button class="btn primary" type="button" id="bp137s">Save - locked</button>` });
+        const D = $("#dr26"); $("#bp137s", D).onclick = async ev => { const btn = ev.target;
+          const pick = $$("[data-bp137]", D).filter(c => c.checked).map(c => L[+c.dataset.bp137]); if (!pick.length) return toast("Nothing ticked", "bad");
+          const recs = [];
+          if ($("#bp137r", D).checked) all28("vlt").filter(x => x.bank127 && !x.del).forEach(x => recs.push({ ...x, del: true }));
+          for (const x of pick) {
+            const whose = co(x.name) ? x.name.toUpperCase() : "Personal - " + x.name;
+            const d = { bank: x.bankFull, acc: x.acc, ifsc: x.ifsc, branch: x.branch, holder: x.name, type: x.type, co: whose, status: "Active", rm: x.phone, email: x.email, files: [], bank127: 1, src: "pdf137" };
+            recs.push({ kind: "vlt", title: `${d.bank} · ${mask127(d.acc)}`, category: "Finance / Bank", bank127: 1, co: whose, ...(await vEnc62(d)) });
+            if (x.user || x.pass || x.txn) recs.push({ kind: "vlt", title: `${x.name} · ${x.bank} net banking`, category: "Finance / Bank", url: "", changed: now62(), src: "pdf137",
+              ...(await vEnc62({ username: x.user, password: x.pass, notes: [x.txn && "Transaction password / PIN: " + x.txn, x.acc && "Account: " + x.acc, x.card && "Debit card: " + x.card, x.expiry && "Card expiry: " + x.expiry, x.cash && "Cash limit: " + x.cash, x.cheque && "Cheque: " + x.cheque, x.phone && "Phone: " + x.phone, x.email && "Email: " + x.email].filter(Boolean).join("\n"), history: [] })) });
+          }
+          await save28(btn, recs, `${pick.length} bank accounts + logins saved (locked)`); closeDrawer26(); render();
+        };
+      };
+    } catch (e) { console.warn("p137 bpdf", e); }
+  };
+} catch (e) { console.warn("p137 bank", e); }
+
+/* ---------- (3) Asset due dates - easy to read ---------- */
+try {
+  const _fd = VIEWS.fadue119;
+  VIEWS.fadue119 = v => {
+    _fd(v);
+    try {
+      if ((BIZ.ui.fd132 || "assets") !== "assets" || BIZ.ui.fd119) return;
+      const L = faDue119(), bad = L.filter(x => x.st[0] === "bad").length, warn = L.filter(x => x.st[0] === "warn").length, ok = L.filter(x => x.st[0] === "ok").length;
+      const V = vehs129().sort((a, b) => String(a.regNo || "").localeCompare(String(b.regNo || ""))), VK = [["insExp", "Insurance"], ["fcExp", "FC / permit"], ["pucExp", "PUC"], ["taxExp", "Road tax"]];
+      const cell = (a, k) => { const d = a[k]; if (!d) return `<td class="ad137 none" data-fa137="${a.id}">＋ add</td>`; const s = dueSt116(d); return `<td class="ad137 ${s[0]}" data-fa137="${a.id}"><b>${esc(dmy(d))}</b><small>${s[1]}</small></td>`; };
+      const html = `<div class="sum137"><button type="button" data-s137="due" class="bad"><b>${bad}</b>Expired</button><button type="button" data-s137="due" class="warn"><b>${warn}</b>Due in 30 days</button><button type="button" class="ok" disabled><b>${ok}</b>OK</button></div>
+        ${V.length ? `<section class="panel"><header><h2>🚗 Vehicles at a glance</h2><span class="small muted">Tap any box to fill or change it</span></header><div class="body" style="overflow:auto"><table class="t vt137"><thead><tr><th>Vehicle</th>${VK.map(([, t]) => `<th>${t}</th>`).join("")}</tr></thead><tbody>${V.map(a => `<tr><td><b>${esc(a.regNo || "")}</b><div class="small muted">${esc(a.name || "")}</div></td>${VK.map(([k]) => cell(a, k)).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""}`;
+      const anchor = $(".hub137", v) || $(".fd132", v) || $(".topbar", v);
+      anchor ? anchor.insertAdjacentHTML("afterend", html) : v.insertAdjacentHTML("afterbegin", html);
+      $$("[data-fa137]", v).forEach(td => td.onclick = () => faPanel62(BIZ.rows[td.dataset.fa137]));
+      $$("[data-s137]", v).forEach(b => b.onclick = () => { BIZ.ui.fd119 = "due"; render(); });
+    } catch (e) { console.warn("p137 due", e); }
+  };
+} catch (e) { console.warn("p137 due0", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+.hub137{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 14px;padding:6px;background:#f2f5f9;border-radius:14px}.hub137n{font-weight:800;color:#02315B;padding:0 8px 0 6px}
+.hub137 button{border:0;background:transparent;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;color:#33465c}.hub137 button.on{background:#fff;color:#02315B;box-shadow:0 1px 4px rgba(2,49,91,.15)}
+.sum137{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 14px}.sum137 button{border:1px solid #e3e8ef;border-radius:14px;padding:12px 16px;background:#fff;text-align:left;cursor:pointer;font-weight:600}.sum137 b{display:block;font-size:1.7rem}
+.sum137 .bad b{color:#d23b3b}.sum137 .warn b{color:#e07b13}.sum137 .ok b{color:#1d9a5b}.sum137 button[disabled]{cursor:default}
+.vt137 td.ad137{cursor:pointer;text-align:center;border-radius:8px}.vt137 td.ad137 small{display:block;font-size:.72rem}.vt137 td.bad{background:#fdecec;color:#b42323}.vt137 td.warn{background:#fff4e5;color:#a85a00}.vt137 td.ok{background:#eaf7ef;color:#17784a}.vt137 td.none{color:#8a97a8;font-weight:600}.vt137 td.none:hover{background:#f2f5f9}
+</style>`);
+
 boot();
 
 </script>
