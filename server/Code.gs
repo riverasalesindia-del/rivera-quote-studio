@@ -237,6 +237,7 @@ function hourlyWatch() {
     P.setProperty("ALERTED", JSON.stringify(keep));
   }
   try { wkDue126(); } catch (e) { log("automation", "wk-due-error", String(e)); }
+  try { attFill127(); } catch (e) { log("automation", "att127-error", String(e)); }
   try { shipMail127(); } catch (e) { log("automation", "ship-mail-error", String(e)); }
   CacheService.getScriptCache().remove("tenderAlerts");
   log("automation", "hourly-watch", alerts.length + " alerts, " + res.added.length + " added, " + res.changed.length + " date changes, " + hot.length + " mailed; database +" + tw.email + " email, +" + tw.gem + " GeM, +" + tw.results + " results");
@@ -950,11 +951,12 @@ function api(d) {
   if (a === "fileList" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return { ok: true, files: fileList() }; }
   /* ---- signed-in actions ---- */
   var me = auth(d.token, false);
+  if (a === "seedNew") { if (me.role !== "admin" && me.email !== ADMIN) throw "Admin only"; var sk = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8), su = Date.now() + 2 * 36e5; props().setProperty("SEEDKEY", sk); props().setProperty("SEEDEXP", String(su)); log(me.email, "seed-key", "2 hours"); return { ok: true, key: sk, until: new Date(su).toISOString() }; }
   if (a === "me") return { ok: true, user: pub(me), settings: { loginMail: cfg("loginMail", "1") === "1" } };
   if (a === "logout") { var so = findSession(me.sid); if (so) { so.status = "ended"; so.decidedAt = new Date(); so.decidedBy = "signed out"; saveSession(so); } log(me.email, "logout", ""); return { ok: true }; }
   if (a === "pack") { var p = getBlob("datapack"); return { ok: true, pack: p }; }
   if (a === "fileList") return { ok: true, files: fileList() };
-  if (a === "fileAdd") { if (String(d.kind || "doc") !== "doc") throw "Only documents can be added"; var ra = filePut(d, me.email, false); if (!ra.exists) log(me.email, "file-add", String(d.name || d.id).slice(0, 120)); return ra; }
+  if (a === "fileAdd") { if (["doc", "doc133", "cv", "bank", "backup126", "doc124"].indexOf(String(d.kind || "doc")) < 0) throw "Only documents can be added"; var ra = filePut(d, me.email, false); if (!ra.exists) log(me.email, "file-add", String(d.name || d.id).slice(0, 120)); return ra; }
   if (a === "fileGet") return fileGet(String(d.id || ""));
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -1128,11 +1130,12 @@ var REC_NO = { rq: "RCM/RQ/", rn: "RCM/GRN/", mg: "RCM/GP/", vr: "VR/", pl: "PL/
    registers (fire extinguishers, licences, maintenance, kitchen, security, legal, POSH, interviews, shelf life, Management documents)
    are seen and kept by the department whose register it is; Accounts keeps its bank accounts list */
 function empLite119(o) { return { id: o.id, kind: o.kind, no: o.no, by: o.by, at: o.at, name: o.name, code: o.code, dept: o.dept, designation: o.designation, status: o.status, company: o.company, email: o.email, doj: o.doj, lite: 1 }; }
-var REG119 = { fire: "hr", lic: "hr", mnt: "hr", kit: "hr", sec: "hr", legal: "hr", posh: "hr", intv: "hr", shelf: "store", noe: "mgmt", rent: "mgmt", skillcfg: "hr", wo: "sales", sinv: "accounts", vend: "store", ccert: "sales", shop: "mgmt", rentrc: "mgmt", cv: "hr" };
-var REGPG119 = { admin: /^(dept\.admin|admin|docs71|assets62|vis71|gate71|courier)/, hr: /^(dept\.hr|hr|hrx)/, store: /^(dept\.store|purchase|stock|store|jobs)/, mgmt: /^(dept\.mgmt|mgmt|mis|work\.team)/, sales: /^(dept\.sales|sales|crm|leads|cust|quote)/, accounts: /^(dept\.accounts|accounts|bank|brs)/ };
+var REG119 = { fire: "hr", lic: "hr", mnt: "hr", kit: "hr", sec: "hr", legal: "hr", posh: "hr", intv: "hr", shelf: "store", noe: "mgmt", rent: "mgmt", skillcfg: "hr", wo: "sales", sinv: "accounts", vend: "store", ccert: "sales", shop: "mgmt", rentrc: "mgmt", cv: "hr", bond: "bond" };
+var REGPG119 = { admin: /^(dept\.admin|admin|docs71|assets62|vis71|gate71|courier)/, hr: /^(dept\.hr|hr|hrx)/, store: /^(dept\.store|purchase|stock|store|jobs)/, mgmt: /^(dept\.mgmt|mgmt|mis|work\.team)/, sales: /^(dept\.sales|sales|crm|leads|cust|quote)/, accounts: /^(dept\.accounts|accounts|bank|brs)/, bond: /^(dept\.(mgmt|accounts|sales|purchase|mkt|marketing)|mgmt|accounts|sales|purchase|crm|leads|mkt)/ };
 function can119(r, me) {
   var x = data62(r), P = userPages(me);
   if (r.kind === "dc" && x.reg116) { var m = REG119[x.reg116]; if (!m) return false; if (me.email === md62()) return true; return P.some(function (p) { return REGPG119[m].test(p); }) || (m === "hr" && me.role === "finance") || (m === "accounts" && me.role === "finance") || (m === "sales" && me.role === "sales"); }
+  if (r.kind === "fa" && x.src132 === "purchase" && P.some(function (p) { return /^(dept\.purchase|purchase)/.test(p); })) return true;
   if (r.kind === "fa" || r.kind === "vlt") return me.role === "finance" || P.some(function (p) { return /^dept\.(mgmt|admin|accounts)$/.test(p); });
   if (r.kind === "sig" && x.type === "cfg-bank117") return P.some(function (p) { return /^accounts/.test(p); }) || me.role === "finance";
   return false;
@@ -1150,7 +1153,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 127, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 134, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1184,6 +1187,7 @@ function recPut(d, me) {
     list.forEach(function (rec) {
       var kind = rec.kind; if (!REC_KINDS[kind]) throw "Unknown record type";
       if (kind === "lead" && ["admin", "sales"].indexOf(me.role) < 0) throw "Only sales can change leads";
+      if (me.role !== "admin" && me.email !== ADMIN && KIND_PAGE[kind] && userPages(me).indexOf("ro." + KIND_PAGE[kind]) >= 0) throw "You can only see this module - ask Admin for edit access";
       if (!recCan(kind, me) && !roleCan74(kind, me) && !handoffOk(rec, all, me) && !can119({ kind: kind, data: JSON.stringify(rec) }, me)) { log(me.email, "denied", "save " + kind + " " + (rec.id || "new")); throw "Your login can't save " + (KN74[kind] || kind) + " - ask Admin to give this page"; }
       var r = rec.id ? all.filter(function (x) { return x.id === rec.id; })[0] : null, before = null;
       if (r) { try { before = JSON.parse(r.data || "{}"); } catch (e) { before = {}; } }
@@ -1208,11 +1212,12 @@ function recPut(d, me) {
       if (kind === "so" && data.status === "exception" && (!before || before.status !== "exception")) mails.push([ADMIN, "Sales order " + r.no + " needs your approval", "<p><b>" + esc(me.name || me.email) + "</b> booked <b>" + esc(r.no) + "</b> for <b>" + esc(data.customer || "") + "</b> (₹" + Number(data.total || 0).toLocaleString("en-IN") + ").</p><p>Exceptions:</p><ul>" + (data.exceptions || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul><p>" + btn(LINKS.site + "#purchase", "Open Sales", "#02315B") + "</p>"]);
       if (kind === "job" && data.from53 === "so" && !before) deptMails85("prod").forEach(function (to85) { mails.push([to85, "New work order " + r.no + " from sales order " + clean(data.soNo || "", 40), "<p><b>" + esc(me.name || me.email) + "</b> confirmed sales order <b>" + esc(data.soNo || "") + "</b> for <b>" + esc(data.customer || "") + "</b>. Work order <b>" + esc(r.no) + "</b> is now with the factory" + (data.promised ? " — promised by <b>" + esc(data.promised) + "</b>" : "") + ".</p><p>" + esc(data.work || "") + "</p><p>" + btn(LINKS.site + "#flow53", "Open Order flow", "#02315B") + "</p>"]); });
       if (kind === "po" && data.from53 === "so" && data.status === "indent" && !before) deptMails85("purchase").forEach(function (to85) { mails.push([to85, "Material indent " + r.no + " for sales order " + clean(data.jobNo || "", 40), "<p>Material is short for sales order <b>" + esc(data.jobNo || "") + "</b>. Indent <b>" + esc(r.no) + "</b> needs a purchase order" + (data.needBy ? " — needed by <b>" + esc(data.needBy) + "</b>" : "") + ".</p><ul>" + (data.lines || []).map(function (l) { return "<li>" + esc(l.desc || "") + " — " + esc(String(l.qty || "")) + " " + esc(l.unit || "") + "</li>"; }).join("") + "</ul><p>" + btn(LINKS.site + "#flow53", "Open Order flow", "#02315B") + "</p>"]); });
-      if (kind === "po" && data.status === "pending" && (!before || before.status !== "pending")) deptMails85("accounts").forEach(function (to) { mails.push([to, "Purchase order " + r.no + " waiting for Finance approval", "<p><b>" + esc(me.name || me.email) + "</b> raised <b>" + esc(r.no) + "</b> to <b>" + esc(data.supplier || "") + "</b> for ₹" + Number(data.total || 0).toLocaleString("en-IN") + ".</p><p>" + btn(LINKS.site + "#purchase", "Open Purchase", "#02315B") + "</p>"]); });
+      if (kind === "po" && data.status === "pending" && (!before || before.status !== "pending")) ((data.toUsers && data.toUsers.length) ? data.toUsers.filter(function (e, i, a) { return /@/.test(e) && e !== me.email && a.indexOf(e) === i; }) : deptMails85("accounts")).forEach(function (to) { mails.push([to, "Purchase order " + r.no + " waiting for Finance approval", "<p><b>" + esc(me.name || me.email) + "</b> raised <b>" + esc(r.no) + "</b> to <b>" + esc(data.supplier || "") + "</b> for ₹" + Number(data.total || 0).toLocaleString("en-IN") + ".</p><p>" + btn(LINKS.site + "#purchase", "Open Purchase", "#02315B") + "</p>"]); });
     });
     writeTable(sh, RCH, all);
   } finally { lock.releaseLock(); }
   mails.forEach(function (m) { try { mail(m[0], APP + " — " + m[1], m[2], m[3]); } catch (e) { try { mail(m[0], APP + " — " + m[1], m[2]); } catch (e2) { } } });
+  if (!d._att127 && list.some(function (x) { return x.kind === "pd"; })) { try { attFill127(); } catch (e127) { log("automation", "att127-error", String(e127)); } }
   return { ok: true, recs: out };
 }
 function recDel(d, me) {
@@ -1291,12 +1296,14 @@ function mails62(kind, x, before, r, me, mails) {
   var nm = esc(me.name || me.email);
   if (kind === "lv") {
     var days = esc(x.from) + (x.to && x.to !== x.from ? " to " + esc(x.to) : "") + (x.half ? " (half day)" : "");
-    if (x.status === "applied" && (!before || before.status !== "applied")) lvApprovers71().filter(function (a) { return a !== me.email; }).forEach(function (a) { mails.push([a, "Leave request: " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12), "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>.</p><p>Reason: " + esc(x.reason || "-") + "</p>" + btn(link62("leave"), "Approve / reject", "#1e8e3e")]); });
+    if (x.status === "applied" && x.lvDept && !x.deptOk && (!before || before.status !== "applied")) deptMails85(x.lvDept).filter(function (a) { return a !== me.email && a !== x.who; }).forEach(function (a) { mails.push([a, "Leave request (your team): " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12), "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>.</p><p>Reason: " + esc(x.reason || "-") + "</p><p>Approve first - then it goes to AGM and HR.</p>" + btn(link62("leave"), "Open leave approvals", "#E26A0C")]); });
+    if (x.status === "applied" && x.lvDept && x.deptOk && before && !before.deptOk) lvApprovers71().filter(function (a) { return a !== me.email; }).forEach(function (a) { mails.push([a, "Leave request: " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12) + " (approved by " + clean(x.deptOk.name || x.deptOk.by, 30) + ")", "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>. Department head <b>" + esc(x.deptOk.name || x.deptOk.by) + "</b> approved it.</p><p>Reason: " + esc(x.reason || "-") + "</p>" + btn(link62("leave"), "Approve / reject", "#E26A0C")]); });
+    if (x.status === "applied" && !(x.lvDept && !x.deptOk) && !(x.lvDept && before && !before.deptOk) && (!before || before.status !== "applied")) lvApprovers71().filter(function (a) { return a !== me.email; }).forEach(function (a) { mails.push([a, "Leave request: " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12), "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>.</p><p>Reason: " + esc(x.reason || "-") + "</p>" + btn(link62("leave"), "Approve / reject", "#1e8e3e")]); });
     if (before && before.status !== x.status && (x.status === "approved" || x.status === "rejected") && /@/.test(x.who || "") && x.who !== me.email) mails.push([x.who, "Leave " + x.status + ": " + clean(x.from, 12), "<p>Your leave on <b>" + days + "</b> was <b style='color:" + (x.status === "approved" ? "#1e8e3e" : "#c0392b") + "'>" + x.status + "</b> by " + nm + ".</p>" + (x.status === "approved" ? "<p>Now hand over your work for those days to someone in another department.</p>" + btn(link62("leave"), "Hand over my work", "#02315B") : (x.note ? "<p>Note: " + esc(x.note) + "</p>" : ""))]);
   }
   if (kind === "rq") {
     var rqL = "<p>" + btn(LINKS.site + "#rq85", "Open requests", "#E26A0C") + "</p>";
-    if (!before) deptMails85(x.toDept).filter(function (e) { return e !== me.email; }).forEach(function (to) { mails.push([to, (x.priority === "Urgent" ? "URGENT request: " : "Request: ") + clean(x.subject, 90) + " (" + r.no + ")", "<p><b>" + nm + "</b> (" + esc(x.fromDept || "") + ") sent your department a request:</p><p style='font-size:16px'><b>" + esc(x.subject || "") + "</b></p>" + (x.details ? "<p>" + esc(x.details) + "</p>" : "") + (x.needBy ? "<p>Needed by <b>" + esc(x.needBy) + "</b></p>" : "") + rqL]); });
+    if (!before) ((x.toUsers && x.toUsers.length) ? x.toUsers : deptMails85(x.toDept)).filter(function (e, i, a) { return /@/.test(e || "") && e !== me.email && a.indexOf(e) === i; }).forEach(function (to) { mails.push([to, (x.priority === "Urgent" ? "URGENT request: " : "Request: ") + clean(x.subject, 90) + " (" + r.no + ")", "<p><b>" + nm + "</b> (" + esc(x.fromDept || "") + ") sent your department a request:</p><p style='font-size:16px'><b>" + esc(x.subject || "") + "</b></p>" + (x.details ? "<p>" + esc(x.details) + "</p>" : "") + (x.needBy ? "<p>Needed by <b>" + esc(x.needBy) + "</b></p>" : "") + rqL]); });
     if (before && before.status !== x.status && /@/.test(x.by || "") && x.by !== me.email && ["accepted", "done", "rejected"].indexOf(x.status) >= 0) mails.push([x.by, "Your request " + r.no + " is " + x.status, "<p><b>" + esc(x.subject || "") + "</b> was <b>" + esc(x.status) + "</b> by " + nm + ".</p>" + rqL]);
   }
   if (kind === "vis" && !before && x.src !== "public") {
@@ -1454,7 +1461,7 @@ function approvers62(tok) {
 }
 function team62() {
   var v = users().getDataRange().getValues(), out = [];
-  for (var i = 1; i < v.length; i++) { var u = {}; UH.forEach(function (k, j) { u[k] = v[i][j]; }); if (u.status === "approved" && /@/.test(u.email) && u.role !== "viewer") out.push({ email: String(u.email).toLowerCase(), name: u.name || u.email, role: u.role }); }
+  for (var i = 1; i < v.length; i++) { var u = {}; UH.forEach(function (k, j) { u[k] = v[i][j]; }); if (u.status === "approved" && /@/.test(u.email) && u.role !== "viewer") out.push({ email: String(u.email).toLowerCase(), name: u.name || u.email, role: u.role, depts: userPages(u).filter(function (p) { return /^dept\./.test(p); }).map(function (p) { return p.slice(5); }) }); }
   return out;
 }
 function work62Install() {
@@ -1516,13 +1523,13 @@ function workRemind62() {
 /* 18:35 — one clean report to Management: who sent the update, every work with its time, work completed today, overdue work */
 function workEvening62() {
   if (!workday62()) return;
-  var t = todayIST(), team = team62(), W = rows62("wd").filter(function (x) { return x.day === t && x.submittedAt; }), K = rows62("wk");
+  var t = todayIST(), team = team62(), W = rows62("wd").filter(function (x) { return x.day === t && (x.submittedAt || (x.items && x.items.length)); }), K = rows62("wk");
   var done = K.filter(function (x) { return x.status === "done" && String(x.doneAt || "").slice(0, 10) === t; }), over = K.filter(function (x) { return ["done", "cancelled"].indexOf(x.status) < 0 && x.due && String(x.due).slice(0, 10) < t; });
   var sent = W.map(function (x) { return x.who; }), miss = team.filter(function (u) { return u.email !== md62() && sent.indexOf(u.email) < 0; });
   var ST = { done: ["Completed", "#1e8e3e"], progress: ["In progress", "#1a73e8"], pending: ["Pending", "#E26A0C"] }, mins = 0;
   var rows = W.map(function (w) {
     var it = (w.items || []).map(function (i) { if (i.wk && i.state !== "done") { var kw = K.filter(function (k) { return k.id === i.wk; })[0]; if (kw && kw.status === "done") { i.state = "done"; i.pct = 100; } } var a = String(i.from || ""), b = String(i.to || ""), m = Number(i.hrs) > 0 ? Math.round(Number(i.hrs) * 60) : a && b ? (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5))) : 0; if (m > 0) mins += m; a = m > 0 ? (Math.round(m / 6) / 10) + " h" : ""; b = ""; var s = ST[i.state] || ["", "#555"]; return "<tr><td style='padding:4px 8px;border-bottom:1px solid #eef1f5'>" + esc(i.title) + "</td><td style='padding:4px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap'>" + esc(a) + esc(b) + "</td><td style='padding:4px 8px;border-bottom:1px solid #eef1f5;color:" + s[1] + ";font-weight:bold'>" + s[0] + (i.pct != null && i.state !== "done" ? " · " + (Number(i.pct) || 0) + "%" : "") + "</td></tr>"; }).join("");
-    return "<h3 style='margin:16px 0 4px;font-size:15px'>" + esc(w.whoName || w.who) + (w.late ? " <span style='color:#c0392b;font-size:12px'>(late)</span>" : "") + "</h3><table style='width:100%;border-collapse:collapse;font-size:13px'>" + it + "</table>" + (w.remarks ? "<p style='font-size:13px;color:#5d6878'>Remarks: " + esc(w.remarks) + "</p>" : "");
+    return "<h3 style='margin:16px 0 4px;font-size:15px'>" + esc(w.whoName || w.who) + (w.late ? " <span style='color:#c0392b;font-size:12px'>(late)</span>" : "") + (!w.submittedAt ? " <span style='color:#E26A0C;font-size:12px'>(typed in the app, not sent - shown for information)</span>" : "") + "</h3><table style='width:100%;border-collapse:collapse;font-size:13px'>" + it + "</table>" + (w.remarks ? "<p style='font-size:13px;color:#5d6878'>Remarks: " + esc(w.remarks) + "</p>" : "");
   }).join("");
   var html = "<p>Dear Sir,</p><p>Daily work report for <b>" + dmyS(t) + "</b>: <b>" + W.length + "/" + (W.length + miss.length) + "</b> sent the update · <b style='color:#1e8e3e'>" + done.length + "</b> work completed · <b style='color:#c0392b'>" + over.length + "</b> overdue · total time " + Math.floor(mins / 60) + "h " + (mins % 60) + "m.</p>"
     + (miss.length ? "<p style='color:#c0392b'><b>Not sent:</b> " + miss.map(function (u) { return esc(u.name); }).join(", ") + "</p>" : "")
@@ -1628,4 +1635,37 @@ function shipMail127() {
   });
   var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 600), keep = {}; keys.forEach(function (k) { keep[k] = seen[k]; }); P.setProperty("SHIP127", JSON.stringify(keep));
   return n;
+}
+
+/* p128: attendance grid fills on the server the moment the fingerprint machine sends punches (and every hour) - no one needs to open the app */
+function attFill127() {
+  var ist = new Date(Date.now() + 5.5 * 36e5), today = ist.toISOString().slice(0, 10), mms = [today.slice(0, 7)];
+  if (+today.slice(8, 10) <= 7) { var pm = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)); mms.push(pm.toISOString().slice(0, 7)); }
+  var nm = function (x) { return String(x || "").toLowerCase().replace(/^(mr|ms|mrs)\.?\s+/, "").replace(/[^a-z]/g, ""); };
+  var E = rows62("emp").filter(function (e) { return e.status !== "left"; }), PD = rows62("pd"), ATT = rows62("att"), recs = [];
+  var empOf = function (p) { var b = E.filter(function (e) { return e.bioId && String(e.bioId) === String(p.uid); })[0]; if (b) return b; if (!p.devName) return null; var n = nm(p.devName); return E.filter(function (e) { return !e.bioId && (nm(e.name) === n || (n.length >= 4 && nm(e.name).indexOf(n) === 0)); })[0] || null; };
+  var mins = function (t) { var a = String(t).split(":"); return (+a[0]) * 60 + (+a[1] || 0); };
+  mms.forEach(function (mm) {
+    var P = PD.filter(function (p) { return String(p.day || "").indexOf(mm) === 0; }), devDays = {}; P.forEach(function (p) { devDays[p.day] = 1; });
+    var byEmp = {}; P.forEach(function (p) { var e = empOf(p); if (e) (byEmp[e.id] = byEmp[e.id] || {})[p.day] = p; });
+    var last = new Date(Date.UTC(+mm.slice(0, 4), +mm.slice(5, 7), 0)).getUTCDate();
+    E.forEach(function (e) {
+      var a = ATT.filter(function (x) { return x.emp === e.id && x.month === mm; })[0], days = (a && a.days) || {}, ch = {}, n = 0;
+      for (var d = 1; d <= last; d++) {
+        var dd = (d < 10 ? "0" : "") + d, iso = mm + "-" + dd; if (iso > today) break;
+        var cur = days[dd] || "", sun = new Date(iso + "T12:00:00Z").getUTCDay() === 0;
+        if (["L", "WO", "HO", "CL", "SL", "EL", "OD"].indexOf(cur) >= 0) continue;
+        var p = (byEmp[e.id] || {})[iso];
+        if (p) { var h = p.in && p.out ? Math.max(0, (mins(p.out) - mins(p.in)) / 60) : 0, both = p.out && p.out !== p.in && h > 0.05, code = !both ? (iso < today ? "A" : "P") : h < 4.5 ? "H" : "P"; if (cur !== code && ["", "A", "P", "H"].indexOf(cur) >= 0) { ch[dd] = code; n++; } }
+        else if (iso < today && !sun && !cur && devDays[iso]) { ch[dd] = "A"; n++; }
+      }
+      if (!n) return;
+      var rec = a ? JSON.parse(JSON.stringify(a)) : { kind: "att", emp: e.id, month: mm, days: {} };
+      Object.keys(ch).forEach(function (k) { rec.days[k] = ch[k]; }); rec.auto122 = new Date().toISOString();
+      if (!a) { delete rec.id; } recs.push(rec);
+    });
+  });
+  var sys = { email: "device@rivera.att", name: "Fingerprint machine", role: "admin", status: "approved" };
+  for (var i = 0; i < recs.length; i += 40) recPut({ recs: recs.slice(i, i + 40), _att127: 1 }, sys);
+  return recs.length;
 }
