@@ -18455,7 +18455,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 134;
+const SV124 = 139;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -19539,7 +19539,7 @@ const isHead129 = d => !!d && ((myD85() || []).includes(d) || isAdmin28());
     _w.apply(this, arguments);
     try {
       const n = $("#u65n", v), k = "rqs.u65draft." + todayISO(); if (!n) return;
-      if (!n.value) { const d = localStorage.getItem(k); if (d) { n.value = d; } }
+      if (!n.value) { const d = localStorage.getItem(k); if (d) { const same = (W62.u65?.items || []).some(i => String(i.title || "").trim().toLowerCase() === d.trim().replace(/\s+/g, " ").toLowerCase()); if (same) localStorage.removeItem(k); else n.value = d; } }
       n.addEventListener("input", () => { try { n.value ? localStorage.setItem(k, n.value) : localStorage.removeItem(k); } catch { } });
       const s = $("#u65s", v); s && s.addEventListener("click", () => setTimeout(() => { try { if (!$("#u65n")?.value) localStorage.removeItem(k); } catch { } }, 1500));
       const hint = $("#u65k", v); if (hint && !$(".ev129", v)) hint.insertAdjacentHTML("afterend", `<div class="small muted ev129" style="margin-top:4px">Everything you type is saved by itself. Press <b>Send</b> any time in the evening - if you forget, what you typed still goes to Management at 6:35 PM as information.</div>`);
@@ -20304,7 +20304,7 @@ try {
   const _r117 = rem65, _w117 = wireRem65;
   const waitN = () => AP117().filter(x => ["pending", "query"].includes(x.status) && x.who !== me28()).length;
   rem65 = function () {
-    if (!W117.tab) W117.tab = isMD117() && waitN() ? "wait" : "list";
+    if (!W117.tab) W117.tab = String(W62.md || "").toLowerCase() === me28() && waitN() ? "wait" : "list";
     const isL = W117.tab === "list"; if (isL) W117.tab = "new";
     let h = _r117(); if (isL) W117.tab = "list";
     h = h.replace('<div class="tabs-row" role="tablist">', m => m + `<button role="tab" class="tab ${isL ? "on" : ""}" aria-selected="${isL}" data-ap117t="list">📋 Pending approval list</button>`);
@@ -20323,6 +20323,55 @@ try {
     $$('[data-rf="dept"]', v).forEach(i => i.onchange = () => setTimeout(() => { if (!document.activeElement?.matches?.("#r65s,#r65e,#r65w,#r65x")) render(); }, 150));
   };
 } catch (e) { console.warn("p138", e); }
+
+
+/* =============== p139: (1) Documents open like Synology folders: group → folder → files (breadcrumb), with 🗑 remove
+   (2) Approval opens on the Pending approval list for everyone (MD sees "Waiting" first only when something waits)
+   (3) Late check-in → AGM and HR get a bell notice with the time; missing check-out of yesterday too =============== */
+try {
+  const _d = VIEWS.docs133;
+  const subOf = f => { const s = String(f.meta?.sub || ""); if (!s) return "(no folder)"; const p = s.split(" / ").filter(x => !/\.[a-z0-9]{2,5}$/i.test(x)); return p.join(" / ") || "(files on top)"; };
+  VIEWS.docs133 = v => {
+    _d(v);
+    try {
+      const g = BIZ.ui.dg136 || ""; if (!g) return;
+      const U = BIZ.ui, all = dfAll133(), inG = all.filter(f => (f.meta?.group || "Uploaded here") === g), q = (U.df133q || "").toLowerCase();
+      $(".df133f", v)?.remove(); const grid = $(".df133g", v); if (!grid) return;
+      const sub = U.ds139 || "", folders = {}; inG.forEach(f => { const s = subOf(f); folders[s] = (folders[s] || 0) + 1; });
+      const crumb = `<div class="bc139"><button type="button" data-bc139="">📚 Everything</button> › <button type="button" data-bc139="g">${esc(g)}</button>${sub ? ` › <b>📁 ${esc(sub)}</b>` : ""}</div>`;
+      const card = f => `<div class="df133c fc139"><button type="button" class="fo139" data-dfo="${f.id}"><span class="df133i">${dfIcon133(f.meta?.folder)}</span><span style="min-width:0;flex:1;text-align:left"><b>${esc(f.meta?.title || f.name)}</b><small>${esc(f.meta?.folder || "")} · ${esc(String(f.updated || "").slice(0, 10))}</small></span></button>${isAdmin28() || f.meta?.by === me28() ? `<button type="button" class="rm139" data-rm139="${f.id}" title="Remove from the app (stays in Synology)">🗑</button>` : ""}</div>`;
+      let body;
+      if (q) body = inG.filter(f => has71([f.name, f.meta?.title, f.meta?.sub, f.meta?.vehNo, f.meta?.folder], q)).map(card).join("") || '<p class="small muted">Nothing matches.</p>';
+      else if (!sub && Object.keys(folders).length > 1) body = Object.entries(folders).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([s, n]) => `<button type="button" class="df133c tile139" data-ds139="${esc(s)}"><span class="df133i">📁</span><span style="min-width:0;flex:1;text-align:left"><b>${esc(s)}</b><small>${n} file${n > 1 ? "s" : ""}</small></span></button>`).join("");
+      else body = inG.filter(f => !sub || subOf(f) === sub).sort((a, b) => String(a.meta?.title || a.name).localeCompare(String(b.meta?.title || b.name), undefined, { numeric: true })).map(card).join("");
+      grid.insertAdjacentHTML("beforebegin", crumb); grid.innerHTML = body;
+      $$("[data-bc139]", v).forEach(b => b.onclick = () => { if (!b.dataset.bc139) { U.dg136 = ""; } U.ds139 = ""; render(); });
+      $$("[data-ds139]", v).forEach(b => b.onclick = () => { U.ds139 = b.dataset.ds139; render(); });
+      $$("[data-dfo]", grid).forEach(b => b.onclick = () => { const f = all.find(x => x.id === b.dataset.dfo); openFile62(f.id, f.name); });
+      $$("[data-rm139]", grid).forEach(b => b.onclick = async () => { const f = all.find(x => x.id === b.dataset.rm139); b.disabled = true; try { await AUTH.call("fileDel", { id: f.id }); DSTORE.list = DSTORE.list.filter(x => x.id !== f.id); LS.set("dstore", DSTORE.list); toast("Removed - " + (f.meta?.title || f.name)); render(); } catch (e) { b.disabled = false; toast(e.message, "bad"); } });
+    } catch (e) { console.warn("p139 docs", e); }
+  };
+  { const _o = VIEWS.docs133; VIEWS.docs133 = v => { const g = BIZ.ui.dg136; if (BIZ.ui.dg139 !== g) { BIZ.ui.ds139 = ""; BIZ.ui.dg139 = g; } _o(v); }; }
+} catch (e) { console.warn("p139", e); }
+
+/* (3) late check-in + missing check-out → AGM / HR bell */
+try {
+  const lateFor = () => { const me = me28(); return isAdmin28() || ["agm@rivera.co.in", "hr@rivera.co.in"].includes(me); };
+  const _f = forMe85;
+  forMe85 = function () {
+    const L = _f.apply(this, arguments);
+    try {
+      if (!lateFor()) return L; const S = seen85(), t = todayISO(), y = addDays(t, -1), E = emps89();
+      all28("pd").filter(p => p.day === t && p.in && p.in > LATE89).forEach(p => { const e = empOfPd89(p, E), k = "late139:" + p.id; if (!L.some(x => x.key === k)) L.unshift({ key: k, id: p.id, at: t + "T" + p.in, ic: "⏰", t: `Late: ${e?.name || p.devName || "ID " + p.uid} came at ${String(p.in).slice(0, 5)}`, s: `Office time 9:00 · late after ${LATE89}`, unread: !S.has(k) }); });
+      all28("pd").filter(p => p.day === y && p.in && (!p.out || p.out === p.in)).forEach(p => { const e = empOfPd89(p, E), k = "noout139:" + p.id; if (!L.some(x => x.key === k)) L.push({ key: k, id: p.id, at: y + "T" + p.in, ic: "🚪", t: `No check-out yesterday: ${e?.name || p.devName || "ID " + p.uid}`, s: `Checked in ${String(p.in).slice(0, 5)} - counted Absent until corrected`, unread: !S.has(k) }); });
+    } catch { }
+    return L;
+  };
+} catch (e) { console.warn("p139 late", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>.bc139{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:.95rem}.bc139 button{border:0;background:none;color:#02315B;font-weight:700;cursor:pointer;padding:4px 2px;text-decoration:underline}
+.fc139{display:flex;align-items:stretch;padding:0!important}.fc139 .fo139{flex:1;display:flex;gap:10px;align-items:center;border:0;background:none;padding:12px;cursor:pointer;min-width:0}.rm139{border:0;background:none;cursor:pointer;padding:0 12px;font-size:1rem;opacity:.55}.rm139:hover{opacity:1;background:#fdecec}
+.tile139{background:#f7f9fc}</style>`);
 
 boot();
 
