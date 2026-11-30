@@ -18454,7 +18454,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 133;
+const SV124 = 134;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -19803,15 +19803,23 @@ function dfLinks133(name, text) {
   const sup = all28("dc").filter(d => d.reg116 === "vend" && d.name && d.name.length > 4).find(d => low.includes(String(d.name).toLowerCase())); if (sup) { o.vend = sup.id; o.vendName = sup.name; }
   return o;
 }
+async function ocr133(blobs, onStep) {
+  await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+  const w = await window.Tesseract.createWorker("eng"); let text = "";
+  try { for (let i = 0; i < blobs.length; i++) { onStep?.(`Reading page ${i + 1} of ${blobs.length}…`); await w.setParameters({ tessedit_pageseg_mode: "3" }); const a = (await w.recognize(blobs[i])).data.text; await w.setParameters({ tessedit_pageseg_mode: "11" }); const b = (await w.recognize(blobs[i])).data.text; text += a + "\n" + b + "\n"; } }
+  finally { await w.terminate(); }
+  return text;
+}
 async function dfText133(file, step) {
   let text = "";
   try { const r = await readFileAny(file); text = r.text || ""; } catch { }
-  if (text.replace(/\s/g, "").length < 40) {
+  let layer = 1e9; if (/\.pdf$/i.test(file.name)) { try { const lib = await getPdfjs(), pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise; layer = 0; for (let i = 1; i <= Math.min(pdf.numPages, 4); i++) layer += (await (await pdf.getPage(i)).getTextContent()).items.map(x => x.str).join("").replace(/\s/g, "").length; } catch { } }
+  if (text.replace(/\s/g, "").length < 40 || layer < 40) {
     try {
-      if (/^image\//.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)) { step?.("Reading the scan…"); const bm = await createImageBitmap(file), k = Math.max(1, 2200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = bm.width * k; c.height = bm.height * k; const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.4)"; g.drawImage(bm, 0, 0, c.width, c.height); text = await ocrImages([await new Promise(ok => c.toBlob(ok, "image/png"))]); }
+      if (/^image\//.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)) { step?.("Reading the scan…"); const bm = await createImageBitmap(file), k = Math.max(1, 2200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = bm.width * k; c.height = bm.height * k; const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.4)"; g.drawImage(bm, 0, 0, c.width, c.height); text = await ocr133([await new Promise(ok => c.toBlob(ok, "image/png"))], step); }
       else if (/\.pdf$/i.test(file.name)) { step?.("Reading the scanned PDF…"); const lib = await getPdfjs(), pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise, imgs = [];
-        for (let i = 1; i <= Math.min(pdf.numPages, 3); i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1.6 }), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; imgs.push(await new Promise(ok => c.toBlob(ok, "image/jpeg", .85))); }
-        text = await ocrImages(imgs); }
+        for (let i = 1; i <= Math.min(pdf.numPages, 4); i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 2.6 }), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; imgs.push(await new Promise(ok => c.toBlob(ok, "image/jpeg", .85))); }
+        text = await ocr133(imgs, step); }
     } catch (e) { console.warn("ocr133", e); }
   }
   return text;
@@ -19892,6 +19900,156 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .df133g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.df133c{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid #dfe5ee;background:#fff;border-radius:12px;padding:10px;cursor:pointer}.df133c:hover{border-color:#e8590c}.df133c small{display:block;font-size:.75rem}.df133c b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.df133i{font-size:1.5rem}
 .df133bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99;background:#fff;box-shadow:0 6px 24px #0003;min-width:300px}
 .vd133{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.vd133 .chip{cursor:pointer;border:1px solid #dfe5ee;background:#fff}
+</style>`);
+
+
+/* ===================== p134: HR - one PDF with all certificates → split page by page into the checklist; Admin ▸ Access (people × modules,
+   tick 👁 read / ✏ write like Synology); Client data (any format) for Sales & Marketing; read a vendor form (scan) → vendor filled by itself;
+   faster Excel imports (one backup per import, not per batch) ===================== */
+
+/* ---------- 1. HR: one PDF → separate documents ---------- */
+async function split134(e, file, after) {
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js");
+  const buf = new Uint8Array(await file.arrayBuffer()), lib = await getPdfjs(), pdf = await lib.getDocument({ data: buf.slice(0), isEvalSupported: false }).promise, n = pdf.numPages, thumbs = [];
+  for (let i = 1; i <= n; i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 0.35 }), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; thumbs.push(c.toDataURL("image/jpeg", .7)); }
+  /* guess each page from its text */
+  const guess = []; for (let i = 1; i <= n; i++) { let t = ""; try { t = (await (await pdf.getPage(i)).getTextContent()).items.map(x => x.str).join(" "); } catch { } const k = docKey124({ label: t.slice(0, 2000) }); guess.push(k || (i > 1 ? guess[i - 2] : "")); }
+  const opts = `<option value="">— skip —</option>${DOCREQ124.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join("")}<option value="other">Other</option>`;
+  const D = panel28({ title: "Split into documents · " + file.name, chips: `<span class="chip">${n} pages</span>`,
+    body: `<p class="small muted" style="margin-top:0">Say what each page is. Pages with the same choice become one file (e.g. 3 pages of education certificates). They go into the checklist by themselves.</p><div class="sp134">${thumbs.map((s, i) => `<div class="sp134p"><img src="${s}" alt=""><b>Page ${i + 1}</b><select data-sp="${i}">${opts}</select></div>`).join("")}</div>`,
+    foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" id="sp134s" type="button">Split & save</button>` });
+  $$("[data-sp]", D).forEach(s => { s.value = guess[+s.dataset.sp] || ""; });
+  $("#sp134s", D).onclick = async ev => {
+    const groups = {}; $$("[data-sp]", D).forEach(s => { if (s.value) (groups[s.value] ||= []).push(+s.dataset.sp); });
+    if (!Object.keys(groups).length) return toast("Choose what at least one page is", "bad");
+    ev.target.disabled = true; ev.target.textContent = "Saving…";
+    try {
+      const { PDFDocument } = window.PDFLib, src = await PDFDocument.load(buf, { ignoreEncryption: true }), docs = [];
+      for (const [k, pages] of Object.entries(groups)) {
+        const out = await PDFDocument.create(), cp = await out.copyPages(src, pages); cp.forEach(p => out.addPage(p));
+        const t = (DOCREQ124.find(x => x[0] === k) || [k, "Other"])[1], name = `${e.name || "employee"} - ${t}.pdf`.replace(/[\\/:*?"<>|]+/g, " ");
+        const up = await upFile71(new File([await out.save()], name, { type: "application/pdf" }), "empdoc");
+        docs.push({ ...up, label: t, k124: k === "other" ? "" : k, pages: pages.map(p => p + 1).join(","), from: file.name, at: todayISO() });
+      }
+      after(await docSave124(e, R => { (R.docs ||= []).push(...docs); }));
+      closeDrawer26(); empPanel29(BIZ.rows[e.id]); toast(`${docs.length} documents made from ${file.name}`);
+    } catch (er) { toast(er.message || String(er), "bad"); ev.target.disabled = false; ev.target.textContent = "Split & save"; }
+  };
+}
+{
+  const _db = docsBlock124;
+  docsBlock124 = function (e) {
+    const h = _db.apply(this, arguments);
+    return h.replace('<table class="t dc124">', `<div class="row" style="gap:8px;margin:6px 0 10px;flex-wrap:wrap"><label class="btn sm primary">📑 One PDF with all documents → split<input type="file" data-sp134="1" hidden accept="application/pdf" data-keep-accept></label><span class="small muted">Scanned everything together? Upload that one PDF - each page goes to its own place in the checklist.</span></div><table class="t dc124">`);
+  };
+  const _wd = wireDocs124;
+  wireDocs124 = function (root, e, after) {
+    _wd.apply(this, arguments);
+    try { $$("[data-sp134]", root).forEach(i => i.onchange = ev => { const f = ev.target.files[0]; if (f) split134(e, f, after).catch(er => toast(er.message, "bad")); }); } catch { }
+  };
+}
+
+/* ---------- 2. Admin ▸ Access - people × modules, 👁 read / ✏ write, one tap ---------- */
+const modToks134 = m => [...new Set(Object.values(m.groups).flat().map(c => tok34(c)))];
+const SHARED134 = new Set(["rq85", "reg116", "docs133", "hist71", "cmp84", "handover", "work", "home", "apps", "mydash", "inbox124", "find124", "vform134", "cobank132"]);
+const modRoutes134 = m => [...new Set(Object.values(m.groups).flat().map(c => c[1]))].filter(r => !SHARED134.has(r));
+try {
+  ROUTES.push(["acc134", "Access (who sees what)", "lock"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "acc134") return isAdmin28(); return _al.apply(this, arguments); }; }
+  const A = MODS32.find(x => x.id === "admin"); if (A) { const L = (A.groups.Masters ||= []), c = ["Access - who sees what (tick read / write)", "acc134", {}, "Like Synology: every person × every module - none, 👁 read, ✏ write"]; if (!L.some(x => x[1] === "acc134")) L.unshift(c); try { CARDMOD64.set(c, "admin"); } catch { } }
+  VIEWS.acc134 = async v => {
+    v.innerHTML = top62("Admin", "Access - who sees what", "Tap a box: <b>—</b> no access → <b>👁</b> can see only → <b>✏</b> can see and change. It saves at once and the person sees it the next time their app refreshes. Admin always has everything. Leave stays with AGM & HR approval.", "") + '<div class="empty">Loading people…</div>';
+    let U = []; try { U = (await AUTH.call("users")).users.filter(u => u.status !== "blocked" && u.status !== "rejected"); } catch (e) { v.innerHTML += `<p class="bad">${esc(e.message)}</p>`; return; }
+    const M = MODS32.filter(m => modToks134(m).length);
+    const state = (u, m) => { if (u.role === "admin") return "w"; const P = new Set(u.pages?.length ? u.pages : roleTokens34(u.role)), T = modToks134(m); const has = T.some(t => P.has(t) || P.has(t.split(".")[0])); if (!has) return ""; return modRoutes134(m).some(r => P.has("ro." + r)) ? "r" : "w"; };
+    const q = BIZ.ui.acc134q || "";
+    const rows = U.filter(u => has71([u.name, u.email, u.role], q));
+    v.innerHTML = top62("Admin", "Access - who sees what", "Tap a box: <b>—</b> no access → <b>👁</b> see only → <b>✏</b> see & change. Saves at once. Admin always has everything.", "")
+      + `<div class="row" style="margin-bottom:10px">${srch71(BIZ.ui, "acc134q", "Search a person…")}</div><div class="acc134w"><table class="acc134"><thead><tr><th>Person</th>${M.map(m => `<th title="${esc(m.name)}"><span>${esc(m.name)}</span></th>`).join("")}</tr></thead><tbody>${rows.map(u => `<tr><td><b>${esc(u.name || u.email)}</b><br><span class="small muted">${esc(u.email)}</span></td>${M.map(m => { const s = state(u, m); return `<td><button type="button" class="ac134 ${s}" data-u="${esc(u.email)}" data-m="${m.id}" ${u.role === "admin" ? "disabled" : ""}>${s === "w" ? "✏" : s === "r" ? "👁" : "—"}</button></td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+    wireSrch71(v, BIZ.ui);
+    $$(".ac134", v).forEach(b => b.onclick = async () => {
+      const u = U.find(x => x.email === b.dataset.u), m = M.find(x => x.id === b.dataset.m), s = state(u, m), next = s === "" ? "r" : s === "r" ? "w" : "";
+      const P = new Set(u.pages?.length ? u.pages : roleTokens34(u.role)), T = modToks134(m), RO = modRoutes134(m).map(r => "ro." + r);
+      T.forEach(t => P.delete(t)); RO.forEach(t => P.delete(t));
+      if (next) T.forEach(t => P.add(t)); if (next === "r") RO.forEach(t => P.add(t));
+      const pages = [...P].filter(t => /^[a-z0-9]+(\.[a-z0-9]+)?$/.test(t)).slice(0, 120);
+      b.disabled = true; b.textContent = "…";
+      try { await AUTH.call("setUser", { email: u.email, role: u.role, access: u.access || "full", pages }); u.pages = pages; const ns = state(u, m); b.className = "ac134 " + ns; b.textContent = ns === "w" ? "✏" : ns === "r" ? "👁" : "—"; toast(`${u.name}: ${m.name} → ${ns === "w" ? "see & change" : ns === "r" ? "see only" : "no access"}`); }
+      catch (e) { toast(e.message, "bad"); b.textContent = s === "w" ? "✏" : s === "r" ? "👁" : "—"; }
+      b.disabled = false;
+    });
+  };
+  /* a module ticked 👁 opens in view-only mode */
+  const _r = render;
+  render = function () { _r.apply(this, arguments); try { const P = AUTH.user?.pages || [], ro = AUTH.user?.role !== "admin" && Array.isArray(P) && P.includes("ro." + STATE.route); if (ro) { document.body.classList.add("ro34"); if (!$("#ro134")) $("#view")?.insertAdjacentHTML("afterbegin", '<div id="ro134" class="note warn small" style="margin-bottom:10px">👁 You can see this module but not change it - ask Admin for ✏ access.</div>'); } else if (AUTH.user?.access !== "view") document.body.classList.remove("ro34"); } catch { } };
+} catch (e) { console.warn("p134 acc", e); }
+
+/* ---------- 3. Client data - any format, for Sales & Marketing ---------- */
+try {
+  if (!DF133.some(x => x[0] === "Client data")) DF133.splice(DF133.length - 3, 0, ["Client data", "🤝", /client list|customer list|contact list|leads?\b|enquir|visiting card|business card/i]);
+  [["sales", "Masters"], ["mkt", "Masters"], ["mgmt", "Masters"]].forEach(([id, g]) => { const M = MODS32.find(x => x.id === id); if (!M) return; const L = (M.groups[g] ||= []), c = ["🤝 Client data (any format)", "docs133", { df133: "Client data" }, "Client lists, visiting cards, Excel, PDF, photos - kept neatly in one place"]; if (!L.some(x => x[2]?.df133 === "Client data")) L.unshift(c); try { CARDMOD64.set(c, id); } catch { } });
+  const _dv = VIEWS.docs133;
+  VIEWS.docs133 = v => { _dv(v); if (BIZ.ui.df133 === "Client data") { const u = $("#df133u", v), f = $("#df133f", v), d = $("#df133d", v); const go = fs => dfUpload133(fs, { folder: "Client data" }); u && (u.onchange = e => go(e.target.files)); f && (f.onchange = e => go(e.target.files)); d && (d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); go(e.dataTransfer.files); }); } };
+} catch (e) { console.warn("p134 client", e); }
+
+/* ---------- 4. Read a vendor form (scan / PDF / photo) → vendor filled by itself ---------- */
+function vform134(text) {
+  const T = String(text || "").replace(/\r/g, ""), L = T.split("\n").map(s => s.trim()).filter(Boolean), o = {};
+  const after = re => { for (let i = 0; i < L.length; i++) { const m = L[i].match(re); if (m) { const bad = x => !x || /\*|\b(name|address|number|date|code|web ?site|email|contact|telephone|branch|bank|city|region|country|postal|box|iban|swift|signature|title)\b/i.test(x); const rest = (m[1] || "").replace(/^[\s:*\-–]+/, "").trim(); if (!bad(rest)) return rest; const nx = (L[i + 1] || "").trim(); if (!bad(nx)) return nx; } } return ""; };
+  o.gstin = (T.match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/) || T.replace(/(?<=\d)O|O(?=\d)/g, "0").match(/\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/) || [""])[0];
+  o.pan = o.gstin ? o.gstin.slice(2, 12) : (T.match(/\b[A-Z]{5}\d{4}[A-Z]\b/) || [""])[0];
+  o.ifsc = (T.match(/\b[A-Z]{4}0[A-Z0-9]{6}\b/) || [""])[0];
+  o.swift = (T.match(/\b[A-Z]{4}IN[A-Z0-9]{2}(?:[A-Z0-9]{3})?\b/) || [""])[0];
+  o.acc = (T.match(/(?:a\/?c|account)\s*(?:no|number)?\.?\s*[:\-]?\s*(\d{9,18})/i) || T.match(/\b(\d{11,16})\b/) || ["", ""])[1];
+  o.email = (T.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) || [""])[0];
+  o.phone = ((T.replace(/[\s()-]/g, "").match(/(?:\+?91)?([6-9]\d{9})(?!\d)/) || ["", ""])[1]);
+  o.name = ((T.match(/[A-Z][A-Z&.,' ]{3,70}?(?:PRIVATE LIMITED|PVT\.? LTD\.?|LIMITED|ENTERPRISES|INDUSTRIES|TRADERS|& CO\.?)/) || [""])[0].trim()) || (L.find(l => /(private limited|pvt\.? ltd|limited|enterprises|industries|traders|& co)\b/i.test(l) && l.length < 80 && !/\*/.test(l)) || "") || after(/^(?:vendor|supplier|company|firm)\s*name\s*\*?\s*[:\-]?\s*(.*)$/i);
+  o.bank = ((T.match(/(state bank of india|hdfc bank|icici bank|axis bank|canara bank|indian bank|bank of baroda|city union bank|karur vysya bank|indian overseas bank|kotak mahindra bank|union bank of india|punjab national bank|federal bank|south indian bank)/i) || [""])[0]) || after(/^bank\s*name\s*\*?\s*[:\-]?\s*(.*)$/i);
+  o.branch = after(/^(?:bank\s*)?branch\s*\*?\s*[:\-]?\s*(.*)$/i);
+  o.address = after(/^(?:registered\s*)?address\s*\*?\s*[:\-]?\s*(.*)$/i);
+  o.city = after(/^city\s*(?:\/\s*town)?\s*\*?\s*[:\-]?\s*(.*)$/i);
+  o.contact = after(/^(?:contact person|sales (?:manager|representative) name|owner\/?ceo name|name of authori[sz]ed signatory)\s*\*?\s*[:\-]?\s*(.*)$/i);
+  o.goods = after(/^(?:nature of business|products?|goods\s*\/\s*service)\s*\*?\s*[:\-]?\s*(.*)$/i);
+  Object.keys(o).forEach(k => { if (typeof o[k] !== "string") return; o[k] = o[k].replace(/\s+/g, " ").slice(0, 160); const v = o[k], letters = (v.match(/[A-Za-z]/g) || []).length; if (["goods", "contact", "address", "city", "branch"].includes(k) && (v.length < 4 || !/[A-Za-z]{4,}/.test(v) || letters / v.length < 0.6 || !/[aeiou]/i.test(v) || v.split(" ").filter(w => w.length >= 3).length < (k === "address" ? 2 : 1))) o[k] = ""; });
+  return o;
+}
+try {
+  ROUTES.push(["vform134", "Read a vendor form", "file"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "vform134") return _al.call(this, "purchase") || _al.call(this, "sales") || isMyDept85("purchase") || isMyDept85("sales"); return _al.apply(this, arguments); }; }
+  [["purchase", "Masters"], ["sales", "Masters"]].forEach(([id, g]) => { const M = MODS32.find(x => x.id === id); if (!M) return; const L = (M.groups[g] ||= []), c = ["📷 Read a vendor / registration form", "vform134", {}, "Upload the filled form (scan, photo, PDF) - name, GST, PAN, bank, IFSC filled by themselves"]; if (!L.some(x => x[1] === "vform134")) L.unshift(c); try { CARDMOD64.set(c, id); } catch { } });
+  const VF = [["name", "Vendor / company name *", "text"], ["goods", "Goods / service", "text"], ["gstin", "GSTIN", "text"], ["pan", "PAN", "text"], ["contact", "Contact person", "text"], ["phone", "Phone", "text"], ["email", "Email", "text"], ["address", "Address", "text", null, 1], ["city", "City", "text"], ["bank", "Bank", "text"], ["branch", "Branch", "text"], ["acc", "Account no", "text"], ["ifsc", "IFSC", "text"], ["swift", "SWIFT", "text"]];
+  VIEWS.vform134 = v => {
+    v.innerHTML = top62("Purchase · Sales", "Read a vendor / registration form", "Upload the filled vendor form - a scan, a photo or a PDF. It is read and the details are filled below; check, then save as a vendor. The form itself is kept in Documents.", `<label class="btn primary">⬆ Upload form<input type="file" id="vf134u" hidden></label>`)
+      + `<section class="panel" style="max-width:900px"><div class="body" id="vf134b"><div class="empty">Upload a form to start.</div></div></section>`;
+    $("#vf134u", v).onchange = async ev => {
+      const f = ev.target.files[0]; if (!f) return; const b = $("#vf134b", v); b.innerHTML = '<p class="muted">Reading the form… (a scan takes up to a minute)</p>';
+      try {
+        const text = await dfText133(f, t => { b.innerHTML = `<p class="muted">${esc(t)}</p>`; }), o = vform134(text);
+        b.innerHTML = `<div class="fields">${VF.map(x => field28(x, o)).join("")}</div><div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" id="vf134s" type="button">Save as vendor</button><button class="btn" id="vf134d" type="button">Only keep the form in Documents</button></div><details style="margin-top:10px"><summary class="small">Text read from the form</summary><pre class="small" style="white-space:pre-wrap;max-height:260px;overflow:auto">${esc(text.slice(0, 6000))}</pre></details>`;
+        const keep = async () => { const id = "df_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await DSTORE.put(id, f, { kind: "doc133", folder: "Vendor forms", title: f.name.replace(/\.[a-z0-9]+$/i, ""), snip: text.replace(/\s+/g, " ").slice(0, 300), by: me28(), at: now62() }); return id; };
+        $("#vf134d", v).onclick = async e => { e.target.disabled = true; try { await keep(); toast("Kept in Documents ▸ Vendor forms"); } catch (er) { toast(er.message, "bad"); e.target.disabled = false; } };
+        $("#vf134s", v).onclick = async e => { const r = readForm28(b, {}); if (!r.name) return toast("Name is needed", "bad"); e.target.disabled = true; try { const fid = await keep(); const rec = { kind: "dc", reg116: "vend", title: REG116.vend?.t || "Vendor list", ...r, formFile: fid, src134: "form" }; if (await save28(e.target, rec, "Vendor saved - form kept in Documents")) { b.innerHTML = '<div class="empty"><b>Saved</b><p class="small muted">Upload the next form.</p></div>'; } } catch (er) { toast(er.message, "bad"); e.target.disabled = false; } };
+      } catch (er) { b.innerHTML = `<p class="bad">${esc(er.message || String(er))}</p>`; }
+    };
+  };
+  if (!DF133.some(x => x[0] === "Vendor forms")) DF133.splice(DF133.length - 3, 0, ["Vendor forms", "🏭", /vendor (creation|registration) form|supplier registration|new vendor/i]);
+} catch (e) { console.warn("p134 vform", e); }
+
+/* ---------- 5. Faster Excel imports - one backup per import (collected), not one per batch ---------- */
+{
+  const _bs = bkSave126, Q = { before: [], added: [], why: new Set(), t: 0 };
+  bkSave126 = function (type, reason, before, added) {
+    if (type !== "import") return _bs.apply(this, arguments);
+    Q.before.push(...before); Q.added.push(...added); Q.why.add(String(reason).split(" (")[1]?.split(")")[0] || "rows");
+    clearTimeout(Q.t); Q.t = setTimeout(() => { const b = Q.before.splice(0), a = Q.added.splice(0), w = [...Q.why].join(", "); Q.why.clear(); _bs("import", `${b.length + a.length} rows imported (${w})`, b, a).catch(e => console.warn("bk134", e)); }, 20000);
+    return Promise.resolve("queued");
+  };
+}
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+.sp134{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.sp134p{border:1px solid #dfe5ee;border-radius:10px;padding:6px;background:#fff;display:flex;flex-direction:column;gap:4px}.sp134p img{width:100%;border:1px solid #eee;border-radius:6px}.sp134p select{width:100%}
+.acc134w{overflow:auto;max-height:72vh;border:1px solid #dfe5ee;border-radius:12px;background:#fff}.acc134{border-collapse:separate;border-spacing:0;font-size:.85rem}.acc134 th,.acc134 td{border-bottom:1px solid #eef1f5;padding:6px 8px;text-align:center;background:#fff}.acc134 thead th{position:sticky;top:0;z-index:2;background:#f7f9fc;height:120px;vertical-align:bottom}.acc134 thead th span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:700}.acc134 td:first-child,.acc134 th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:200px}.acc134 thead th:first-child{z-index:3}
+.ac134{width:34px;height:30px;border-radius:8px;border:1px solid #dfe5ee;background:#fff;cursor:pointer;font-size:1rem}.ac134.r{background:#eef4fb;border-color:#8fb3dd}.ac134.w{background:#e3f5ea;border-color:#7cc59a}
 </style>`);
 
 boot();

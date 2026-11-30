@@ -1153,7 +1153,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 133, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 134, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1187,6 +1187,7 @@ function recPut(d, me) {
     list.forEach(function (rec) {
       var kind = rec.kind; if (!REC_KINDS[kind]) throw "Unknown record type";
       if (kind === "lead" && ["admin", "sales"].indexOf(me.role) < 0) throw "Only sales can change leads";
+      if (me.role !== "admin" && me.email !== ADMIN && KIND_PAGE[kind] && userPages(me).indexOf("ro." + KIND_PAGE[kind]) >= 0) throw "You can only see this module - ask Admin for edit access";
       if (!recCan(kind, me) && !roleCan74(kind, me) && !handoffOk(rec, all, me) && !can119({ kind: kind, data: JSON.stringify(rec) }, me)) { log(me.email, "denied", "save " + kind + " " + (rec.id || "new")); throw "Your login can't save " + (KN74[kind] || kind) + " - ask Admin to give this page"; }
       var r = rec.id ? all.filter(function (x) { return x.id === rec.id; })[0] : null, before = null;
       if (r) { try { before = JSON.parse(r.data || "{}"); } catch (e) { before = {}; } }
