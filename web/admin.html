@@ -18454,7 +18454,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 129;
+const SV124 = 132;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -19578,6 +19578,193 @@ try {
 document.head.insertAdjacentHTML("beforeend", `<style>
 .to129l{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.to129c{display:inline-flex;align-items:center;gap:4px;border:1px solid #dfe5ee;border-radius:999px;padding:4px 10px;font-size:.85rem;cursor:pointer;background:#fff}.to129c.on{background:#fff1e6;border-color:#e8590c;font-weight:700}.to129c input{margin:0}
 .veh129g{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.veh129c{border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:12px}
+</style>`);
+
+
+/* ===================== p132: Vehicles inside Asset due dates (neat cards), company bank details for customers (domestic / export),
+   PO "Verified by" signature (Jaikumar / Gowthami) + PO sent only to the people named, delivery note dispatch tracking (Safexpress …),
+   TDS on supplier bills + month total, Bond sheets register (Management, Finance, Marketing, Purchase, Sales), Purchase → add asset ===================== */
+
+/* ---------- 1. Vehicles: a tab on Asset due dates, tidy cards ---------- */
+try {
+  const mm = MODS32.find(m => m.id === "mgmt"); if (mm) for (const g of Object.values(mm.groups)) { const i = g.findIndex(x => x[1] === "veh129"); if (i >= 0) g.splice(i, 1); }
+  const _fd = VIEWS.fadue119;
+  VIEWS.fadue119 = v => {
+    const tab = BIZ.ui.fd132 || "assets";
+    if (tab === "veh") { VIEWS.veh129(v); } else _fd(v);
+    const head = $(".topbar", v) || v.firstElementChild;
+    const bar = document.createElement("div"); bar.className = "fd132";
+    bar.innerHTML = `<button type="button" class="${tab === "assets" ? "on" : ""}" data-fd132="assets">🧰 Machines & equipment</button><button type="button" class="${tab === "veh" ? "on" : ""}" data-fd132="veh">🚗 Vehicles <b>${vehs129().length}</b></button>`;
+    (head && head.nextSibling) ? v.insertBefore(bar, head.nextSibling) : v.prepend(bar);
+    $$("[data-fd132]", bar).forEach(b => b.onclick = () => { BIZ.ui.fd132 = b.dataset.fd132; render(); });
+  };
+  /* old link to the Vehicles page lands on the tab */
+  const _vh = VIEWS.veh129; VIEWS.veh129 = v => _vh(v);
+  ROUTES.forEach(r => { if (r[0] === "veh129") r[1] = "Vehicles (Asset due dates)"; });
+} catch (e) { console.warn("p132 veh", e); }
+
+/* ---------- 2. Company bank details for customers - domestic (A/c, IFSC, branch) and export (full) ---------- */
+const CB132_DEF = { banks: [{ label: "RCM - SBI current account", co: "RCM", holder: "RIVERA COIL MANUFACTURING INDIA PRIVATE LIMITED", bank: "State Bank of India", branch: "SME Branch, Erode - 638001", acc: "43098912447", ifsc: "SBIN0012777", swift: "SBININBB461", iban: "Not applicable for an Indian domestic account", address: "State Bank of India, SME Branch, Erode, Tamil Nadu - 638001, India", city: "Erode", state: "Tamil Nadu", country: "India", postal: "638001", currency: "USD / INR", main: true }] };
+const cbCfg132 = () => all28("sig").find(s => s.type === "cfg-cobank132") || { kind: "sig", type: "cfg-cobank132", ...JSON.parse(JSON.stringify(CB132_DEF)) };
+const cbDom132 = b => `Account name: ${b.holder}\nBank: ${b.bank}\nAccount no: ${b.acc}\nIFSC: ${b.ifsc}\nBranch: ${b.branch}`;
+const cbExp132 = b => `Beneficiary: ${b.holder}\nBank name: ${b.bank}\nBank branch: ${b.branch}\nAccount number: ${b.acc}\nSWIFT code: ${b.swift}\nIFSC code: ${b.ifsc}\nIBAN: ${b.iban || "Not applicable for an Indian domestic account"}\nBank address: ${b.address}\nCity: ${b.city} · State: ${b.state} · Country: ${b.country} · Postal code: ${b.postal}${b.currency ? "\nCurrency: " + b.currency : ""}`;
+const CBF132 = [["label", "Name for this account", "text"], ["co", "Company", "select", ["RCM", "RCR"]], ["holder", "Account name *", "text"], ["bank", "Bank *", "text"], ["branch", "Branch *", "text"], ["acc", "Account no *", "text"], ["ifsc", "IFSC *", "text"], ["swift", "SWIFT code (export)", "text"], ["iban", "IBAN (export)", "text"], ["address", "Bank address (export)", "text"], ["city", "City", "text"], ["state", "State", "text"], ["country", "Country", "text"], ["postal", "Postal code", "text"], ["currency", "Currency (export)", "text"]];
+try {
+  ROUTES.push(["cobank132", "Company bank details", "lock"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "cobank132") return _al.call(this, "accounts") || _al.call(this, "sales") || isMyDept85("sales") || isMyDept85("accounts") || isMyDept85("mgmt"); return _al.apply(this, arguments); }; }
+  [["sales", "Masters"], ["accounts", "Masters"], ["mgmt", "Masters"], ["purchase", "Masters"]].forEach(([m, g]) => { const M = MODS32.find(x => x.id === m); if (!M) return; const L = (M.groups[g] ||= []), c = ["Company bank details (NEFT / export)", "cobank132", {}, "Copy Rivera's bank details for a customer - domestic or export - or download PDF"]; if (!L.some(x => x[1] === "cobank132")) L.push(c); try { CARDMOD64.set(c, m); } catch { } });
+  HELP110.push([/bank detail|neft|rtgs|ifsc|swift|remit|export bank/i, "Company bank details", "cobank132", {}, "Rivera's bank details ready to copy - domestic (A/c, IFSC, branch) or export (SWIFT, address …)."]);
+  VIEWS.cobank132 = v => {
+    bizSync28(); const C = cbCfg132(), B = C.banks || [], can = isAdmin28() || isMyDept85("accounts") || isMyDept85("mgmt");
+    v.innerHTML = top62("Sales · Accounts", "Company bank details", "Send customers Rivera's bank details in one tap. <b>Domestic</b> = account no, IFSC and branch. <b>Export / international</b> = every bank detail (SWIFT, bank address …).", can ? `<button class="btn primary" id="cb132n" type="button">＋ Add account</button>` : "")
+      + `<div class="cb132g">${B.map((b, i) => `<section class="cb132c"><div class="row" style="justify-content:space-between;gap:6px"><b>🏦 ${esc(b.label || b.bank)}</b><span class="chip">${esc(b.co || "")}</span></div>
+        <div class="cb132b"><h4>🇮🇳 Domestic (NEFT / RTGS)</h4><pre>${esc(cbDom132(b))}</pre><div class="row" style="gap:6px"><button class="btn sm primary" type="button" data-cbc="${i}|d">Copy</button><button class="btn sm" type="button" data-cbw="${i}|d">💬 WhatsApp</button><button class="btn sm" type="button" data-cbp="${i}|d">PDF</button></div></div>
+        <div class="cb132b"><h4>🌍 Export / international</h4><pre>${esc(cbExp132(b))}</pre><div class="row" style="gap:6px"><button class="btn sm primary" type="button" data-cbc="${i}|e">Copy</button><button class="btn sm" type="button" data-cbw="${i}|e">💬 WhatsApp</button><button class="btn sm" type="button" data-cbp="${i}|e">PDF</button></div></div>
+        ${can ? `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm ghost" type="button" data-cbe="${i}">Edit</button>${B.length > 1 ? `<button class="btn sm ghost" type="button" data-cbx="${i}">Remove</button>` : ""}</div>` : ""}</section>`).join("")}</div>`;
+    const txt = (i, k) => k === "d" ? cbDom132(B[i]) : cbExp132(B[i]);
+    $$("[data-cbc]", v).forEach(b => b.onclick = async () => { const [i, k] = b.dataset.cbc.split("|"); try { await navigator.clipboard.writeText(txt(+i, k)); toast("Copied"); } catch { toast("Copy not allowed here", "bad"); } });
+    $$("[data-cbw]", v).forEach(b => b.onclick = () => { const [i, k] = b.dataset.cbw.split("|"); window.open("https://wa.me/?text=" + encodeURIComponent("Rivera bank details:\n" + txt(+i, k)), "_blank"); });
+    $$("[data-cbp]", v).forEach(b => b.onclick = () => { const [i, k] = b.dataset.cbp.split("|"), x = B[+i]; printHtml28(`Bank details - ${x.bank}`, `<h2 style="margin:0 0 4px">${esc(x.holder)}</h2><p style="color:#555;margin:0 0 14px">Bank details for ${k === "d" ? "domestic payments (NEFT / RTGS / IMPS)" : "international remittance"}</p><table style="border-collapse:collapse;font-size:14px">${txt(+i, k).split("\n").map(l => { const j = l.indexOf(":"); return `<tr><td style="padding:6px 14px 6px 0;color:#555;vertical-align:top">${esc(l.slice(0, j))}</td><td style="padding:6px 0;font-weight:700">${esc(l.slice(j + 1).trim())}</td></tr>`; }).join("")}</table>`); });
+    const edit = i => { const b = i == null ? { co: "RCM", country: "India" } : { ...B[i] }; const D = panel28({ title: i == null ? "Add bank account" : "Edit " + (b.label || b.bank), body: `<div class="fields">${CBF132.map(f => field28(f, b)).join("")}</div>`, foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Close</button><button class="btn primary" id="cb132s" type="button">Save</button>` });
+      $("#cb132s", D).onclick = async e => { readForm28(D, b); if (!b.bank || !b.acc || !b.ifsc) return toast("Bank, account no and IFSC are needed", "bad"); const X = JSON.parse(JSON.stringify(cbCfg132())); X.banks = X.banks || []; i == null ? X.banks.push(b) : (X.banks[i] = b); if (await save28(e.target, X, "Saved")) { closeDrawer26(); render(); } }; };
+    $("#cb132n", v) && ($("#cb132n", v).onclick = () => edit(null));
+    $$("[data-cbe]", v).forEach(b => b.onclick = () => edit(+b.dataset.cbe));
+    $$("[data-cbx]", v).forEach(b => b.onclick = async e => { const X = JSON.parse(JSON.stringify(cbCfg132())); X.banks.splice(+b.dataset.cbx, 1); if (await save28(e.target, X, "Removed")) render(); });
+  };
+} catch (e) { console.warn("p132 bank", e); }
+
+/* ---------- 3. PO: "Verified by" signature (Jaikumar / Gowthami) and who it goes to ---------- */
+const sigPeople132 = () => all28("sig").filter(s => s.type === "person" && s.img);
+{
+  const _p = poPanel28;
+  poPanel28 = function (src) {
+    const out = _p.apply(this, arguments);
+    try {
+      const D = $("#dr26"); if (!D || (src && src.kind && src.kind !== "po")) return out;
+      const r = src?.id ? BIZ.rows[src.id] : null; if (r && ["cancelled", "received", "closed"].includes(r.status)) return out;
+      const P = sigPeople132(), pick = P.filter(p => /jai\s?kumar|gowthami|gowthamy/i.test(p.name || "")), list = pick.length ? pick : P;
+      const host = $(".fields", D); if (!host) return out;
+      host.insertAdjacentHTML("beforebegin", `<section class="dr26-sec sg132"><h3>Signature on this PO</h3><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="small">Verified by:</span>${list.map(p => `<label class="to129c ${r?.signBy132 === p.id ? "on" : ""}"><input type="radio" name="sg132" value="${p.id}" ${r?.signBy132 === p.id ? "checked" : ""}> ✍ ${esc(p.name)}</label>`).join("") || '<span class="small muted">No signatures yet - add them in Admin ▸ Signatures.</span>'}</div>
+        <div class="small muted" style="margin-top:6px">Send for approval to (only these people get it):</div><div class="to129l" id="po132to"></div></section>`);
+      const sel = new Set(r?.toUsers || []), box = $("#po132to", D);
+      const draw = () => { const ppl = (W62.team || []).filter(u => u.email !== ME85()); const pri = ppl.filter(u => /jaikumar|gowthami|finance@|agm@/i.test(u.email + u.name) || sel.has(u.email)); const rest = ppl.filter(u => !pri.includes(u)).slice(0, 0);
+        box.innerHTML = [...pri, ...rest].map(u => `<label class="to129c ${sel.has(u.email) ? "on" : ""}"><input type="checkbox" value="${esc(u.email)}" ${sel.has(u.email) ? "checked" : ""}> ${esc(u.name)}</label>`).join("") + `<input class="to132q" placeholder="+ add a name" list="to132dl" style="max-width:180px"><datalist id="to132dl">${ppl.map(u => `<option value="${esc(u.name)}">`).join("")}</datalist>`;
+        $$("input[type=checkbox]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.value) : sel.delete(c.value); window.__poTo132 = [...sel]; c.closest("label").classList.toggle("on", c.checked); });
+        $(".to132q", box).onchange = e => { const u = ppl.find(x => x.name === e.target.value); if (u) { sel.add(u.email); window.__poTo132 = [...sel]; draw(); } }; };
+      team62().then(draw); draw();
+      window.__poTo132 = [...sel]; window.__poSign132 = r?.signBy132 || "";
+      $$('input[name="sg132"]', D).forEach(x => x.onchange = () => { window.__poSign132 = x.value; $$(".sg132 label", D).forEach(l => l.classList.toggle("on", l.querySelector("input")?.checked)); });
+    } catch (e) { console.warn("p132 po", e); }
+    return out;
+  };
+  const _bp = bizPut28;
+  bizPut28 = function (recs) {
+    try { (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "po" && $("#dr26 .sg132")) { if (window.__poSign132 != null) r.signBy132 = window.__poSign132 || r.signBy132 || ""; if (window.__poTo132) r.toUsers = window.__poTo132; } }); } catch { }
+    return _bp.apply(this, arguments);
+  };
+  /* the PO print uses the chosen person's signature in "Verified by" */
+  const _sb = sigBlock99;
+  sigBlock99 = function (doc, opt) {
+    const id = doc === "po" && window.__poPrintSign132; if (!id) return _sb.apply(this, arguments);
+    const C = sigCfg99(); C.map ||= {}; const m = (C.map.po ||= {}), keep = m.verified; m.verified = id;
+    try { return _sb.apply(this, arguments); } finally { m.verified = keep; }
+  };
+  const _pp = poPrint85;
+  poPrint85 = async function (r) { window.__poPrintSign132 = r?.signBy132 || ""; try { return await _pp.apply(this, arguments); } finally { window.__poPrintSign132 = ""; } };
+  /* 🔔 a PO waiting for me */
+  const _f = forMe85;
+  forMe85 = function () { const L = _f.apply(this, arguments); try { const me = ME85(), S = seen85(); all28("po").filter(p => p.status === "pending" && p.toUsers?.includes(me)).forEach(p => { const k = p.id + ":po132"; if (!L.some(x => x.key === k)) L.unshift({ key: k, id: p.id, at: p.at, ic: "🧾", t: `PO to approve: ${p.no || ""} · ${p.supplier || ""}`, s: inr28(poTotal28 ? poTotal28(p) : p.total || 0), unread: !S.has(k) }); }); } catch { } return L; };
+}
+
+/* ---------- 4. Delivery note: dispatch & tracking (Safexpress, courier, lorry) ---------- */
+const DNTRK132 = [["Safexpress", d => `https://www.google.com/search?q=${encodeURIComponent("safexpress tracking " + d)}`], ...CRTRK127.map(c => [c[1], c[2]])];
+const dnTrk132 = (co, d) => { if (!d) return ""; const h = DNTRK132.find(x => x[0] === co) || DNTRK132.find(x => new RegExp(x[0].split(" ")[0], "i").test(co || "")); return h && h[1] ? h[1](encodeURIComponent(String(d).trim())) : trk127(co, d); };
+{
+  const _dn = dnPanel31;
+  dnPanel31 = function (src, so) {
+    const out = _dn.apply(this, arguments);
+    try {
+      const D = $("#dr26"), r = src?.id && BIZ.rows[src.id]; if (!D || !r || r.status === "cancelled") return out;
+      const s = r.ship132 || { company: "Safexpress" }, t = dnTrk132(s.company, s.docket);
+      $(".dr26-b", D).insertAdjacentHTML("afterbegin", `<section class="dr26-sec dn132"><h3>Dispatch & tracking ${s.docket ? `<span class="chip ${s.delivered ? "ok" : "navy"}">${s.delivered ? "Delivered " + dmy(s.delivered) : "In transit"}</span>` : '<span class="chip">Not dispatched yet</span>'}</h3>
+        <div class="fields">${field28(["company", "Transporter / courier", "list", ["Safexpress", ...CRTRK127.map(c => c[1])]], s)}${field28(["docket", "LR / docket / waybill no", "text"], s)}${field28(["sent", "Sent on", "date"], s)}${field28(["eta", "Expected at customer", "date"], s)}${field28(["delivered", "Delivered on", "date"], s)}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm primary" type="button" id="dn132s">Save dispatch</button>${t ? `<a class="btn sm" target="_blank" rel="noopener" href="${t}">📍 Track</a>` : ""}${r.phone || BIZ.rows[r.so]?.phone ? `<button class="btn sm" type="button" id="dn132w">💬 Tell customer</button>` : ""}</div></section>`);
+      $("#dn132s", D).onclick = async e => { const x = {}; ["company", "docket", "sent", "eta", "delivered"].forEach(k => { const i = $(`.dn132 [data-k="${k}"]`, D); if (i) x[k] = i.value; }); const R = JSON.parse(JSON.stringify(BIZ.rows[r.id])); R.ship132 = { ...x, by: me28(), at: now62() }; logAdd28(R, x.delivered ? "Delivered" : "Dispatched", [x.company, x.docket].filter(Boolean).join(" ")); if (await save28(e.target, R, "Saved")) dnPanel31(BIZ.rows[r.id]); };
+      $("#dn132w", D) && ($("#dn132w", D).onclick = () => { const ph = String(r.phone || BIZ.rows[r.so]?.phone || "").replace(/\D/g, "").slice(-10); window.open(`https://wa.me/91${ph}?text=${encodeURIComponent(`Dear Sir, your material against ${r.soNo || r.no} has been dispatched by ${s.company || ""}${s.docket ? ", LR / docket no " + s.docket : ""}${s.eta ? ", expected by " + dmy(s.eta) : ""}. - Rivera`)}`, "_blank"); });
+    } catch (e) { console.warn("p132 dn", e); }
+    return out;
+  };
+}
+
+/* ---------- 5. Supplier bills: TDS (section, rate, amount) and the month total ---------- */
+const TDS132 = [["", "No TDS", 0], ["194C", "194C - contract / job work", 2], ["194J", "194J - professional / technical", 10], ["194H", "194H - commission", 5], ["194I", "194I - rent", 10], ["194Q", "194Q - purchase of goods", 0.1], ["other", "Other", 0]];
+{
+  const _b = billPanel29;
+  billPanel29 = function (src) {
+    const out = _b.apply(this, arguments);
+    try {
+      const D = $("#dr26"); if (!D) return out; const r = src?.id ? BIZ.rows[src.id] : {};
+      const f = $(".fields", D); if (!f) return out;
+      f.insertAdjacentHTML("beforeend", `<div class="f tds132" style="grid-column:1/-1;border:1px dashed #d8dee8;border-radius:10px;padding:8px 10px"><span><b>TDS</b> (deducted from the payment)</span><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:4px"><select id="tds132s">${TDS132.map(t => `<option value="${t[0]}" data-r="${t[2]}" ${r.tdsSec === t[0] ? "selected" : ""}>${t[1]}</option>`).join("")}</select><label class="small">Rate % <input id="tds132r" type="number" step="0.01" value="${esc(r.tdsRate ?? "")}" style="width:80px"></label><label class="small">TDS ₹ <input id="tds132a" type="number" step="1" value="${esc(r.tds ?? "")}" style="width:110px"></label><span class="small muted" id="tds132n"></span></div></div>`);
+      const calc = man => { const s = $("#tds132s", D), rate = $("#tds132r", D), a = $("#tds132a", D); if (!man) { if (s.value && !rate.dataset.man) rate.value = s.selectedOptions[0].dataset.r; const tx = Number($("#f28_taxable")?.value) || 0; if (!a.dataset.man) a.value = s.value ? Math.round(tx * (Number(rate.value) || 0) / 100) : 0; } const tot = (Number($("#f28_taxable")?.value) || 0) + (Number($("#f28_gst")?.value) || 0); $("#tds132n", D).textContent = Number(a.value) ? `Pay supplier ${inr28(tot - Number(a.value))}` : ""; };
+      $("#tds132s", D).onchange = () => { delete $("#tds132r", D).dataset.man; delete $("#tds132a", D).dataset.man; calc(); };
+      $("#tds132r", D).oninput = () => { $("#tds132r", D).dataset.man = 1; delete $("#tds132a", D).dataset.man; calc(); };
+      $("#tds132a", D).oninput = () => { $("#tds132a", D).dataset.man = 1; calc(true); };
+      ["#f28_taxable", "#f28_gst"].forEach(s => $(s, D)?.addEventListener("input", () => calc()));
+      calc();
+      window.__tds132 = () => ({ tdsSec: $("#tds132s", D)?.value || "", tdsRate: Number($("#tds132r", D)?.value) || 0, tds: Number($("#tds132a", D)?.value) || 0 });
+    } catch (e) { console.warn("p132 tds", e); }
+    return out;
+  };
+  const _bp = bizPut28;
+  bizPut28 = function (recs) {
+    try { (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "bill" && window.__tds132 && $("#dr26 .tds132")) Object.assign(r, window.__tds132()); }); } catch { }
+    return _bp.apply(this, arguments);
+  };
+  try {
+    ROUTES.push(["tds132", "TDS on supplier bills", "file"]);
+    { const _al = allowed21; allowed21 = function (r) { if (r === "tds132") return _al.call(this, "accounts"); return _al.apply(this, arguments); }; }
+    const M = MODS32.find(x => x.id === "accounts"); if (M) { const L = (M.groups.Reports ||= []), c = ["TDS on supplier bills (month-wise)", "tds132", {}, "TDS deducted per month and section - to pay by the 7th"]; if (!L.some(x => x[1] === "tds132")) L.push(c); try { CARDMOD64.set(c, "accounts"); } catch { } }
+    VIEWS.tds132 = v => {
+      bizSync28(); const B = all28("bill").filter(b => Number(b.tds) > 0), by = {};
+      B.forEach(b => { const m = String(b.date || "").slice(0, 7); (by[m] ||= { tot: 0, n: 0, sec: {} }); by[m].tot += Number(b.tds); by[m].n++; by[m].sec[b.tdsSec || "-"] = (by[m].sec[b.tdsSec || "-"] || 0) + Number(b.tds); });
+      const months = Object.keys(by).sort().reverse(), cur = todayISO().slice(0, 7);
+      v.innerHTML = top62("Accounts", "TDS on supplier bills", "Every supplier bill with TDS - month total and by section. TDS of a month is paid to the government by the 7th of the next month.", `<button class="btn" id="tds132x" type="button">⬇ Sheet</button>`)
+        + `<div class="kpis132"><div><span>This month</span><b>${inr28(by[cur]?.tot || 0)}</b></div><div><span>Bills with TDS</span><b>${B.length}</b></div></div>
+        <section class="panel"><div class="body"><table class="t"><thead><tr><th>Month</th><th class="n">Bills</th><th>By section</th><th class="n">Total TDS</th></tr></thead><tbody>${months.map(m => `<tr><td><b>${m}</b></td><td class="n">${by[m].n}</td><td class="small">${Object.entries(by[m].sec).map(([s, a]) => `${esc(s)}: ${inr28(a)}`).join(" · ")}</td><td class="n"><b>${inr28(by[m].tot)}</b></td></tr>`).join("") || '<tr><td colspan="4" class="muted">No TDS yet - choose the TDS section in a supplier bill.</td></tr>'}</tbody></table></div></section>
+        <section class="panel"><header><h2>Bills</h2></header><div class="body"><table class="t"><thead><tr><th>Date</th><th>Supplier</th><th>Bill no</th><th>Section</th><th class="n">Taxable</th><th class="n">TDS</th></tr></thead><tbody>${B.sort((a, b) => String(b.date).localeCompare(String(a.date))).map(b => `<tr class="r29" data-b132="${b.id}"><td>${dmy(b.date)}</td><td>${esc(b.supplier || "")}</td><td>${esc(b.billNo || "")}</td><td>${esc(b.tdsSec || "")} ${b.tdsRate ? b.tdsRate + "%" : ""}</td><td class="n">${inr28(b.taxable || 0)}</td><td class="n"><b>${inr28(b.tds)}</b></td></tr>`).join("")}</tbody></table></div></section>`;
+      $$("[data-b132]", v).forEach(t => t.onclick = () => billPanel29(BIZ.rows[t.dataset.b132]));
+      $("#tds132x", v).onclick = () => xlsx71("tds-supplier-bills.xlsx", [["Date", "Supplier", "Bill no", "Section", "Rate %", "Taxable", "TDS"], ...B.map(b => [b.date, b.supplier || "", b.billNo || "", b.tdsSec || "", b.tdsRate || "", Number(b.taxable) || 0, Number(b.tds) || 0])]);
+    };
+  } catch (e) { console.warn("p132 tdsv", e); }
+}
+
+/* ---------- 6. Bond sheets register - Management, Finance, Marketing (CRM), Purchase, Sales ---------- */
+try {
+  REG116.bond = { t: "Bond sheets", mod: "mgmt", icon: "📜", due: "expiry", cols: [["name", "What it is for *", "text"], ["party", "Given to / party", "text"], ["co", "Company", "list", ["RCM", "RCR"]], ["value", "Value ₹", "number"], ["date", "Date", "date"], ["expiry", "Valid till", "date"], ["dept", "Department", "list", ["Management", "Finance", "Marketing", "Purchase", "Sales"]], ["note", "Remarks", "textarea"]] };
+  [["mgmt", "Masters"], ["accounts", "Masters"], ["mkt", "Masters"], ["purchase", "Masters"], ["sales", "Masters"]].forEach(([m, g]) => { const M = MODS32.find(x => x.id === m); if (!M) return; const L = (M.groups[g] ||= []), c = ["Bond sheets", "reg116", { rg116: "bond" }, "Upload bond sheets (any format) - value, party, validity"]; if (!L.some(x => x[1] === "reg116" && x[2]?.rg116 === "bond")) L.push(c); try { CARDMOD64.set(c, m); } catch { } });
+  HELP110.push([/bond/i, "Bond sheets", "reg116", { rg116: "bond" }, "Upload and find bond sheets."]);
+} catch (e) { console.warn("p132 bond", e); }
+
+/* ---------- 7. Purchase: add a bought asset → goes straight into Management ▸ Asset repository ---------- */
+try {
+  ROUTES.push(["fa132", "Bought assets", "box"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "fa132") return _al.call(this, "purchase") || isMyDept85("purchase") || isAdmin28(); return _al.apply(this, arguments); }; }
+  const M = MODS32.find(x => x.id === "purchase"); if (M) { const L = (M.groups.Transactions ||= []), c = ["Bought assets (goes to Asset repository)", "fa132", {}, "Machine, tool, vehicle, furniture bought - bill + photo; Management sees it in Asset repository"]; if (!L.some(x => x[1] === "fa132")) L.push(c); try { CARDMOD64.set(c, "purchase"); } catch { } }
+  VIEWS.fa132 = v => {
+    bizSync28(); const A = all28("fa").filter(a => a.src132 === "purchase").sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    v.innerHTML = top62("Purchase", "Bought assets", "Add every machine, tool, vehicle or furniture you buy, with the bill and a photo. It goes into Management ▸ Asset repository by itself - nothing to send.", `<button class="btn primary" id="fa132n" type="button">＋ Add bought asset</button>`)
+      + `<section class="panel"><div class="body"><table class="t"><thead><tr><th>Asset</th><th>Category</th><th>Bought</th><th class="n">Value</th><th>Where</th></tr></thead><tbody>${A.map(a => `<tr class="r29" data-fa132="${a.id}"><td><b>${esc(a.name || "")}</b> <span class="small muted">${esc(a.tag || "")}</span></td><td>${esc(a.category || "")}</td><td>${dmy(a.purchase || "")}</td><td class="n">${a.value ? inr28(a.value) : ""}</td><td>${esc(a.location || "")}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nothing added yet.</td></tr>'}</tbody></table></div></section>`;
+    $("#fa132n", v).onclick = () => faPanel62({ kind: "fa", status: "In use", src132: "purchase", by132: me28(), purchase: todayISO() });
+    $$("[data-fa132]", v).forEach(t => t.onclick = () => faPanel62(BIZ.rows[t.dataset.fa132]));
+  };
+} catch (e) { console.warn("p132 fa", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+.fd132{display:flex;gap:8px;margin:4px 0 14px;flex-wrap:wrap}.fd132 button{border:1px solid #dfe5ee;background:#fff;border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}.fd132 button.on{background:#02315B;color:#fff;border-color:#02315B}.fd132 b{margin-left:4px}
+.veh129g{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))!important}.veh129c{overflow:hidden}.veh129c .t{width:100%;min-width:0!important;table-layout:fixed}.veh129c .t td{padding:6px 4px;vertical-align:middle}.veh129c .t td:first-child{width:78px}.veh129c .t td:nth-child(2){width:auto}.veh129c .t td:last-child{width:172px;white-space:nowrap}.veh129c input[type=date]{width:118px!important;padding:4px 6px}.veh129c .chip{white-space:nowrap;font-size:.72rem}.veh129c .mono{letter-spacing:.06em}
+.cb132g{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}.cb132c{border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:12px}.cb132b{background:#f7f9fc;border-radius:10px;padding:10px;margin-top:10px}.cb132b h4{margin:0 0 6px;font-size:.9rem}.cb132b pre{white-space:pre-wrap;font:13px/1.5 inherit;margin:0 0 8px}
+.kpis132{display:flex;gap:10px;margin-bottom:12px}.kpis132 div{border:1px solid #dfe5ee;border-radius:12px;background:#fff;padding:10px 14px}.kpis132 span{display:block;font-size:.75rem;color:#5b6b80}.kpis132 b{font-size:1.3rem}
 </style>`);
 
 boot();
