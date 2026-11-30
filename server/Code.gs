@@ -951,11 +951,12 @@ function api(d) {
   if (a === "fileList" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return { ok: true, files: fileList() }; }
   /* ---- signed-in actions ---- */
   var me = auth(d.token, false);
+  if (a === "seedNew") { if (me.role !== "admin" && me.email !== ADMIN) throw "Admin only"; var sk = Utilities.getUuid().replace(/-/g, "") + Utilities.getUuid().replace(/-/g, "").slice(0, 8), su = Date.now() + 2 * 36e5; props().setProperty("SEEDKEY", sk); props().setProperty("SEEDEXP", String(su)); log(me.email, "seed-key", "2 hours"); return { ok: true, key: sk, until: new Date(su).toISOString() }; }
   if (a === "me") return { ok: true, user: pub(me), settings: { loginMail: cfg("loginMail", "1") === "1" } };
   if (a === "logout") { var so = findSession(me.sid); if (so) { so.status = "ended"; so.decidedAt = new Date(); so.decidedBy = "signed out"; saveSession(so); } log(me.email, "logout", ""); return { ok: true }; }
   if (a === "pack") { var p = getBlob("datapack"); return { ok: true, pack: p }; }
   if (a === "fileList") return { ok: true, files: fileList() };
-  if (a === "fileAdd") { if (String(d.kind || "doc") !== "doc") throw "Only documents can be added"; var ra = filePut(d, me.email, false); if (!ra.exists) log(me.email, "file-add", String(d.name || d.id).slice(0, 120)); return ra; }
+  if (a === "fileAdd") { if (["doc", "doc133", "cv", "bank", "backup126", "doc124"].indexOf(String(d.kind || "doc")) < 0) throw "Only documents can be added"; var ra = filePut(d, me.email, false); if (!ra.exists) log(me.email, "file-add", String(d.name || d.id).slice(0, 120)); return ra; }
   if (a === "fileGet") return fileGet(String(d.id || ""));
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -1152,7 +1153,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 132, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 133, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1654,7 +1655,7 @@ function attFill127() {
         var cur = days[dd] || "", sun = new Date(iso + "T12:00:00Z").getUTCDay() === 0;
         if (["L", "WO", "HO", "CL", "SL", "EL", "OD"].indexOf(cur) >= 0) continue;
         var p = (byEmp[e.id] || {})[iso];
-        if (p) { var h = p.in && p.out ? Math.max(0, (mins(p.out) - mins(p.in)) / 60) : 0, code = p.out && h > 0 && h < 4.5 ? "H" : "P"; if (cur !== code && ["", "A", "P", "H"].indexOf(cur) >= 0) { ch[dd] = code; n++; } }
+        if (p) { var h = p.in && p.out ? Math.max(0, (mins(p.out) - mins(p.in)) / 60) : 0, both = p.out && p.out !== p.in && h > 0.05, code = !both ? (iso < today ? "A" : "P") : h < 4.5 ? "H" : "P"; if (cur !== code && ["", "A", "P", "H"].indexOf(cur) >= 0) { ch[dd] = code; n++; } }
         else if (iso < today && !sun && !cur && devDays[iso]) { ch[dd] = "A"; n++; }
       }
       if (!n) return;

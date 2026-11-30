@@ -15007,7 +15007,7 @@ async function fillGrid89(mm, btn) {
     const cur = { ...attDays29(e.id, mm) }, ch = {};
     for (let d = 1; d <= last; d++) { const dd = String(d).padStart(2, "0"), iso = `${mm}-${dd}`; if (iso > today) break; if (["L", "WO", "HO"].includes(cur[dd])) continue;
       const p = P.find(x => x.day === iso && empOfPd89(x, [e]) === e);
-      if (p) { const h = hrs89(p), code = p.out && h > 0 && h < 4.5 ? "H" : "P"; if (cur[dd] !== code) ch[dd] = code; }
+      if (p) { const h = hrs89(p), both = p.out && p.out !== p.in && h > 0.05, code = !both ? (iso < todayISO() ? "A" : "P") : h < 4.5 ? "H" : "P"; if (cur[dd] !== code) ch[dd] = code; }
       else if (iso < today && new Date(iso + "T00:00:00").getDay() !== 0 && !cur[dd] && all28("pd").some(x => x.day === iso)) ch[dd] = "A"; }
     if (Object.keys(ch).length) { const a = attRec29(e.id, mm) ? JSON.parse(JSON.stringify(attRec29(e.id, mm))) : { kind: "att", emp: e.id, month: mm, days: {} }; a.days = { ...cur, ...(a.days || {}), ...ch }; recs.push(a); }
   }
@@ -18399,7 +18399,7 @@ async function autoAtt122(force) {
           const dd = String(d).padStart(2, "0"), iso = `${mm}-${dd}`; if (iso > today) break;
           if (["L", "WO", "HO", "CL", "SL", "EL", "OD"].includes(cur[dd])) continue;
           const p = P.find(x => x.day === iso && empOfPd89(x, [e]) === e);
-          if (p) { const h = hrs89(p), code = p.out && h > 0 && h < 4.5 ? "H" : "P"; if (cur[dd] !== code && (cur[dd] === "" || cur[dd] === "A" || cur[dd] === "P" || cur[dd] === "H" || cur[dd] == null)) ch[dd] = code; }
+          if (p) { const h = hrs89(p), both = p.out && p.out !== p.in && h > 0.05, code = !both ? (iso < todayISO() ? "A" : "P") : h < 4.5 ? "H" : "P"; if (cur[dd] !== code && (cur[dd] === "" || cur[dd] === "A" || cur[dd] === "P" || cur[dd] === "H" || cur[dd] == null)) ch[dd] = code; }
           else if (iso < today && new Date(iso + "T00:00:00").getDay() !== 0 && !cur[dd] && devDays.has(iso)) ch[dd] = "A";
         }
         if (Object.keys(ch).length) { const a = attRec29(e.id, mm) ? JSON.parse(JSON.stringify(attRec29(e.id, mm))) : { kind: "att", emp: e.id, month: mm, days: {} }; a.days = { ...cur, ...(a.days || {}), ...ch }; a.auto122 = new Date().toISOString(); recs.push(a); }
@@ -18454,7 +18454,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 132;
+const SV124 = 133;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -19765,6 +19765,133 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .veh129g{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))!important}.veh129c{overflow:hidden}.veh129c .t{width:100%;min-width:0!important;table-layout:fixed}.veh129c .t td{padding:6px 4px;vertical-align:middle}.veh129c .t td:first-child{width:78px}.veh129c .t td:nth-child(2){width:auto}.veh129c .t td:last-child{width:172px;white-space:nowrap}.veh129c input[type=date]{width:118px!important;padding:4px 6px}.veh129c .chip{white-space:nowrap;font-size:.72rem}.veh129c .mono{letter-spacing:.06em}
 .cb132g{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}.cb132c{border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:12px}.cb132b{background:#f7f9fc;border-radius:10px;padding:10px;margin-top:10px}.cb132b h4{margin:0 0 6px;font-size:.9rem}.cb132b pre{white-space:pre-wrap;font:13px/1.5 inherit;margin:0 0 8px}
 .kpis132{display:flex;gap:10px;margin-bottom:12px}.kpis132 div{border:1px solid #dfe5ee;border-radius:12px;background:#fff;padding:10px 14px}.kpis132 span{display:block;font-size:.75rem;color:#5b6b80}.kpis132 b{font-size:1.3rem}
+</style>`);
+
+
+/* ===================== p133: Documents ▸ Smart upload - drop any file, any format; it is read (scans too) and filed into the right folder by
+   itself (Aadhaar, PAN, RC, insurance, PUC, invoice, PO, certificate …), linked to the vehicle / employee / supplier it belongs to, and shown
+   neatly folder by folder inside the app. Vehicles show their papers. Admin ▸ Bring files from Synology (short 2-hour transfer key) ===================== */
+const DF133 = [
+  ["Aadhaar", "🪪", /aadhaar|aadhar|uidai|\b\d{4}\s\d{4}\s\d{4}\b/i], ["PAN", "🪪", /\bpan\b|permanent account number|income tax department|[A-Z]{5}\d{4}[A-Z]/],
+  ["Vehicle RC", "🚗", /registration certificate|\brc\b.*(book|copy)|form 23|chassis no/i], ["Vehicle insurance", "🛡", /motor (insurance|policy)|vehicle insurance|policy schedule|two wheeler|private car package|own damage|third party/i],
+  ["PUC / pollution", "🌿", /pollution under control|\bpuc\b|form 59|emission/i], ["FC / permit / tax", "🚚", /fitness certificate|\bfc\b validity|road tax|permit/i],
+  ["Bank / cheque", "🏦", /cancelled cheque|ifsc|account statement|passbook|bank statement|neft|rtgs/i], ["GST", "🧾", /\bgstin\b|goods and services tax|gst registration|form gst reg/i],
+  ["Tax invoice", "🧾", /tax invoice|invoice no|e-way bill|irn\b/i], ["Purchase order", "🛒", /purchase order|\bp\.?o\.? no/i], ["Quotation", "💬", /quotation|quote no|offer no|proforma/i],
+  ["Delivery challan", "📦", /delivery challan|delivery note|\bdc no/i], ["Certificate", "🏅", /certificate|certified|iso 9001|iso 14001|calibration|test report|\btc\b/i],
+  ["Agreement / legal", "⚖", /agreement|lease|rental deed|mou|notary|affidavit|undertaking|licen[cs]e|consent|tnpcb|factory act|legal/i],
+  ["Resume / CV", "🧑‍💼", /curriculum vitae|resume|career objective|applied for|post applied|\bcv\b/i], ["Salary / HR", "👥", /payslip|salary|appointment letter|offer letter|relieving|experience letter|esi|epf|\bpf\b/i],
+  ["Loan / EMI", "💳", /loan|emi|sanction letter|repayment schedule|noc\b/i], ["Drawing", "📐", /drawing|dwg|\bdxf\b|rcm\/dd/i], ["Bond sheet", "📜", /bond|stamp paper|indemnity/i],
+  ["Photos", "🖼", null], ["Excel / data", "📊", null], ["Other", "📁", null]];
+const dfIcon133 = f => (DF133.find(x => x[0] === f) || DF133[DF133.length - 1])[1];
+function dfClass133(name, text, type) {
+  const s = (name + "\n" + (text || "")).slice(0, 20000);
+  for (const [f, , re] of DF133) if (re && re.test(name)) return f;
+  for (const [f, , re] of DF133) if (re && re.test(s)) return f;
+  if (/^image\//.test(type || "") || /\.(jpe?g|png|webp|heic)$/i.test(name)) return "Photos";
+  if (/\.(xlsx?|csv)$/i.test(name)) return "Excel / data";
+  return "Other";
+}
+const regOf133 = s => { const m = String(s || "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").match(/\bTN\s?\d{2}\s?[A-Z]{1,2}\s?\d{3,4}\b/); return m ? m[0].replace(/\s/g, "") : ""; };
+function dfLinks133(name, text) {
+  const s = name + "\n" + (text || ""), o = {}, reg = regOf133(s);
+  const cf = x => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/[B]/g, "8").replace(/[SZ]/g, "5").replace(/[IL]/g, "1"), T = cf(s);
+  const V = all28("fa").filter(a => a.regNo && String(a.regNo).replace(/\s/g, "").length >= 7);
+  const v = V.find(a => T.includes(cf(a.regNo))) || V.find(a => { const r = String(a.regNo).toUpperCase().replace(/[^A-Z0-9]/g, ""), m = r.match(/^([A-Z]{2}\d{2})[A-Z]{0,3}(\d{3,4})$/); return m && new RegExp(cf(m[1]) + ".{0,4}" + cf(m[2])).test(T); });
+  if (v) { o.veh = v.id; o.vehNo = v.regNo; } else if (reg) o.vehNo = reg;
+  const low = s.toLowerCase();
+  const e = emps89?.().find(x => x.name && x.name.length > 4 && low.includes(String(x.name).toLowerCase())); if (e) { o.emp = e.id; o.empName = e.name; }
+  const sup = all28("dc").filter(d => d.reg116 === "vend" && d.name && d.name.length > 4).find(d => low.includes(String(d.name).toLowerCase())); if (sup) { o.vend = sup.id; o.vendName = sup.name; }
+  return o;
+}
+async function dfText133(file, step) {
+  let text = "";
+  try { const r = await readFileAny(file); text = r.text || ""; } catch { }
+  if (text.replace(/\s/g, "").length < 40) {
+    try {
+      if (/^image\//.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)) { step?.("Reading the scan…"); const bm = await createImageBitmap(file), k = Math.max(1, 2200 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = bm.width * k; c.height = bm.height * k; const g = c.getContext("2d"); g.filter = "grayscale(1) contrast(1.4)"; g.drawImage(bm, 0, 0, c.width, c.height); text = await ocrImages([await new Promise(ok => c.toBlob(ok, "image/png"))]); }
+      else if (/\.pdf$/i.test(file.name)) { step?.("Reading the scanned PDF…"); const lib = await getPdfjs(), pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise, imgs = [];
+        for (let i = 1; i <= Math.min(pdf.numPages, 3); i++) { const pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1.6 }), c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise; imgs.push(await new Promise(ok => c.toBlob(ok, "image/jpeg", .85))); }
+        text = await ocrImages(imgs); }
+    } catch (e) { console.warn("ocr133", e); }
+  }
+  return text;
+}
+async function dfUpload133(files, preset) {
+  const L = [...files]; if (!L.length) return; let ok = 0;
+  const bar = document.createElement("div"); bar.className = "note df133bar"; document.body.append(bar);
+  for (const f of L) {
+    try {
+      const step = t => bar.textContent = `${ok + 1}/${L.length} · ${f.name} · ${t}`; step("reading…");
+      const text = await dfText133(f, step), folder = preset?.folder || dfClass133(f.name, text, f.type), links = { ...dfLinks133(f.name, text), ...(preset || {}) };
+      step("saving to " + folder + "…");
+      const id = "df_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await DSTORE.put(id, f, { kind: "doc133", folder, title: f.name.replace(/\.[a-z0-9]+$/i, ""), ...links, snip: text.replace(/\s+/g, " ").slice(0, 300), by: me28(), at: now62() });
+      ok++;
+    } catch (e) { toast(f.name + ": " + e.message, "bad"); }
+  }
+  bar.remove(); toast(`${ok} file${ok === 1 ? "" : "s"} filed`); render();
+}
+const dfAll133 = () => DSTORE.list.filter(f => f.kind === "doc133" || f.meta?.folder);
+try {
+  ROUTES.push(["docs133", "Documents (smart upload)", "folder"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "docs133") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  MODS32.forEach(M => { if (!["mgmt", "admin", "hr", "accounts", "purchase", "sales", "mkt", "store", "quality", "ops", "prod"].includes(M.id)) return; const L = (M.groups.Masters ||= []), c = ["📂 Documents - drop any file", "docs133", {}, "Any format - read and put into the right folder by itself"]; if (!L.some(x => x[1] === "docs133")) L.unshift(c); try { CARDMOD64.set(c, M.id); } catch { } });
+  HELP110.push([/document|upload|file|folder|scan|pdf/i, "Documents (smart upload)", "docs133", {}, "Drop any file - it is read and filed into the right folder by itself."]);
+  VIEWS.docs133 = v => {
+    const U = BIZ.ui, F = dfAll133(), fo = U.df133 || "", q = U.df133q || "";
+    const cnt = {}; F.forEach(f => { const k = f.meta?.folder || "Other"; cnt[k] = (cnt[k] || 0) + 1; });
+    const R = F.filter(f => (!fo || (f.meta?.folder || "Other") === fo) && has71([f.name, f.meta?.title, f.meta?.snip, f.meta?.vehNo, f.meta?.empName, f.meta?.vendName, f.meta?.folder], q)).sort((a, b) => String(b.updated || "").localeCompare(String(a.updated || "")));
+    v.innerHTML = top62("Documents", fo ? `${dfIcon133(fo)} ${fo}` : "All documents", "Drop any file - PDF, Word, Excel, photo, scan. It is read (scans too), put into the right folder, and linked to the vehicle, employee or supplier it mentions. Nothing to type.", `<label class="btn primary">⬆ Upload files<input type="file" id="df133u" multiple hidden></label><label class="btn">📁 Upload a folder<input type="file" id="df133f" webkitdirectory multiple hidden></label><button class="btn" id="df133r" type="button">↻</button>`)
+      + `<div class="df133drop" id="df133d">Drop files here</div>
+      <div class="df133f">${[["", "📚", "All", F.length], ...DF133.filter(x => cnt[x[0]]).map(x => [x[0], x[1], x[0], cnt[x[0]]])].map(([k, ic, t, n]) => `<button type="button" class="${fo === k ? "on" : ""}" data-df133="${esc(k)}"><span>${ic}</span><b>${esc(t)}</b><small>${n}</small></button>`).join("")}</div>
+      <div class="row" style="margin:10px 0">${srch71(U, "df133q", "Search name, vehicle no, employee, supplier, text inside…")}</div>
+      <div class="df133g">${R.slice(0, 400).map(f => `<button type="button" class="df133c" data-dfo="${f.id}"><span class="df133i">${dfIcon133(f.meta?.folder)}</span><span style="min-width:0;flex:1"><b>${esc(f.meta?.title || f.name)}</b><small>${esc(f.meta?.folder || "")}${f.meta?.vehNo ? " · 🚗 " + esc(f.meta.vehNo) : ""}${f.meta?.empName ? " · 👤 " + esc(f.meta.empName) : ""}${f.meta?.vendName ? " · 🏭 " + esc(f.meta.vendName) : ""}</small><small class="muted">${esc(String(f.updated || "").slice(0, 10))} · ${Math.max(1, Math.round((f.size || 0) / 1024))} KB</small></span></button>`).join("") || '<div class="empty"><b>No documents here yet</b><p class="small muted">Upload or drop files above.</p></div>'}</div>`;
+    wireSrch71(v, U);
+    $$("[data-df133]", v).forEach(b => b.onclick = () => { U.df133 = b.dataset.df133; render(); });
+    $$("[data-dfo]", v).forEach(b => b.onclick = () => { const f = F.find(x => x.id === b.dataset.dfo); openFile62(f.id, f.name); });
+    $("#df133u", v).onchange = e => dfUpload133(e.target.files);
+    $("#df133f", v).onchange = e => dfUpload133(e.target.files);
+    $("#df133r", v).onclick = async () => { await DSTORE.load(true); render(); };
+    const d = $("#df133d", v); d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on"); d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); dfUpload133(e.dataTransfer.files); };
+  };
+} catch (e) { console.warn("p133 docs", e); }
+
+/* vehicles: papers inside the card (from Documents) + upload straight to that vehicle */
+{
+  const _vh = VIEWS.veh129;
+  VIEWS.veh129 = v => {
+    _vh(v);
+    try {
+      const F = dfAll133();
+      $$("[data-ve]", v).forEach(b => {
+        const id = b.dataset.ve, a = BIZ.rows[id], reg = String(a?.regNo || "").replace(/\s/g, "").toUpperCase();
+        const mine = F.filter(f => f.meta?.veh === id || (reg && String(f.meta?.vehNo || "").replace(/\s/g, "").toUpperCase() === reg));
+        b.parentElement.insertAdjacentHTML("beforebegin", `<div class="vd133">${mine.map(f => `<button type="button" class="chip" data-vdo="${f.id}">${dfIcon133(f.meta?.folder)} ${esc(f.meta?.folder || f.name)}</button>`).join("")}<label class="chip" style="cursor:pointer">＋ add paper<input type="file" multiple hidden data-vdu="${id}"></label></div>`);
+      });
+      $$("[data-vdo]", v).forEach(b => b.onclick = () => { const f = F.find(x => x.id === b.dataset.vdo); openFile62(f.id, f.name); });
+      $$("[data-vdu]", v).forEach(i => i.onchange = e => { const a = BIZ.rows[i.dataset.vdu]; dfUpload133(e.target.files, { veh: a.id, vehNo: a.regNo }); });
+    } catch (e) { console.warn("p133 veh", e); }
+  };
+}
+
+/* Admin ▸ Bring files from Synology - a 2-hour transfer key so the Synology tab can send files straight in */
+try {
+  ROUTES.push(["sync133", "Bring files from Synology", "folder"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "sync133") return isAdmin28(); return _al.apply(this, arguments); }; }
+  const A = MODS32.find(x => x.id === "admin"); if (A) { const L = (A.groups.Masters ||= []), c = ["Bring files from Synology", "sync133", {}, "Open a 2-hour window so Synology files can be copied into the app"]; if (!L.some(x => x[1] === "sync133")) L.push(c); try { CARDMOD64.set(c, "admin"); } catch { } }
+  VIEWS.sync133 = v => {
+    v.innerHTML = top62("Admin", "Bring files from Synology", "Opens a 2-hour window. While it is open, files from the Synology (vehicle papers, HRD, legal, maintenance …) can be copied into Documents and show inside the app. The window closes by itself.", "")
+      + `<section class="panel" style="max-width:640px"><div class="body"><button class="btn primary" id="sy133" type="button">Open 2-hour transfer window</button><div id="sy133k" style="margin-top:12px"></div></div></section>`;
+    $("#sy133", v).onclick = async e => { e.target.disabled = true; try { const r = await AUTH.call("seedNew", {}); $("#sy133k", v).innerHTML = `<p>Open till <b>${esc(dt62(r.until))}</b>. Transfer key:</p><code style="font-size:1.1rem;user-select:all">${esc(r.key)}</code>`; } catch (er) { toast(er.message === "Unknown action" ? "Deploy the new Code.gs first" : er.message, "bad"); e.target.disabled = false; } };
+  };
+} catch (e) { console.warn("p133 sync", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+.df133drop{border:2px dashed #c9d3e0;border-radius:14px;padding:18px;text-align:center;color:#5b6b80;margin-bottom:12px;background:#fafcff}.df133drop.on{border-color:#e8590c;background:#fff4ec}
+.df133f{display:flex;gap:8px;flex-wrap:wrap}.df133f button{display:flex;align-items:center;gap:6px;border:1px solid #dfe5ee;background:#fff;border-radius:12px;padding:8px 12px;cursor:pointer}.df133f button.on{border-color:#02315B;background:#eef4fb}.df133f small{color:#5b6b80;font-weight:700}
+.df133g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}.df133c{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid #dfe5ee;background:#fff;border-radius:12px;padding:10px;cursor:pointer}.df133c:hover{border-color:#e8590c}.df133c small{display:block;font-size:.75rem}.df133c b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.df133i{font-size:1.5rem}
+.df133bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:99;background:#fff;box-shadow:0 6px 24px #0003;min-width:300px}
+.vd133{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.vd133 .chip{cursor:pointer;border:1px solid #dfe5ee;background:#fff}
 </style>`);
 
 boot();
