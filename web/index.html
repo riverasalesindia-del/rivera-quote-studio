@@ -20353,6 +20353,47 @@ function buyerCard134(B, S) {
 document.head.insertAdjacentHTML("beforeend", `<style>
 .by134-l{padding:10px 16px}.by134 .chip.navy{text-decoration:none;cursor:pointer}
 </style>`);
+/* ===================== p142: Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
+   bidder (tap a competitor anywhere), a small card on top shows bids seen, times L1, awarded, average price, how often they met / beat Rivera,
+   Rivera's average price gap against them with a plain pricing hint, their usual items and buyers (tap a buyer → that buyer's tenders).
+   Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
+function compCard142(B, S) {
+  const who = String(S.rq?.bidder || "").trim(); if (who.length < 2 || $(".cp142", B)) return;
+  const c = tdbStatsLoad(S), d = c?.d;
+  const panels = $$("section.panel", B), res = panels.find(p => /bidder price|^\s*Loading/.test(p.querySelector("header h2")?.textContent || "")) || panels[2];
+  if (!res) return;
+  if (!d) { if (!c?.err) res.insertAdjacentHTML("beforebegin", `<div class="cp142 by134-l small muted">Reading ${esc(who)}'s history…</div>`); return; }
+  const lo = who.toLowerCase(), all = (d.competitors || []).filter(x => x.name && x.name.toLowerCase().includes(lo));
+  const x = all.find(y => y.name.toLowerCase() === lo) || all[0];
+  if (!x) return;
+  const it = (l, v) => `<div class="s89-i"><span>${l}</span><b>${v}</b></div>`, pct = (a, b) => b ? ` <small>(${Math.round(a / b * 100)}%)</small>` : "";
+  const g = x.avgGap == null ? null : num(x.avgGap);
+  const hint = g == null ? "" : g > 0.5 ? `Rivera was on average <b>${g.toFixed(1)}% higher</b> than ${esc(x.name)} on the same tenders — to beat them, quote about ${Math.ceil(g)}% lower than usual.`
+    : g < -0.5 ? `Rivera was on average <b>${Math.abs(g).toFixed(1)}% lower</b> than ${esc(x.name)} on the same tenders — Rivera's price is already competitive against them.`
+    : `Rivera and ${esc(x.name)} quote almost the same price (within 0.5%) — small price moves decide L1.`;
+  res.insertAdjacentHTML("beforebegin", `<section class="panel by134 cp142" style="margin-top:16px"><header style="flex-wrap:wrap;gap:8px"><div><h2>Competitor snapshot · ${esc(x.name)}</h2>
+    <span class="muted small">${all.length > 1 ? `${all.length} names match: ${esc(all.slice(0, 5).map(y => y.name).join(", "))}${all.length > 5 ? "…" : ""}` : `Last result ${x.last ? dmy(x.last) : "—"}`}</span></div>
+    <div class="row" style="gap:6px"><button type="button" class="btn sm" id="cp142a">All competitors</button><button type="button" class="btn sm" id="cp142x">Clear ✕</button></div></header>
+    <div class="s89" style="border-bottom:0">${it("Bids seen", num(x.bids) || 0)}${it("Times L1", `${num(x.l1) || 0}${pct(num(x.l1), num(x.bids))}`)}${it("Awarded", num(x.won) || 0)}${it("Average price", tdbMoney(x.avgPrice))}
+    ${it("Met Rivera", num(x.vsRivera) || 0)}${it("Beat Rivera", x.vsRivera ? `${num(x.beatRivera) || 0}${pct(num(x.beatRivera), num(x.vsRivera))}` : "—")}</div>
+    <div class="body small" style="padding-top:0">${hint ? `<div class="cp142h">💡 ${hint}</div>` : ""}
+    ${(x.items || []).length ? `<div style="margin-top:6px"><span class="muted">Usually bids for:</span> ${x.items.map(y => `<span class="chip">${esc(y)}</span>`).join(" ")}</div>` : ""}
+    ${(x.buyers || []).length ? `<div style="margin-top:6px"><span class="muted">Seen at buyers:</span> ${x.buyers.map(y => `<a href="#tdb" class="chip navy" data-cp142b="${esc(y)}" title="Show this buyer's tenders">${esc(y)}</a>`).join(" ")}</div>` : ""}</div></section>`);
+  $("#cp142x", B).onclick = () => { S.rq = { q: "", bidder: "", bid: "", page: 1 }; render(); };
+  $("#cp142a", B).onclick = () => { S.cq = who; S.tab = "comp"; render(); };
+  $$("[data-cp142b]", B).forEach(a => a.onclick = e => { e.preventDefault(); S.f.org = a.dataset.cp142b; S.f.status = "all"; S.page = 1; S.tab = "search"; render(); });
+}
+{
+  const _tdb142 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb142(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
+    try { compCard142(B, S); } catch (e) { console.warn("p142", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.cp142h{background:#fffaf2;border:1px solid #f1dfc0;border-radius:10px;padding:8px 10px;margin-top:4px}
+</style>`);
 
 boot();
 
