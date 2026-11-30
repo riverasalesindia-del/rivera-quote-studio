@@ -6639,7 +6639,7 @@ async function bizSync28(force) {
 }
 async function bizPut28(recs) { const d = await AUTH.call("recPut", { recs: [].concat(recs) }, 45000); d.recs.forEach(r => { BIZ.rows[r.id] = r; }); bizSave28(); return d.recs; }
 async function bizDel28(id) { await AUTH.call("recDel", { id }); delete BIZ.rows[id]; bizSave28(); }
-const all28 = k => Object.values(BIZ.rows).filter(r => r.kind === k && !(k === "dn" && r.status === "cancelled"));
+const all28 = k => window.__all129 ? window.__all129(k) : Object.values(BIZ.rows).filter(r => r.kind === k && !(k === "dn" && r.status === "cancelled"));
 const stockOf28 = id => all28("move").filter(m => m.item === id).reduce((a, m) => a + (Number(m.qty) || 0), 0);
 const lastRate28 = id => { const L = all28("move").filter(m => m.item === id && Number(m.rate) > 0).sort((a, b) => String(b.date || b.at).localeCompare(String(a.date || a.at))); return L[0] ? Number(L[0].rate) : Number(BIZ.rows[id]?.rate) || 0; };
 
@@ -10864,7 +10864,7 @@ function wkPanel62(x) {
     $("#wk62ed").innerHTML = `<div class="fields" style="margin:6px 0">${field28(["title", "Work *", "text", null, 1], x)}${giver ? field28(["details", "Details", "textarea"], x) + field28(["due", "Finish by", "datetime-local"], x) : ""}</div><button type="button" class="btn primary block" id="wk62es">Save changes</button>`;
     $("#wk62es").onclick = () => { const r = readForm28($("#wk62ed"), {}); if (!r.title) return toast("Write the work", "bad"); save(r, "Edited", r.title, "Saved"); };
   });
-  $("#wk62x") && ($("#wk62x").onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to remove"; return; } save({ status: "cancelled" }, "Removed", ownPlan ? "Removed from today's plan" : "Cancelled", "Removed"); });
+  $("#wk62x") && ($("#wk62x").onclick = e => { const b = e.currentTarget; if (false && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap again to remove"; return; } save({ status: "cancelled" }, "Removed", ownPlan ? "Removed from today's plan" : "Cancelled", "Removed"); });
 }
 function assign62() {
   const due = new Date(Date.now() + 864e5); due.setHours(18, 30, 0, 0);
@@ -10900,7 +10900,7 @@ function wirePlan62(v) {
     if (await save28(s, recs, `Today's plan saved (${lines.length})`)) render();
   };
   $$("[data-pe]", v).forEach(b => b.onclick = () => { const x = BIZ.rows[b.dataset.pe], row = b.closest(".pl62"); row.innerHTML = `<input class="pl62-i" maxlength="200" value="${esc(x.title)}"><button type="button" class="btn sm primary">Save</button>`; const i = $("input", row); i.focus(); const go = async () => { const t = i.value.trim(); if (!t) return; const r = { ...x, title: t }; logAdd28(r, "Edited", t); if (await save28(null, r, "Plan updated")) render(); }; $("button", row).onclick = go; i.onkeydown = e => { if (e.key === "Enter") go(); }; });
-  $$("[data-pd]", v).forEach(b => b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; return; } const r = { ...BIZ.rows[b.dataset.pd], status: "cancelled" }; logAdd28(r, "Removed", "from today's plan"); if (await save28(null, r, "Removed")) render(); });
+  $$("[data-pd]", v).forEach(b => b.onclick = async () => { if (false && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; return; } const r = { ...BIZ.rows[b.dataset.pd], status: "cancelled" }; logAdd28(r, "Removed", "from today's plan"); if (await save28(null, r, "Removed")) render(); });
 }
 /* ---- evening daily update: every work needs From and To time ---- */
 const duMine62 = (day = todayISO()) => all28("wd").find(x => x.who === me28() && x.day === day);
@@ -11111,7 +11111,7 @@ function faPanel62(src) {
     foot: `${src ? '<button class="btn" id="fa62d" type="button" style="color:#c0392b">Remove</button>' : ""}<span style="flex:1"></span><button class="btn primary" id="fa62sv" type="button">Save</button>`
   });
   $("#fa62sv").onclick = async e => { const old = r.holder; readForm28(D, r); if (!r.name) return toast("Write the asset name", "bad"); if (src && old !== r.holder) logAdd28(r, r.holder ? "Assigned" : "Returned", r.holder ? nm62(r.holder) : "Back to store"); if (await save28(e.target, r, "Saved")) { closeDrawer26(); render(); } };
-  $("#fa62d") && ($("#fa62d").onclick = async e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Tap again to remove"; return; } try { await bizDel28(r.id); toast("Removed"); closeDrawer26(); render(); } catch (er) { toast(er.message, "bad"); } });
+  $("#fa62d") && ($("#fa62d").onclick = async e => { if (false && !e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Tap again to remove"; return; } try { await bizDel28(r.id); toast("Removed"); closeDrawer26(); render(); } catch (er) { toast(er.message, "bad"); } });
 }
 /* import the Synology asset registers (Total Assets RCM / RCR.xlsx): every sheet, rows with an AST/... asset ID; tool lists too */
 async function faImport62(file) {
@@ -11201,7 +11201,7 @@ function vtPanel62(it) {
     const r = { ...(it ? { id: it.id, kind: "vlt", changed: it.changed } : { kind: "vlt" }), title: f.title, category: f.category, url: f.url, holder: f.holder, ...enc }; if (changed) r.changed = now62();
     if (await save28(e.target, r, "Saved")) { closeDrawer26(); render(); }
   };
-  $("#vt62x") && ($("#vt62x").onclick = async e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Tap again to delete"; return; } try { await bizDel28(it.id); toast("Deleted"); closeDrawer26(); render(); } catch (er) { toast(er.message, "bad"); } });
+  $("#vt62x") && ($("#vt62x").onclick = async e => { if (false && !e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Tap again to delete"; return; } try { await bizDel28(it.id); toast("Deleted"); closeDrawer26(); render(); } catch (er) { toast(er.message, "bad"); } });
 }
 async function vtImport62(file) {
   const rows = (await file.text()).split(/\r?\n/).filter(l => l.trim()).map(l => { const o = []; let c = "", q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === "," && !q) { o.push(c); c = ""; } else c += ch; } o.push(c); return o.map(x => x.trim()); });
@@ -11576,7 +11576,7 @@ wirePlan62 = function (v) {
   $$("[data-pe]", v).forEach(b => b.onclick = () => { const x = BIZ.rows[b.dataset.pe], row = b.closest(".pl62"); row.innerHTML = `<input type="time" class="pe64f" value="${esc(x.pfrom || "")}"><input type="time" class="pe64t" value="${esc(x.pto || "")}"><input class="pl62-i" maxlength="200" value="${esc(x.title)}"><button type="button" class="btn sm primary">Save</button>`; const i = $(".pl62-i", row); i.focus();
     const go = async () => { const t = i.value.trim(), f = $(".pe64f", row).value, to = $(".pe64t", row).value; if (!t) return; if (!f || !to || to <= f) return toast("From and To time are needed (To after From)", "bad"); const r = { ...x, title: t, pfrom: f, pto: to }; logAdd28(r, "Edited", `${f}-${to} ${t}`); if (await save28(null, r, "Worklist updated")) render(); };
     $("button", row).onclick = go; i.onkeydown = e => { if (e.key === "Enter") go(); }; });
-  $$("[data-pd]", v).forEach(b => b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; return; } const r = { ...BIZ.rows[b.dataset.pd], status: "cancelled" }; logAdd28(r, "Removed", "from today's worklist"); if (await save28(null, r, "Removed")) render(); });
+  $$("[data-pd]", v).forEach(b => b.onclick = async () => { if (false && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; return; } const r = { ...BIZ.rows[b.dataset.pd], status: "cancelled" }; logAdd28(r, "Removed", "from today's worklist"); if (await save28(null, r, "Removed")) render(); });
 };
 duItems62 = function () {
   const d = duMine62(); if (d && d.items) return JSON.parse(JSON.stringify(d.items));
@@ -11832,7 +11832,7 @@ function wireUpd65(v) {
     $$("[data-f]", row).forEach(inp => inp.onchange = () => { const k = inp.dataset.f; I[n][k] = k === "pct" ? +inp.value : inp.value; if (k === "pct") I[n].state = +inp.value >= 100 ? "done" : +inp.value > 0 ? "progress" : I[n].state === "done" ? "pending" : I[n].state; keep65(); if (k !== "title") render(); });
     $$("[data-st]", row).forEach(b => b.onclick = () => { const s = b.dataset.st; I[n].state = s; if (s === "done") I[n].pct = 100; else if (+I[n].pct >= 100) I[n].pct = 90; keep65(); render(); }); });
   $$("[data-ed]", v).forEach(b => b.onclick = () => { const i = b.previousElementSibling; i.readOnly = false; i.classList.remove("u65-ro"); i.focus(); i.select(); b.hidden = true; });
-  $$("[data-dx]", v).forEach(b => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; return; } I.splice(+b.dataset.dx, 1); keep65(); render(); });
+  $$("[data-dx]", v).forEach(b => b.onclick = () => { if (false && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; return; } I.splice(+b.dataset.dx, 1); keep65(); render(); });
   const add = () => { const t = $("#u65n", v).value.trim(), f = $("#u65f", v).value, to = $("#u65to", v).value; if (!t) { $("#u65n", v).focus(); return false; } if (!f || !to) { toast("Add the From and To time for this work", "bad"); (f ? $("#u65to", v) : $("#u65f", v)).focus(); return false; } if (to <= f) { toast('"To" time must be after "From" time', "bad"); return false; } I.push({ title: t, state: "progress", pct: 0, from: f, to }); keep65(); render(); setTimeout(() => $("#u65n")?.focus(), 50); return true; };
   $("#u65a", v).onclick = add; $("#u65n", v).onkeydown = e => { if (e.key === "Enter") add(); };
   $("#u65r", v).oninput = e => { S.remarks = e.target.value; keep65(); };
@@ -12085,7 +12085,7 @@ wireUpd65 = function (v) {
   $$("[data-st]", v).forEach(b => b.onclick = () => { const i = I[+b.dataset.st], s = b.dataset.s; i.state = s; if (s === "done") i.pct = 100; else if (+i.pct >= 100) i.pct = 90; i._need = false; ch(); redraw(); });
   $$("[data-pp]", v).forEach(b => b.onclick = () => { const i = I[+b.dataset.pp], p = +b.dataset.p; i.pct = p; i.state = p >= 100 ? "done" : p > 0 ? "progress" : i.state === "done" ? "pending" : i.state; ch(); redraw(); });
   $$("[data-chk]", v).forEach(b => b.onclick = () => { const i = I[+b.dataset.chk]; if (i.state === "dropped") return; if (i.state === "done") { i.state = "pending"; if (+i.pct >= 100) i.pct = 90; } else { i.state = "done"; i.pct = 100; } i._need = false; ch(); redraw(); });
-  $$("[data-x]", v).forEach(b => b.onclick = () => { const n = +b.dataset.x, i = I[n]; if (i.carried || i.given) { i.state = i.state === "dropped" ? "pending" : "dropped"; } else { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; b.style.fontSize = "12px"; return; } I.splice(n, 1); } ch(); redraw(); });
+  $$("[data-x]", v).forEach(b => b.onclick = () => { const n = +b.dataset.x, i = I[n]; if (i.carried || i.given) { i.state = i.state === "dropped" ? "pending" : "dropped"; } else { if (false && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; b.style.fontSize = "12px"; return; } I.splice(n, 1); } ch(); redraw(); });
   $$("[data-now]", v).forEach(b => b.onclick = () => { const i = I[+b.dataset.now]; i.to = hm62(); if (!i.from) { const prev = I.filter(x => x !== i && x.to && x.to < i.to).map(x => x.to).sort().pop(); if (prev) i.from = prev; } ch(); redraw(); });
   $$("[data-tf]", v).forEach(inp => inp.onchange = () => { const i = I[+inp.dataset.tf]; i[inp.dataset.f] = inp.value; i._need = false; const d = inp.closest(".o68-task,.o68-wk")?.querySelector(".o68-dur"); if (d) d.textContent = dur62(mins62(i.from, i.to)); ch(); });
   $$("[data-ttl]", v).forEach(sp => sp.onclick = () => { const i = I[+sp.dataset.ttl]; if (i.state === "dropped") return; const inp = document.createElement("input"); inp.className = "o68-ttlin"; inp.value = i.title; inp.maxLength = 300; sp.replaceWith(inp); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); let done = false;
@@ -12423,7 +12423,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 const BIZR71 = ["leave", "visitors", "hist71", "docs71", "coil71", "gate71", "tqs71", "mkt71", "hrx"];
 BIZ_ROUTES.push(...BIZR71.filter(r => !BIZ_ROUTES.includes(r)));
 const kpi71 = L => `<div class="kpi62">${L.map(([l, n, c]) => `<div class="panel kpi"${c ? ` style="border-top:4px solid ${c}"` : ""}><b${c ? ` style="color:${c}"` : ""}>${n}</b><small>${esc(l)}</small></div>`).join("")}</div>`;
-const sure71 = (b, f, msg = "Tap again to delete") => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = msg; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = b.dataset.l || "Delete"; } }, 4000); return; } f(); };
+const sure71 = (b, f, msg = "Tap again to delete") => { if (false && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = msg; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = b.dataset.l || "Delete"; } }, 4000); return; } f(); };
 const srch71 = (U, key, ph) => `<input type="search" class="q71" data-q71="${key}" placeholder="${esc(ph || "Search…")}" value="${esc(U[key] || "")}">`;
 function wireSrch71(v, U) { $$("[data-q71]", v).forEach(f => f.oninput = () => { U[f.dataset.q71] = f.value; clearTimeout(W62.q71); W62.q71 = setTimeout(() => { render(); const i = $(`[data-q71="${f.dataset.q71}"]`); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }, 250); }); }
 const has71 = (x, q) => !q || JSON.stringify(x).toLowerCase().includes(q.toLowerCase());
@@ -14238,12 +14238,12 @@ function open85(id) {
 const RQT85 = [["wo", "Work order request", "prod", "🛠"], ["mat", "Material / purchase request", "purchase", "🛒"], ["issue", "Issue material from store", "store", "📦"], ["pay", "Payment / advance request", "accounts", "💳"], ["insp", "Inspection / testing request", "quality", "🔬"], ["disp", "Dispatch / delivery request", "store", "🚚"], ["man", "Manpower / HR request", "hr", "👥"], ["svc", "Service / site visit request", "ops", "🧰"], ["gen", "Other request", "admin", "📝"]];
 const RQST85 = { open: ["Waiting", "warn"], accepted: ["Accepted - in progress", "navy"], done: ["Done", "ok"], rejected: ["Rejected", "bad"], cancelled: ["Cancelled", ""] };
 const rqType85 = k => RQT85.find(t => t[0] === k) || RQT85.at(-1);
-const rqMine85 = r => isAdmin28() || r.by === ME85() || isMyDept85(r.toDept) || isMyDept85(r.fromDept);
+const rqMine85 = r => isAdmin28() || r.by === ME85() || rqFor129(r) || isMyDept85(r.fromDept);
 function rqPanel85(src, preset) {
   const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "rq", status: "open", type: "gen", priority: "Normal", date: todayISO(), by: ME85(), byName: AUTH.user?.name || ME85(), fromDept: fromDept85(), ...(preset || {}) };
   if (!src && preset?.type && !preset.toDept) r.toDept = rqType85(preset.type)[2];
   r.toDept ||= rqType85(r.type)[2];
-  const target = src && isMyDept85(r.toDept) && r.by !== ME85() || (src && isAdmin28()), mine = src && r.by === ME85(), st = RQST85[r.status] || [r.status, ""];
+  const target = src && rqFor129(r) && r.by !== ME85() || (src && isAdmin28()), mine = src && r.by === ME85(), st = RQST85[r.status] || [r.status, ""];
   const link = r.link && BIZ.rows[r.link];
   const act = { wo: ["Make work order", () => link?.kind === "so" ? handoff53(link, false, true).then(() => { render(); toast("Work order made from " + link.no); }) : jobPanel28({ kind: "job", stage: "approved", received: todayISO(), customer: link?.customer || "", work: r.subject + (r.details ? " - " + r.details : ""), promised: r.needBy || "" })], mat: ["Make indent / PO", () => poPanel28({ kind: "po", status: "indent", date: todayISO(), reqBy: ME85(), jobNo: link?.no || "", needBy: r.needBy || "", lines: [{ desc: r.subject, qty: 1, unit: "nos", gst: 18 }], notes: (r.details || r.subject) + ` (request ${r.no})` })], pay: ["Make advance payment", () => payPanel85("advance", null, { po: link?.kind === "po" ? link.id : "", amount: r.amount })], issue: ["Issue material", () => go32("purchase", { pur: "stock" })], insp: ["Make test report", () => go32("quality", {})], disp: ["Make delivery note", () => link?.kind === "so" ? dnPanel31(null, link) : go32("gs", { gs: "dn" })], man: ["Open HR", () => go32("hr", {})], svc: ["Open service", () => go32("service", {})] }[r.type];
   const D = panel28({
@@ -14276,9 +14276,9 @@ ALWAYS34.push("rq85");
 VIEWS.rq85 = v => {
   bizSync28(); const U = BIZ.ui, tab = U.rq85t || "to", q = U.rq85q || "";
   const A = all28("rq").filter(rqMine85), D = myD85();
-  const L = A.filter(r => (tab === "to" ? isMyDept85(r.toDept) && r.by !== ME85() && (!D || D.includes(r.toDept)) : tab === "mine" ? r.by === ME85() || (D && D.includes(r.fromDept)) : true) && has71([r.no, r.subject, r.details, dName85(r.toDept), dName85(r.fromDept), r.byName], q))
+  const L = A.filter(r => (tab === "to" ? rqFor129(r) && r.by !== ME85() : tab === "mine" ? r.by === ME85() || (D && D.includes(r.fromDept)) : true) && has71([r.no, r.subject, r.details, dName85(r.toDept), dName85(r.fromDept), r.byName], q))
     .sort((a, b) => (["open", "accepted"].includes(b.status) - ["open", "accepted"].includes(a.status)) || String(b.at || b.date).localeCompare(String(a.at || a.date)));
-  const n = s => A.filter(r => isMyDept85(r.toDept) && r.by !== ME85() && r.status === s).length;
+  const n = s => A.filter(r => rqFor129(r) && r.by !== ME85() && r.status === s).length;
   v.innerHTML = top62("Every department", "Requests", "Ask another department for something - work order, material, store issue, payment, inspection, dispatch, manpower. They accept, do it and mark done; you see every step.", `<button type="button" class="btn primary" id="rq85n">${icon("plus")}New request</button>`)
     + `<div class="hero-strip"><div><span>Waiting for us</span><b>${n("open")}</b></div><div><span>We are doing</span><b>${n("accepted")}</b></div><div><span>Raised by us - open</span><b>${A.filter(r => (r.by === ME85() || (D && D.includes(r.fromDept))) && ["open", "accepted"].includes(r.status)).length}</b></div></div>
     <section class="panel"><div class="body"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">${tabs28(tab, [["to", "To my department"], ["mine", "Raised by me"], ...(isAdmin28() ? [["all", "All"]] : [])], "rqt85")}${srch71(U, "rq85q", "Search requests…")}</div>
@@ -14481,7 +14481,7 @@ async function poPrint85(r) {
 function forMe85() {
   const me = ME85(), S = seen85(), out = [], t30 = addDays(todayISO(), -30);
   all28("cmt").filter(c => (c.mentions || []).includes(me) && c.by !== me && String(c.at || "").slice(0, 10) >= t30).forEach(c => out.push({ key: c.id, id: c.id, at: c.at, ic: "💬", t: `${who28(c.by)} mentioned you`, s: `${c.onTitle || ""} - “${String(c.text || "").slice(0, 90)}”` }));
-  all28("rq").filter(r => r.status === "open" && r.by !== me && isMyDept85(r.toDept) && (!isAdmin28() || !myD85())).forEach(r => out.push({ key: r.id + ":open", id: r.id, at: r.at || r.date, ic: rqType85(r.type)[3], t: `Request from ${dName85(r.fromDept)}: ${r.subject}`, s: `${r.no || ""}${r.needBy ? " · needed by " + dmy(r.needBy) : ""}${r.priority === "Urgent" ? " · URGENT" : ""}` }));
+  all28("rq").filter(r => r.status === "open" && r.by !== me && rqFor129(r) && (!isAdmin28() || !myD85())).forEach(r => out.push({ key: r.id + ":open", id: r.id, at: r.at || r.date, ic: rqType85(r.type)[3], t: `Request from ${dName85(r.fromDept)}: ${r.subject}`, s: `${r.no || ""}${r.needBy ? " · needed by " + dmy(r.needBy) : ""}${r.priority === "Urgent" ? " · URGENT" : ""}` }));
   all28("rq").filter(r => r.by === me && ["accepted", "done", "rejected"].includes(r.status)).forEach(r => out.push({ key: r.id + ":" + r.status, id: r.id, at: r.doneAt || r.accAt || r.at, ic: r.status === "done" ? "✅" : r.status === "rejected" ? "⛔" : "👍", t: `${dName85(r.toDept)} ${r.status === "accepted" ? "accepted" : r.status === "done" ? "finished" : "rejected"} your request`, s: `${r.no || ""} · ${r.subject || ""}` }));
   if (canApprPO85() && myD85()) all28("po").filter(p => p.status === "pending").forEach(p => out.push({ key: p.id + ":pending", id: p.id, at: p.at, ic: "🧾", t: `PO waiting your approval: ${p.no}`, s: `${p.supplier} · ${inr28(poTotal28(p))}` }));
   all28("po").filter(p => p.by === me || (myD85() || []).includes("purchase")).filter(p => ["approved", "draft"].includes(p.status) && (p.log || []).some(l => /by Finance/.test(l.t || l.title || ""))).forEach(p => out.push({ key: p.id + ":" + p.status, id: p.id, at: p.apprAt || p.at, ic: p.status === "approved" ? "✅" : "↩", t: p.status === "approved" ? `Finance approved ${p.no}` : `Finance sent back ${p.no}`, s: p.supplier }));
@@ -14530,7 +14530,7 @@ function home85() {
   queue37 = function () {
     const Q = _q.apply(this, arguments).filter(q => q.label !== "Courier waiting approval");
     try {
-      const me = ME85(), mine = all28("rq").filter(r => r.by !== me && isMyDept85(r.toDept) && (!isAdmin28() || !myD85()));
+      const me = ME85(), mine = all28("rq").filter(r => r.by !== me && rqFor129(r) && (!isAdmin28() || !myD85()));
       const o = mine.filter(r => r.status === "open"), a = mine.filter(r => r.status === "accepted");
       if (o.length) Q.unshift({ label: "Requests waiting for you", items: o.map(r => [`${rqType85(r.type)[3]} ${r.subject}`, `${r.no || ""} · from ${dName85(r.fromDept)}${r.needBy ? " · by " + dmy(r.needBy) : ""}`, () => rqPanel85(r)]), tone: o.some(r => r.priority === "Urgent") ? "bad" : "warn" });
       if (a.length) Q.push({ label: "Requests you are doing", items: a.map(r => [r.subject, `${r.no || ""} · ${dName85(r.fromDept)}`, () => rqPanel85(r)]), tone: "" });
@@ -17103,7 +17103,7 @@ VIEWS.mydash = v => {
   const myWk = safe(() => all28("wk").filter(x => x.to === me && !["done", "cancelled"].includes(x.status) && x.src !== "plan")) || [];
   const over = myWk.filter(x => x.due && String(x.due).slice(0, 10) < t);
   const given = safe(() => all28("wk").filter(x => x.from === me && x.to !== me && !["done", "cancelled"].includes(x.status) && x.src !== "plan")) || [];
-  const reqWait = safe(() => all28("rq").filter(r => r.status === "open" && r.by !== me && isMyDept85(r.toDept))) || [];
+  const reqWait = safe(() => all28("rq").filter(r => r.status === "open" && r.by !== me && rqFor129(r))) || [];
   const myReq = safe(() => all28("rq").filter(r => r.by === me && r.status === "open")) || [];
   const lvAppr = safe(() => all28("lv").filter(l => l.status === "applied" && l.who !== me && (typeof canAppr71 !== "function" || canAppr71()))) || [];
   const myCr = safe(() => all28("cr").filter(c => c.dir === "in" && c.forEmail === me && /pending/i.test(c.status || ""))) || [];
@@ -18201,7 +18201,7 @@ try {
 /* (3) Asset due dates */
 const FADUE119 = [["calLast", "Last calibration", "date"], ["calNext", "Calibration due", "date"], ["calBy", "Calibrated by (lab)", "text"], ["calCert", "Calibration certificate no", "text"], ["insNo", "Insurance policy no", "text"], ["insBy", "Insurer", "text"], ["insExp", "Insurance expiry", "date"], ["fcExp", "FC / permit expiry", "date"], ["pucExp", "PUC expiry", "date"], ["taxExp", "Road tax till", "date"], ["amcExp", "AMC / service till", "date"], ["svcNext", "Next service", "date"]];
 const FADK119 = [["calNext", "Calibration"], ["insExp", "Insurance"], ["fcExp", "FC / permit"], ["pucExp", "PUC"], ["taxExp", "Road tax"], ["amcExp", "AMC"], ["svcNext", "Service"], ["warranty", "Warranty"]];
-const faDue119 = () => { const L = []; all28("fa").filter(a => !a.del && !/scrap|sold|disposed/i.test(a.status || "")).forEach(a => FADK119.forEach(([k, t]) => { if (a[k]) L.push({ a, k, t, d: a[k], st: dueSt116(a[k]) }); })); return L.sort((x, y) => String(x.d).localeCompare(String(y.d))); };
+const faDue119 = () => { const L = []; all28("fa").filter(a => !a.del && !/scrap|sold|disposed/i.test(a.status || "") && !/vehicle/i.test(a.category || "")).forEach(a => FADK119.forEach(([k, t]) => { if (a[k] && a[k] >= todayISO()) L.push({ a, k, t, d: a[k], st: dueSt116(a[k]) }); })); return L.sort((x, y) => String(x.d).localeCompare(String(y.d))); };
 {
   const _p = faPanel62;
   faPanel62 = function (src) {
@@ -18454,7 +18454,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 128;
+const SV124 = 129;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -19403,6 +19403,183 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .qc127{border-radius:12px;padding:10px 12px;background:#fffaf2;border:1px solid #f1dfc0}.qc127.pass{background:#effaf3;border-color:#b8e0c6}.qc127.fail{background:#fff1ef;border-color:#f3c7bf}
 .bk127g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.bk127c{border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:12px}
 </style>`);
+
+/* ===================== p129: faster (record lists cached), requests go only to the people named (Admin only when named), leave of
+   Operations / Production staff → their head first → AGM + HR, everything for me in the 🔔 bell, remove = removed at once,
+   work update kept while typing, Management ▸ Vehicles (papers, expired ones out of the due list) ===================== */
+
+/* ---------- speed: one index of records per kind, rebuilt only when a record changes ---------- */
+(function () {
+  try {
+    let G = 1, raw = BIZ.rows;
+    const wrap = o => new Proxy(o, { set(t, k, v) { t[k] = v; G++; return true; }, deleteProperty(t, k) { delete t[k]; G++; return true; }, defineProperty(t, k, d) { Object.defineProperty(t, k, d); G++; return true; } });
+    let px = wrap(raw);
+    Object.defineProperty(BIZ, "rows", { configurable: true, enumerable: true, get() { return px; }, set(v) { raw = v || {}; px = wrap(raw); G++; } });
+    const C = { g: 0, m: {} };
+    window.__all129 = k => {
+      if (C.g !== G) { const m = {}; for (const r of Object.values(raw)) { if (!r) continue; (m[r.kind] ||= []).push(r); } C.m = m; C.g = G; }
+      const L = C.m[k]; if (!L) return [];
+      return k === "dn" ? L.filter(r => r.status !== "cancelled") : L.slice();
+    };
+    window.__bump129 = () => { G++; };
+  } catch (e) { console.warn("p129 speed", e); }
+})();
+
+/* ---------- requests: "Send to" people; only they (or the department when nobody is named) see and get it ---------- */
+function rqFor129(r) {
+  const me = ME85(); if (!r) return false;
+  if (Array.isArray(r.toUsers) && r.toUsers.length) return r.toUsers.includes(me);
+  const D = myD85();
+  if (isAdmin28() && !(D || []).includes(r.toDept)) return false;   /* Admin: only when named */
+  return isMyDept85(r.toDept);
+}
+const deptsOf129 = em => (W62.team || []).find(u => u.email === em)?.depts || [];
+{
+  const _rq = rqPanel85;
+  rqPanel85 = function (src, preset) {
+    const out = _rq.apply(this, arguments);
+    try {
+      const D = $("#dr26"); if (!D) return out;
+      const r = src?.id ? BIZ.rows[src.id] || src : null;
+      if (r) { /* show who it was sent to */
+        if (r.toUsers?.length) $(".dr26-b", D).insertAdjacentHTML("afterbegin", `<p class="small" style="margin:0 0 8px">Sent to: ${r.toUsers.map(e => `<span class="chip">${esc(nm62(e))}</span>`).join(" ")}</p>`);
+        return out;
+      }
+      const host = $('[data-k="toDept"]', D)?.closest(".f") || $(".fields", D); if (!host) return out;
+      host.insertAdjacentHTML("afterend", `<div class="f to129" style="grid-column:1/-1"><span>Send to (only these people get it - leave empty for the whole department)</span><div class="to129l"></div><input class="to129q" placeholder="Type a name to add…" list="to129dl"><datalist id="to129dl"></datalist></div>`);
+      const box = $(".to129l", D), q = $(".to129q", D), dl = $("#to129dl", D), sel = new Set(preset?.toUsers || []);
+      const draw = () => {
+        const dept = $('[data-k="toDept"]', D)?.value || "";
+        const ppl = (W62.team || []).filter(u => u.email !== ME85());
+        const inDept = ppl.filter(u => (u.depts || []).includes(dept));
+        box.innerHTML = [...inDept, ...ppl.filter(u => sel.has(u.email) && !inDept.includes(u))].map(u => `<label class="to129c ${sel.has(u.email) ? "on" : ""}"><input type="checkbox" value="${esc(u.email)}" ${sel.has(u.email) ? "checked" : ""}> ${esc(u.name)}</label>`).join("") || '<span class="small muted">Nobody listed for this department yet - type a name below.</span>';
+        dl.innerHTML = ppl.map(u => `<option value="${esc(u.name)}">`).join("");
+        $$("input[type=checkbox]", box).forEach(c => c.onchange = () => { c.checked ? sel.add(c.value) : sel.delete(c.value); c.closest("label").classList.toggle("on", c.checked); });
+      };
+      team62().then(draw); draw();
+      $('[data-k="toDept"]', D)?.addEventListener("change", draw);
+      q.onchange = () => { const u = (W62.team || []).find(x => x.name === q.value || x.email === q.value); if (u) { sel.add(u.email); q.value = ""; draw(); } };
+      const send = $("#rq85s", D);
+      send && send.addEventListener("click", () => { window.__rqTo129 = [...sel]; }, true);
+    } catch (e) { console.warn("p129 rq", e); }
+    return out;
+  };
+  /* stamp the picked people on the new request just before it is saved */
+  const _bp = bizPut28;
+  bizPut28 = function (recs) {
+    try { const L = Array.isArray(recs) ? recs : [recs]; if (window.__rqTo129) { L.forEach(r => { if (r && r.kind === "rq" && !r.id) { r.toUsers = window.__rqTo129; if (r.toUsers.length) logAdd28(r, "Sent to", r.toUsers.map(e => nm62(e)).join(", ")); } }); window.__rqTo129 = null; } } catch { }
+    return _bp.apply(this, arguments);
+  };
+}
+
+/* ---------- leave: Operations / Production staff → their head first → AGM + HR; office staff → AGM + HR directly ---------- */
+const lvDept129 = em => { const n = String(deptOf71(em) || ""); return /operation/i.test(n) ? "ops" : /production|workshop|floor|shop/i.test(n) ? "prod" : ""; };
+const isHead129 = d => !!d && ((myD85() || []).includes(d) || isAdmin28());
+{
+  const _bp = bizPut28;
+  bizPut28 = function (recs) {
+    try { (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "lv" && !r.id && r.status === "applied" && !r.lvDept) { const d = lvDept129(r.who); if (d) r.lvDept = d; } }); } catch { }
+    return _bp.apply(this, arguments);
+  };
+  const _lp = lvPanel71;
+  lvPanel71 = function (src) {
+    const out = _lp.apply(this, arguments);
+    try {
+      const D = $("#dr26"), r = src?.id && BIZ.rows[src.id]; if (!D || !r || r.status !== "applied") return out;
+      const dn = r.lvDept === "ops" ? "Operations" : "Production";
+      if (r.lvDept && !r.deptOk) {
+        $(".dr26-b", D).insertAdjacentHTML("afterbegin", `<div class="note warn" style="margin-bottom:10px">Step 1 of 2: <b>${dn} head</b> approves first → then AGM and HR.</div>`);
+        if (r.who !== me28() && isHead129(r.lvDept)) {
+          $$("#lv71a,#lv71r", D).forEach(b => b.remove());
+          const f = $(".dr28-f", D); f && f.insertAdjacentHTML("beforeend", `<button class="btn" type="button" id="lv129r">Reject</button><button class="btn primary" type="button" id="lv129a">✓ Approve (${dn}) → AGM & HR</button>`);
+          $("#lv129a", D).onclick = async e => { const x = { ...r, deptOk: { by: me28(), name: AUTH.user?.name || me28(), at: now62() } }; logAdd28(x, `${dn} head approved`, AUTH.user?.name || ""); if (await save28(e.target, x, "Approved - sent to AGM and HR")) { closeDrawer26(); render(); } };
+          $("#lv129r", D).onclick = async e => { const x = { ...r, status: "rejected", apprBy: me28(), apprAt: now62(), note: `Rejected by ${dn} head` }; if (await save28(e.target, x, "Rejected - told by mail")) { closeDrawer26(); render(); } };
+        } else if (!isAdmin28()) $$("#lv71a,#lv71r", D).forEach(b => b.remove());
+      } else if (r.deptOk) $(".dr26-b", D).insertAdjacentHTML("afterbegin", `<div class="note ok" style="margin-bottom:10px">✓ ${dn} head <b>${esc(r.deptOk.name || nm62(r.deptOk.by))}</b> approved on ${esc(dt62(r.deptOk.at))}. Step 2: AGM / HR.</div>`);
+    } catch (e) { console.warn("p129 lv", e); }
+    return out;
+  };
+}
+
+/* ---------- 🔔 bell: everything waiting for me ---------- */
+{
+  const _f = forMe85;
+  forMe85 = function () {
+    let L = []; try { L = _f.apply(this, arguments); } catch { }
+    try {
+      const me = ME85(), S = seen85(), add = x => { if (!L.some(y => y.key === x.key)) L.push({ ...x, unread: !S.has(x.key) }); };
+      /* requests named to me */
+      all28("rq").filter(r => r.status === "open" && r.by !== me && r.toUsers?.includes(me)).forEach(r => add({ key: r.id + ":open", id: r.id, at: r.at || r.date, ic: rqType85(r.type)[3], t: `Request for you from ${r.byName || nm62(r.by)}: ${r.subject}`, s: `${r.no || ""}${r.needBy ? " · needed by " + dmy(r.needBy) : ""}${r.priority === "Urgent" ? " · URGENT" : ""}` }));
+      /* drop department requests that were named to other people, and Admin's un-named ones */
+      L = L.filter(x => { const r = BIZ.rows[x.id]; return !(r && r.kind === "rq" && x.key.endsWith(":open") && r.by !== me && !rqFor129(r)); });
+      /* leave waiting for me */
+      all28("lv").filter(x => x.status === "applied" && x.who !== me).forEach(x => {
+        const step1 = x.lvDept && !x.deptOk, mine = step1 ? ((myD85() || []).includes(x.lvDept)) : ((W71.appr || ["agm@rivera.co.in", "hr@rivera.co.in"]).includes(me));
+        if (mine) add({ key: x.id + (step1 ? ":lv1" : ":lv2"), id: x.id, at: x.at, ic: "🌴", t: `Leave to approve: ${x.whoName || nm62(x.who)}`, s: `${dmy62(x.from)}${x.to && x.to !== x.from ? " → " + dmy62(x.to) : ""} · ${x.type || ""}${step1 ? "" : x.deptOk ? " · head approved" : ""}` });
+      });
+      all28("lv").filter(x => x.who === me && ["approved", "rejected"].includes(x.status)).forEach(x => add({ key: x.id + ":" + x.status, id: x.id, at: x.apprAt || x.at, ic: x.status === "approved" ? "✅" : "⛔", t: `Your leave was ${x.status}`, s: `${dmy62(x.from)} · by ${nm62(x.apprBy || "")}` }));
+      /* work given to me */
+      all28("wk").filter(x => x.to === me && x.from !== me && x.src !== "plan" && !["done", "cancelled"].includes(x.status)).forEach(x => add({ key: x.id + ":wk", id: x.id, at: x.created || x.at, ic: "🗂", t: `Work for you: ${x.title}`, s: `from ${nm62(x.from)}${x.due ? " · due " + dt62(x.due) : ""}` }));
+      all28("wk").filter(x => x.from === me && x.to !== me && x.status === "done").forEach(x => add({ key: x.id + ":wkdone", id: x.id, at: x.doneAt || x.at, ic: "✅", t: `${nm62(x.to)} finished: ${x.title}`, s: "" }));
+      /* handover / approval requests to me */
+      all28("rm").filter(x => x.ap117 && x.who === me && ["approved", "rejected", "query"].includes(x.status)).forEach(x => add({ key: x.id + ":" + x.status, id: x.id, at: x.at, ic: x.status === "approved" ? "✅" : x.status === "query" ? "❓" : "⛔", t: `Approval: ${x.subject}`, s: x.status }));
+    } catch (e) { console.warn("p129 bell", e); }
+    return L.sort((a, b) => (b.unread - a.unread) || String(b.at || "").localeCompare(String(a.at || "")));
+  };
+  /* the bell refreshes itself every minute and right after every save */
+  setInterval(() => { try { bell85(); } catch { } }, 60000);
+  const _bp = bizPut28; bizPut28 = async function () { const o = await _bp.apply(this, arguments); try { setTimeout(() => bell85(), 300); } catch { } return o; };
+}
+
+/* ---------- work update: what is being typed is kept, even before "Add" ---------- */
+{
+  const _w = wireUpd65;
+  wireUpd65 = function (v) {
+    _w.apply(this, arguments);
+    try {
+      const n = $("#u65n", v), k = "rqs.u65draft." + todayISO(); if (!n) return;
+      if (!n.value) { const d = localStorage.getItem(k); if (d) { n.value = d; } }
+      n.addEventListener("input", () => { try { n.value ? localStorage.setItem(k, n.value) : localStorage.removeItem(k); } catch { } });
+      const s = $("#u65s", v); s && s.addEventListener("click", () => setTimeout(() => { try { if (!$("#u65n")?.value) localStorage.removeItem(k); } catch { } }, 1500));
+      const hint = $("#u65k", v); if (hint && !$(".ev129", v)) hint.insertAdjacentHTML("afterend", `<div class="small muted ev129" style="margin-top:4px">Everything you type is saved by itself. Press <b>Send</b> any time in the evening - if you forget, what you typed still goes to Management at 6:35 PM as information.</div>`);
+    } catch (e) { console.warn("p129 upd", e); }
+  };
+}
+
+/* ---------- Management ▸ Vehicles (own page) - insurance, FC, PUC, road tax, permit; expired papers leave the due list ---------- */
+const VK129 = [["insExp", "Insurance"], ["fcExp", "FC"], ["pucExp", "PUC"], ["taxExp", "Road tax"], ["permitExp", "Permit"]];
+const vehs129 = () => all28("fa").filter(a => /vehicle/i.test(a.category || "") && !/scrap|sold|disposed/i.test(a.status || ""));
+try {
+  ROUTES.push(["veh129", "Vehicles", "truck"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "veh129") return _al.call(this, "assets62") || isMyDept85("mgmt"); return _al.apply(this, arguments); }; }
+  const mm = MODS32.find(m => m.id === "mgmt"); if (mm) { const L = (mm.groups.Masters ||= []), c = ["Vehicles", "veh129", {}, "Every company vehicle - insurance, FC, PUC, road tax"]; if (!L.some(x => x[1] === "veh129")) { const i = L.findIndex(x => x[1] === "assets62"); L.splice(i >= 0 ? i + 1 : L.length, 0, c); } try { CARDMOD64.set(c, "mgmt"); } catch { } }
+  DASHK111.push(["mgmt", "Vehicle papers due in 30 days", () => vehs129().reduce((n, a) => n + VK129.filter(([k]) => a[k] && a[k] >= todayISO() && a[k] <= addDays(todayISO(), 30)).length, 0), "veh129", {}, "warn"]);
+  HELP110.push([/vehicle|bike|car|insurance|\bfc\b|puc|road tax/i, "Management ▸ Vehicles", "veh129", {}, "Every company vehicle with insurance, FC, PUC and road tax dates."]);
+  VIEWS.veh129 = v => {
+    bizSync28(); const t = todayISO(), V = vehs129().sort((a, b) => String(a.name).localeCompare(String(b.name))), q = BIZ.ui.veh129q || "";
+    const st = d => !d ? ["", "—"] : d < t ? ["bad", "Expired " + dmy(d)] : d <= addDays(t, 30) ? ["warn", "Due " + dmy(d)] : ["ok", dmy(d)];
+    const R = V.filter(a => has71([a.name, a.regNo, a.company, a.location, a.dept], q));
+    const exp = V.filter(a => VK129.some(([k]) => a[k] && a[k] < t));
+    v.innerHTML = top62("Management", "Vehicles", "Every company vehicle and its papers. Orange = due in 30 days. Expired papers are not shown as due any more - renew and put the new date, or clear it.", `<button class="btn primary" id="veh129n" type="button">＋ Add vehicle</button>`)
+      + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><span class="chip">${V.length} vehicles</span>${exp.length ? `<span class="chip bad">${exp.length} with expired papers</span><button class="btn sm" id="veh129c" type="button">Clear all expired dates</button>` : ""}<span style="flex:1"></span>${srch71(BIZ.ui, "veh129q", "Search name, number…")}</div>
+      <div class="veh129g">${R.map(a => `<section class="veh129c"><div class="row" style="justify-content:space-between;gap:6px"><b>🚗 ${esc(a.name || "")}</b><span class="chip">${esc(a.company || "")}</span></div><div class="mono" style="font-size:1.05rem;margin:4px 0">${esc(a.regNo || "")}</div><div class="small muted">${esc([a.location, a.dept, a.with].filter(Boolean).join(" · "))}</div>
+        <table class="t" style="margin-top:6px"><tbody>${VK129.filter(([k]) => a[k] || ["insExp", "fcExp", "pucExp"].includes(k)).map(([k, l]) => { const s = st(a[k]); return `<tr><td>${l}</td><td><span class="chip ${s[0]}">${esc(s[1])}</span></td><td style="text-align:right"><input type="date" data-vd="${a.id}|${k}" value="${esc(a[k] || "")}" style="width:140px">${a[k] ? ` <button class="btn sm ghost" type="button" data-vx="${a.id}|${k}" title="Clear">✕</button>` : ""}</td></tr>`; }).join("")}</tbody></table>
+        <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" type="button" data-ve="${a.id}">Open</button></div></section>`).join("") || '<div class="empty"><b>No vehicles</b></div>'}</div>`;
+    wireSrch71(v, BIZ.ui);
+    const put = async (id, k, val) => { const A = JSON.parse(JSON.stringify(BIZ.rows[id])); if (val) A[k] = val; else delete A[k]; logAdd28(A, VK129.find(x => x[0] === k)[1] + (val ? " date " + dmy(val) : " date cleared"), ""); await save28(null, A, "Saved"); render(); };
+    $$("[data-vd]", v).forEach(i => i.onchange = () => { const [id, k] = i.dataset.vd.split("|"); put(id, k, i.value); });
+    $$("[data-vx]", v).forEach(b => b.onclick = () => { const [id, k] = b.dataset.vx.split("|"); put(id, k, ""); });
+    $$("[data-ve]", v).forEach(b => b.onclick = () => faPanel62(BIZ.rows[b.dataset.ve]));
+    $("#veh129n", v).onclick = () => faPanel62({ kind: "fa", category: "Vehicle", status: "In use" });
+    $("#veh129c", v) && ($("#veh129c", v).onclick = async e => { const recs = exp.map(a => { const A = JSON.parse(JSON.stringify(a)); VK129.forEach(([k]) => { if (A[k] && A[k] < t) delete A[k]; }); logAdd28(A, "Expired paper dates cleared", ""); return A; }); if (await save28(e.target, recs, `${recs.length} vehicles cleaned`)) render(); });
+  };
+} catch (e) { console.warn("p129 veh", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+.to129l{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.to129c{display:inline-flex;align-items:center;gap:4px;border:1px solid #dfe5ee;border-radius:999px;padding:4px 10px;font-size:.85rem;cursor:pointer;background:#fff}.to129c.on{background:#fff1e6;border-color:#e8590c;font-weight:700}.to129c input{margin:0}
+.veh129g{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}.veh129c{border:1px solid #dfe5ee;border-radius:14px;background:#fff;padding:12px}
+</style>`);
+
 boot();
 
 </script>
