@@ -3221,7 +3221,7 @@ VIEWS.users = v => {
       $("#uTbl").innerHTML = `<table class="t"><thead><tr><th>User</th><th>Status</th><th>Role</th><th>Last sign-in</th><th>Requested</th><th></th></tr></thead><tbody>${L.sort((a, b) => ord[a.status] - ord[b.status] || a.email.localeCompare(b.email)).map(x => {
         const main = x.email === "crm@rivera.co.in";
         return `<tr><td><b>${esc(x.name)}</b><div class="muted mono small">${esc(x.email)}</div></td><td><span class="chip ${({ approved: "ok", pending: "warn", revoked: "bad" })[x.status] || ""}">${esc(x.status === "unverified" ? "email not verified" : x.status)}</span>${x.approvedBy && x.status === "approved" ? `<div class="muted small">by ${esc(x.approvedBy)}</div>` : ""}</td>
-        <td>${main ? "admin" : `<select data-role="${esc(x.email)}" style="width:auto">${["sales", "admin", "viewer"].map(r => `<option ${r === x.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}</td>
+        <td>${main ? "admin" : `<select data-role="${esc(x.email)}" style="width:auto">${["sales", "admin", "viewer", "finance", "operation", "management"].map(r => `<option ${r === x.role ? "selected" : ""}>${r}</option>`).join("")}</select>`}</td>
         <td class="mono small">${x.lastLogin ? new Date(x.lastLogin).toLocaleString("en-IN") : "—"}</td><td class="mono small">${x.created ? dmy(x.created.slice(0, 10)) : ""}</td>
         <td class="row" style="flex-wrap:nowrap">${main ? "" : (x.status !== "approved" ? `<button class="btn sm primary" data-st="approved" data-u="${esc(x.email)}">Approve</button>` : `<button class="btn sm" data-st="revoked" data-u="${esc(x.email)}">Revoke</button>`) + `<button class="btn ghost sm" data-del="${esc(x.email)}" aria-label="Delete">${icon("x")}</button>`}</td></tr>`; }).join("")}</tbody></table>`;
       $("#uLog").innerHTML = `<table class="t"><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Detail</th></tr></thead><tbody>${l.log.map(r => `<tr><td class="mono small" style="white-space:nowrap">${new Date(r.time).toLocaleString("en-IN")}</td><td class="small">${esc(r.email)}</td><td><span class="chip ${/fail|lock|revoke|reject/.test(r.action) ? "bad" : /login$|approve/.test(r.action) ? "ok" : ""}">${esc(r.action)}</span></td><td class="small">${esc(r.detail)}</td></tr>`).join("")}</tbody></table>`;
@@ -5577,7 +5577,7 @@ const TEAM16 = [
   { email: "sales@rivera.co.in", name: "Rivera Sales", role: "sales", tag: "Sal" },
   { email: "finance@rivera.co.in", name: "Rivera Finance", role: "finance", tag: "Fin" },
   { email: "operation@rivera.co.in", name: "Rivera Operations", role: "operation", tag: "Ops" }];
-const ROLE16 = { admin: "Admin — everything, approves devices", sales: "Sales — tenders, quotes, GeM", finance: "Finance — EMD, PBG, payments", operation: "Operations — work orders, delivery", viewer: "View only" };
+const ROLE16 = { admin: "Admin — everything, approves devices", sales: "Sales — tenders, quotes, GeM", finance: "Finance — EMD, PBG, payments", operation: "Operations — work orders, delivery", viewer: "View only", management: "Management (MD) — Management section only" };
 const LINKS16 = Object.assign({ site: location.origin + location.pathname.replace(/[^/]*$/, "") }, window.__RIVERA_LINKS__ || {});
 LINKS16.admin = LINKS16.site.replace(/\/?$/, "/") + "admin.html";
 function strongPw16(tag) {
@@ -8212,7 +8212,7 @@ Object.entries(TABS34).forEach(([route, [key, attr]]) => {
 }
 
 /* ---- permissions editor (Users & access) ---- */
-const ROLE_TPL34 = [["sales", "Sales"], ["finance", "Finance / accounts"], ["operation", "Workshop / stores"], ["viewer", "View only (management)"], ["admin", "Admin — everything"]];
+const ROLE_TPL34 = [["sales", "Sales"], ["finance", "Finance / accounts"], ["operation", "Workshop / stores"], ["viewer", "View only"], ["management", "Management (MD)"], ["admin", "Admin — everything"]];
 async function permPanel34(email) {
   let U; try { U = (await AUTH.call("users")).users.find(x => x.email === email); } catch (e) { return toast(e.message, "bad"); }
   if (!U) return toast("User not found", "bad");
@@ -18455,7 +18455,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 139;
+const SV124 = 140;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
