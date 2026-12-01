@@ -14923,9 +14923,9 @@ if (!ROUTES.some(x => x[0] === "test88")) ROUTES.push(["test88", "Testing calcul
 ALWAYS34.push("test88");
 VIEWS.test88 = v => {
   const U = BIZ.ui, S = U.t88 ||= { prod: "coil", sys: "vpi", V: 6.6, n: 72, stages: ["1", "2", "3", "4", "Type"], rates: (() => { try { return JSON.parse(localStorage.getItem("rqs.t88rates") || "{}"); } catch { return {}; } })(), pick: {} };
-  const R = TPLAN88(S.prod, S.sys, Number(S.V) || 0).filter(r => S.stages.some(s => r.stage.startsWith(s)));
+  const R = (window.TPLAN152 || TPLAN88)(S.prod, S.sys, Number(S.V) || 0).filter(r => S.stages.some(s => r.stage.startsWith(s)));
   const qty = r => r.per === "coil" || r.per === "bar" ? Number(S.n) || 0 : r.per === "lot" ? Math.max(1, Math.ceil((Number(S.n) || 0) / 10)) : 1;
-  const k = r => r.stage + "|" + r.test, on = r => S.pick[k(r)] !== false, rate = r => Number(S.rates[k(r)]) || 0;
+  const k = r => r.stage + "|" + r.test, on = r => S.pick[k(r)] === true, rate = r => Number(S.rates[k(r)]) || 0;
   const tot = R.filter(on).reduce((a, r) => a + qty(r) * rate(r), 0);
   v.innerHTML = top62("Sales · Quality", "Testing calculator", "Every test from the Rivera QAP (R2, 01.07.26) with the test voltage worked out from the rated voltage Un. Tick the tests, enter the rate, and send it to a quotation.", `<button type="button" class="btn" id="t88p">${icon("print28")}Print test plan</button><button type="button" class="btn primary" id="t88q">Add to quotation →</button>`)
     + `<section class="panel"><div class="body"><div class="fields" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
@@ -21019,6 +21019,100 @@ try {
     const recs = Object.entries(A).map(([k, E]) => { const [co, m] = k.split("|"), L = Object.values(E); return { kind: "shs", company: co, date: m + "-01", title: `Sales invoices ${m} (${co})`, total: Math.round(L.reduce((a, e) => a + e[2], 0)), count: L.reduce((a, e) => a + e[3], 0), agg: L.map(e => [e[0], e[1], Math.round(e[2]), e[3]]) }; });
     for (let i = 0; i < recs.length; i += 10) await bizPut28(recs.slice(i, i + 10)); if (recs.length) toast(`${recs.length} months of Synology sales invoices added to Sales analysis`); } catch (e) { W62.shs149 = 0; console.warn("p149 import", e.message); } }, 15000);
 } catch (e) { console.warn("p149", e); }
+
+
+/* =============== p152: Testing calculator - every test (QAP + stator / winding + extra type tests), nothing ticked until you tick it,
+   "Tick all" / "Clear" per stage · Production dashboard (coils made, rejects, tests pass / fail, repair jobs, material issued) with charts ·
+   Machine maintenance (electrical / mechanical / weighing) in Production =============== */
+try {
+  const _tp = TPLAN88;
+  window.TPLAN152 = (prod, sys, V) => {
+    const R = _tp(prod, sys, V), H = 2 * V + 1, kv = kv88, ir = ir88(V);
+    const add = (stage, test, val, how, acc, std, per = "winding") => R.push({ stage, test, val, how, acc, std, per });
+    const S5 = "5. Stator winding (if in scope)";
+    add(S5, "AC high voltage before stator connection", `${kv(1.2 * H)} kV`, "1 minute", "No failure", "IEC 60034-15");
+    add(S5, "Inter-turn surge before connection", `${kv(1.6 * V)} kV`, "Per coil", "Waveforms match", "IEC 60034-15", "coil");
+    add(S5, "RTD AC high voltage", "1.5 kV", "5 seconds", "No failure; RTD resistance recorded", "Rivera norms");
+    add(S5, "AC high voltage after stator connection", `${kv(1.1 * H)} kV`, "1 minute", "No failure", "IEC 60034-15");
+    add(S5, "Surge - phase to phase comparison", "2 kV", "Between phases", "Phases match", "Rivera norms");
+    add(S5, "Winding resistance per phase", "Per phase", "At room temperature", "Phases balanced", "Rivera norms");
+    add(S5, "IR + polarisation index (winding)", ir, "1 and 10 minutes", "IR ≥ 100 MΩ · PI ≥ 2.0", "IEEE 43-2013");
+    add(S5, "Tan delta & capacitance per phase", `${kv(0.2 * V)} → ${kv(1.2 * V)} kV`, "Per phase", "DF < 2 % at 0.2 Un · tip-up < 0.5 %", "IEEE 286");
+    if (sys !== "rr") add(S5, "AC high voltage after VPI & post-curing", `${kv(1.05 * H)} kV`, "1 minute", "No failure", "IEC 60034-15");
+    const E = { 6.6: [14.3, 16.69], 11: [23.87, 27.83], 13.2: [28.64, 33.39], 13.8: [29.94, 34.91], 15.75: [34.177, 39.84] }[V] || [kv(V * 14.3 / 6.6), kv(V * 16.69 / 6.6)];
+    add("Type tests", "Overhang AC high voltage", `${kv(1.5 * V + 1)} kV`, "30 seconds, on 10 % of coils", "No breakdown", "Rivera norms", "lot");
+    add("Type tests", "Thermal cycling", "40 °C ↔ 150 °C, 500 cycles", "Tip-up, tan δ, PD at 50/100/250/500 cycles", "No significant change", "IEEE 1310", "sample");
+    add("Type tests", "Voltage endurance", `Schedule A ${E[0]} kV (400 h) · Schedule B ${E[1]} kV (200 h)`, "At 120 °C", "Pass per IEEE 1553", "IEEE 1043 / 1553", "sample");
+    add("Type tests", "Surface resistance of slot conducting tape", "500 – 5000 Ω/sq", "Slot portion", "Within range", "Rivera norms", "sample");
+    const ord = s => /^Type/.test(s) ? 9 : parseInt(s) || 8; return R.map((r, i) => [r, i]).sort((a, b) => ord(a[0].stage) - ord(b[0].stage) || a[1] - b[1]).map(x => x[0]);
+  };
+} catch (e) { console.warn("p152 plan", e); }
+try {
+  const _v = VIEWS.test88;
+  VIEWS.test88 = v => {
+    const S = BIZ.ui.t88 ||= { prod: "coil", sys: "vpi", V: 6.6, n: 72, stages: ["1", "2", "3", "4", "5", "Type"], rates: (() => { try { return JSON.parse(localStorage.getItem("rqs.t88rates") || "{}"); } catch { return {}; } })(), pick: {} };
+    if (!S.p152) { S.p152 = 1; S.pick = {}; if (!S.stages.includes("5")) S.stages.splice(4, 0, "5"); }
+    _v(v);
+    try {
+      const sb = $$("[data-t88s]", v); const last = sb[sb.length - 1]?.closest("label");
+      if (last && !$("[data-t88s='5']", v)) last.insertAdjacentHTML("beforebegin", `<label class="chip" style="cursor:pointer"><input type="checkbox" data-t88s="5" ${S.stages.includes("5") ? "checked" : ""}> 5. Stator winding</label>`), $("[data-t88s='5']", v).onchange = () => { S.stages = $$("[data-t88s]", v).filter(x => x.checked).map(x => x.dataset.t88s); render(); };
+      const row = last?.parentElement; row && row.insertAdjacentHTML("beforeend", `<span style="flex:1"></span><button type="button" class="btn sm" id="t152a">✔ Tick all shown</button><button type="button" class="btn sm ghost" id="t152c">Clear ticks</button><span class="small muted">Tick the tests you want - nothing is ticked by itself.</span>`);
+      const rows = TPLAN152(S.prod, S.sys, Number(S.V) || 0).filter(r => S.stages.some(s => r.stage.startsWith(s)));
+      $("#t152a", v) && ($("#t152a", v).onclick = () => { rows.forEach(r => S.pick[r.stage + "|" + r.test] = true); render(); });
+      $("#t152c", v) && ($("#t152c", v).onclick = () => { S.pick = {}; render(); });
+    } catch (e) { console.warn("p152 t88", e); }
+  };
+} catch (e) { console.warn("p152 t880", e); }
+
+/* ---------- Production dashboard ---------- */
+try {
+  ROUTES.push(["prd152", "Production dashboard", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "prd152") return isAdmin28() || (myDepts63?.() || []).some(d => ["prod", "ops", "quality", "mgmt"].includes(d)) || _al.call(this, "jobs"); return _al.apply(this, arguments); }; }
+  VIEWS.prd152 = v => {
+    bizSync28(); const t = todayISO(), m0 = t.slice(0, 7), per = W62.pr152 || "m", from = per === "m" ? m0 + "-01" : per === "3m" ? addDays(t, -90) : (t.slice(5, 7) >= "04" ? t.slice(0, 4) : String(+t.slice(0, 4) - 1)) + "-04-01";
+    const PL = all28("pl").filter(x => String(x.date || "") >= from), TR = [...all28("qtr")].filter(x => String(x.date || "") >= from), J = all28("job"), MV = all28("move").filter(x => Number(x.qty) < 0 && String(x.date || x.at || "").slice(0, 10) >= from);
+    const qty = PL.reduce((a, x) => a + (+x.qty || 0), 0), rej = PL.reduce((a, x) => a + (+x.rej || 0), 0), hrs = PL.reduce((a, x) => a + (+x.hours || 0), 0);
+    const pass = TR.filter(x => (x.result || "").toUpperCase() === "PASS").length, fail = TR.filter(x => (x.result || "").toUpperCase() === "FAIL").length;
+    const by = (L, f, val = () => 1) => { const o = {}; L.forEach(x => { const k = f(x) || "—"; o[k] = (o[k] || 0) + val(x); }); return o; };
+    const months = {}; all28("pl").filter(x => x.date >= addDays(t, -365)).forEach(x => { const k = String(x.date).slice(0, 7); months[k] = (months[k] || 0) + (+x.qty || 0); });
+    const ML = Array.from({ length: 12 }, (_, i) => { const d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 12 + i, 1), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; return [mon145(k), months[k] || 0]; });
+    const openJ = J.filter(j => !["dispatched", "invoiced", "closed", "cancelled"].includes(j.status));
+    const pie = (o) => Object.keys(o).length ? pie145(top145(o)) : '<p class="small muted">Nothing in this period.</p>';
+    v.innerHTML = top62("Production", "Production dashboard", "Coils made, rejects, tests and repair jobs - from the production log, coil test reports, repair jobs and store issues.", `<div class="row" style="gap:6px">${[["m", "This month"], ["3m", "Last 3 months"], ["fy", "This financial year"]].map(([k, l]) => `<button type="button" class="btn sm ${per === k ? "primary" : ""}" data-pr152="${k}">${l}</button>`).join("")}</div>`)
+      + `<div class="kp145"><div><small>Coils / items made</small><b>${qty}</b></div><div><small>Rejects</small><b style="color:${rej ? "#c0392b" : "inherit"}">${rej}${qty ? ` <small>(${Math.round(rej / (qty + rej) * 1000) / 10} %)</small>` : ""}</b></div><div><small>Test reports</small><b>${pass} ✓ · ${fail} ✗</b></div><div><small>Repair jobs open</small><b>${openJ.length}</b></div></div>
+      ${rej && qty && rej / (qty + rej) > .03 ? `<section class="panel"><div class="body">⚠ Rejects are ${Math.round(rej / (qty + rej) * 100)} % - look at the stage with the most rejects below.</div></section>` : ""}
+      <div class="g145"><section class="panel"><header><h2>🧩 Made by stage</h2></header><div class="body">${pie(by(PL, x => x.stage, x => +x.qty || 0))}</div></section>
+      <section class="panel"><header><h2>❌ Rejects by stage</h2></header><div class="body">${pie(by(PL.filter(x => +x.rej), x => x.stage, x => +x.rej || 0))}</div></section>
+      <section class="panel"><header><h2>👷 Hours by operator</h2></header><div class="body">${pie(by(PL, x => x.operator || x.by, x => +x.hours || 0))}</div></section>
+      <section class="panel"><header><h2>🔧 Repair jobs by status</h2></header><div class="body">${pie(by(openJ, x => (JOB_ST.find(s => s[0] === x.status) || [0, x.status])[1]))}</div></section>
+      <section class="panel"><header><h2>🧪 Test results by customer</h2></header><div class="body">${pie(by(TR, x => x.customer))}</div></section>
+      <section class="panel"><header><h2>📦 Material taken from store</h2></header><div class="body">${pie(by(MV, x => BIZ.rows[x.item]?.name || x.item, x => Math.abs(+x.qty || 0)))}</div></section>
+      <section class="panel"><header><h2>📈 Coils made - last 12 months</h2></header><div class="body">${bars145(ML).replace(/₹/g, "")}</div></section></div>
+      <p class="small muted">Total hours booked in this period: ${hrs}. Enter production in Production ▸ Production log, tests in 🧪 Coil test reports.</p>`;
+    $$("[data-pr152]", v).forEach(b => b.onclick = () => { W62.pr152 = b.dataset.pr152; render(); });
+  };
+  const P = MODS32.find(x => x.id === "prod");
+  if (P) { const c = ["📊 Production dashboard", "prd152", {}, "Coils made, rejects, tests, repair jobs - charts"]; (P.groups.Reports ||= []).unshift(c); try { CARDMOD64.set(c, "prod"); } catch { }
+    if (REG116.mnt) { const opt = REG116.mnt.cols.find(c => c[0] === "area"); if (opt && Array.isArray(opt[3]) && !opt[3].includes("Weighing machine")) opt[3].push("Weighing machine", "Machine / equipment"); }
+    const c2 = ["🛠 Machine maintenance", "reg116", { rg116: "mnt" }, "Electrical, mechanical, weighing machine - next due date, files"]; (P.groups.Masters ||= []).push(c2); try { CARDMOD64.set(c2, "prod"); } catch { } }
+} catch (e) { console.warn("p152 prd", e); }
+
+
+/* p152b: Production - daily work update, pending approval list and team work right inside the module */
+try {
+  const P = MODS32.find(x => x.id === "prod");
+  if (P) { const T = (P.groups.Transactions ||= []), add = c => { if (!T.some(x => x[1] === c[1] && JSON.stringify(x[2] || {}) === JSON.stringify(c[2] || {}))) { T.unshift(c); try { CARDMOD64.set(c, "prod"); } catch { } } };
+    add(["📋 Pending approval list", "work", { w62: "rem" }, "What is waiting for approval - Save, comes again the next day"]);
+    add(["📝 My work update", "work", { w62: "upd" }, "Today's work - add, mark done / in progress / pending, send in the evening"]); }
+} catch (e) { console.warn("p152b", e); }
+
+
+/* p152c: cards added later appear for the department's people without Admin ticking them again */
+const DEPTNEW152 = { prod: ["prd152", "reg116.mnt", "work.upd", "work.rem", "tr148", "test88", "quality.calc", "quality.qap"], ops: ["tr148", "test88", "quality.calc", "quality.qap", "work.upd", "work.rem"], sales: ["tr148", "test88", "quality.calc", "quality.qap", "san145", "work.upd", "work.rem"], quality: ["tr148", "test88", "work.upd", "work.rem"], purchase: ["pan145", "work.upd", "work.rem"], store: ["work.upd", "work.rem"], mgmt: ["mch146", "work.upd", "work.rem"], hr: ["work.upd", "work.rem"], accounts: ["work.upd", "work.rem"], mkt: ["work.upd", "work.rem"] };
+try {
+  const _mt = myTokens34;
+  myTokens34 = function () { const p = _mt.apply(this, arguments); if (!p) return p; const add = []; p.filter(t => t.startsWith("dept.")).forEach(t => (DEPTNEW152[t.slice(5)] || []).forEach(x => { if (!p.includes(x)) add.push(x); })); return add.length ? [...p, ...new Set(add)] : p; };
+} catch (e) { console.warn("p152c", e); }
 
 boot();
 
