@@ -20442,6 +20442,37 @@ document.head.insertAdjacentHTML("beforeend", `<style>.pg142h{font-weight:800;co
 .pg142t{border:1px solid #dfe5ee;background:#fff;border-radius:12px;padding:14px 16px;text-align:left;cursor:pointer;font-size:.98rem}.pg142t:hover{border-color:#02315B;box-shadow:0 2px 8px rgba(2,49,91,.12)}
 .bk142{border:0;background:none;color:#02315B;font-weight:700;cursor:pointer;padding:4px 0;margin:0 0 6px}</style>`);
 
+
+/* =============== p143: All files landing = tiles only (pages + file groups). Tap a tile → only that page / that group,
+   with "← All files" to go back. "All files (everything)" is a tile too. =============== */
+try {
+  const _d = VIEWS.docs133;
+  VIEWS.docs133 = v => {
+    const U = BIZ.ui, every = U.dg136 === "*";
+    if (every) { U.dg136 = ""; window.__ev143 = 1; }
+    try { _d(v); } finally { if (every) { U.dg136 = "*"; window.__ev143 = 0; } }
+    try {
+      if (!(isMD141() || isAdmin28())) return;
+      const top = $(".topbar", v);
+      if (every || U.dg136) {
+        $(".dg136", v)?.remove(); $(".pg142", v)?.remove();
+        if (!$(".bk142", v)) { top?.insertAdjacentHTML("beforebegin", `<button type="button" class="bk142">← All files</button>`); $(".bk142", v).onclick = () => { U.dg136 = ""; U.ds139 = ""; U.df133 = ""; render(); }; }
+        $(".bc139", v)?.querySelector('[data-bc139=""]')?.remove();
+        const h1 = top && $("h1", top); if (h1) h1.textContent = every ? "All files" : U.dg136;
+        return;
+      }
+      const G = $$(".dg136 [data-dg136]", v).filter(b => b.dataset.dg136).map(b => [b.dataset.dg136, b.textContent.trim()]);
+      const tot = $(".dg136 [data-dg136='']", v)?.querySelector("small")?.textContent || "";
+      const filesH = `<div class="pg142h">📂 Files</div><div class="pg142g"><button type="button" class="pg142t" data-g143="*"><b>All files</b> <small class="muted">${esc(tot)}</small></button>${G.map(([k, t]) => `<button type="button" class="pg142t" data-g143="${esc(k)}"><b>${esc(t.replace(/\s*\d+$/, ""))}</b> <small class="muted">${esc((t.match(/\d+$/) || [""])[0])}</small></button>`).join("")}</div>`;
+      const pg = $(".pg142", v); if (!pg) return;
+      $(".body", pg).insertAdjacentHTML("afterbegin", filesH);
+      $("h2", pg).textContent = "Open a page";
+      [...v.children].forEach(el => { if (el !== top && el !== pg && !el.matches(".bk142,style,script")) el.remove(); });
+      $$("[data-g143]", v).forEach(b => b.onclick = () => { U.dg136 = b.dataset.g143; U.ds139 = ""; U.df133 = ""; render(); });
+    } catch (e) { console.warn("p143", e); }
+  };
+} catch (e) { console.warn("p143 0", e); }
+
 boot();
 
 </script>
