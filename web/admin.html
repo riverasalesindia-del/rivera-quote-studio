@@ -21346,6 +21346,68 @@ try {
   bizPut28 = function (recs) { try { (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "qtr" && $("#ts158") && window.__trSig158) r.sig158 = { ...window.__trSig158 }; }); } catch { } return _bp.apply(this, arguments); };
 } catch (e) { console.warn("p158", e); }
 
+
+/* =============== p159: test report layout = Rivera TR/033 · TR/030 · TR/016 (dark table heads, "1 to N" coils, DCR + IR side by side,
+   surge after, special notes in red, signatures + seal) =============== */
+try {
+trHtml148 = function (r, forMail) {
+  /* p159: exactly Rivera's test report layout (as TR/033, TR/030, TR/016): logo + company on page 1, "ELECTRICAL TEST REPORT" pages,
+     dark table heads, coils "1 to N", DCR + IR side by side, signatures with sign images and company seal */
+  const T = r.t, n = +r.qty || 0, J = trJudge148(r), co = r.co === "RCR" ? "Rivera Coil Rewinding" : "Rivera Coil Manufacturing India Private Limited";
+  const S = { ...SIG158(), ...(r.sig158 || {}) }, byId = id => id ? all28("sig").find(s => s.id === id && s.img) : null, logo = LOGO158 || (forMail ? "" : "lh/rivera-logo.png"), rng = n > 1 ? `1 to ${n}` : "1";
+  const sigOf = nm => { const k = String(nm || "").toLowerCase().replace(/[^a-z]/g, ""); if (!k) return null; return all28("sig").find(s => s.type === "person" && !s.off && s.img && (String(s.name || "").toLowerCase().replace(/[^a-z]/g, "").includes(k.replace(/^[a-z](?=[a-z]{4})/, "")) || k.includes(String(s.name || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 6)))); };
+  const seal = byId(S.seal);
+  const hd1 = `<div class="hd1">${logo ? `<img src="${logo}" class="lg">` : ""}<div><div class="cn">${esc(co)}</div><div class="ad">191/1, Perundurai Main Road, Opp Veerappampalayam by-pass road,<br>Thindal (post) Erode - 638012.</div></div></div>`;
+  const hd2 = `<div class="hd2">${logo ? `<img src="${logo}" class="lg2">` : `<b>RIVERA</b>`}<div class="et">ELECTRICAL TEST REPORT</div></div>`;
+  const pg1 = `${hd1}
+    <table class="b"><tr><th colspan="4" class="ttl">Test Report</th></tr>
+      <tr><th>Test Report No</th><td>${esc(r.trNo || "")}</td><th>Report Date</th><td>${esc(dmy(r.date).replace(/-/g, "."))}</td></tr>
+      <tr><th>Tested At</th><td>${esc(r.testedAt || "")}</td><th>Temp/Humidity</th><td>${esc(r.temp || "")}</td></tr>
+      <tr><th>Customer Name &amp; Address</th><td colspan="3">${esc([r.customer, r.address].filter(Boolean).join(" ")).replace(/\n/g, "<br>")}</td></tr>
+      <tr><th>Contract No &amp; Date</th><td colspan="3">${esc(r.contract || "")}</td></tr></table>
+    <table class="b"><tr><th colspan="3" class="ttl">Product Details</th></tr>
+      <tr><th>Product Under Testing</th><td colspan="2">${esc(r.product || "")}${n ? ` (${n} Nos)` : ""}</td></tr>
+      <tr><th>Material No</th><td colspan="2">${esc(r.matNo || "")}</td></tr>
+      ${r.partNo ? `<tr><th>Manufacturer Part No</th><td colspan="2">${esc(r.partNo)}</td></tr>` : ""}
+      <tr><th>Weight</th><td>${esc(r.weight || "")}</td><td>${esc(r.weight2 || "")}</td></tr></table>
+    <table class="b"><tr><th colspan="2" class="ttl">Equipment's Used for Testing</th></tr><tr class="dk"><th>Instrument Name</th><th>Range</th></tr>${(r.equip || []).filter(e => e[0]).map(e => `<tr><td>${esc(e[0])}</td><td class="c">${esc(e[1])}</td></tr>`).join("")}</table>
+    ${String(r.notes || "").trim() ? `<div class="sn">Special Notes for Coil Testing</div><ul class="nl">${String(r.notes).split(/\n+/).filter(s => s.trim()).map(s => `<li>${esc(s.replace(/^[•\-\s]+/, ""))}</li>`).join("")}</ul>` : ""}
+    `;
+  const lab = (title, rows) => `<div class="tl"><b>Test : ${title}</b></div>${rows.filter(x => x[1]).map(([k, v]) => `<div class="tl"><b>${k}</b> : ${esc(v)}</div>`).join("")}`;
+  const res = (i, has) => !has ? "" : J.bad.includes(i) ? "<b style='color:#b42318'>FAIL</b>" : "PASS";
+  let p2 = `<div class="pb"></div>${hd2}`;
+  if (T.hv.on) p2 += lab("AC High Voltage Test On Straight Portion", [["Test Voltage", T.hv.volt], ["Test Duration", T.hv.dur], ["Acceptance", T.hv.acc]]) + `<table class="d"><tr class="dk"><th>S.No</th><th>Coil No</th><th>Leakage Current in mA</th><th>Result</th></tr><tr><td class="c">1</td><td class="c">${rng}</td><td class="c">${esc(T.hv.leak)}</td><td class="c">${esc(T.hv.res)}</td></tr></table>`;
+  if (T.dcr.on || T.ir.on) {
+    p2 += `<div class="two"><div>${T.dcr.on ? lab("DC Resistance Measurement", [["Test Current", T.dcr.cur], ["Acceptance", T.dcr.min !== "" || T.dcr.max !== "" ? `${T.dcr.min || "-"} to ${T.dcr.max || "-"} ${T.dcr.unit}` : ""]]) : ""}</div><div>${T.ir.on ? lab("Insulation Resistance Test", [["Test Voltage", T.ir.volt], ["Acceptance", T.ir.min !== "" ? `Min ${T.ir.unit === "GΩ" && +T.ir.min < 10 ? Math.round(+T.ir.min * 1000) + " MΩ" : T.ir.min + " " + T.ir.unit}` : ""]]) : ""}</div></div>`;
+    p2 += `<table class="d"><thead><tr class="dk"><th>S.No</th><th>Coil No</th>${T.dcr.on ? `<th>Value in ${esc(T.dcr.unit)}</th><th>Result</th>` : ""}${T.ir.on ? `<th>IR Value in ${esc(T.ir.unit)}</th><th>Result</th>` : ""}</tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td class="c">${i + 1}</td><td class="c">${i + 1}</td>${T.dcr.on ? `<td class="c">${esc(T.dcr.v[i] ?? "")}</td><td class="c">${res(i, T.dcr.v[i] !== "" && T.dcr.v[i] != null)}</td>` : ""}${T.ir.on ? `<td class="c">${esc(T.ir.v[i] ?? "")}</td><td class="c">${res(i, T.ir.v[i] !== "" && T.ir.v[i] != null)}</td>` : ""}</tr>`).join("")}</tbody></table>`;
+  }
+  if (T.surge.on) p2 += lab("Surge Comparison Test", [["Test Voltage", T.surge.volt], ["Rise Time", T.surge.rise], ["Acceptance", T.surge.acc]]) + `<table class="d"><tr class="dk"><th>S.No</th><th>Coil No</th><th>Error in %</th><th>Result</th></tr><tr><td class="c">1</td><td class="c">${rng}</td><td class="c">${esc(T.surge.err)}</td><td class="c">${esc(T.surge.res)}</td></tr></table>`;
+  if (T.td.on) { const V = String(T.td.volts).split(/[,\s]+/).filter(Boolean); p2 += lab("Tan Delta & Capacitance Measurement", [["Acceptance", `1) At ${V[0] || "0.2 Un"} V DF < 2 %  2) DF per step < 0.5 %  3) Tip-up 0.6 Un - 0.2 Un < 0.5 %`]]) + `<table class="d sm"><thead><tr class="dk"><th>Coil No</th><th></th>${V.map(x => `<th>${esc(x)} V</th>`).join("")}<th>Tip-up</th><th>Result</th></tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td class="c" rowspan="2">${i + 1}</td><td>Cap in pF</td>${V.map((_, j) => `<td class="c">${esc(T.td.cap[i]?.[j] ?? "")}</td>`).join("")}<td class="c" rowspan="2">${esc(T.td.tip[i] ?? "")}</td><td class="c" rowspan="2">${T.td.cap[i]?.length || T.td.df[i]?.length ? "PASS" : ""}</td></tr><tr><td>DF in %</td>${V.map((_, j) => `<td class="c">${esc(T.td.df[i]?.[j] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`; }
+  if (T.mech.on) { const C = String(T.mech.cols).split(",").map(s => s.trim()).filter(Boolean); p2 += lab("Mechanical Measurement", [["Unit", "mm"]]) + `<table class="d"><thead><tr class="dk"><th>S.No</th><th>Coil No</th>${C.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td class="c">${i + 1}</td><td class="c">${i + 1}</td>${C.map((_, j) => `<td class="c">${esc(T.mech.v[i]?.[j] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`; }
+  const sg = (a, nm, id) => { const s = byId(id) || sigOf(nm); return `<td class="sg"><div class="sl">${a}</div><div class="si">${s ? `<img src="${s.img}">` : ""}</div><div>(${esc(String(nm || "").toUpperCase())})</div></td>`; };
+  p2 += `<div class="nt"><b><u>Note :</u></b><ol><li>The results indicated in this report are valid at the time of testing and under the stated conditions of measurement and testing.</li><li>This report shall not be reproduced, except in full without permission of owner, Rivera Coil Laboratory.</li></ol></div>
+    <div style="position:relative"><table class="sgt"><tr>${sg("Tested By", r.testedBy, S.tested)}${sg("Verified by", r.verifiedBy, S.verified)}${sg("Approved By", r.approvedBy, S.approved)}</tr></table>${seal ? `<img src="${seal.img}" style="position:absolute;left:38%;top:-30px;height:96px;opacity:.75">` : ""}</div>`;
+  const css = `body{font:11.5px "Times New Roman",Times,serif;color:#111}table{width:100%;border-collapse:collapse;margin:6px 0 12px}td,th{border:1px solid #444;padding:4px 7px;text-align:left;vertical-align:middle}
+    .b th{width:24%;font-weight:700;background:#fff}.ttl{text-align:center!important;font-size:13px;background:#f3f3f3!important}.c{text-align:center}
+    .dk th,tr.dk th{background:#3a3a3a!important;color:#fff!important;text-align:center;font-weight:600;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .hd1{display:flex;align-items:center;gap:16px;margin:0 0 18px}.hd1 .lg{height:62px}.cn{font:700 17px Arial,sans-serif;color:#1f4e9c}.ad{font-size:11.5px}
+    .hd2{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}.hd2 .lg2{height:44px}.et{font:700 17px Arial,sans-serif;color:#1f4e9c;flex:1;text-align:center}
+    .tl{margin:2px 0;font-size:12px}.two{display:flex;gap:20px;margin-top:10px}.two>div{flex:1}.sm td,.sm th{font-size:10px;padding:2px 4px}
+    .sn{color:#c0392b;font-weight:700;text-decoration:underline;margin:14px 0 6px}.nl li{margin:3px 0}.nt{margin-top:10px;font-size:11px}.nt ol{margin:4px 0 0 18px;padding:0}
+    .sgt td{border:0}.sg{text-align:center;width:33%;font-size:11.5px}.sl{font-weight:600}.si{height:52px;display:flex;align-items:center;justify-content:center}.si img{max-height:48px;max-width:130px}
+    thead{display:table-header-group}tr{page-break-inside:avoid}.pb{page-break-before:always}`;
+  return { css, body: `${pg1}${p2}`, J };
+};
+} catch (e) { console.warn("p159", e); }
+try {
+  const _tp = trPanel148;
+  trPanel148 = function (src) { _tp.apply(this, arguments); try { const D = $("#dr26"), b = $("#tr148b", D); if (!b || $("#tn159", D)) return; const r0 = src || {};
+    b.insertAdjacentHTML("afterend", `<section class="dr26-sec" id="tn159"><h3>Special notes &amp; weight (page 1)</h3><label class="f">Special notes for coil testing - one per line<textarea id="tn159n" rows="3">${esc(r0.notes || "")}</textarea></label><div class="fields"><label class="f">Weight (as per customer)<input id="tn159w" value="${esc(r0.weight || "")}"></label><label class="f">Weight (new coil)<input id="tn159w2" value="${esc(r0.weight2 || "")}"></label></div></section>`);
+    window.__tn159 = () => ({ notes: $("#tn159n")?.value || "", weight: $("#tn159w")?.value || "", weight2: $("#tn159w2")?.value || "" }); } catch (e) { console.warn("p159 panel", e); } };
+  const _h = trHtml148; trHtml148 = function (r, forMail) { if ($("#tn159")) Object.assign(r, window.__tn159()); return _h.call(this, r, forMail); };
+  const _bp = bizPut28; bizPut28 = function (recs) { try { if ($("#tn159")) (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "qtr") Object.assign(r, window.__tn159()); }); } catch { } return _bp.apply(this, arguments); };
+} catch (e) { console.warn("p159b", e); }
+
 boot();
 
 </script>
