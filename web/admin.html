@@ -7854,7 +7854,7 @@ const CARD33 = { sales: { purchase: ["so", "dn"], accounts: ["inv", "rcpt", "rec
 function cardOk32(c) { const r = myRole21?.() || "", rule = CARD33[r]?.[c[1]]; if (!rule) return true; const v = Object.values(c[2] || {})[0]; return !v || rule.includes(v); }
 /* like GrowSmart: a role only sees its own module tiles (sales: Sales + Tenders; its invoices / payments sit inside Sales) unless the admin ticked custom pages */
 const MODHIDE36 = { sales: ["accounts", "admin", "purchase", "service", "hr"], finance: ["tenders", "admin"], viewer: ["admin"] };
-const modsFor32 = () => MODS32.map(m => ({ ...m, groups: Object.fromEntries(Object.entries(m.groups).map(([g, L]) => [g, L.filter(c => okRoute32(c[1]) && cardOk32(c))])) })).filter(m => Object.values(m.groups).some(L => L.length)).filter(m => (typeof myTokens34 === "function" && myTokens34()) || !(MODHIDE36[myRole21?.() || ""] || []).includes(m.id)).filter(m => m.id !== "mgmt" || (typeof isMD141 === "function" && isMD141()));
+const modsFor32 = () => MODS32.map(m => ({ ...m, groups: Object.fromEntries(Object.entries(m.groups).map(([g, L]) => [g, L.filter(c => okRoute32(c[1]) && cardOk32(c))])) })).filter(m => Object.values(m.groups).some(L => L.length)).filter(m => (typeof myTokens34 === "function" && myTokens34()) || !(MODHIDE36[myRole21?.() || ""] || []).includes(m.id)).filter(m => m.id !== "mgmt" || (typeof isMD141 === "function" && isMD141())).filter(m => { try { if (isAdmin28() || (typeof isMD141 === "function" && isMD141())) return true; const D = window.myDepts63?.() || []; return !(D.length && D.every(d => d === "prod")) || m.id === "prod" || m.id === "work"; } catch { return true; } }); /* p153: Production people see Production + Work Board only */
 function go32(route, ui) { Object.assign(BIZ.ui, ui || {}); BIZ.ui.q = ""; if (STATE.route === route) render(); else location.hash = route; }
 function cardsCount32(c) {
   const [, r, ui] = c, t = todayISO();
@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 148;
+const SV124 = 153;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -21113,6 +21113,27 @@ try {
   const _mt = myTokens34;
   myTokens34 = function () { const p = _mt.apply(this, arguments); if (!p) return p; const add = []; p.filter(t => t.startsWith("dept.")).forEach(t => (DEPTNEW152[t.slice(5)] || []).forEach(x => { if (!p.includes(x)) add.push(x); })); return add.length ? [...p, ...new Set(add)] : p; };
 } catch (e) { console.warn("p152c", e); }
+
+
+/* =============== p153: Production people see only Production + Work Board · Testing calculator prints each stage / product separately =============== */
+try {
+  const _t = VIEWS.test88;
+  VIEWS.test88 = v => {
+    _t(v);
+    try {
+      const S = BIZ.ui.t88, b = $("#t88p", v); if (!S || !b) return;
+      const ST = [["1", "1. Raw material"], ["2", "2. After coil forming"], ["3", "3. Final routine"], ["4", "4. Packing"], ["5", "5. Stator / winding"], ["Type", "Type tests"]];
+      b.insertAdjacentHTML("beforebegin", `<select id="t88ps" title="What to print"><option value="">Print: all ticked</option>${ST.map(([k, l]) => `<option value="${k}">Print only: ${l}</option>`).join("")}<option value="coil">Print: stator coils plan</option><option value="bar">Print: Roebel bars plan</option></select>`);
+      $("#t88ps", v).onchange = e => {
+        const val = e.target.value; if (!val) return; const keep = { stages: [...S.stages], prod: S.prod, pick: { ...S.pick } };
+        if (val === "coil" || val === "bar") S.prod = val; else S.stages = [val];
+        if (!Object.values(S.pick).some(Boolean)) { /* nothing ticked: print every test of that part */ S.__all153 = 1; }
+        render(); setTimeout(() => { try { if (S.__all153) { const R = TPLAN88(S.prod, S.sys, Number(S.V) || 0).filter(r => S.stages.some(s => r.stage.startsWith(s))); R.forEach(r => S.pick[r.stage + "|" + r.test] = true); render(); }
+            $("#t88p")?.click(); } finally { Object.assign(S, keep); delete S.__all153; setTimeout(render, 400); } }, 120);
+      };
+    } catch (e) { console.warn("p153 t88", e); }
+  };
+} catch (e) { console.warn("p153 t880", e); }
 
 boot();
 
