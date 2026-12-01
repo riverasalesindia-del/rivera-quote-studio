@@ -21021,6 +21021,23 @@ try {
   };
 } catch (e) { console.warn("p148c0", e); }
 
+
+/* =============== p149: Sales analysis also counts the Synology sales invoices (one summary record per company-month, kind "shs"),
+   work orders and quotations from Synology are counted as numbers =============== */
+const shsRows149 = () => { const out = []; all28("shs").filter(x => !x.del && Array.isArray(x.agg)).forEach(x => x.agg.forEach(([cus, typ, amt, n]) => { const nm = String(cus || "").replace(/^(?:(?:GEM INVOICE|INVOICE|INV|IN|B\.?\s?N[O0]|BNO|FOR)[\s.,-]*\d*\s*)+/i, "").replace(/\b(CUSTOMER|SIGNED)\b/gi, "").replace(/\s{2,}/g, " ").trim(); if (amt > 0) out.push({ date: x.date, no: `${n} invoice${n > 1 ? "s" : ""}`, party: /^ncl\b|ncl mp/i.test(nm) ? "Northern Coalfields Ltd (NCL)" : /^mcl\b/i.test(nm) ? "Mahanadi Coalfields Ltd (MCL)" : /^ccl\b/i.test(nm) ? "Central Coalfields Ltd (CCL)" : nm || "(no name)", cat: typ || (x.company === "RCR" ? "Rewinding (RCR)" : "Coils (RCM)"), amt, lines: [] }); })); return out; };
+try {
+  const _a = anaPage145;
+  anaPage145 = function (v, o) {
+    if (o.id === "san" && !o.__149) { const r0 = o.rows, cov = () => new Set(all28("shs").map(x => x.company + "|" + String(x.date).slice(0, 7)));
+      o = { ...o, __149: 1, countLabel: "Invoices", blurb: "ERP invoices + every sales invoice in Synology (RCM & RCR) - by customer, type and month.", rows: () => { const c = cov(); return [...r0().filter(x => !c.has((x.co || "RCM") + "|" + String(x.date).slice(0, 7))), ...shsRows149()]; } }; }
+    return _a.call(this, v, o);
+  };
+  /* one time: Admin's app turns the Synology summary file into records once the server knows the "shs" kind (v148+) */
+  setTimeout(async () => { try { if (!isAdmin28() || all28("shs").length || W62.shs149) return; W62.shs149 = 1; const f = await AUTH.call("fileGet", { id: "syn_sales_agg149" }); const A = JSON.parse(decodeURIComponent(escape(atob(f.b64)))).agg || {};
+    const recs = Object.entries(A).map(([k, E]) => { const [co, m] = k.split("|"), L = Object.values(E); return { kind: "shs", company: co, date: m + "-01", title: `Sales invoices ${m} (${co})`, total: Math.round(L.reduce((a, e) => a + e[2], 0)), count: L.reduce((a, e) => a + e[3], 0), agg: L.map(e => [e[0], e[1], Math.round(e[2]), e[3]]) }; });
+    for (let i = 0; i < recs.length; i += 10) await bizPut28(recs.slice(i, i + 10)); if (recs.length) toast(`${recs.length} months of Synology sales invoices added to Sales analysis`); } catch (e) { W62.shs149 = 0; console.warn("p149 import", e.message); } }, 15000);
+} catch (e) { console.warn("p149", e); }
+
 boot();
 
 </script>
