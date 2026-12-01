@@ -7854,7 +7854,7 @@ const CARD33 = { sales: { purchase: ["so", "dn"], accounts: ["inv", "rcpt", "rec
 function cardOk32(c) { const r = myRole21?.() || "", rule = CARD33[r]?.[c[1]]; if (!rule) return true; const v = Object.values(c[2] || {})[0]; return !v || rule.includes(v); }
 /* like GrowSmart: a role only sees its own module tiles (sales: Sales + Tenders; its invoices / payments sit inside Sales) unless the admin ticked custom pages */
 const MODHIDE36 = { sales: ["accounts", "admin", "purchase", "service", "hr"], finance: ["tenders", "admin"], viewer: ["admin"] };
-const modsFor32 = () => MODS32.map(m => ({ ...m, groups: Object.fromEntries(Object.entries(m.groups).map(([g, L]) => [g, L.filter(c => okRoute32(c[1]) && cardOk32(c))])) })).filter(m => Object.values(m.groups).some(L => L.length)).filter(m => (typeof myTokens34 === "function" && myTokens34()) || !(MODHIDE36[myRole21?.() || ""] || []).includes(m.id));
+const modsFor32 = () => MODS32.map(m => ({ ...m, groups: Object.fromEntries(Object.entries(m.groups).map(([g, L]) => [g, L.filter(c => okRoute32(c[1]) && cardOk32(c))])) })).filter(m => Object.values(m.groups).some(L => L.length)).filter(m => (typeof myTokens34 === "function" && myTokens34()) || !(MODHIDE36[myRole21?.() || ""] || []).includes(m.id)).filter(m => m.id !== "mgmt" || (typeof isMD141 === "function" && isMD141()));
 function go32(route, ui) { Object.assign(BIZ.ui, ui || {}); BIZ.ui.q = ""; if (STATE.route === route) render(); else location.hash = route; }
 function cardsCount32(c) {
   const [, r, ui] = c, t = todayISO();
@@ -20372,6 +20372,48 @@ try {
 document.head.insertAdjacentHTML("beforeend", `<style>.bc139{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:.95rem}.bc139 button{border:0;background:none;color:#02315B;font-weight:700;cursor:pointer;padding:4px 2px;text-decoration:underline}
 .fc139{display:flex;align-items:stretch;padding:0!important}.fc139 .fo139{flex:1;display:flex;gap:10px;align-items:center;border:0;background:none;padding:12px;cursor:pointer;min-width:0}.rm139{border:0;background:none;cursor:pointer;padding:0 12px;font-size:1rem;opacity:.55}.rm139:hover{opacity:1;background:#fdecec}
 .tile139{background:#f7f9fc}</style>`);
+
+
+/* =============== p141: Management v2 - ONE "All files" card; inside it, sections on top:
+   Files · Assets & vehicles · Banks & passwords · Loans & EMI · Rental shops & rent · Bond sheets.
+   Management is shown only to MD sir's login (info@rivera.co.in / the MD set in Work Board). =============== */
+function isMD141() { try { const e = me28(); return e === "info@rivera.co.in" || (!!W62.md && e === String(W62.md).toLowerCase()); } catch { return false; } }
+const SEC141 = [
+  ["📂 Files", [["All files", "docs133", {}]]],
+  ["🚗 Assets & vehicles", [["📅 Due dates", "fadue119", {}], ["🧰 Asset repository", "assets62", {}]]],
+  ["🏦 Banks & passwords", [["🏦 Bank accounts", "bank127", {}], ["🔐 Passwords", "vault", {}], ["🔑 Login links", "reg116", { rg116: "rent" }], ["📤 Bank details for customers", "cobank132", {}]]],
+  ["💳 Loans & EMI", [["Loans & EMI", "reg116", { rg116: "noe" }]]],
+  ["🏬 Rental shops & rent", [["Rental shops", "reg116", { rg116: "shop" }], ["Rent receipts", "reg116", { rg116: "rentrc" }]]],
+  ["📜 Bond sheets", [["Bond sheets", "reg116", { rg116: "bond" }]]]];
+const at141 = () => { const r = STATE.route; for (let s = 0; s < SEC141.length; s++) { const i = SEC141[s][1].findIndex(([, rr, p]) => rr === r && Object.entries(p).every(([k, v]) => BIZ.ui[k] === v)); if (i >= 0) return [s, i]; } return null; };
+const go141 = it => { Object.assign(BIZ.ui, it[2]); if (it[1] === "docs133") { BIZ.ui.dg136 = ""; BIZ.ui.ds139 = ""; } if (location.hash.slice(1) === it[1]) render(); else location.hash = it[1]; };
+hubBar137 = function (v) {
+  try {
+    const h = at141(); if (!h || $(".hub141", v) || !(isMD141() || isAdmin28())) return; const [s, i] = h, rental = /Rental/.test(SEC141[s][0]);
+    const sub = SEC141[s][1].length > 1 && !rental ? `<div class="hub141s">${SEC141[s][1].map(([t], j) => `<button type="button" class="${i === j ? "on" : ""}" data-h141="${s}|${j}">${esc(t)}</button>`).join("")}</div>` : "";
+    const bar = `<div class="hub141"><div class="hub141m">${SEC141.map(([t], k) => `<button type="button" class="${s === k ? "on" : ""}" data-h141="${k}|0">${esc(t)}</button>`).join("")}</div>${sub}</div>`;
+    $(".hub137", v)?.remove();
+    const top = $(".topbar", v); top ? top.insertAdjacentHTML("afterend", bar) : v.insertAdjacentHTML("afterbegin", bar);
+    const h1 = top && $("h1", top); if (h1 && !rental) h1.textContent = SEC141[s][1].length > 1 ? SEC141[s][1][i][0].replace(/^\S+\s/, "") : SEC141[s][0].replace(/^\S+\s/, "");
+    $$("[data-h141]", v).forEach(b => b.onclick = () => { const [a, c] = b.dataset.h141.split("|").map(Number); go141(SEC141[a][1][c]); });
+  } catch (e) { console.warn("p141 bar", e); }
+};
+try {
+  const _d = VIEWS.docs133; VIEWS.docs133 = v => { _d(v); hubBar137(v); };
+  if (!String(VIEWS.reg116).includes("hubBar137")) { const _r = VIEWS.reg116; VIEWS.reg116 = function (v) { _r.apply(this, arguments); hubBar137(v); }; }
+  const M = MODS32.find(x => x.id === "mgmt");
+  if (M) {
+    const inSec = c => c.__hub || SEC141.some(([, L]) => L.some(([, r, p]) => c[1] === r && Object.entries(p).every(([k, v]) => c[2]?.[k] === v)));
+    const card = ["📂 All files", "docs133", {}, "Files · assets & vehicles · banks & passwords · loans · rent · bond sheets - all in one place"];
+    Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => !inSec(c)); });
+    M.groups.Masters = [card, ...(M.groups.Masters || [])];
+    try { CARDMOD64.set(card, "mgmt"); } catch { }
+  }
+} catch (e) { console.warn("p141", e); }
+document.head.insertAdjacentHTML("beforeend", `<style>
+.hub141{margin:2px 0 14px;display:grid;gap:6px}.hub141m,.hub141s{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#f2f5f9;border-radius:14px}.hub141s{background:transparent;padding:0 6px}
+.hub141 button{border:0;background:transparent;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;color:#33465c}.hub141m button.on{background:#02315B;color:#fff}
+.hub141s button{border:1px solid #dfe5ee;background:#fff;padding:7px 12px;font-size:.92rem}.hub141s button.on{border-color:#02315B;color:#02315B;box-shadow:0 1px 4px rgba(2,49,91,.15)}</style>`);
 
 boot();
 
