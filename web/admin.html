@@ -14898,44 +14898,24 @@ VIEWS.cust88 = v => {
 const TS88 = { rr: "Resin rich", vpi: "VPI", hyb: "Hybrid" };
 const kv88 = x => Math.round(x * 100) / 100;
 const TPLAN88 = (prod, sys, V) => {
-  const H = 2 * V + 1, coil = prod === "coil", R = [];
+  /* p150: exactly as Rivera QAP R2 (QASC03, 01.07.26) + "Electrical Testing QAP with Standard Acceptance Criteria" */
+  const H = 2 * V + 1, S = 1.7 * V + 2, coil = prod === "coil", R = [], steps = `${kv88(0.2 * V)} → ${kv88(1.2 * V)} kV in ${kv88(0.2 * V)} kV steps (0.2 Un to 1.2 Un)`;
   const add = (stage, test, val, how, acc, std, per = "coil") => R.push({ stage, test, val, how, acc, std, per });
-  if (coil) {
-    add("1. Individual coils", "AC high voltage (slot portion)", sys === "vpi" ? kv88(1.3 * V) + " kV" : kv88(1.3 * H) + " kV", "1 minute", "No failure in slot portion", "IEC 60034-15 / Rivera norms");
-    add("1. Individual coils", "Inter-turn surge", kv88(1.7 * V) + " kV", "Rise time 0.2 µs ± 0.1 µs, 5 pulses", "Waveforms match - no strand short", "IEC 60034-15");
-    add("1. Individual coils", "Tan delta & capacitance", `${kv88(0.2 * V)} → ${kv88(1.2 * V)} kV in ${kv88(0.2 * V)} kV steps`, "Guard electrodes", "DF < 2 % at 0.2 Un · Δ per step < 0.5 % · tip-up 0.6–0.2 Un < 0.5 %", "IEEE 286 / IEC 60034-27-3");
-    add("1. Individual coils", "Insulation resistance", ir88(V), "1 minute", "≥ 100 MΩ", "IEEE 43");
-    add("2. Before stator connection", "AC high voltage", sys === "vpi" ? kv88(1.2 * V) + " kV" : kv88(1.2 * H) + " kV", "1 minute", "No failure", "IEC 60034-15", "winding");
-    add("2. Before stator connection", "Inter-turn surge", kv88(1.6 * V) + " kV", "Per coil", "Waveforms match", "IEC 60034-15");
-    add("2. Before stator connection", "RTD AC high voltage", "1.5 kV", "5 seconds", "No failure; RTD resistance recorded", "Rivera norms", "winding");
-    add("2. Before stator connection", "IR + polarisation index", ir88(V), "1 and 10 minutes", "IR ≥ 100 MΩ · PI ≥ 2.5", "IEEE 43", "winding");
-    add("3. After stator connection", "AC high voltage", sys === "vpi" ? kv88(1.1 * V) + " kV" : kv88(1.1 * H) + " kV", "1 minute", "No failure", "IEC 60034-15", "winding");
-    add("3. After stator connection", "Surge - phase to phase comparison", "2 kV", "Between phases", "Phases match", "Rivera norms", "winding");
-    add("3. After stator connection", "Winding resistance", "Per phase", "At room temperature", "Phases balanced", "Rivera norms", "winding");
-    add("3. After stator connection", "IR + polarisation index", ir88(V), "1 and 10 minutes", "IR ≥ 100 MΩ · PI ≥ 2.5", "IEEE 43", "winding");
-    add("3. After stator connection", "Tan delta & capacitance", `${kv88(0.2 * V)} → ${kv88(1.2 * V)} kV`, "Per phase", "DF < 2 % at 0.2 Un · tip-up < 0.5 %", "IEEE 286", "winding");
-    if (sys !== "rr") add("4. After VPI & post-curing", "AC high voltage", sys === "vpi" ? kv88(1.05 * V) + " kV" : kv88(1.05 * H) + " kV", "1 minute", "No failure", "IEC 60034-15", "winding");
-  } else {
-    add("1. Individual bars", "Tan delta & capacitance", `${kv88(0.2 * V)} → ${kv88(1.2 * V)} kV in ${kv88(0.2 * V)} kV steps`, "Per bar", "DF < 2 % at 0.2 Un · tip-up < 0.5 %", "IEEE 286 / IEC 60034-27", "bar");
-    add("1. Individual bars", "Surface resistance of slot conducting tape", "500 – 5000 Ω/sq", "Slot portion", "Within range", "Rivera norms", "bar");
-    add("1. Individual bars", "Insulation resistance", ir88(V), "1 minute", "≥ 100 MΩ", "IEEE 43", "bar");
-    add("1. Individual bars", "AC high voltage", sys === "vpi" ? kv88(3 * V) + " kV" : kv88(1.3 * H) + " kV", "1 minute", "No failure in slot portion", "IEC 60034-15", "bar");
-    add("2. Bars in wound stator", "IR + polarisation index", ir88(V), "1 and 10 minutes", "IR ≥ 100 MΩ · PI ≥ 2.5", "IEEE 43", "winding");
-    add("2. Bars in wound stator", "AC high voltage", sys === "vpi" ? kv88(1.3 * H) + " kV" : kv88(1.2 * H) + " kV", "1 minute", "No failure", "IEC 60034-15", "winding");
-    add("2. Bars in wound stator", "RTD AC high voltage", "1.5 kV", "5 seconds", "No failure; RTD resistance recorded", "Rivera norms", "winding");
-    add("3. After stator connection", "Winding resistance", "Per phase", "Room temperature", "Phases balanced", "Rivera norms", "winding");
-    add("3. After stator connection", "IR + polarisation index", ir88(V), "1 and 10 minutes", "IR ≥ 100 MΩ · PI ≥ 2.5", "IEEE 43", "winding");
-    add("3. After stator connection", "AC high voltage", sys === "vpi" ? kv88(1.2 * H) + " kV" : kv88(1.1 * H) + " kV", "1 minute", "No failure", "IEC 60034-15", "winding");
-    add("3. After stator connection", "Tan delta & capacitance", `${kv88(0.2 * V)} → ${kv88(1.2 * V)} kV`, "Per phase", "DF < 2 % at 0.2 Un · tip-up < 0.5 %", "IEEE 286", "winding");
-  }
-  const E = { 6.6: [14.3, 16.69], 11: [23.87, 27.83], 13.2: [28.64, 33.39], 13.8: [29.94, 34.91], 15.75: [34.177, 39.84] }[V] || [kv88(V * 14.3 / 6.6), kv88(V * 16.69 / 6.6)];
-  add("Type tests", "Overhang AC high voltage", kv88(1.5 * V + 1) + " kV", "30 seconds, on 10 % of coils/bars", "No breakdown", "Rivera norms", "lot");
-  add("Type tests", "AC withstand + breakdown ramp", `${kv88(H)} kV 1 min, then 1 kV/s to ${kv88(2 * H)} kV`, "Terminals to earth", "Withstands 1 min", "IEC 60034-15", "sample");
-  if (coil) add("Type tests", "Impulse - inter-turn insulation", kv88(0.65 * (4 * V + 5)) + " kV", "Rise 0.2 µs ± 0.1 µs, 5 operations", "No failure", "IEC 60034-15", "sample");
-  add("Type tests", "Partial discharge", `${kv88(0.2 * V)} → ${kv88(1.2 * V)} kV`, "In steps", "Within approved procedure / OEM", "IEEE 1434", "sample");
-  add("Type tests", "Thermal cycling", "40 °C ↔ 150 °C, 500 cycles", "Tip-up, tan δ, PD at 50/100/250/500 cycles", "No significant change", "IEEE 1310", "sample");
-  add("Type tests", "Voltage endurance", `Schedule A ${E[0]} kV (400 h) · Schedule B ${E[1]} kV (200 h)`, "At 120 °C", "Pass per IEEE 1553", "IEEE 1043 / 1553", "sample");
-  add("Type tests", "Dissection examination", "Slot portion cut and examined", "Microscope, insulation thickness", "As per design", "Rivera norms", "sample");
+  const TD = "1. DF < 2 % at 0.2 Un  2. Δ DF per 0.2 Un step < 0.5 %  3. Tip-up between 0.6 Un and 0.2 Un < 0.5 %  · Capacitance: record, compare with design";
+  add("1. Raw material - conductor", "Purity, elongation, tensile strength, BDV, dimensions", "Purity 99.9 % · elongation ≥ 15 % · BDV ≥ 2 kV · dimensions as per design", "Supplier test certificate", "Material conforms to IEC standards; test certificate furnished with the coils", "IEC", "lot");
+  if (coil) add("2. Intermediate - after coil forming", "Surge comparison (inter-turn)", `${kv88(S)} kV (1.7 × Un + 2)`, "Rise time 0.2 µs ± 0.1 µs · 5 pulses or as per customer · 100 %", "Conductor strand insulation should not be short circuited", "Rivera norms / IEC 60034-15");
+  add("2. Intermediate - after coil forming", "Tan delta & capacitance (guard electrodes)", steps, "100 % of coils", TD, "IEEE 286-2000 / IEC 60034-27-3");
+  if (coil) add("3. Final routine test - individual coils", "Surge comparison (inter-turn)", `${kv88(S)} kV (1.7 × Un + 2)`, "Rise time 0.2 µs ± 0.1 µs · 5 pulses or as per customer · 100 %", "Conductor strand insulation should not be short circuited", "Rivera norms / IEC 60034-15");
+  add("3. Final routine test - individual coils", "Insulation resistance (before HV)", "5000 V DC", "1 minute · 100 %", "IR at 1 min ≥ 300 MΩ (QAP) · IEEE 43 minimum 100 MΩ at 40 °C", "IEEE 43-2013");
+  add("3. Final routine test - individual coils", "AC high voltage on slot portion", `${kv88(H)} kV AC (2 × Un + 1)`, "1 minute · 100 %", "No failure on the slot portion at the specified voltage for 1 minute", "Rivera norms / IEC 60034-15 / BS 4999-5000");
+  add("3. Final routine test - individual coils", "Insulation resistance (after HV)", "5000 V DC", "1 minute · 100 %", "IR at 1 min ≥ 300 MΩ", "IEEE 43-2013");
+  add("3. Final routine test - individual coils", "DC resistance (DCR)", "Measure coil resistance", "100 %", "As per existing design", "Rivera norms");
+  add("3. Final routine test - individual coils", "Partial discharge (PD)", steps, "100 %", "Within the approved test procedure / OEM limits; no abnormal PD pattern or insulation defect", "IEC 60034-27-1");
+  add("4. Packing", "Visual inspection", "Nil", "100 %", "Sticker / logo on all coils; no damage on the finished insulation", "Rivera norms", "lot");
+  add("Type tests", "AC high voltage withstand (type test only)", `${kv88(H)} kV for 1 min, then 1 kV/s up to ${kv88(2 * H)} kV, then down to 0 at ≥ 1 kV/s`, "Coil terminals to earth · sample", "No voltage breakdown during the sequence", "IEC 60034-15 (2025) cl. 5.4", "sample");
+  if (coil) add("Type tests", "Inter-turn surge - sample SFI", `${kv88(Math.max(3.5 * V, 5.6))} kV peak (3.5 × Un, min 5.6 kV)`, "≥ 5 impulses · front time 0.2 µs ± 0.1 µs · sample", "No failure", "IEC 60034-15 (2025)", "sample");
+  add("Type tests", "Polarisation index (PI)", "IR 10 min / IR 1 min", "Sample / winding", "Class A ≥ 1.5 · Class B, F, H ≥ 2.0 (ignore if IR 1 min > 5000 MΩ)", "IEEE 43-2013", "sample");
+  add("Type tests", "Dissection examination", "Slot portion of HV-tested coils cut into equal lengths", "Microscope · insulation thickness", "As per design", "Rivera norms", "sample");
   return R;
 };
 const ir88 = V => V <= 1 ? "500 V DC" : V <= 2.5 ? "500 – 1000 V DC" : V <= 5 ? "1000 – 2500 V DC" : V <= 12 ? "2500 – 5000 V DC" : "5000 – 10000 V DC";
@@ -14947,16 +14927,16 @@ VIEWS.test88 = v => {
   const qty = r => r.per === "coil" || r.per === "bar" ? Number(S.n) || 0 : r.per === "lot" ? Math.max(1, Math.ceil((Number(S.n) || 0) / 10)) : 1;
   const k = r => r.stage + "|" + r.test, on = r => S.pick[k(r)] !== false, rate = r => Number(S.rates[k(r)]) || 0;
   const tot = R.filter(on).reduce((a, r) => a + qty(r) * rate(r), 0);
-  v.innerHTML = top62("Sales · Quality", "Testing calculator", "Every Rivera routine and type test with the test voltage worked out from the rated voltage - per stage and insulation system, as published on riveracoilmanufacturing.com. Tick the tests, enter the rate, and send it to a quotation.", `<button type="button" class="btn" id="t88p">${icon("print28")}Print test plan</button><button type="button" class="btn primary" id="t88q">Add to quotation →</button>`)
+  v.innerHTML = top62("Sales · Quality", "Testing calculator", "Every test from the Rivera QAP (R2, 01.07.26) with the test voltage worked out from the rated voltage Un. Tick the tests, enter the rate, and send it to a quotation.", `<button type="button" class="btn" id="t88p">${icon("print28")}Print test plan</button><button type="button" class="btn primary" id="t88q">Add to quotation →</button>`)
     + `<section class="panel"><div class="body"><div class="fields" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">
       <label class="f"><span>Product</span><select id="t88a"><option value="coil" ${S.prod === "coil" ? "selected" : ""}>Stator diamond coils</option><option value="bar" ${S.prod === "bar" ? "selected" : ""}>Stator Roebel bars</option></select></label>
       <label class="f"><span>Insulation system</span><select id="t88b">${Object.entries(TS88).filter(([k]) => S.prod === "coil" || k !== "hyb").map(([k, l]) => `<option value="${k}" ${S.sys === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="f"><span>Rated line voltage Un (kV)</span><input id="t88c" type="number" step="any" min="0.4" value="${esc(S.V)}" list="t88vl"><datalist id="t88vl">${[0.415, 3.3, 6.6, 11, 13.2, 13.8, 15.75].map(x => `<option value="${x}">`).join("")}</datalist></label>
       <label class="f"><span>Number of ${S.prod === "coil" ? "coils" : "bars"}</span><input id="t88d" type="number" min="0" value="${esc(S.n)}"></label></div>
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${[["1", "Stage 1"], ["2", "Stage 2"], ["3", "Stage 3"], ["4", "Stage 4 (VPI)"], ["Type", "Type tests"]].map(([s, l]) => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-t88s="${s}" ${S.stages.includes(s) ? "checked" : ""}> ${l}</label>`).join("")}</div></div></section>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${[["1", "1. Raw material"], ["2", "2. After coil forming"], ["3", "3. Final routine (each coil)"], ["4", "4. Packing"], ["Type", "Type tests"]].map(([s, l]) => `<label class="chip" style="cursor:pointer"><input type="checkbox" data-t88s="${s}" ${S.stages.includes(s) ? "checked" : ""}> ${l}</label>`).join("")}</div></div></section>
     <section class="panel"><div class="body" style="overflow:auto"><table class="t"><thead><tr><th></th><th>Stage</th><th>Test</th><th>Test value</th><th>How</th><th>Acceptance</th><th class="n">Qty</th><th class="n">Rate ₹</th><th class="n">Amount ₹</th></tr></thead><tbody>${R.map((r, i) => `<tr class="${on(r) ? "" : "muted"}"><td><input type="checkbox" data-t88p="${i}" ${on(r) ? "checked" : ""}></td><td class="small">${esc(r.stage)}</td><td><b>${esc(r.test)}</b><div class="small muted">${esc(r.std)}</div></td><td><b style="color:#02315B">${esc(r.val)}</b></td><td class="small">${esc(r.how)}</td><td class="small">${esc(r.acc)}</td><td class="n">${qty(r)}<div class="small muted">${r.per === "coil" || r.per === "bar" ? "per " + (S.prod === "coil" ? "coil" : "bar") : r.per === "lot" ? "10 %" : r.per}</div></td><td class="n"><input type="number" min="0" step="any" data-t88r="${esc(k(r))}" value="${rate(r) || ""}" placeholder="0" style="width:90px"></td><td class="n">${on(r) && rate(r) ? inr28(qty(r) * rate(r)) : "—"}</td></tr>`).join("")}
       <tr class="sum"><td colspan="8" style="text-align:right"><b>Total testing charges</b></td><td class="n"><b>${inr28(tot)}</b></td></tr></tbody></table>
-      <p class="small muted" style="margin-top:8px">IR test voltage follows IEEE 43 by rated voltage. Rates are remembered on this device. ${S.prod === "coil" && S.sys === "vpi" ? "Note: the website gives VPI coil AC HV as 1.3 × / 1.2 × / 1.1 × / 1.05 × Un (without 2 Un + 1) - check this with Quality before sending to a customer." : ""}${S.prod === "bar" && S.sys === "vpi" ? "Note: the website gives VPI individual-bar AC HV as 3 × Un - check this with Quality before sending to a customer." : ""}</p></div></section>`;
+      <p class="small muted" style="margin-top:8px">Values from Rivera QAP R2 (QASC03, 01.07.26) and the Electrical Testing QAP with standard acceptance criteria. Rates are remembered on this device.</p></div></section>`;
   const set = (k2, val) => { S[k2] = val; render(); };
   $("#t88a", v).onchange = e => { S.prod = e.target.value; if (S.prod === "bar" && S.sys === "hyb") S.sys = "vpi"; render(); };
   $("#t88b", v).onchange = e => set("sys", e.target.value); $("#t88c", v).onchange = e => set("V", Number(e.target.value)); $("#t88d", v).onchange = e => set("n", Number(e.target.value));
