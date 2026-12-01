@@ -18455,7 +18455,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 140;
+const SV124 = 145;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -20522,6 +20522,216 @@ document.head.insertAdjacentHTML("beforeend", `<style>.ls144g{display:grid;grid-
 .ls144i{font-size:1.9rem;width:52px;height:52px;display:grid;place-items:center;background:#f2f5f9;border-radius:14px;flex:none}.ls144c b{display:block;font-size:1.08rem;color:#02315B}.ls144c small{display:block;color:#5b6b7f;margin-top:3px;line-height:1.35}
 .sn144{margin:0 0 6px}.sn144t{font-weight:800;color:#5b6b7f;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;margin:2px 0 8px}.sn144s{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .sn144s button{border:1px solid #dfe5ee;background:#fff;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;color:#33465c}.sn144s button.on{background:#02315B;color:#fff;border-color:#02315B}</style>`);
+
+
+/* =============== p145:
+   1. All files: "Bank accounts" and "Passwords" are separate sections; Passwords split by type (Email · Bank logins · Wi-Fi · Portals · …).
+      "Login links" (rental & password links) removed.
+   2. Rent receipts filled from the Synology rental bills by themselves (date, receipt no, shop, amount, file).
+   3. Email approval: Admin sets one approval email in Work Board ▸ Approval. Quotations, sales orders, work orders and POs go to
+      that email with Approve / Reject buttons; the answer comes back into the app (bell) and by email to whoever sent it.
+   4. Purchase type on every PO: Canteen · Business (raw material) · Civil · Maintenance · Office · Vehicle / fuel · IT · Electrical · Others.
+   5. Purchase analysis + Sales analysis pages: pie charts, month bars, top suppliers / customers, and where money can be saved. =============== */
+const PCAT145 = ["Business (raw material)", "Canteen", "Civil", "Maintenance & repairs", "Electrical", "Consumables & tools", "Office & stationery", "Vehicle & fuel", "IT & software", "Others"];
+const pcatGuess145 = p => { const t = [p.supplier, p.notes, ...(p.lines || []).map(l => (l.desc || "") + " " + (BIZ.rows[l.item]?.name || ""))].join(" ").toLowerCase();
+  return /milk|tea|coffee|vegetable|rice|dal|oil\b|grocery|snack|biscuit|gas cylinder|lpg|canteen|food|water can/.test(t) ? "Canteen" : /cement|sand|brick|m-?sand|steel rod|tmt|tiles?|paint|plumb|civil|granite|concrete|blue metal/.test(t) ? "Civil" : /diesel|petrol|fuel|tyre|vehicle|service charge.*(car|bike)/.test(t) ? "Vehicle & fuel" : /laptop|printer|toner|software|licen[cs]e|computer|router|cctv|mouse|keyboard/.test(t) ? "IT & software" : /stationery|paper|pen\b|file\b|xerox|courier/.test(t) ? "Office & stationery" : /cable|switch|mcb|bulb|led|panel|contactor|wire\b/.test(t) ? "Electrical" : /repair|maintenance|spare|bearing|grease|belt/.test(t) ? "Maintenance & repairs" : /glove|tape|blade|drill|tool|abrasive|cloth/.test(t) ? "Consumables & tools" : /copper|insulat|mica|resin|varnish|enamel|wire|strip|nomex|fibre|glass tape|epoxy|lamination/.test(t) ? "Business (raw material)" : ""; };
+const pcatOf145 = p => p.pcat || pcatGuess145(p) || "Others";
+
+/* ---------- 1. sections ---------- */
+try {
+  const i = SEC144.findIndex(s => s[1] === "Banks & passwords");
+  if (i >= 0) SEC144.splice(i, 1,
+    ["🏦", "Bank accounts", "Every account - number, IFSC, branch · bank details to give customers", [["🏦 Bank accounts", "bank127", {}], ["📤 Bank details for customers", "cobank132", {}]]],
+    ["🔐", "Passwords", "Email · bank & net-banking · Wi-Fi · portals · devices - each kept separately", [["🔐 Passwords", "vault", {}]]]);
+  const M = MODS32.find(x => x.id === "mgmt"); if (M) Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => !(c[1] === "reg116" && c[2]?.rg116 === "rent")); });
+  if (REG116.rentrc) REG116.rentrc.t = "Rent receipts (month-wise)";
+} catch (e) { console.warn("p145 sec", e); }
+
+/* ---------- 1b. passwords by type ---------- */
+try {
+  const TYPES = [["Email", "📧 Email", c => c === "Email"], ["Bank", "🏦 Bank & net-banking", c => c === "Finance / Bank"], ["WiFi", "📶 Wi-Fi & network", c => c === "Wi-Fi / Network"], ["Portal", "🌐 Portals & software", c => c === "Software / Portal"], ["Gov", "🏛 Government / GST", c => c === "Government / GST"], ["Device", "📱 Devices & mobiles", c => c === "Device / Mobile"], ["Other", "🗂 Other", c => !VCAT62.includes(c) || c === "Other"]];
+  const _v = VIEWS.vault;
+  VIEWS.vault = async v => {
+    await _v(v);
+    try {
+      if (!VT62.key || !VT62.items) return;
+      const rows = $$(".vt62r", v); if (!rows.length) return;
+      const catOf = r => { const id = $("[data-ve],[data-vs],[data-vc]", r)?.dataset; const it = id && VT62.items.find(x => x.id === (id.ve || id.vs || id.vc)); return it ? (TYPES.find(t => t[2](it.category)) || TYPES[6])[0] : "Other"; };
+      const cnt = {}; rows.forEach(r => { r.dataset.t145 = catOf(r); cnt[r.dataset.t145] = (cnt[r.dataset.t145] || 0) + 1; });
+      let cur = W62.vt145 || ""; if (cur && !cnt[cur]) cur = W62.vt145 = "";
+      const bar = `<div class="vt145">${[["", "All", rows.length], ...TYPES.filter(t => cnt[t[0]]).map(t => [t[0], t[1], cnt[t[0]]])].map(([k, t, n]) => `<button type="button" class="${cur === k ? "on" : ""}" data-vt145="${k}">${esc(t)} <small>${n}</small></button>`).join("")}</div>`;
+      const box = $("#vt62q", v); box ? box.insertAdjacentHTML("afterend", bar) : rows[0].insertAdjacentHTML("beforebegin", bar);
+      let last = ""; rows.forEach(r => { const t = r.dataset.t145; r.style.display = cur && t !== cur ? "none" : ""; if (!cur && t !== last) { r.insertAdjacentHTML("beforebegin", `<h4 class="vt145h">${esc((TYPES.find(x => x[0] === t) || TYPES[6])[1])}</h4>`); last = t; } });
+      $$("[data-vt145]", v).forEach(b => b.onclick = () => { W62.vt145 = b.dataset.vt145; render(); });
+    } catch (e) { console.warn("p145 vt", e); }
+  };
+} catch (e) { console.warn("p145 vt0", e); }
+
+/* ---------- 2. rent receipts from the Synology rental bills ---------- */
+async function rentFill145() {
+  try {
+    if (W62.rf145 || !(isMD141() || isAdmin28())) return 0; W62.rf145 = 1;
+    const F = DSTORE.list.filter(f => (f.meta?.group === "Rental shops" || f.meta?.reg === "shop") && /rent(al)?\s*bill|rent\s*receipt|_RT_|RCPT|receipt/i.test(f.name));
+    const have = new Set(all28("dc").filter(x => x.reg116 === "rentrc" && x.file145).map(x => x.file145)), recs = [];
+    const shopOf = f => String(f.meta?.sub || "").replace(/^\d+[.)]\s*/, "").split(/[\/_]/)[0].trim() || (f.name.match(/_([A-Z][A-Z &]{2,})_RENT/i) || [])[1] || "";
+    F.filter(f => !have.has(f.id)).forEach(f => { const n = f.name, d = (n.match(/(20\d\d)[-_.](\d\d)[-_.](\d\d)/) || []), no = (n.match(/RT[_\s-]*([\d-]+[_\s-]*\d+)/i) || [])[1] || "", amt = Number(((n.match(/Rs\.?\s*([\d,]+(?:\.\d+)?)/i) || [])[1] || "").replace(/,/g, "")) || "";
+      recs.push({ kind: "dc", reg116: "rentrc", month: d[1] ? `${d[1]}-${d[2]}-${d[3]}` : "", shop: shopOf(f), rtype: /eb/i.test(n) && !/rent/i.test(n) ? "EB share" : "Rent", invNo: no.replace(/[_\s]+/g, "/"), amount: amt, note: "From Synology: " + n, file145: f.id, title: (shopOf(f) || "Rent") + " " + (d[1] ? `${d[2]}/${d[1]}` : "") }); });
+    const shops = new Set(regRows116("shop").map(x => String(x.shop || "").toUpperCase()));
+    [...new Set(recs.map(r => r.shop).filter(Boolean))].filter(s => !shops.has(s.toUpperCase())).forEach(s => recs.push({ kind: "dc", reg116: "shop", shop: s, title: s, note: "Added from the Synology rental folder" }));
+    for (let i = 0; i < recs.length; i += 40) await bizPut28(recs.slice(i, i + 40));
+    if (recs.length) { toast(`${recs.length} rent receipts / shops brought in from Synology`); render(); }
+    return recs.length;
+  } catch (e) { console.warn("p145 rent", e); return 0; }
+}
+try {
+  const _r = VIEWS.reg116;
+  VIEWS.reg116 = function (v) {
+    _r.apply(this, arguments);
+    try {
+      const k = BIZ.ui.rg116; if (k !== "rentrc" && k !== "shop") return;
+      setTimeout(rentFill145, 300);
+      /* a receipt row that came from a file opens the file */
+      if (k === "rentrc") $$("tr[data-rg116]", v).forEach(tr => { const id = tr.dataset.rg116, r = BIZ.rows[id]; if (r?.file145 && !tr.querySelector(".rf145")) { const td = tr.lastElementChild; td && td.insertAdjacentHTML("beforeend", ` <button type="button" class="btn sm rf145" data-rf145="${r.file145}">📄 Open</button>`); } });
+      $$("[data-rf145]", v).forEach(b => b.onclick = e => { e.stopPropagation(); const f = DSTORE.list.find(x => x.id === b.dataset.rf145); f && openFile62(f.id, f.name); });
+    } catch (e) { console.warn("p145 rr", e); }
+  };
+} catch (e) { console.warn("p145 rr0", e); }
+
+/* ---------- 3. email approval ---------- */
+const APR145T = { quote: "Quotation", so: "Sales order", wo: "Work order", po: "Purchase order" };
+async function apprSend145(x) { const r = await AUTH.call("apprSend", { x }); if (r.skipped) toast("No approval email set yet - Admin sets it in Work Board ▸ Approval", "bad"); else toast(`Sent for approval to ${r.to}`); return r; }
+try {
+  const _r = rem65;
+  rem65 = function () {
+    let h = _r();
+    try {
+      if (W117.tab !== "list") return h;
+      const mine = all28("apr145").filter(a => a.reqBy === me28() || isAdmin28() || a.to === me28()).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30);
+      const st = s => ({ pending: '<span class="chip warn">Waiting</span>', approved: '<span class="chip ok">Approved</span>', rejected: '<span class="chip bad">Rejected</span>' })[s] || esc(s || "");
+      h += `<section class="panel ap145"><header><h2>📧 Approval by email</h2>${isAdmin28() ? `<button class="btn sm" type="button" id="ap145c">⚙ Set approval email</button>` : ""}</header><div class="body">
+        <p class="small muted" style="margin-top:0">Quotations, sales orders, work orders and purchase orders go by email to the approval email. They approve or reject from the email itself - the answer comes back here and to the person who sent it.</p>
+        ${mine.length ? `<div style="overflow:auto"><table class="t"><thead><tr><th>What</th><th>No</th><th>Party</th><th>Amount</th><th>Sent by</th><th>Status</th><th>Note</th></tr></thead><tbody>${mine.map(a => `<tr><td>${esc(APR145T[a.type] || a.type)}</td><td><b>${esc(a.refNo || "")}</b></td><td>${esc(a.party || "")}</td><td>${a.amount ? inr28(a.amount) : ""}</td><td>${esc(nm62(a.reqBy || ""))}<div class="small muted">${esc(dmy(String(a.at || "").slice(0, 10)))}</div></td><td>${st(a.status)}${a.decidedAt ? `<div class="small muted">${esc(dmy(String(a.decidedAt).slice(0, 10)))}</div>` : ""}</td><td class="small">${esc(a.decNote || "")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="small muted">Nothing sent for approval by email yet.</p>'}</div></section>`;
+    } catch (e) { console.warn("p145 ap", e); }
+    return h;
+  };
+  const _w = wireRem65;
+  wireRem65 = function (v) {
+    _w(v);
+    const b = $("#ap145c", v); if (!b) return;
+    b.onclick = async () => {
+      let C = {}; try { C = (await AUTH.call("apprCfg", {})).cfg || {}; } catch (e) { return toast(e.message, "bad"); }
+      const on = C.on || {};
+      panel28({ title: "Approval email", body: `<p class="small muted">Everything below goes to this email for approval - Approve / Reject right from the email.</p><div class="fields"><label class="f" style="grid-column:1/-1">Approval email *<input id="ap145e" type="email" value="${esc(C.email || "")}" placeholder="info@rivera.co.in"></label></div>
+        ${Object.entries(APR145T).map(([k, t]) => `<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-ap145="${k}" ${on[k] !== false ? "checked" : ""}> ${t} ${k === "quote" ? '<span class="small muted">(with the "Send for approval" button on the quotation)</span>' : '<span class="small muted">(goes by itself when it is made)</span>'}</label>`).join("")}`,
+        foot: `<span style="flex:1"></span><button class="btn primary" id="ap145s" type="button">Save</button>` });
+      $("#ap145s").onclick = async e => { const email = $("#ap145e").value.trim().toLowerCase(); if (!/@/.test(email)) return toast("Write the approval email", "bad"); const o = {}; $$("[data-ap145]").forEach(c => o[c.dataset.ap145] = c.checked); e.target.disabled = true; try { await AUTH.call("apprCfg", { set: { email, on: o } }); toast("Saved - approvals go to " + email); closeDrawer26(); } catch (er) { e.target.disabled = false; toast(er.message, "bad"); } };
+    };
+  };
+} catch (e) { console.warn("p145 ap0", e); }
+/* quotation: Send for approval */
+try {
+  const _q = VIEWS.quote;
+  VIEWS.quote = function (v) {
+    const out = _q.apply(this, arguments);
+    try {
+      const host = $("#qShare", v) || $("#qHtml", v); if (!host || $("#qAp145", v)) return out;
+      host.insertAdjacentHTML("afterend", `<button class="btn" id="qAp145" type="button">📧 Send for approval</button>`);
+      $("#qAp145", v).onclick = async e => {
+        const Q = STATE.quote || {}, L = (Q.lines || []).map(l => ({ item: String(l.desc || l.item || "").slice(0, 160), qty: l.qty ?? "", unit: l.unit || "", rate: l.rate ?? l.price ?? "" }));
+        const amt = (Q.lines || []).reduce((a, l) => a + (Number(l.qty) || 1) * (Number(l.rate ?? l.price) || 0), 0);
+        e.target.disabled = true; try { await apprSend145({ type: "quote", refId: Q.id, refNo: Q.no, party: Q.to?.name || "", title: Q.subject || "", amount: Math.round(amt), currency: Q.currency || "INR", lines: L.slice(0, 40), note: "" }); } catch (er) { toast(er.message, "bad"); } e.target.disabled = false;
+      };
+    } catch (e) { console.warn("p145 q", e); }
+    return out;
+  };
+} catch (e) { console.warn("p145 q0", e); }
+/* bell: answers to the sender, waiting ones to the approver */
+try {
+  const _f = forMe85;
+  forMe85 = function () {
+    const L = _f.apply(this, arguments);
+    try {
+      const S = seen85(), me = me28();
+      all28("apr145").forEach(a => {
+        if (a.reqBy === me && a.status !== "pending") { const k = "apr145:" + a.id + ":" + a.status; L.unshift({ key: k, id: a.id, at: a.decidedAt || a.at, ic: a.status === "approved" ? "✅" : "⛔", t: `${APR145T[a.type] || "Request"} ${a.refNo || ""} ${a.status === "approved" ? "approved" : "rejected"} by ${a.to}`, s: a.decNote || a.party || "", unread: !S.has(k) }); }
+        if (a.to === me && a.status === "pending") { const k = "apr145w:" + a.id; L.unshift({ key: k, id: a.id, at: a.at, ic: "📧", t: `Waiting for your approval: ${APR145T[a.type] || ""} ${a.refNo || ""}`, s: `${a.party || ""}${a.amount ? " · " + inr28(a.amount) : ""} - approve from your email`, unread: !S.has(k) }); }
+      });
+    } catch { }
+    return L;
+  };
+} catch (e) { console.warn("p145 bell", e); }
+
+/* ---------- 4. purchase type on the PO ---------- */
+try {
+  const _p = poPanel28;
+  poPanel28 = function (src) { window.__pc145 = src?.pcat || (src ? pcatGuess145(src) : "") || ""; return _p.apply(this, arguments); };
+  new MutationObserver(() => {
+    const D = $("#dr26"); if (!D || !$("#p28add", D) || $("[data-k=pcat]", D)) return;
+    const f = $(".fields", D); if (!f) return;
+    f.insertAdjacentHTML("afterbegin", `<label class="f">Purchase type *<select data-k="pcat" id="f28_pcat"><option value="">— choose —</option>${PCAT145.map(c => `<option ${c === window.__pc145 ? "selected" : ""}>${c}</option>`).join("")}</select></label>`);
+    $("[data-k=pcat]", D).onchange = e => { window.__pc145 = e.target.value; };
+  }).observe(document.body, { childList: true, subtree: true });
+} catch (e) { console.warn("p145 pc", e); }
+
+/* ---------- 5. analysis pages ---------- */
+const pie145 = (P, size = 190) => { const tot = P.reduce((a, x) => a + x[1], 0) || 1, C = ["#02315B", "#E86A12", "#2f8f5b", "#7a5cc4", "#d23b3b", "#0f9bb5", "#c9a227", "#8a97a8", "#b35c8a", "#4b6584"]; let a0 = -Math.PI / 2;
+  const seg = P.map(([, v], i) => { const a1 = a0 + v / tot * Math.PI * 2, r = size / 2, cx = r, cy = r, big = a1 - a0 > Math.PI ? 1 : 0, x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0), x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1); const d = P.length === 1 ? `M${cx},${cy - r}A${r},${r} 0 1 1 ${cx - .01},${cy - r}Z` : `M${cx},${cy}L${x0},${y0}A${r},${r} 0 ${big} 1 ${x1},${y1}Z`; a0 = a1; return `<path d="${d}" fill="${C[i % C.length]}"><title>${esc(P[i][0])}: ${inr28(v)}</title></path>`; }).join("");
+  return `<div class="pie145"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${seg}<circle cx="${size / 2}" cy="${size / 2}" r="${size * .28}" fill="#fff"/></svg><div class="leg145">${P.map(([k, v], i) => `<div><i style="background:${C[i % C.length]}"></i><span>${esc(k)}</span><b>${inr28(v)}</b><small>${Math.round(v / tot * 100)}%</small></div>`).join("")}</div></div>`; };
+const bars145 = M => { const mx = Math.max(1, ...M.map(x => x[1])); return `<div class="bar145">${M.map(([k, v]) => `<div title="${esc(k)}: ${inr28(v)}"><span style="height:${Math.max(2, v / mx * 100)}%"></span><small>${esc(k)}</small></div>`).join("")}</div>`; };
+const top145 = (map, n = 8) => { const E = Object.entries(map).sort((a, b) => b[1] - a[1]); return E.length > n ? [...E.slice(0, n - 1), ["Others", E.slice(n - 1).reduce((a, x) => a + x[1], 0)]] : E; };
+const mon145 = d => { const [y, m] = String(d || "").split("-"); return y ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m - 1] + " " + y.slice(2) : "?"; };
+function anaPage145(v, o) {
+  bizSync28();
+  const F = o.rows(), per = W62["per" + o.id] || "fy", t = todayISO(), fyS = (t.slice(5, 7) >= "04" ? t.slice(0, 4) : String(+t.slice(0, 4) - 1)) + "-04-01";
+  const from = per === "m" ? t.slice(0, 7) + "-01" : per === "3m" ? addDays(t, -90) : per === "fy" ? fyS : "0000";
+  const R = F.filter(x => String(x.date || "") >= from), tot = R.reduce((a, x) => a + x.amt, 0);
+  const by = (f) => { const m = {}; R.forEach(x => { const k = f(x) || "—"; m[k] = (m[k] || 0) + x.amt; }); return m; };
+  const months = {}; F.filter(x => x.date >= addDays(t, -365)).forEach(x => { const k = String(x.date).slice(0, 7); months[k] = (months[k] || 0) + x.amt; });
+  const ML = Object.keys(months).sort().slice(-12).map(k => [mon145(k), months[k]]);
+  const tips = o.tips(R, F);
+  v.innerHTML = top62(o.mod, o.title, o.blurb, `<div class="row" style="gap:6px">${[["m", "This month"], ["3m", "Last 3 months"], ["fy", "This financial year"], ["all", "All time"]].map(([k, l]) => `<button type="button" class="btn sm ${per === k ? "primary" : ""}" data-per145="${k}">${l}</button>`).join("")}</div>`) + `
+    <div class="kp145"><div><small>Total</small><b>${inr28(tot)}</b></div><div><small>${esc(o.countLabel)}</small><b>${R.length}</b></div><div><small>${esc(o.partyLabel)}s</small><b>${new Set(R.map(x => x.party)).size}</b></div><div><small>Average</small><b>${inr28(R.length ? tot / R.length : 0)}</b></div></div>
+    ${tips.length ? `<section class="panel"><header><h2>💡 Where to save / what to watch</h2></header><div class="body"><ul class="tip145">${tips.map(x => `<li>${x}</li>`).join("")}</ul></div></section>` : ""}
+    <div class="g145">${o.pies.map(([h, f]) => `<section class="panel"><header><h2>${esc(h)}</h2></header><div class="body">${R.length ? pie145(top145(by(f))) : '<p class="small muted">Nothing in this period.</p>'}</div></section>`).join("")}
+    <section class="panel"><header><h2>📈 Month by month (last 12 months)</h2></header><div class="body">${ML.length ? bars145(ML) : '<p class="small muted">No data yet.</p>'}</div></section></div>
+    <section class="panel"><header><h2>Biggest ${esc(o.countLabel.toLowerCase())}</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Date</th><th>No</th><th>${esc(o.partyLabel)}</th><th>Type</th><th style="text-align:right">Amount</th></tr></thead><tbody>${[...R].sort((a, b) => b.amt - a.amt).slice(0, 15).map(x => `<tr><td>${esc(dmy(x.date))}</td><td>${esc(x.no || "")}</td><td>${esc(x.party || "")}</td><td>${esc(x.cat || "")}</td><td style="text-align:right">${inr28(x.amt)}</td></tr>`).join("")}</tbody></table></div></section>`;
+  $$("[data-per145]", v).forEach(b => b.onclick = () => { W62["per" + o.id] = b.dataset.per145; render(); });
+}
+const lineTot145 = x => (x.lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 + (Number(l.gst) || 0) / 100), 0);
+try {
+  ROUTES.push(["pan145", "Purchase analysis", "chart"], ["san145", "Sales analysis", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "pan145") return _al.call(this, "purchase"); if (r === "san145") return _al.call(this, "accounts") || _al.call(this, "crm"); return _al.apply(this, arguments); }; }
+  [["purchase", ["📊 Purchase analysis - charts & savings", "pan145", {}, "How much is bought, on what, from whom - pie charts and where to cut costs"]], ["sales", ["📊 Sales analysis - charts", "san145", {}, "Sales by customer, month and type - pie charts and what to chase"]], ["accounts", ["📊 Purchase analysis", "pan145", {}, "Spend by type, supplier and month"]], ["mgmt", ["📊 Purchase & sales charts", "pan145", {}, "Where the money goes and comes from"]]].forEach(([id, c]) => { const M = MODS32.find(x => x.id === id); if (!M) return; const L = (M.groups.Reports ||= []); if (!L.some(x => x[1] === c[1])) { L.unshift(c); try { CARDMOD64.set(c, id); } catch { } } });
+  VIEWS.pan145 = v => anaPage145(v, {
+    id: "pan", mod: "Purchase", title: "Purchase analysis", blurb: "Every approved purchase order - by type, supplier and month. Tap a period on the right.", countLabel: "Purchase orders", partyLabel: "Supplier",
+    rows: () => all28("po").filter(p => !["draft", "cancelled", "indent"].includes(p.status)).map(p => ({ date: p.date || String(p.at || "").slice(0, 10), no: p.no, party: p.supplier || "", cat: pcatOf145(p), amt: poTotal28(p), lines: p.lines || [] })).filter(x => x.amt > 0),
+    pies: [["🥧 By purchase type", x => x.cat], ["🏭 By supplier", x => x.party], ["📦 By item", null]].map(([h, f]) => [h, f || (x => (x.lines[0] && (BIZ.rows[x.lines[0].item]?.name || x.lines[0].desc)) || "—")]),
+    tips: (R, F) => { const T = [], t = todayISO(), cm = t.slice(0, 7), pm = addDays(cm + "-01", -1).slice(0, 7);
+      const catM = (m, c) => F.filter(x => String(x.date).startsWith(m) && x.cat === c).reduce((a, x) => a + x.amt, 0);
+      PCAT145.forEach(c => { const a = catM(cm, c), b = catM(pm, c); if (b > 0 && a > b * 1.25 && a - b > 5000) T.push(`<b>${esc(c)}</b> spend this month ${inr28(a)} is ${Math.round((a / b - 1) * 100)}% more than last month (${inr28(b)}) - check why.`); });
+      const rate = {}; F.forEach(x => x.lines.forEach(l => { const k = l.item || (l.desc || "").toLowerCase().trim(); if (!k || !Number(l.rate)) return; (rate[k] ||= []).push([x.party, Number(l.rate), x.date]); }));
+      Object.entries(rate).forEach(([k, L]) => { const S = {}; L.forEach(([p, r]) => { (S[p] ||= []).push(r); }); const avg = Object.entries(S).map(([p, rs]) => [p, rs.reduce((a, b) => a + b, 0) / rs.length]).sort((a, b) => a[1] - b[1]); if (avg.length > 1 && avg[avg.length - 1][1] > avg[0][1] * 1.08) T.push(`<b>${esc(BIZ.rows[k]?.name || k)}</b>: ${esc(avg[0][0])} gives it at ${inr28(avg[0][1])}, ${esc(avg[avg.length - 1][0])} at ${inr28(avg[avg.length - 1][1])} (${Math.round((avg[avg.length - 1][1] / avg[0][1] - 1) * 100)}% more). Buy from the cheaper one or ask for the same rate.`); });
+      const sup = {}; R.forEach(x => { sup[x.party] = (sup[x.party] || 0) + 1; }); const small = Object.entries(sup).filter(([, n]) => n >= 4); small.slice(0, 3).forEach(([p, n]) => T.push(`${n} separate orders to <b>${esc(p)}</b> in this period - one monthly order may get a better rate and save transport.`));
+      const can = R.filter(x => x.cat === "Canteen").reduce((a, x) => a + x.amt, 0); if (can) T.push(`Canteen in this period: <b>${inr28(can)}</b>. A fixed monthly supplier with a rate list usually costs less than buying day by day.`);
+      const un = R.filter(x => x.cat === "Others").length; if (un) T.push(`${un} purchase orders have no purchase type - set it on the PO so the charts are correct.`);
+      return T.slice(0, 8); } });
+  VIEWS.san145 = v => anaPage145(v, {
+    id: "san", mod: "Sales", title: "Sales analysis", blurb: "Every sales invoice - by customer, type and month.", countLabel: "Invoices", partyLabel: "Customer",
+    rows: () => all28("inv").filter(i => !["draft", "cancelled"].includes(i.status)).map(i => ({ date: i.date || String(i.at || "").slice(0, 10), no: i.no, party: i.customer || "", cat: /export|usd|eur/i.test((i.currency || "") + (i.pos || "")) ? "Export" : /gem/i.test(i.poRef || "") ? "GeM" : /service|rewind|repair/i.test(JSON.stringify(i.lines || [])) ? "Service / rewinding" : "Supply (coils)", amt: Number(i.total) || Number(i.grand) || lineTot145(i) + (Number(i.freight) || 0), lines: i.lines || [] })).filter(x => x.amt > 0),
+    pies: [["🧑‍💼 By customer", x => x.party], ["🥧 By type", x => x.cat]],
+    tips: (R, F) => { const T = [], tot = R.reduce((a, x) => a + x.amt, 0), c = {}; R.forEach(x => c[x.party] = (c[x.party] || 0) + x.amt); const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+      if (top && tot && top[1] / tot > .4) T.push(`<b>${esc(top[0])}</b> is ${Math.round(top[1] / tot * 100)}% of sales in this period - too much depends on one customer; push quotations to others.`);
+      const due = all28("inv").filter(i => !["paid", "cancelled", "draft"].includes(i.status) && i.date && addDays(i.date, Number(i.terms) || 30) < todayISO()); if (due.length) T.push(`${due.length} invoices are past their credit days and not marked paid - follow up the payment.`);
+      return T; } });
+} catch (e) { console.warn("p145 ana", e); }
+
+document.head.insertAdjacentHTML("beforeend", `<style>
+.vt145{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.vt145 button{border:1px solid #dfe5ee;background:#fff;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}.vt145 button.on{background:#02315B;color:#fff;border-color:#02315B}.vt145 small{opacity:.7}
+.vt145h{margin:14px 0 6px;color:#02315B}
+.kp145{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}.kp145>div{background:#fff;border:1px solid #e3e8ef;border-radius:14px;padding:12px 16px}.kp145 small{display:block;color:#5b6b7f}.kp145 b{font-size:1.35rem;color:#02315B}
+.g145{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}.pie145{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.leg145{flex:1;min-width:180px;display:grid;gap:5px}.leg145 div{display:grid;grid-template-columns:12px 1fr auto 38px;gap:8px;align-items:center;font-size:.9rem}.leg145 i{width:12px;height:12px;border-radius:3px}.leg145 small{color:#5b6b7f;text-align:right}
+.bar145{display:flex;gap:6px;align-items:flex-end;height:200px;padding-top:6px}.bar145>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}.bar145 span{width:70%;background:#02315B;border-radius:6px 6px 0 0;display:block}.bar145 small{font-size:.7rem;color:#5b6b7f;margin-top:4px;white-space:nowrap}
+.tip145{margin:0;padding-left:18px;display:grid;gap:6px}@media(max-width:700px){.kp145{grid-template-columns:repeat(2,1fr)}}</style>`);
 
 boot();
 
