@@ -21515,6 +21515,80 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 
 
 
+/* ===================== p164: Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
+   to follow that buyer. A "My buyers" strip on top of Tender search shows every followed buyer with how many of its tenders are live now — one tap shows only
+   that buyer's live tenders. Rows from followed buyers get a copper mark on the left so they stand out. Saved on this device for this login (no server change) ===================== */
+{
+  const key164 = () => "tdbFollow164:" + (AUTH.user?.email || "-");
+  const get164 = () => { try { const a = LS.get(key164(), []); return Array.isArray(a) ? a.filter(x => typeof x === "string" && x.trim()).slice(0, 30) : []; } catch { return []; } };
+  const put164 = a => { try { LS.set(key164(), [...new Set(a)].slice(0, 30)); } catch { } };
+  const has164 = org => { const lo = String(org || "").trim().toLowerCase(); return !!lo && get164().some(x => x.toLowerCase() === lo); };
+  const toggle164 = org => {
+    org = String(org || "").trim(); if (!org) return;
+    const A = get164(), lo = org.toLowerCase(), on = A.some(x => x.toLowerCase() === lo);
+    put164(on ? A.filter(x => x.toLowerCase() !== lo) : [org, ...A]);
+    toast(on ? "Stopped following " + org : "Following " + org + " — see “My buyers” on top of Tender search");
+    render();
+  };
+  const CNT164 = {};
+  const count164 = org => {
+    const c = CNT164[org]; if (c && (c.p || Date.now() - c.at < 300000)) return c;
+    const x = CNT164[org] = { p: AUTH.call("tdbQuery", { q: "", status: "live", org, page: 1, size: 1 }, 45000), n: c?.n, at: c?.at || 0 };
+    x.p.then(d => { x.n = +(d?.total) || 0; }, () => { }).finally(() => { x.p = null; x.at = Date.now(); paint164(org); });
+    return x;
+  };
+  const paint164 = org => $$(".mb164-c").forEach(b => { if (b.dataset.mb164 !== org) return; const n = CNT164[org]?.n, s = $("small", b); if (s) s.textContent = n == null ? "…" : n + " live"; b.classList.toggle("mb164-hot", n > 0); });
+  function strip164(B, S) {
+    const A = get164(); if (!A.length || $(".mb164", B)) return;
+    const fp = $(".fields", B)?.closest("section.panel"); if (!fp) return;
+    const after = $(".fc41", B) || fp, cur = String(S.f.org || "").trim().toLowerCase();
+    after.insertAdjacentHTML("afterend", `<div class="mb164" role="group" aria-label="My buyers"><span>★ My buyers</span>${A.map(o => `<button type="button" class="chip mb164-c${o.toLowerCase() === cur ? " on" : ""}" data-mb164="${esc(o)}" title="Show only ${esc(o)}'s live tenders">${esc(o.length > 38 ? o.slice(0, 36) + "…" : o)} <small>…</small></button>`).join("")}</div>`);
+    $$("[data-mb164]", B).forEach((b, i) => {
+      b.onclick = () => { const o = b.dataset.mb164; if (String(S.f.org || "").trim().toLowerCase() === o.toLowerCase()) S.f.org = ""; else { S.f.org = o; S.f.status = "live"; } S.page = 1; render(); };
+      if (i < 12) { count164(b.dataset.mb164); paint164(b.dataset.mb164); } else $("small", b).textContent = "";
+    });
+  }
+  function rows164(B, S) {
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const tbl = $("table.t", B); if (!tbl || tbl.dataset.f164) return;
+    const trs = $$("tbody > tr", tbl); if (trs.length !== d.rows.length) return;
+    tbl.dataset.f164 = "1";
+    trs.forEach((tr, i) => {
+      const r = d.rows[i], td = tr.children[2]; if (!r?.org || !td || td.querySelector(".f164")) return;
+      const on = has164(r.org); tr.classList.toggle("fr164", on);
+      const b = document.createElement("button"); b.type = "button"; b.className = "f164" + (on ? " on" : "");
+      b.textContent = on ? "★" : "☆"; b.title = on ? "Following this buyer — tap to stop" : "Follow this buyer (My buyers)";
+      b.setAttribute("aria-label", (on ? "Stop following " : "Follow ") + r.org); b.setAttribute("aria-pressed", String(on));
+      b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggle164(r.org); });
+      td.appendChild(b);
+    });
+  }
+  function card164(B, S) {
+    const card = $("section.by134", B), org = String(S.f.org || "").trim(); if (!card || !org || $("#f164c", card)) return;
+    const box = $("#by134x", card)?.parentElement; if (!box) return;
+    const on = has164(org);
+    box.insertAdjacentHTML("afterbegin", `<button type="button" class="btn sm${on ? " primary" : ""}" id="f164c" aria-pressed="${on}">${on ? "★ Following" : "☆ Follow buyer"}</button>`);
+    $("#f164c", card).onclick = () => toggle164(org);
+  }
+  const _tdb164 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb164(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { strip164(B, S); rows164(B, S); card164(B, S); } catch (e) { console.warn("p164", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.mb164{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 0}.mb164>span{font-size:.76rem;color:var(--copper,#E26A0C);text-transform:uppercase;letter-spacing:.05em;margin-right:4px;font-weight:600}
+.mb164-c{cursor:pointer;font:inherit;font-size:.8rem;border:1px solid var(--line,#e5e7eb);display:inline-flex;align-items:center;gap:6px}.mb164-c small{color:var(--muted,#6b7280);font-size:.72rem}
+.mb164-c.mb164-hot small{color:var(--copper,#E26A0C);font-weight:600}.mb164-c.on{border-color:var(--copper,#E26A0C);background:rgba(226,106,12,.08)}
+.mb164-c:hover,.mb164-c:focus-visible{border-color:var(--copper,#E26A0C);outline:none}
+button.f164{margin-left:6px;padding:0 4px;border:0;background:none;color:var(--muted,#6b7280);font-size:.95rem;line-height:1.2;cursor:pointer;vertical-align:middle}
+button.f164.on,button.f164:hover,button.f164:focus-visible{color:var(--copper,#E26A0C);outline:none}
+table.t tr.fr164>td:first-child{box-shadow:inset 3px 0 0 var(--copper,#E26A0C)}
+@media (max-width:600px){.mb164{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.mb164>*{flex:none}}
+@media print{.mb164,button.f164{display:none}}
+</style>`);
+
 boot();
 
 </script>
