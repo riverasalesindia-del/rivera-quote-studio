@@ -21195,7 +21195,7 @@ function sub156(f) {
 
 /* (3) passwords: "Other" into folders - by the entry's name; duplicates removed */
 const VCAT156 = t => { const s = String(t || "").trim(); if (/@/.test(s)) return "Email"; if (/^\+?[\d\s()-]{8,}$/.test(s)) return "Phone numbers"; if (/redmi|realme|samsung|vivo|oppo|iphone|nokia|oneplus|poco|motorola|\bmi\b|tab|laptop|lenovo|dell|hp\b/i.test(s)) return "Device / Mobile";
-  if (/wi-?fi|jio|airtel|bsnl|act fibernet|\b[45]g\b|_ex\b|router|broadband|net\b/i.test(s)) return "Wi-Fi / Network"; if (/gst|income ?tax|epf|esic|tds|traces|mca|gem\b|udyam|icegate|dgft/i.test(s)) return "Government / GST"; if (/bank|sbi|iob|axis|icici|hdfc|canara|cub|upi|net ?banking/i.test(s)) return "Finance / Bank"; if (/cctv|dvr|nvr|biometric|essl|zkteco/i.test(s)) return "CCTV / Biometric"; if (/rivera|coil|company|portal|software|tally|zoho|synology/i.test(s)) return "Software / Portal"; return ""; };
+  if (/wi-?fi|jio|airtel|bsnl|act fibernet|\b[45]g\b|_ex\b|router|broadband|net\b/i.test(s)) return "Wi-Fi / Network"; if (/gst|income ?tax|epf|esic|tds|traces|mca|gem\b|udyam|icegate|dgft/i.test(s)) return "Government / GST"; if (/bank|sbi|iob|axis|icici|hdfc|canara|cub|upi|net ?banking/i.test(s)) return "Finance / Bank"; if (/cctv|dvr|nvr|biometric|essl|zkteco/i.test(s)) return "CCTV / Biometric"; if (/rivera|coil|company|portal|software|tally|zoho|synology/i.test(s)) return "Software / Portal"; return "Software / Portal"; };
 async function vaultSort156(btn) {
   const L = all28("vlt").filter(x => !x.del && !x.bank127 && x.title !== "__vault"), recs = [], seen = new Map();
   L.sort((a, b) => String(b.at || "").localeCompare(String(a.at || ""))).forEach(x => { const k = String(x.title || "").trim().toLowerCase() + "|" + (x.category || ""), junk = /^(ph ?no|model|s\.?no|name|password|user ?name|mobile)$/i.test(String(x.title || "").trim());
@@ -21407,6 +21407,35 @@ try {
   const _h = trHtml148; trHtml148 = function (r, forMail) { if ($("#tn159")) Object.assign(r, window.__tn159()); return _h.call(this, r, forMail); };
   const _bp = bizPut28; bizPut28 = function (recs) { try { if ($("#tn159")) (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "qtr") Object.assign(r, window.__tn159()); }); } catch { } return _bp.apply(this, arguments); };
 } catch (e) { console.warn("p159b", e); }
+
+
+/* =============== p160: no "Other" folder in Passwords (every entry goes to its own folder) · files with the same name in one folder
+   are grouped into a sub-folder (e.g. "CHOLA CREDIT - 25 files") =============== */
+try {
+  try { const B = SEC144.find(s => s[1] === "Banks & passwords"); if (B) B[3] = B[3].filter(x => !(x[1] === "vault" && x[2]?.vt101 === "Other")); } catch { }
+  const _v = VIEWS.vault;
+  VIEWS.vault = async function (v) {
+    const left = all28("vlt").filter(x => !x.del && !x.bank127 && x.title !== "__vault" && (x.category || "Other") === "Other").length, i = VCAT62.indexOf("Other");
+    if (!left && i >= 0) VCAT62.splice(i, 1); if (left && i < 0) VCAT62.push("Other");
+    return _v.apply(this, arguments);
+  };
+} catch (e) { console.warn("p160 v", e); }
+try {
+  const key = t => String(t || "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/_/g, " ").replace(/\b(20\d\d|19\d\d)[-_. ]?\d\d[-_. ]?\d\d\b|\b\d{1,2}[-_.]\d{1,2}[-_.](20)?\d\d\b/g, " ").replace(/Rs\.?\s*[\d,]+(\.\d+)?/ig, " ").replace(/\bRs\b\.?/ig, " ").replace(/\b\d+\b/g, " ").replace(/[_()\-.,]+/g, " ").replace(/\s{2,}/g, " ").trim().toUpperCase().split(" ").slice(0, 3).join(" ");
+  const _d = VIEWS.docs133;
+  VIEWS.docs133 = v => {
+    _d(v);
+    try {
+      const grid = $(".df133g", v); if (!grid) return; const cards = $$(".fc139", grid); if (cards.length < 10) return;
+      const G = new Map(); cards.forEach(c => { const t = c.querySelector("b")?.textContent || "", k = key(t) || "Other files"; if (!G.has(k)) G.set(k, []); G.get(k).push(c); });
+      const big = [...G.entries()].filter(([, L]) => L.length >= 3); if (!big.length) return;
+      const open = BIZ.ui.dk160 || "";
+      if (open && G.has(open)) { cards.forEach(c => c.style.display = G.get(open).includes(c) ? "" : "none"); grid.insertAdjacentHTML("beforebegin", `<div class="bc139" id="dk160b"><button type="button" data-dk160x>← back</button> › <b>📁 ${esc(tc156(open))} (${G.get(open).length})</b></div>`); $("[data-dk160x]", v).onclick = () => { BIZ.ui.dk160 = ""; render(); }; return; }
+      BIZ.ui.dk160 = "";
+      big.forEach(([k, L]) => { L.forEach(c => c.style.display = "none"); const t = document.createElement("button"); t.type = "button"; t.className = "df133c tile139"; t.innerHTML = `<span class="df133i">📁</span><span style="min-width:0;flex:1;text-align:left"><b>${esc(tc156(k))}</b><small>${L.length} files with this name</small></span>`; t.onclick = () => { BIZ.ui.dk160 = k; render(); }; grid.insertBefore(t, grid.firstChild); });
+    } catch (e) { console.warn("p160 docs", e); }
+  };
+} catch (e) { console.warn("p160", e); }
 
 boot();
 
