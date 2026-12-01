@@ -1116,10 +1116,10 @@ function setup() { secret(); users(); sessions(); sheet("Log", ["time", "email",
 
 /* ================= p28: business records (GrowSmart-style) — leads & follow-ups, repair jobs, purchase orders, stock, tasks ================= */
 var RCH = ["id", "kind", "no", "data", "by", "at", "del"];
-var REC_KINDS = { shs: "SH", apr145: "APR", lead: "LD", job: "RJ", po: "PO", item: "IT", move: "MV", task: "TK", svc: "SR", amc: "AMC", asset: "EQ", proj: "PRJ", inv: "INV", rcpt: "RC", exp: "EX", bill: "BL", spay: "PY", emp: "EMP", att: "AT", leave: "LV", sal: "SAL", cmt: "CM", so: "SO", dn: "DN", cq: "CQ", sr: "RT", wk: "WK", wd: "DU", cr: "CR", ho: "HO", fa: "FA", vlt: "VL", qap: "QA", qtr: "TR", pret: "PR", pcs: "CS", cert: "CE", rm: "RM", lv: "LVR", onb: "NE", vis: "VS", appt: "AP", tqs: "TQ", cw: "CW", pl: "PL", mg: "MG", vr: "VR", mkt: "MK", dc: "DC", rn: "GRN", rq: "RQ", ph: "PH", pd: "PD", pp: "PP", sig: "SG" };
+var REC_KINDS = { intv: "INT", shs: "SH", apr145: "APR", lead: "LD", job: "RJ", po: "PO", item: "IT", move: "MV", task: "TK", svc: "SR", amc: "AMC", asset: "EQ", proj: "PRJ", inv: "INV", rcpt: "RC", exp: "EX", bill: "BL", spay: "PY", emp: "EMP", att: "AT", leave: "LV", sal: "SAL", cmt: "CM", so: "SO", dn: "DN", cq: "CQ", sr: "RT", wk: "WK", wd: "DU", cr: "CR", ho: "HO", fa: "FA", vlt: "VL", qap: "QA", qtr: "TR", pret: "PR", pcs: "CS", cert: "CE", rm: "RM", lv: "LVR", onb: "NE", vis: "VS", appt: "AP", tqs: "TQ", cw: "CW", pl: "PL", mg: "MG", vr: "VR", mkt: "MK", dc: "DC", rn: "GRN", rq: "RQ", ph: "PH", pd: "PD", pp: "PP", sig: "SG" };
 /* who may see / change each kind (admin always) — salaries and books stay with admin + finance */
 var REC_ACCESS = { shs: ["sales", "finance", "management"], vlt: ["-"], fa: ["finance", "operation"], qap: ["operation"], qtr: ["operation"], pret: ["operation", "finance"], pcs: ["operation", "finance"], cert: ["finance"], emp: ["finance"], att: ["finance"], sal: ["finance"], exp: ["finance"], bill: ["finance"], spay: ["finance"], inv: ["finance", "sales"], rcpt: ["finance", "sales"] };
-var KIND_PAGE = { sig: "admin", lead: "crm", job: "jobs", po: "purchase", item: "purchase", move: "purchase", svc: "service", amc: "service", asset: "service", proj: "projects", inv: "accounts", rcpt: "accounts", exp: "accounts", bill: "accounts", spay: "accounts", emp: "hr", att: "hr", sal: "hr", so: "purchase", dn: "purchase", cq: "compq", sr: "salesret", fa: "assets62", vlt: "vault", qap: "quality", qtr: "quality", pret: "pur62", pcs: "pur62", cert: "hrx", onb: "hrx", tqs: "tqs71", cw: "coil71", pl: "coil71", mg: "gate71", vr: "vreg71", mkt: "mkt71", dc: "docs71", rn: "purchase", ph: "purchase", pd: "hr" };
+var KIND_PAGE = { intv: "hrx", sig: "admin", lead: "crm", job: "jobs", po: "purchase", item: "purchase", move: "purchase", svc: "service", amc: "service", asset: "service", proj: "projects", inv: "accounts", rcpt: "accounts", exp: "accounts", bill: "accounts", spay: "accounts", emp: "hr", att: "hr", sal: "hr", so: "purchase", dn: "purchase", cq: "compq", sr: "salesret", fa: "assets62", vlt: "vault", qap: "quality", qtr: "quality", pret: "pur62", pcs: "pur62", cert: "hrx", onb: "hrx", tqs: "tqs71", cw: "coil71", pl: "coil71", mg: "gate71", vr: "vreg71", mkt: "mkt71", dc: "docs71", rn: "purchase", ph: "purchase", pd: "hr" };
 /* a department login (pages ticked) may still save what its role could save before pages were ticked - pages decide what it sees, not what breaks */
 function roleCan74(kind, me) { if (me.role === "viewer" || kind === "vlt") return false; var a = REC_ACCESS[kind]; return !a || a.indexOf(me.role) >= 0; }
 var KN74 = { lead: "lead", job: "work order", po: "purchase order / indent", item: "stock item", move: "stock entry", svc: "service call", inv: "invoice", rcpt: "receipt", exp: "expense", bill: "supplier bill", emp: "employee", so: "sales order", dn: "delivery note", wk: "work", wd: "work update", cr: "courier", ho: "handover", lv: "leave", vis: "visitor", appt: "appointment", qtr: "test report", tqs: "test sheet", mg: "gate pass", dc: "document", onb: "joining form", rn: "receipt note", rq: "request", ph: "past purchase", pd: "attendance punch" };
@@ -1132,7 +1132,7 @@ function recCan(kind, me) {
   if (P.length) { var pg = KIND_PAGE[kind]; if (!pg) return true; return P.some(function (x) { return x === pg || x.indexOf(pg + ".") === 0; }) || (kind === "item" || kind === "move") && P.some(function (x) { return /^jobs|^purchase/.test(x); }) || kind === "inv" && P.some(function (x) { return x.indexOf("purchase.so") === 0 || x.indexOf("purchase.dn") === 0; }) || kind === "fa" && P.some(function (x) { return x === "dept.quality" || x === "dept.store" || x === "dept.admin"; }) || kind === "po" && P.indexOf("dept.accounts") >= 0 || kind === "so" && (P.indexOf("dept.mgmt") >= 0 || P.indexOf("dept.accounts") >= 0); }
   var a = REC_ACCESS[kind]; return !a || a.indexOf(me.role) >= 0;
 }
-var REC_NO = { rq: "RCM/RQ/", rn: "RCM/GRN/", mg: "RCM/GP/", vr: "VR/", pl: "PL/", lv: "LV/", vis: "VS/", onb: "NE/", appt: "AP/", tqs: "RCM/TQ/", cr: "RCM/CR/", pret: "RCM/PR/", pcs: "RCM/CS/", qtr: "RCM/TR/", qap: "RCM/QAP/", ho: "HO/", po: "RCM/PO/", job: "RJ/", inv: "RCM/INV/", svc: "SR/", proj: "PRJ/", sal: "SAL/", so: "RCM/SO/", dn: "RCM/DN/", sr: "RCM/CN/" };
+var REC_NO = { intv: "HR/INT/", rq: "RCM/RQ/", rn: "RCM/GRN/", mg: "RCM/GP/", vr: "VR/", pl: "PL/", lv: "LV/", vis: "VS/", onb: "NE/", appt: "AP/", tqs: "RCM/TQ/", cr: "RCM/CR/", pret: "RCM/PR/", pcs: "RCM/CS/", qtr: "RCM/TR/", qap: "RCM/QAP/", ho: "HO/", po: "RCM/PO/", job: "RJ/", inv: "RCM/INV/", svc: "SR/", proj: "PRJ/", sal: "SAL/", so: "RCM/SO/", dn: "RCM/DN/", sr: "RCM/CN/" };
 
 /* p119: every login sees the employee names (for work, leave, handover pickers) - not salary, bank, phone or documents;
    registers (fire extinguishers, licences, maintenance, kitchen, security, legal, POSH, interviews, shelf life, Management documents)
@@ -1162,7 +1162,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 154, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 156, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1359,7 +1359,7 @@ function lvApprovers71() { return String(props().getProperty("LEAVE_APPROVERS") 
 function pubKey71(kind) { return hmac("pub71|" + kind).replace(/[^A-Za-z0-9]/g, "").slice(0, 20); }
 /* no-login forms: new employee (onb) and visitor (vis) — only with the key printed in the link / QR */
 function pub71(d) {
-  var kind = d.kind === "vis" ? "vis" : d.kind === "onb" ? "onb" : d.kind === "cr" ? "cr" : ""; if (!kind || !eq(String(d.k || ""), pubKey71(kind))) throw "This link is not valid. Ask the office for a new one.";
+  var kind = d.kind === "vis" ? "vis" : d.kind === "onb" ? "onb" : d.kind === "cr" ? "cr" : d.kind === "intv" ? "intv" : ""; if (!kind || !eq(String(d.k || ""), pubKey71(kind))) throw "This link is not valid. Ask the office for a new one.";
   var cache = CacheService.getScriptCache(), ck = "pub71:" + kind + ":" + String(d.who || "").slice(0, 40), n = Number(cache.get(ck) || 0); if (n > 30) throw "Too many tries. Please wait a few minutes.";
   if (kind !== "cr") cache.put(ck, String(n + 1), 600);
   /* courier app (security phone, no login): recent couriers to show on the screen */
@@ -1374,6 +1374,7 @@ function pub71(d) {
   var sys = { email: "public@rivera.form", name: String(x.name).slice(0, 60) + " (form)", role: "admin" };
   var out = recPut({ recs: [x] }, sys);
   if (kind === "vis") { try { gatePassMail78(out.recs && out.recs[0] || x); } catch (e) { log("automation", "gatepass-mail", String(e)); } return { ok: true, no: x.passNo || ((out.recs && out.recs[0] && out.recs[0].no) || "") }; }
+  if (kind === "intv") { try { intvDone156(x, out); } catch (e) { log("automation", "intv-mail", String(e)); } return { ok: true, no: (out.recs && out.recs[0] && out.recs[0].no) || "" }; }
   if (kind === "onb") { var hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in"); try { mail(hr, APP + " — New employee form: " + clean(x.name, 50), "<p><b>" + esc(x.name) + "</b> filled the joining form" + (x.designation ? " (" + esc(x.designation) + ")" : "") + ".</p>" + btn(link62("hrx"), "Open HR ▸ New employees", "#02315B")); } catch (e) { } }
   return { ok: true, no: (out.recs && out.recs[0] && out.recs[0].no) || "" };
 }
@@ -1556,7 +1557,8 @@ function workEvening62() {
 }
 function work62Api(d, me) {
   if (d.op === "team") return { ok: true, team: team62(), md: md62(), courier: crNotify62(), staff: staff62() };
-  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att") }; }
+  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att"), intv: pubKey71("intv") }; }
+  if (d.op === "intvInvite") { return intvInvite156(d, me); }
   if (d.op === "lvappr") return { ok: true, list: lvApprovers71() };
   if (d.op === "regs") { if (!(me.role === "admin" || me.email === ADMIN || me.role === "finance")) throw "Only admin"; return regs71(); }
   /* Reminder / pending-approval list: the person taps "Send to email" — it goes to Management only, as an image + table */
@@ -1763,4 +1765,23 @@ function trMail148(me, d) {
   mail(to.join(","), "Test report " + clean(d.no || "", 40) + " - " + clean(d.customer || "", 80), "<p>Please find the test report attached.</p><table style='border-collapse:collapse;font-size:14px'><tr><td style='padding:3px 12px 3px 0;color:#667'>Report no</td><td><b>" + esc(d.no || "") + "</b></td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Customer</td><td>" + esc(d.customer || "") + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Product</td><td>" + esc(d.product || "") + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Coils</td><td>" + esc(String(d.qty || "")) + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Result</td><td><b>" + esc(d.result || "") + "</b></td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Sent by</td><td>" + esc(me.name || me.email) + "</td></tr></table>", [pdf]);
   log(me.email, "tr148-mail", (d.no || "") + " → " + to.join(","));
   return { ok: true, to: to };
+}
+
+
+/* p156: interview & candidate detail form (HR/R/03) - HR sends the link by email, the candidate fills it on apply.html */
+function intvLink156(d) { var q = "k=" + encodeURIComponent(pubKey71("intv")); if (d.to) q += "&e=" + encodeURIComponent(d.to); if (d.name) q += "&n=" + encodeURIComponent(d.name); if (d.position) q += "&p=" + encodeURIComponent(d.position); return SITE + "apply.html?" + q; }
+function intvInvite156(d, me) {
+  if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|dept\.hr|hr)/.test(p); }))) throw "Only HR or admin";
+  var to = String(d.to || "").trim().toLowerCase(); var url = intvLink156({ to: to, name: clean(d.name || "", 60), position: clean(d.position || "", 60) });
+  if (!to) return { ok: true, url: url };
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(to)) throw "Check the candidate's email";
+  var nm = clean(d.name || "", 60);
+  mail(to, "Rivera Group of Companies - Interview & Candidate Detail Form", "<p>Dear " + esc(nm || "Candidate") + ",</p><p>Welcome to <b>Rivera Group of Companies</b>, Erode. Thank you for your interest" + (d.position ? " in the position of <b>" + esc(d.position) + "</b>" : "") + ".</p><p>Please fill in our Interview &amp; Candidate Detail Form before your interview. It takes about 10 minutes - keep your Aadhaar, PAN, bank details, education details and a passport-size photo ready.</p>" + btn(url, "Open the form") + "<p>Regards,<br>HR Department<br>Rivera Coil Manufacturing India Pvt Ltd<br>191/1, Perundurai Main Road, Thindal, Erode 638 012</p>");
+  log(me.email, "intv-invite", to);
+  return { ok: true, url: url, sent: to };
+}
+function intvDone156(x, out) {
+  var no = (out.recs && out.recs[0] && out.recs[0].no) || "", hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in");
+  mail(hr, APP + " — Interview form filled: " + clean(x.name, 50) + (x.position ? " (" + clean(x.position, 40) + ")" : ""), "<p><b>" + esc(x.name) + "</b> filled the Interview &amp; Candidate Detail Form " + esc(no) + (x.position ? " for <b>" + esc(x.position) + "</b>" : "") + ".</p><p>Phone " + esc(x.phone || "") + " · " + esc(x.email || "") + " · expected salary " + esc(x.expectedSalary || "-") + "</p>" + btn(link62("intv156"), "Open HR ▸ Interview forms"));
+  if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(String(x.email || ""))) mail(x.email, "Thank you - Rivera Group of Companies", "<p>Dear " + esc(x.name) + ",</p><p>Thank you for filling the Interview &amp; Candidate Detail Form" + (no ? " (reference " + esc(no) + ")" : "") + ". Our HR team will contact you soon.</p><p>Regards,<br>HR Department, Rivera Group of Companies</p>");
 }

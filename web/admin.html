@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 154;
+const SV124 = 156;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -20310,7 +20310,7 @@ try {
    (3) Late check-in → AGM and HR get a bell notice with the time; missing check-out of yesterday too =============== */
 try {
   const _d = VIEWS.docs133;
-  const subOf = f => { const s = String(f.meta?.sub || ""); if (!s) return "(no folder)"; const p = s.split(" / ").filter(x => !/\.[a-z0-9]{2,5}$/i.test(x)); return p.join(" / ") || "(files on top)"; };
+  const subOf = f => { if (typeof sub156 === "function") return sub156(f); const s = String(f.meta?.sub || ""); if (!s) return "(no folder)"; const p = s.split(" / ").filter(x => !/\.[a-z0-9]{2,5}$/i.test(x)); return p.join(" / ") || "(files on top)"; };
   VIEWS.docs133 = v => {
     _d(v);
     try {
@@ -21170,6 +21170,98 @@ try {
     at("3. Final routine test - individual coils", { stage: "3. Final routine test - individual coils", test: "Mechanical measurement (final)", val: "Inner / outer width, inner / outer length, height", how: "Per coil · recorded in the test report", acc: "Within drawing tolerance", std: "Drawing / Rivera norms", per: "coil" });
     return R; };
 } catch (e) { console.warn("p155", e); }
+
+
+/* =============== p156: (1) HR ▸ Interview forms - send the Google-Form-style link by email, see every filled form with photo and
+   certificates, print it in the HR/R/03 format, mark selected and make the employee. (2) Clear folder names everywhere in All files
+   (Legal & compliance, Registrations, Loans, Rental, Vehicles). (3) Passwords: "Other" sorted into proper folders =============== */
+const FN156 = { "BOARD RESOLUTION": "Board resolutions", "CII": "CII membership", "ESIC": "ESIC (employee insurance)", "LEI": "LEI - Legal Entity Identifier", "RCM ITR": "Income-tax returns (ITR)", "RCR ITR": "Income-tax returns (ITR)", "ITR": "Income-tax returns (ITR)",
+  "RCM COMPANY DOCUMENTS": "Company documents", "RCR COMPANY DOCUMNETS": "Company documents", "RCR COMPANY DOCUMENTS": "Company documents", "RCM_DIRECTORS_KYC": "Directors' KYC", "RCM_KYC_DOCUMENTS": "Company KYC documents", "RCM_LEGAL_DOCUMENTS": "Legal documents",
+  "RCM_UDYAM_REGISTRATION": "Udyam (MSME) registration", "UDYAM REGISTRATION CERTIFICATE": "Udyam (MSME) registration", "ICE GATE": "ICEGATE - customs e-filing", "NSIC": "NSIC registration", "FY25-26_FIEO & EEPC": "Export councils - FIEO & EEPC (FY 25-26)",
+  "RCR ASC": "Authorised service centre (ASC)", "LEGAL & COMPLIANCE": "Legal & compliance", "GST": "GST registration & returns", "PF": "PF (provident fund)", "EPF": "PF (provident fund)", "PT": "Professional tax", "TNPCB": "Pollution control board (TNPCB)",
+  "FACTORY LICENCE": "Factory licence", "FIRE NOC": "Fire NOC", "TRADE LICENCE": "Trade licence", "ISO": "ISO certificates", "ISO DOCUMENT": "ISO certificates", "BANK": "Bank documents", "PAN": "PAN", "TAN": "TAN", "MOA": "MOA & AOA", "AOA": "MOA & AOA",
+  "CHOLA": "Cholamandalam loans", "AXIS": "Axis Bank loans", "SBI": "SBI loans", "IOB": "IOB loans", "HDFC": "HDFC Bank loans", "ICICI": "ICICI Bank loans", "BAJAJ": "Bajaj Finance loans", "TATA CAPITAL": "Tata Capital loans", "CUB": "City Union Bank loans", "CANARA": "Canara Bank loans" };
+const tc156 = s => String(s).toLowerCase().replace(/\b([a-z])/g, c => c.toUpperCase()).replace(/\b(Rcm|Rcr|Gst|Pan|Tan|Kyc|Itr|Esic|Pf|Iso|Msme|Noc|Eb|Ac|Od|Cc|Ncl|Mcl|Fy)\b/g, w => w.toUpperCase());
+const clean156 = raw => { let s = String(raw || "").trim(); const k = s.toUpperCase(); if (FN156[k]) return FN156[k]; s = s.replace(/^\d+[.)_\s-]+/, "").replace(/^(RCM|RCR)[_\s-]+/i, "").replace(/_/g, " ").replace(/\s{2,}/g, " ").trim(); const k2 = s.toUpperCase(); if (FN156[k2]) return FN156[k2]; return tc156(s); };
+function sub156(f) {
+  const m = f.meta || {}, g = m.group || "", nas = String(m.nas || ""), parts = nas.split("/").filter(Boolean);
+  if (g === "Vehicles") { const s = String(m.sub || "").replace(/^\d+\)\s*/, ""), x = s.split("_"); return x.length > 1 ? `${x[0].trim()} · ${tc156(x.slice(1).join(" "))}` : s || "(no folder)"; }
+  if (g === "Rental shops") { const s = String(m.sub || "").replace(/^\d+[.)]\s*/, ""); return s ? tc156(s) + " - shop" : "(no folder)"; }
+  if (g === "Loans & EMI") { const s = String(m.sub || ""); return s ? clean156(s) : "(no folder)"; }
+  if (g === "Legal & compliance" && parts.length > 3) { const co = /^0?1_?RCM/i.test(parts[1]) ? "RCM" : /^0?2_?RCR/i.test(parts[1]) ? "RCR" : clean156(parts[1]); let i = 2; while (i < parts.length - 2 && /^(legal & compliance|legal and compliance|legal)$/i.test(parts[i])) i++; const sub = i < parts.length - 1 ? clean156(parts[i]) : "Files"; return `${co} · ${sub}`; }
+  if (g === "Registrations & certificates" && parts.length > 3) { const a = clean156(parts[2]), b = parts.length > 4 && /^(RCM|RCR)$/i.test(parts[3]) ? " - " + parts[3].toUpperCase() : ""; return a + b; }
+  const s = String(m.sub || ""); if (!s) return "(no folder)"; return s.split(" / ").filter(x => !/\.[a-z0-9]{2,5}$/i.test(x)).map(clean156).join(" · ") || "(files on top)";
+}
+
+/* (3) passwords: "Other" into folders - by the entry's name; duplicates removed */
+const VCAT156 = t => { const s = String(t || "").trim(); if (/@/.test(s)) return "Email"; if (/^\+?[\d\s()-]{8,}$/.test(s)) return "Phone numbers"; if (/redmi|realme|samsung|vivo|oppo|iphone|nokia|oneplus|poco|motorola|\bmi\b|tab|laptop|lenovo|dell|hp\b/i.test(s)) return "Device / Mobile";
+  if (/wi-?fi|jio|airtel|bsnl|act fibernet|\b[45]g\b|_ex\b|router|broadband|net\b/i.test(s)) return "Wi-Fi / Network"; if (/gst|income ?tax|epf|esic|tds|traces|mca|gem\b|udyam|icegate|dgft/i.test(s)) return "Government / GST"; if (/bank|sbi|iob|axis|icici|hdfc|canara|cub|upi|net ?banking/i.test(s)) return "Finance / Bank"; if (/cctv|dvr|nvr|biometric|essl|zkteco/i.test(s)) return "CCTV / Biometric"; if (/rivera|coil|company|portal|software|tally|zoho|synology/i.test(s)) return "Software / Portal"; return ""; };
+async function vaultSort156(btn) {
+  const L = all28("vlt").filter(x => !x.del && !x.bank127 && x.title !== "__vault"), recs = [], seen = new Map();
+  L.sort((a, b) => String(b.at || "").localeCompare(String(a.at || ""))).forEach(x => { const k = String(x.title || "").trim().toLowerCase() + "|" + (x.category || ""), junk = /^(ph ?no|model|s\.?no|name|password|user ?name|mobile)$/i.test(String(x.title || "").trim());
+    if (junk || seen.has(k)) { recs.push({ ...x, del: true }); return; } seen.set(k, 1); if ((x.category || "Other") === "Other") { const c = VCAT156(x.title); if (c) recs.push({ ...x, category: c }); } });
+  if (!recs.length) return toast("Nothing to sort - every entry is already in its folder");
+  ["Phone numbers", "CCTV / Biometric"].forEach(c => { if (!VCAT62.includes(c)) VCAT62.splice(VCAT62.length - 1, 0, c); });
+  await save28(btn, recs, `${recs.filter(r => !r.del).length} moved to folders · ${recs.filter(r => r.del).length} duplicates / headings removed`); render();
+}
+try {
+  ["Phone numbers", "CCTV / Biometric"].forEach(c => { if (!VCAT62.includes(c)) VCAT62.splice(VCAT62.length - 1, 0, c); });
+  const _v = VIEWS.vault;
+  VIEWS.vault = async function (v) { await _v.apply(this, arguments); try { if (!VT62.key) return; const n = all28("vlt").filter(x => !x.del && !x.bank127 && x.title !== "__vault" && (x.category || "Other") === "Other").length; if (!n || $("#vs156", v)) return; const top = $(".topbar", v);
+    top && top.insertAdjacentHTML("afterend", `<div class="note" style="margin:0 0 10px">${n} entries are in "Other". <button type="button" class="btn sm primary" id="vs156">Sort them into folders</button> <span class="small muted">Phone numbers, mobiles, Wi-Fi, email… and duplicates / Excel headings removed.</span></div>`); $("#vs156", v).onclick = e => vaultSort156(e.target); } catch (e) { console.warn("p156 vs", e); } };
+} catch (e) { console.warn("p156 v", e); }
+
+/* (1) HR interview forms */
+const INTVST156 = ["New", "Interviewed", "Selected", "On hold", "Rejected", "Joined"];
+function intvPrint156(x, photo) {
+  const r = (a, b) => `<tr><th>${a}</th><td>${esc(b || "")}</td></tr>`, T = (h, rows, cols) => `<table class="g"><thead><tr>${h.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${(rows.length ? rows : [{}]).map(o => `<tr>${cols.map(k => `<td>${esc(o[k] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  printHtml28("Interview form - " + x.name, `<style>.hd{display:flex;justify-content:space-between;align-items:center;border:1px solid #333;padding:8px 12px}.hd h1{font-size:18px;margin:0}table.k{width:100%;border-collapse:collapse}table.k th,table.k td{border:1px solid #333;padding:5px 8px;font-size:12px;text-align:left}table.k th{width:28%;background:#f3f5f8;font-weight:600}table.g{width:100%;border-collapse:collapse;margin-top:4px}table.g th,table.g td{border:1px solid #333;padding:4px 6px;font-size:11.5px}h3{font-size:13px;margin:12px 0 4px}</style>
+    <div class="hd"><div><h1>INTERVIEW &amp; CANDIDATE DETAIL FORM</h1><div style="font-size:11px">Doc No HR/R/03 · Rev 0 · ${esc(x.no || "")} · ${esc(dmy(String(x.filledAt || x.at || "").slice(0, 10)))}</div></div><img src="lh/rivera-logo.png" style="height:56px"></div>
+    <div style="display:flex;gap:10px;margin-top:8px"><table class="k" style="flex:1">${r("Name of candidate", x.name)}${r("Designation applied", x.position)}${r("Date of birth", x.dob ? dmy(x.dob) : "")}${r("Gender", x.gender)}${r("Marital status", x.marital)}${r("Qualification", x.qualification)}${r("Blood group", x.bloodGroup)}${r("Religion / community", [x.religion, x.caste].filter(Boolean).join(" / "))}${r("Aadhaar no", x.aadhaar)}${r("PAN", x.pan)}${r("Voter ID / D.L. no", [x.voterId, x.dl].filter(Boolean).join(" / "))}${r("Bank account no", x.bankAcc)}${r("IFSC / branch", [x.ifsc, x.branch].filter(Boolean).join(" / "))}</table>
+      <div style="width:120px;height:150px;border:1px solid #333;display:grid;place-items:center">${photo ? `<img src="${photo}" style="width:100%;height:100%;object-fit:cover">` : "Photo"}</div></div>
+    <table class="k" style="margin-top:6px">${r("Present address", x.presentAddr)}${r("Permanent address", x.permanentAddr)}${r("Email", x.email)}${r("Phone / alternate", [x.phone, x.altPhone].filter(Boolean).join(" / "))}${r("Emergency contact", [x.emerName, x.emerRel, x.emerPhone].filter(Boolean).join(" · "))}${r("Spouse / D.O.B", [x.spouse, x.spouseDob ? dmy(x.spouseDob) : ""].filter(Boolean).join(" / "))}${r("Children", (x.kids || []).map(k => k.name + (k.dob ? " (" + dmy(k.dob) + ")" : "")).join(", "))}${r("Father / mother", [x.father, x.mother].filter(Boolean).join(" / "))}${r("Vaccination", [x.dose1 && "Dose 1", x.dose2 && "Dose 2", x.booster && "Booster"].filter(Boolean).join(", ") || "-")}${r("Languages", x.languages)}</table>
+    <h3>Education summary</h3>${T(["Year", "Std / course", "Institution & location", "%"], x.edu || [], ["year", "std", "inst", "pct"])}
+    <h3>Experience summary</h3>${x.fresher ? "<p style='font-size:12px'>Fresher</p>" : T(["From", "To", "Company", "Role", "Salary"], x.exp || [], ["from", "to", "company", "role", "salary"])}
+    <h3>Rules and regulations</h3><p style="font-size:11.5px">Read and accepted all 9 rules online on ${esc(dmy(String(x.filledAt || "").slice(0, 10)))} (working hours 9 AM - 6 PM, shifts, mobile phones, leave, experience proof, original certificate, 6-month probation, notice period 15-30 days, salary without notice).</p>
+    <table class="k">${r("Referred by", x.referredBy)}${r("Where did you know about us", x.source)}${r("Expected salary", x.expectedSalary)}${r("Approved salary", x.apprSalary)}${r("Date of joining", x.doj ? dmy(x.doj) : x.canJoin ? "Available from " + dmy(x.canJoin) : "")}${r("Interviewer", x.interviewer)}${r("Status", x.hrStatus || "New")}${r("HR remarks", x.hrNote)}</table>
+    <div style="display:flex;justify-content:space-between;margin-top:40px;font-size:12px;font-weight:700"><span>CANDIDATE SIGN</span><span>INTERVIEWER SIGN</span><span>AUTHORIZED SIGN</span></div>`);
+}
+async function photo156(id) { try { const d = await AUTH.call("fileGet", { id }, 60000); return `data:${d.type || "image/jpeg"};base64,${d.b64}`; } catch { return ""; } }
+function intvPanel156(x) {
+  const D = panel28({ title: x.name, chips: `<span class="chip">${esc(x.no || "")}</span><span class="chip">${esc(x.position || "")}</span><span class="chip ${x.hrStatus === "Selected" || x.hrStatus === "Joined" ? "ok" : x.hrStatus === "Rejected" ? "bad" : ""}">${esc(x.hrStatus || "New")}</span>`,
+    body: `<div class="row" style="gap:14px;align-items:flex-start"><div id="ip156" style="width:110px;height:138px;border-radius:10px;background:#f2f5f9;display:grid;place-items:center;font-size:.8rem;color:#667;flex:none">Loading photo…</div>
+      <div style="flex:1;min-width:0;font-size:.92rem;line-height:1.6"><b>${esc(x.phone || "")}</b> · ${esc(x.email || "")}<br>${esc(x.qualification || "")} · born ${esc(x.dob ? dmy(x.dob) : "-")} · ${esc(x.gender || "")}<br>${esc(x.presentAddr || "")}<br>Expected ₹ ${esc(x.expectedSalary || "-")} · heard via ${esc(x.source || "-")}${x.fresher ? " · Fresher" : ""}</div></div>
+      <section class="dr26-sec"><h3>Files</h3><div class="row" style="gap:6px;flex-wrap:wrap">${(x.files || []).map(f => `<button type="button" class="chip" data-if156="${esc(f.id)}" data-in156="${esc(f.name)}">📄 ${esc(f.label === "photo" ? "Photo" : f.name)}</button>`).join("") || '<span class="small muted">No files</span>'}</div></section>
+      <section class="dr26-sec"><h3>HR</h3><div class="fields">${field28(["hrStatus", "Status", "select", INTVST156], { hrStatus: x.hrStatus || "New" })}${field28(["interviewer", "Interviewer", "text"], x)}${field28(["apprSalary", "Approved salary ₹", "text"], x)}${field28(["doj", "Date of joining", "date"], x)}${field28(["hrNote", "Remarks", "textarea", null, 1], x)}</div></section>`,
+    foot: `<button class="btn" type="button" id="ip156p">🖨 Print form</button>${x.empId ? "" : `<button class="btn" type="button" id="ip156e">👤 Make employee</button>`}<button class="btn primary" type="button" id="ip156s">Save</button>` });
+  const ph = (x.files || []).find(f => f.label === "photo") || (x.photo ? { id: x.photo } : null); let img = "";
+  if (ph) photo156(ph.id).then(u => { img = u; const b = $("#ip156"); if (b) b.innerHTML = u ? `<img src="${u}" style="width:100%;height:100%;object-fit:cover;border-radius:10px">` : "No photo"; }); else $("#ip156", D).textContent = "No photo";
+  $$("[data-if156]", D).forEach(b => b.onclick = () => openFile62(b.dataset.if156, b.dataset.in156));
+  const read = () => Object.fromEntries($$("[data-k]", D).map(i => [i.dataset.k, i.value.trim()]));
+  $("#ip156s", D).onclick = e => save28(e.target, [{ ...x, ...read() }], "Saved").then(() => { closeDrawer26(); render(); });
+  $("#ip156p", D).onclick = () => intvPrint156({ ...x, ...read() }, img);
+  $("#ip156e", D) && ($("#ip156e", D).onclick = async e => { const h = { ...x, ...read() }; const emp = { kind: "emp", name: h.name, designation: h.position, phone: h.phone, email: h.email, dob: h.dob, doj: h.doj || todayISO(), gender: h.gender, address: h.presentAddr, aadhaar: h.aadhaar, pan: h.pan, bankAcc: h.bankAcc, ifsc: h.ifsc, father: h.father, blood: h.bloodGroup, salary: h.apprSalary, status: "active", fromIntv: x.id };
+    const out = await save28(e.target, [emp], "Employee added"); const id = out?.recs?.[0]?.id || ""; await bizPut28([{ ...x, ...h, hrStatus: "Joined", empId: id || "yes" }]); closeDrawer26(); render(); });
+}
+try {
+  ROUTES.push(["intv156", "Interview forms", "user"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "intv156") { if (isAdmin28()) return true; const P = (typeof myTokens34 === "function" && myTokens34()) || []; return P.some(p => /^(hrx|dept\.hr|hr)/.test(p)); } return _al.apply(this, arguments); }; }
+  VIEWS.intv156 = v => {
+    bizSync28(); const U = BIZ.ui, q = U.iv156q || "", f = U.iv156f || "", A = all28("intv").sort((a, b) => String(b.filledAt || b.at).localeCompare(String(a.filledAt || a.at))), L = A.filter(x => (!f || (x.hrStatus || "New") === f) && has71([x.name, x.position, x.phone, x.email, x.no], q));
+    v.innerHTML = top62("HR", "Interview forms", "Send the Interview & Candidate Detail Form (HR/R/03) to a candidate by email - they fill it on their phone with photo and certificates; it comes here.", "")
+      + `<section class="panel"><header><h2>✉ Send the form to a candidate</h2></header><div class="body"><div class="fields" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))"><label class="f">Candidate email *<input id="iv156e" type="email" placeholder="name@gmail.com"></label><label class="f">Name<input id="iv156n"></label><label class="f">Position<input id="iv156p" placeholder="e.g. Purchase coordinator"></label></div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn primary" id="iv156s">Send by email</button><button type="button" class="btn" id="iv156l">Copy link (WhatsApp)</button><span class="small muted" id="iv156m"></span></div></div></section>
+      <section class="panel"><header><h2>Filled forms <small class="muted">${A.length}</small></h2></header><div class="body"><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">${srch71(U, "iv156q", "Search name, position, phone…")}<select id="iv156f"><option value="">All</option>${INTVST156.map(s => `<option ${s === f ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+        <div style="overflow:auto"><table class="t"><thead><tr><th>No</th><th>Name</th><th>Position</th><th>Phone</th><th>Qualification</th><th>Expected ₹</th><th>Filled on</th><th>Status</th></tr></thead><tbody>${L.map(x => `<tr data-iv156="${x.id}" style="cursor:pointer"><td>${esc(x.no || "")}</td><td><b>${esc(x.name)}</b></td><td>${esc(x.position || "")}</td><td>${esc(x.phone || "")}</td><td>${esc(x.qualification || "")}</td><td>${esc(x.expectedSalary || "")}</td><td>${esc(dmy(String(x.filledAt || x.at || "").slice(0, 10)))}</td><td><span class="chip ${/Selected|Joined/.test(x.hrStatus) ? "ok" : x.hrStatus === "Rejected" ? "bad" : ""}">${esc(x.hrStatus || "New")}</span></td></tr>`).join("") || '<tr><td colspan="8" class="muted">No forms yet - send the link to a candidate.</td></tr>'}</tbody></table></div></div></section>`;
+    wireSrch71(v, U); $("#iv156f", v).onchange = e => { U.iv156f = e.target.value; render(); };
+    $$("[data-iv156]", v).forEach(t => t.onclick = () => intvPanel156(BIZ.rows[t.dataset.iv156]));
+    const args = () => ({ op: "intvInvite", to: $("#iv156e", v).value.trim(), name: $("#iv156n", v).value.trim(), position: $("#iv156p", v).value.trim() });
+    $("#iv156s", v).onclick = async e => { const a = args(); if (!/^\S+@\S+\.\S+$/.test(a.to)) return toast("Type the candidate's email", "bad"); e.target.disabled = true; try { await AUTH.call("work62", a); toast("Form sent to " + a.to); $("#iv156m", v).textContent = "✓ Sent to " + a.to; $("#iv156e", v).value = ""; } catch (er) { toast(er.message, "bad"); } e.target.disabled = false; };
+    $("#iv156l", v).onclick = async () => { try { const r = await AUTH.call("work62", { ...args(), to: "" }); await navigator.clipboard.writeText(r.url).catch(() => { }); $("#iv156m", v).innerHTML = `Link copied: <a href="${esc(r.url)}" target="_blank">${esc(r.url.slice(0, 70))}…</a>`; } catch (er) { toast(er.message, "bad"); } };
+  };
+  const H = MODS32.find(m => m.id === "hr"); if (H) { const c = ["📝 Interview forms", "intv156", {}, "Send the candidate form by email · see filled forms with photo & certificates · print HR/R/03 · make employee"]; (H.groups.Transactions ||= []).unshift(c); try { CARDMOD64.set(c, "hr"); } catch { } }
+  if (window.DEPT63?.hr && !DEPT63.hr.extra.includes("intv156")) DEPT63.hr.extra.push("intv156");
+} catch (e) { console.warn("p156 intv", e); }
 
 boot();
 
