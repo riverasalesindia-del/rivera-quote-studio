@@ -49,7 +49,7 @@ function auth(t, needAdmin) {
 }
 function pub(u) { return { email: u.email, contact: u.contact || "", name: u.name, status: u.status, role: u.role0 || u.role, created: u.created ? new Date(u.created).toISOString() : "", lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : "", approvedBy: u.approvedBy || "", mustChange: String(u.mustChange || "") === "1", pages: userPages(u), access: u.access === "view" ? "view" : "full" }; }
 /* per-person page permissions (GrowSmart-style). Empty = the role's default pages. */
-function userPages(u) { try { var p = JSON.parse(u.pages || "[]"); return Array.isArray(p) ? p.filter(function (x) { return /^[a-z0-9]+(\.[a-z0-9]+)?$/.test(x); }).slice(0, 120) : []; } catch (e) { return []; } }
+function userPages(u) { if (u && u.__pg154 && u.__pgSrc154 === u.pages) return u.__pg154; var out; try { var p = JSON.parse(u.pages || "[]"); out = Array.isArray(p) ? p.filter(function (x) { return /^[a-z0-9]+(\.[a-z0-9]+)?$/.test(x); }).slice(0, 120) : []; } catch (e) { out = []; } try { u.__pg154 = out; u.__pgSrc154 = u.pages; } catch (e2) { } return out; } /* p154: parsed once per user per request */
 function setPerms(u, d) { if (d.pages !== undefined) { var L = Array.isArray(d.pages) ? d.pages : []; u.pages = L.length ? JSON.stringify(userPages({ pages: JSON.stringify(L) })) : ""; } if (d.access !== undefined) u.access = d.access === "view" ? "view" : ""; }
 function appUrl() { return ScriptApp.getService().getUrl(); }
 function mail(to, subject, html, att, inline) { var o = { to: to, subject: subject, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#02315B">' + html + '<p style="color:#888;font-size:12px;margin-top:24px">' + APP + ' · Rivera Coil Manufacturing (I) Pvt Ltd</p></div>', name: APP }; if (att && att.length) o.attachments = att; if (inline) o.inlineImages = inline; MailApp.sendEmail(o); }
@@ -1162,7 +1162,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 153, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 154, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1273,8 +1273,8 @@ function recDigest() {
    for every work), courier register, handover, asset register, password vault (encrypted in the browser), QAP & test reports,
    HR certificates, purchase comparative statement & purchase return. Each login sees only its own work; admin sees everything. ================= */
 var OPEN62 = ["wk", "wd", "cr", "ho", "rm", "lv", "vis", "appt", "pp"];
-function data62(r) { try { return JSON.parse(r.data || "{}"); } catch (e) { return {}; } }
-function md62() { return String(props().getProperty("WORK_MD") || "info@rivera.co.in").toLowerCase(); }
+function data62(r) { if (r && r.__d62 && r.__d62s === r.data) return r.__d62; var o; try { o = JSON.parse(r.data || "{}"); } catch (e) { o = {}; } try { r.__d62 = o; r.__d62s = r.data; } catch (e2) { } return o; } /* p154: parsed once per row */
+var MD154 = null; function md62() { if (MD154 === null) MD154 = String(props().getProperty("WORK_MD") || "info@rivera.co.in").toLowerCase(); return MD154; } /* p154: read once per request */
 /* who is part of a record: the giver and the receiver of a work, the writer of a daily update, the sender / receiver of a courier,
    the person handing over and the person taking over */
 function own62(r, me) {

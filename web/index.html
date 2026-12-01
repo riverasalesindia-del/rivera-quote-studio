@@ -7900,7 +7900,7 @@ function nav32() {
   const sig = [myRole21?.() || "", ROUTES.length, STATE.route].join("|"); if (nav.dataset.sig32 === sig) return; nav.dataset.sig32 = sig;
   const lab = r => (ROUTES.find(x => x[0] === r) || [r, r, "grid32"]), a = (r, label, ic) => okRoute32(r) ? `<a href="#${r}" data-r="${r}">${icon(ic || lab(r)[2])}<span>${esc(label || lab(r)[1])}</span></a>` : "";
   const used = new Set(["apps", "module"]);
-  const M = modsFor32(), cur = M.find(m => Object.values(m.groups).flat().some(c => c[1] === STATE.route))?.id;
+  const M = modsFor32(), cur = curMod154(M, STATE.route);
   let html = a("apps", "All modules", "grid32") + a("tasks") + a("dash");
   ["tasks", "dash"].forEach(r => used.add(r));
   M.forEach(m => {
@@ -9823,7 +9823,7 @@ function nav51() {
   const sig = [STATE.route, BIZ.ui.pur, GS().tab, NEW26?.total || 0, JSON.stringify(AUTH.user || {}), modsFor32().map(x => x.id + Object.values(x.groups).flat().map(c => c[0] + cardsCount32(c)).join()).join(";")].join("|");
   if (bar.dataset.sig === sig) return; bar.dataset.sig = sig;
   const openIdx = $$(".n51-d", bar).findIndex(x => x.classList.contains("open"));
-  const M = modsFor32(), u = AUTH.user || {}, cur = STATE.route, curMod = cur === "gs" ? "sales" : M.find(x => Object.values(x.groups).flat().some(c => c[1] === cur && (!c[2]?.pur || c[2].pur === BIZ.ui.pur)))?.id;
+  const M = modsFor32(), u = AUTH.user || {}, cur = STATE.route, curMod = cur === "gs" ? "sales" : curMod154(M, cur);
   const nNew = NEW26?.total || 0;
   bar.innerHTML = `<button type="button" class="n51-b" data-n51h title="All modules"><img src="${APP_MARK108}" alt="">Rivera Coil</button>
     <button type="button" class="n51-i ${cur === "gs" && GS().tab === "dash" ? "on" : ""}" data-n51d>${icon("dash29")}Dashboard</button>
@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 153;
+const SV124 = 154;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -20932,7 +20932,7 @@ function trPanel148(src) {
     <section class="dr26-sec"><h3>Signatures &amp; email</h3><div class="fields">${field28(["testedBy", "Tested by", "text"], r)}${field28(["verifiedBy", "Verified by", "text"], r)}${field28(["approvedBy", "Approved by", "text"], r)}${field28(["cc", "Also email to (customer etc.)", "text"], r)}</div><p class="small muted">"Send test report" always goes to riveratap1507@gmail.com.</p></section>
     <p><b>Result: ${J.res === "PASS" ? '<span class="ok62">PASS</span>' : '<span class="bad62">FAIL</span>'}</b></p>`;
   };
-  const D = panel28({ title: src ? `${r.trNo} · ${r.customer || ""}` : "New coil test report", body: `<div id="tr148b">${draw()}</div>`, foot: `<button class="btn" id="tr148p" type="button">🖨 PDF / print</button><button class="btn" id="tr148m" type="button">📧 Send test report</button><span style="flex:1"></span><button class="btn primary" id="tr148s" type="button">Save</button>` });
+  const D = panel28({ title: src ? `${r.trNo} · ${r.customer || ""}` : "New coil test report", body: `<div id="tr148b">${draw()}</div>`, foot: `<button class="btn" id="tr148p" type="button">🖨 Print</button><button class="btn" id="tr148pdf" type="button">⬇ PDF</button><button class="btn" id="tr148m" type="button">📧 Send test report</button><span style="flex:1"></span><button class="btn primary" id="tr148s" type="button">Save</button>` });
   const read = () => { $$("#tr148b .fields", D).forEach(f => readForm28(f, r));
     $$("[data-eq]", D).forEach(i => { r.equip[+i.dataset.eq][+i.dataset.j] = i.value; }); $$("[data-t]", D).forEach(i => { T[i.dataset.t][i.dataset.k2] = i.value; });
     $$("[data-cv]", D).forEach(i => { T[i.dataset.cv].v[+i.dataset.i] = i.value.trim(); }); $$("[data-tdk]", D).forEach(i => { const k = i.dataset.tdk, a = +i.dataset.i; if (k === "tip") T.td.tip[a] = i.value; else { (T.td[k][a] ||= [])[+i.dataset.j] = i.value; } });
@@ -20949,6 +20949,12 @@ function trPanel148(src) {
   const ok = () => { read(); if (!r.customer || !r.product) { toast("Write the customer and the product", "bad"); return false; } r.result = trJudge148(r).res; return true; };
   $("#tr148s").onclick = async e => { if (!ok()) return; if (await save28(e.target, r, "Test report saved")) { closeDrawer26(); render(); } };
   $("#tr148p").onclick = () => { if (!ok()) return; const H = trHtml148(r); const f = document.createElement("iframe"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(f); f.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(r.trNo)}</title><style>${H.css}@page{size:A4;margin:14mm}</style></head><body>${H.body}</body></html>`); f.contentDocument.close(); setTimeout(() => { f.contentWindow.print(); setTimeout(() => f.remove(), 4000); }, 500); };
+  $("#tr148pdf").onclick = async e => { if (!ok()) return; const b = e.target; b.disabled = true; b.textContent = "Making PDF…";
+    try { if (!window.html2pdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
+      const H = trHtml148(r), box = document.createElement("div"); box.style.cssText = "position:fixed;left:-10000px;top:0;width:190mm;background:#fff"; box.innerHTML = `<style>${H.css}.pb{page-break-before:always}</style>${H.body}`; document.body.appendChild(box);
+      await html2pdf().set({ margin: [10, 10, 10, 10], filename: `${String(r.trNo || "Test report").replace(/\//g, "-")} ${r.customer || ""}.pdf`.trim(), image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, useCORS: true }, jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"], before: ".pb" } }).from(box).save();
+      box.remove(); toast("PDF saved"); } catch (er) { toast("Could not make the PDF: " + er.message + " - use Print ▸ Save as PDF", "bad"); }
+    b.disabled = false; b.textContent = "⬇ PDF"; };
   $("#tr148m").onclick = async e => { if (!ok()) return; const b = e.target; b.disabled = true; b.textContent = "Sending…"; try { if (!r.id) { const out = await bizPut28(r); const sv = (out?.recs || out || [])[0]; if (sv?.id) r.id = sv.id; }
       const H = trHtml148(r, true); const res = await AUTH.call("trMail", { html: `<html><head><meta charset="utf-8"><style>${H.css}</style></head><body>${H.body}</body></html>`, name: `${r.trNo.replace(/\//g, "-")} ${r.customer} ${r.product}`, no: r.trNo, customer: r.customer, product: r.product, qty: r.qty, result: H.J.res, cc: r.cc }, 120000);
       r.mailedAt = now62(); r.mailedTo = (res.to || []).join(", "); await bizPut28(r); toast("Sent to " + r.mailedTo); }
@@ -21134,6 +21140,26 @@ try {
     } catch (e) { console.warn("p153 t88", e); }
   };
 } catch (e) { console.warn("p153 t880", e); }
+
+
+/* =============== p154: the top menu marks the section you came from (not the first one that has the page, which was Marketing);
+   any notification opens - if a record has no panel of its own, its page opens =============== */
+function curMod154(M, cur) {
+  const C = M.filter(x => Object.values(x.groups).flat().some(c => c[1] === cur && (!c[2]?.pur || c[2].pur === BIZ.ui.pur))).map(x => x.id); if (!C.length) return null;
+  if (BIZ.ui.mod && C.includes(BIZ.ui.mod)) return BIZ.ui.mod;
+  const D = (typeof myDepts63 === "function" && myDepts63()) || []; const own = C.find(id => D.includes(id)); if (own) return own;
+  return C.find(id => id !== "mkt") || C[0];
+}
+try {
+  const _o = open85;
+  open85 = window.open85 = function (id) {
+    const x = BIZ.rows[id];
+    const R = { pd: ["hrx", { h62: "att" }], att: ["hrx", { h62: "att" }], qtr: ["tr148", {}], wd: ["work", { w62: "dash" }], rm: ["work", { w62: "rem" }], apr145: ["work", { w62: "rem" }], dc: ["reg116", { rg116: x?.reg116 }], cv: ["cv126", {}], vis: ["visitors", {}], ph: ["pan145", {}], shs: ["san145", {}] }[x?.kind];
+    if (x && R) { go32(R[0], R[1]); return; }
+    if (!x) { go32("rq85", {}); return toast("Opening Requests - refresh if you don't see it", "warn"); }
+    return _o.apply(this, arguments);
+  };
+} catch (e) { console.warn("p154 open", e); }
 
 boot();
 
