@@ -55,7 +55,7 @@ function appUrl() { return ScriptApp.getService().getUrl(); }
 function mail(to, subject, html, att, inline) { var o = { to: to, subject: subject, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#02315B">' + html + '<p style="color:#888;font-size:12px;margin-top:24px">' + APP + ' · Rivera Coil Manufacturing (I) Pvt Ltd</p></div>', name: APP }; if (att && att.length) o.attachments = att; if (inline) o.inlineImages = inline; MailApp.sendEmail(o); }
 function esc(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 function actLink(action, email) { var exp = Date.now() + 14 * 864e5, body = action + "|" + email + "|" + exp; return appUrl() + "?a=" + action + "&e=" + encodeURIComponent(email) + "&x=" + exp + "&s=" + hmac(body); }
-function btn(href, label, color) { return '<a href="' + href + '" style="display:inline-block;padding:10px 18px;margin:4px 8px 4px 0;border-radius:6px;background:' + color + ';color:#fff;text-decoration:none;font-weight:bold">' + label + '</a>'; }
+function btn(href, label, color) { color = color || "#E8711A"; return '<a href="' + href + '" style="display:inline-block;padding:10px 18px;margin:4px 8px 4px 0;border-radius:6px;background:' + color + ';color:#fff;text-decoration:none;font-weight:bold">' + label + '</a>'; }
 function notifyAdmin(u, why) {
   mail(ADMIN, "[" + APP + "] Access request: " + u.email, "<h2 style='margin:0 0 8px'>Access request</h2><p><b>" + esc(u.name) + "</b> &lt;" + esc(u.email) + "&gt; " + esc(why) + ".</p><p>Status: <b>" + u.status + "</b> · " + new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST</p><p>" + btn(actLink("approve", u.email), "Approve access", "#1a7f37") + btn(actLink("reject", u.email), "Reject", "#b42318") + "</p><p style='font-size:12px;color:#666'>You can also approve, revoke or make admin from the app: Admin ▸ Users.</p>");
 }
@@ -919,6 +919,7 @@ function api(d) {
     if (Number(u3.lockUntil || 0) > Date.now()) throw "Too many attempts — try again after " + Math.ceil((u3.lockUntil - Date.now()) / 6e4) + " min";
     if (!eq(hashPw(String(d.pw || ""), u3.salt), u3.hash)) { u3.fails = Number(u3.fails || 0) + 1; if (u3.fails >= MAX_FAIL) { u3.lockUntil = Date.now() + LOCK_MIN * 6e4; u3.fails = 0; log(id3, "locked", ""); } saveUser(u3); log(id3, "login-fail", ""); throw "Wrong username or password"; }
     u3.fails = 0; u3.lockUntil = ""; saveUser(u3);
+    if (u3.status === "requested") throw "Your request is waiting for approval from HR / admin. You can sign in once it is approved.";
     if (u3.status !== "approved") { log(id3, "login-blocked", u3.status); throw "This login is disabled. Contact crm@rivera.co.in."; }
     if (u3.role === "admin") { u3.lastLogin = new Date(); saveUser(u3); var sa = newSession(u3, d.device, "approved", "admin"); log(id3, "login", d.device || ""); return { ok: true, status: "approved", token: token(u3, sa.sid), user: pub(u3) }; }
     /* no admin approval for a new phone / PC: a working login with the right password signs straight in */
@@ -948,6 +949,7 @@ function api(d) {
   }
   /* ---- private document store (seeded once from Dropbox with a short-lived key) ---- */
   if (a === "pubSubmit" || a === "pubFile" || a === "pubList") return pub71(d);
+  if (a === "floorJoin") return floorJoin161(d);
   if (a === "attPush") return att89(d);
   if (a === "filePut" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return filePut(d, "dropbox-seed", true); }
   if (a === "fileList" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return { ok: true, files: fileList() }; }
@@ -1162,7 +1164,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 156, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 161, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1557,7 +1559,7 @@ function workEvening62() {
 }
 function work62Api(d, me) {
   if (d.op === "team") return { ok: true, team: team62(), md: md62(), courier: crNotify62(), staff: staff62() };
-  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att"), intv: pubKey71("intv") }; }
+  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att"), intv: pubKey71("intv"), flj: pubKey71("flj") }; }
   if (d.op === "intvInvite") { return intvInvite156(d, me); }
   if (d.op === "lvappr") return { ok: true, list: lvApprovers71() };
   if (d.op === "regs") { if (!(me.role === "admin" || me.email === ADMIN || me.role === "finance")) throw "Only admin"; return regs71(); }
@@ -1776,7 +1778,7 @@ function intvInvite156(d, me) {
   if (!to) return { ok: true, url: url };
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(to)) throw "Check the candidate's email";
   var nm = clean(d.name || "", 60);
-  mail(to, "Rivera Group of Companies - Interview & Candidate Detail Form", "<p>Dear " + esc(nm || "Candidate") + ",</p><p>Welcome to <b>Rivera Group of Companies</b>, Erode. Thank you for your interest" + (d.position ? " in the position of <b>" + esc(d.position) + "</b>" : "") + ".</p><p>Please fill in our Interview &amp; Candidate Detail Form before your interview. It takes about 10 minutes - keep your Aadhaar, PAN, bank details, education details and a passport-size photo ready.</p>" + btn(url, "Open the form") + "<p>Regards,<br>HR Department<br>Rivera Coil Manufacturing India Pvt Ltd<br>191/1, Perundurai Main Road, Thindal, Erode 638 012</p>");
+  mail(to, "Rivera Group of Companies - Interview & Candidate Detail Form", "<p>Dear " + esc(nm || "Candidate") + ",</p><p>Welcome to <b>Rivera Group of Companies</b>, Erode. Thank you for your interest" + (d.position ? " in the position of <b>" + esc(d.position) + "</b>" : "") + ".</p><p>Please fill in our Interview &amp; Candidate Detail Form before your interview. It takes about 10 minutes - keep your Aadhaar, PAN, bank details, education details and a passport-size photo ready.</p>" + btn(url, "Open the form", "#E8711A") + "<p style='font-size:12px;color:#555'>If the button does not open, copy this link into your browser:<br><a href='" + url + "'>" + esc(url) + "</a></p><p>Regards,<br>HR Department<br>Rivera Coil Manufacturing India Pvt Ltd<br>191/1, Perundurai Main Road, Thindal, Erode 638 012</p>");
   log(me.email, "intv-invite", to);
   return { ok: true, url: url, sent: to };
 }
@@ -1784,4 +1786,24 @@ function intvDone156(x, out) {
   var no = (out.recs && out.recs[0] && out.recs[0].no) || "", hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in");
   mail(hr, APP + " — Interview form filled: " + clean(x.name, 50) + (x.position ? " (" + clean(x.position, 40) + ")" : ""), "<p><b>" + esc(x.name) + "</b> filled the Interview &amp; Candidate Detail Form " + esc(no) + (x.position ? " for <b>" + esc(x.position) + "</b>" : "") + ".</p><p>Phone " + esc(x.phone || "") + " · " + esc(x.email || "") + " · expected salary " + esc(x.expectedSalary || "-") + "</p>" + btn(link62("intv156"), "Open HR ▸ Interview forms"));
   if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(String(x.email || ""))) mail(x.email, "Thank you - Rivera Group of Companies", "<p>Dear " + esc(x.name) + ",</p><p>Thank you for filling the Interview &amp; Candidate Detail Form" + (no ? " (reference " + esc(no) + ")" : "") + ". Our HR team will contact you soon.</p><p>Regards,<br>HR Department, Rivera Group of Companies</p>");
+}
+
+
+/* p161: floor staff leave app - a person opens the link, asks for a login (name, email, phone, own password); HR / admin approves;
+   then they sign in and see only Leave / permission */
+function floorJoin161(d) {
+  if (!eq(String(d.k || ""), pubKey71("flj"))) throw "This link is not valid. Ask HR for the leave app link.";
+  var c = CacheService.getScriptCache(), ck = "flj:" + String(d.email || "").slice(0, 60), n = Number(c.get(ck) || 0); if (n > 5) throw "Too many tries. Please wait a few minutes."; c.put(ck, String(n + 1), 600);
+  var email = cleanEmail(d.email), name = clean(d.name || "", 80), phone = clean(d.phone || "", 20);
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) throw "Check your email address";
+  if (!name) throw "Write your name"; if (String(d.pw || "").length < 40) throw "Password not accepted";
+  var ex = findUser(email); if (ex) throw ex.status === "requested" ? "You have already asked - wait for HR to approve, then sign in." : "This email already has a login. Sign in, or ask HR to reset the password.";
+  var u = { email: email, name: name, contact: phone, role: "viewer", status: "requested", created: new Date(), fails: 0, salt: Utilities.getUuid(), mustChange: "", pages: JSON.stringify(["floorlv"]), access: "" };
+  u.hash = hashPw(String(d.pw), u.salt); saveUser(u); log(email, "floor-join", name + " " + phone);
+  try { var E = rows62("emp"), nm = function (s) { return String(s || "").toLowerCase().replace(/[^a-z]/g, ""); }, e = E.filter(function (x) { return (x.email && String(x.email).toLowerCase() === email) || nm(x.name) === nm(name); })[0];
+    var sys = { email: "public@rivera.form", name: name + " (leave app)", role: "admin" };
+    if (e) { if (!e.email) { e.email = email; if (phone && !e.phone) e.phone = phone; recPut({ recs: [e] }, sys); } } else recPut({ recs: [{ kind: "emp", name: name, email: email, phone: phone, status: "active", src: "leave-app" }] }, sys); } catch (er) { log("automation", "floor-join-emp", String(er)); }
+  var hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in");
+  [hr, ADMIN].forEach(function (to) { try { mail(to, APP + " — Leave app login request: " + name, "<p><b>" + esc(name) + "</b> (" + esc(email) + (phone ? ", " + esc(phone) : "") + ") asked for a login to the floor staff leave app.</p>" + btn(SITE + "#users", "Approve in Admin ▸ Users")); } catch (e2) { } });
+  return { ok: true };
 }

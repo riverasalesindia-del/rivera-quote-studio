@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rivera - Leave app</title><link rel="icon" href="icons/favicon-32.png"><meta name="robots" content="noindex">
+<style>
+:root{--navy:#02315B;--orange:#E8711A;--bad:#b42318}*{box-sizing:border-box}body{margin:0;background:#eef2f7;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#1d2939}
+.w{max-width:460px;margin:0 auto;padding:22px 14px}.c{background:#fff;border-radius:16px;border-top:10px solid var(--navy);padding:24px 22px;box-shadow:0 1px 3px rgba(2,49,91,.06)}
+.lg{display:block;margin:0 auto 6px;width:96px;height:96px;object-fit:contain}h1{text-align:center;color:var(--navy);font-size:1.35rem;margin:6px 0 2px}.s{text-align:center;color:#5b6b7f;margin:0 0 18px;font-size:.93rem}
+.tabs{display:flex;background:#eef3f9;border-radius:12px;padding:4px;margin-bottom:16px}.tabs button{flex:1;border:0;background:none;padding:10px;border-radius:9px;font:600 .95rem inherit;cursor:pointer;color:#33465c}.tabs button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+label{display:block;font-weight:600;font-size:.9rem;margin:0 0 12px}input{display:block;width:100%;margin-top:6px;font:inherit;padding:12px;border:1px solid #c9d3df;border-radius:10px}
+.b{width:100%;border:0;border-radius:11px;padding:13px;font:700 1rem inherit;cursor:pointer;color:#fff;background:var(--orange);margin-top:4px}.b:disabled{opacity:.6}
+.m{margin:12px 0 0;padding:10px 12px;border-radius:10px;font-size:.9rem;display:none}.m.err{display:block;background:#fdecec;color:var(--bad)}.m.ok{display:block;background:#eaf7ef;color:#17784a}
+.hide{display:none}.f{text-align:center;color:#7b8794;font-size:.8rem;margin-top:16px}
+</style></head>
+<body><div class="w"><div class="c">
+<img class="lg" src="lh/rivera-logo.png" alt="Rivera" onerror="this.src='icons/rivera-mark-512.png'">
+<h1>Rivera Leave App</h1><p class="s">For Rivera staff - ask for leave or permission from your phone</p>
+<div class="tabs"><button type="button" class="on" data-t="in">Sign in</button><button type="button" data-t="new">First time? Get a login</button></div>
+<div id="in"><p style="margin:0 0 14px;font-size:.93rem">Already approved by HR? Sign in with your email and password.</p><button class="b" type="button" id="go">Sign in to the leave app →</button></div>
+<form id="new" class="hide" novalidate>
+  <label>Your full name<input name="name" required autocomplete="name"></label>
+  <label>Email<input name="email" type="email" required autocomplete="email"></label>
+  <label>Mobile number<input name="phone" type="tel" inputmode="tel" required></label>
+  <label>Choose a password <small style="font-weight:400;color:#5b6b7f">(at least 8 letters / numbers)</small><input name="pw" type="password" required autocomplete="new-password"></label>
+  <label>Type the password again<input name="pw2" type="password" required autocomplete="new-password"></label>
+  <button class="b" id="send">Ask HR for my login</button><div class="m" id="msg"></div>
+</form>
+<p class="f">Rivera Coil Manufacturing India Pvt Ltd · Erode</p>
+</div></div>
+<script>
+const API = "https://script.google.com/macros/s/AKfycbyQ2QR_G9qbU7KaCBVa6gO9w0hRkVeaSiqqCNOVAjQaVolGdUmgfy0FWQis14vo_By3/exec", K = new URLSearchParams(location.search).get("k") || "";
+const $ = s => document.querySelector(s);
+document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-t]").forEach(x => x.classList.toggle("on", x === b)); $("#in").classList.toggle("hide", b.dataset.t !== "in"); $("#new").classList.toggle("hide", b.dataset.t !== "new"); });
+$("#go").onclick = () => location.href = "./#floorlv";
+const hash = async (pw, email) => { const enc = new TextEncoder(), key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]); const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("rivera-quote-studio|" + email.trim().toLowerCase()), iterations: 150000 }, key, 256); return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join(""); };
+$("#new").onsubmit = async e => {
+  e.preventDefault(); const F = e.target.elements, m = $("#msg"), say = (t, ok) => { m.textContent = t; m.className = "m " + (ok ? "ok" : "err"); };
+  const name = F.name.value.trim(), email = F.email.value.trim().toLowerCase(), phone = F.phone.value.trim(), pw = F.pw.value;
+  if (!K) return say("This link is not complete - ask HR for the leave app link.");
+  if (!name) return say("Write your name"); if (!/^\S+@\S+\.\S+$/.test(email)) return say("Check your email"); if (!/^\+?[\d\s-]{10,15}$/.test(phone)) return say("Check your mobile number");
+  if (pw.length < 8) return say("Password must be at least 8 letters / numbers"); if (pw !== F.pw2.value) return say("The two passwords are not the same");
+  const b = $("#send"); b.disabled = true; b.textContent = "Sending…";
+  try { const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "floorJoin", k: K, name, email, phone, pw: await hash(pw, email) }) }).then(r => r.json()); if (!r.ok) throw new Error(r.error || "Server error");
+    e.target.reset(); say("✓ Sent to HR. Once HR approves, sign in with this email and password.", true); b.textContent = "Sent"; }
+  catch (er) { say(er.message); b.disabled = false; b.textContent = "Ask HR for my login"; }
+};
+</script></body></html>
