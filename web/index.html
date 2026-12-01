@@ -20473,6 +20473,56 @@ try {
   };
 } catch (e) { console.warn("p143 0", e); }
 
+
+/* =============== p144: All files v3 - first screen is only the list of sections. Tap one → only that section opens
+   (with its own small buttons if it has more than one page) and "← All files" to go back. Rental is ONE section
+   (shops & tenants · rent receipts · rental papers). =============== */
+const SEC144 = [
+  ["🚗", "Vehicles & assets", "Insurance, FC, PUC, tax due dates · asset list · vehicle papers", [["📅 Due dates", "fadue119", {}], ["🧰 Asset repository", "assets62", {}], ["📄 Vehicle papers", "docs133", { dg136: "Vehicles" }], ["🧾 Asset registers", "docs133", { dg136: "Assets" }]]],
+  ["🏦", "Banks & passwords", "Bank accounts · net-banking & other passwords · login links · bank details for customers", [["🏦 Bank accounts", "bank127", {}], ["🔐 Passwords", "vault", {}], ["🔑 Login links", "reg116", { rg116: "rent" }], ["📤 Bank details for customers", "cobank132", {}]]],
+  ["💳", "Loans & EMI", "Every loan and EMI · loan papers", [["📋 EMI register", "reg116", { rg116: "noe" }], ["📄 Loan papers", "docs133", { dg136: "Loans & EMI" }]]],
+  ["🏬", "Rental", "Shops & tenants · rent receipts · rental papers & EB bills", [["🏬 Shops & tenants", "reg116", { rg116: "shop" }], ["🧾 Rent receipts", "reg116", { rg116: "rentrc" }], ["📄 Rental papers", "docs133", { dg136: "Rental shops" }]]],
+  ["📜", "Bond sheets", "Value, party, validity with the scanned copy", [["📜 Bond sheets", "reg116", { rg116: "bond" }]]],
+  ["⚖", "Legal & compliance", "RCM / RCR company documents, KYC, resolutions, licences", [["⚖ Legal & compliance", "docs133", { dg136: "Legal & compliance" }]]],
+  ["🏅", "Registrations & certificates", "IEC, NSIC, ICEGATE, safety certificate", [["🏅 Registrations", "docs133", { dg136: "Registrations & certificates" }], ["🦺 Safety certificates", "docs133", { dg136: "Safety certificates" }]]],
+  ["🛠", "Maintenance", "Generator and machine maintenance charts", [["🛠 Maintenance", "docs133", { dg136: "Maintenance" }]]],
+  ["⬆", "Uploaded here", "Files uploaded straight into the ERP", [["⬆ Uploaded here", "docs133", { dg136: "Uploaded here" }]]]];
+const grpN144 = () => { const c = {}; dfAll133().forEach(f => { const g = f.meta?.group || "Uploaded here"; c[g] = (c[g] || 0) + 1; }); return c; };
+const itemsOf144 = S => { const c = grpN144(); return S[3].filter(([, r, p]) => r !== "docs133" || c[p.dg136]); };
+const at144 = () => { const r = STATE.route; for (let s = 0; s < SEC144.length; s++) { const L = itemsOf144(SEC144[s]), i = L.findIndex(([, rr, p]) => rr === r && (rr === "docs133" ? (BIZ.ui.dg136 || "") === p.dg136 : Object.entries(p).every(([k, v]) => BIZ.ui[k] === v))); if (i >= 0) return [s, i, L]; } return null; };
+const go144 = it => { BIZ.ui.ds139 = ""; BIZ.ui.df133q = ""; if (it[1] === "docs133") BIZ.ui.dg136 = it[2].dg136 || ""; else Object.assign(BIZ.ui, it[2]); if (location.hash.slice(1) === it[1]) render(); else location.hash = it[1]; };
+hubBar137 = function (v) {
+  try {
+    if (!(isMD141() || isAdmin28())) return;
+    $$(".hub137,.hub141,.pg142,.bk142", v).forEach(x => x.remove());
+    const top = $(".topbar", v);
+    if (STATE.route === "docs133" && !BIZ.ui.dg136 && !BIZ.ui.df133q) {
+      if ($(".ls144", v)) return;
+      [...v.children].forEach(ch => { if (ch !== top) ch.remove(); });
+      const h1 = top && $("h1", top); if (h1) h1.textContent = "All files";
+      const cards = SEC144.map((S, k) => { const L = itemsOf144(S); if (!L.length) return ""; const c = grpN144(), n = L.filter(x => x[1] === "docs133").reduce((a, x) => a + (c[x[2].dg136] || 0), 0); return `<button type="button" class="ls144c" data-ls144="${k}"><span class="ls144i">${S[0]}</span><span><b>${esc(S[1])}</b><small>${esc(S[2])}${n ? ` · ${n} file${n > 1 ? "s" : ""}` : ""}</small></span></button>`; }).join("");
+      v.insertAdjacentHTML("beforeend", `<div class="ls144"><div class="row" style="margin:0 0 12px">${srch71(BIZ.ui, "df133q", "Search any file - name, vehicle no, text inside…")}</div><div class="ls144g">${cards}</div></div>`);
+      try { wireSrch71(v, BIZ.ui, "df133q"); } catch { }
+      $$("[data-ls144]", v).forEach(b => b.onclick = () => go144(itemsOf144(SEC144[+b.dataset.ls144])[0]));
+      return;
+    }
+    const h = at144(); if (!h || $(".sn144", v)) return; const [s, i, L] = h, S = SEC144[s];
+    $$(".dg136", v).forEach(x => x.remove()); $$("[data-rg135]", v).forEach(b => b.closest(".fd132")?.remove()); $(".bc139", v)?.querySelector("[data-bc139='']")?.parentElement && ($(".bc139", v).querySelector("[data-bc139='']").textContent = "📚 All files");
+    const nav = `<div class="sn144"><button type="button" class="bk142" data-sn144b>← All files</button><div class="sn144t">${S[0]} ${esc(S[1])}</div>${L.length > 1 ? `<div class="sn144s">${L.map(([t], j) => `<button type="button" class="${i === j ? "on" : ""}" data-sn144="${j}">${esc(t)}</button>`).join("")}</div>` : ""}</div>`;
+    top ? top.insertAdjacentHTML("beforebegin", nav) : v.insertAdjacentHTML("afterbegin", nav);
+    const h1 = top && $("h1", top); if (h1) h1.textContent = L.length > 1 ? L[i][0].replace(/^[^A-Za-z0-9]+\s/, "") : S[1];
+    $("[data-sn144b]", v).onclick = () => { BIZ.ui.dg136 = ""; BIZ.ui.ds139 = ""; BIZ.ui.df133q = ""; if (location.hash.slice(1) === "docs133") render(); else location.hash = "docs133"; };
+    $$("[data-sn144]", v).forEach(b => b.onclick = () => go144(L[+b.dataset.sn144]));
+  } catch (e) { console.warn("p144", e); }
+};
+/* the "Uploaded here" group must list files without a group */
+try { const M = MODS32.find(x => x.id === "mgmt"); const c = M && (M.groups.Masters || []).find(c => c[1] === "docs133"); if (c) c[3] = "Vehicles & assets · banks & passwords · loans · rental · bond sheets · legal · certificates"; } catch { }
+document.head.insertAdjacentHTML("beforeend", `<style>.ls144g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ls144c{display:flex;gap:14px;align-items:center;text-align:left;border:1px solid #dfe5ee;background:#fff;border-radius:16px;padding:18px;cursor:pointer}.ls144c:hover{border-color:#02315B;box-shadow:0 4px 14px rgba(2,49,91,.12)}
+.ls144i{font-size:1.9rem;width:52px;height:52px;display:grid;place-items:center;background:#f2f5f9;border-radius:14px;flex:none}.ls144c b{display:block;font-size:1.08rem;color:#02315B}.ls144c small{display:block;color:#5b6b7f;margin-top:3px;line-height:1.35}
+.sn144{margin:0 0 6px}.sn144t{font-weight:800;color:#5b6b7f;font-size:.85rem;text-transform:uppercase;letter-spacing:.04em;margin:2px 0 8px}.sn144s{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.sn144s button{border:1px solid #dfe5ee;background:#fff;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;color:#33465c}.sn144s button.on{background:#02315B;color:#fff;border-color:#02315B}</style>`);
+
 boot();
 
 </script>
