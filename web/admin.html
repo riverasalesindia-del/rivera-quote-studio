@@ -18455,7 +18455,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 145;
+const SV124 = 148;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -20686,8 +20686,8 @@ function anaPage145(v, o) {
   const from = per === "m" ? t.slice(0, 7) + "-01" : per === "3m" ? addDays(t, -90) : per === "fy" ? fyS : "0000";
   const R = F.filter(x => String(x.date || "") >= from), tot = R.reduce((a, x) => a + x.amt, 0);
   const by = (f) => { const m = {}; R.forEach(x => { const k = f(x) || "—"; m[k] = (m[k] || 0) + x.amt; }); return m; };
-  const months = {}; F.filter(x => x.date >= addDays(t, -365)).forEach(x => { const k = String(x.date).slice(0, 7); months[k] = (months[k] || 0) + x.amt; });
-  const ML = Object.keys(months).sort().slice(-12).map(k => [mon145(k), months[k]]);
+  const months = {}; F.filter(x => /^20\d\d-\d\d/.test(String(x.date || "")) && String(x.date) <= t).forEach(x => { const k = String(x.date).slice(0, 7); months[k] = (months[k] || 0) + x.amt; });
+  const ML = Array.from({ length: 12 }, (_, i) => { const d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 12 + i, 1), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; return [mon145(k), months[k] || 0]; }); /* p148: always the last 12 months in order */
   const tips = o.tips(R, F);
   v.innerHTML = top62(o.mod, o.title, o.blurb, `<div class="row" style="gap:6px">${[["m", "This month"], ["3m", "Last 3 months"], ["fy", "This financial year"], ["all", "All time"]].map(([k, l]) => `<button type="button" class="btn sm ${per === k ? "primary" : ""}" data-per145="${k}">${l}</button>`).join("")}</div>`) + `
     <div class="kp145"><div><small>Total</small><b>${inr28(tot)}</b></div><div><small>${esc(o.countLabel)}</small><b>${R.length}</b></div><div><small>${esc(o.partyLabel)}s</small><b>${new Set(R.map(x => x.party)).size}</b></div><div><small>Average</small><b>${inr28(R.length ? tot / R.length : 0)}</b></div></div>
@@ -20893,6 +20893,133 @@ try {
 document.head.insertAdjacentHTML("beforeend", `<style>.sp146{position:fixed;inset:0;background:rgba(2,20,40,.45);z-index:9999;display:grid;place-items:center}.sp146c{background:#fff;border-radius:16px;padding:16px 18px;width:min(920px,96vw);max-height:90vh;display:flex;flex-direction:column}
 .sp146c header{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px}.sp146x{border:0;background:none;font-size:1.2rem;cursor:pointer}.sp146t{overflow:auto;flex:1}.low146{background:#fff6f0}
 .k81-shots{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.k81-shots span{background:#eef3f9;border-radius:8px;padding:4px 8px;font-size:.85rem}.k81-st{color:#02315B;margin:0 0 8px}.k81-auto{background:#effaf3!important}</style>`);
+
+
+/* =============== p148: Production ▸ Coil test reports - type the test values of every coil (or paste a column from Excel),
+   PASS / FAIL by itself, the PDF comes out in Rivera's test report format, "Send test report" mails the PDF to riveratap1507@gmail.com
+   (+ any email you add). Charts: last 12 months always shown in order, bad dates left out. =============== */
+const TREQ148 = [["AC HV Test Set", "(0-75) kV, 1000 mA"], ["Winding Resistance Test", "10 µΩ - 50 kΩ"], ["Surge Comparison Tester", "0 to 40 kV DC"], ["Digital Insulation Tester", "(500-5000) V DC, 1 TΩ"], ["Automatic Capacitance & Tan Delta Bridge", "33 kV / 200 pF"]];
+const TRT148 = [["hv", "AC High Voltage Test"], ["surge", "Surge Comparison Test"], ["dcr", "DC Resistance Measurement"], ["ir", "Insulation Resistance Test"], ["td", "Tan Delta & Capacitance Measurement"], ["mech", "Mechanical Measurement"]];
+const trFy148 = d => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7), s = m >= 4 ? y : y - 1; return `${String(s).slice(2)}-${String(s + 1).slice(2)}`; };
+const trNext148 = (d, co) => { const fy = trFy148(d), L = all28("qtr").filter(x => x.f148 && String(x.trNo || "").includes(`/${fy}/`)); const n = Math.max(0, ...L.map(x => +String(x.trNo).split("/").pop() || 0)) + 1; return `${co || "RCM"}/${fy}/TR/${String(n).padStart(3, "0")}`; };
+const trNew148 = () => ({ kind: "qtr", f148: 1, co: "RCM", date: todayISO(), testedAt: "In House Testing Laboratory", temp: "30°C ± 3 / 40 to 65 %", product: "", qty: 6, equip: TREQ148.map(x => [...x]),
+  t: { hv: { on: 1, volt: "", dur: "1 Minute", acc: "Should not be failure at slot portion", leak: "<1", res: "PASS" }, surge: { on: 1, volt: "", rise: "0.2 µs ± 0.1 µs", acc: "Should not be a short-circuit between the conductors", err: "0.0 - Waveform Coincide", res: "PASS" },
+    dcr: { on: 1, cur: "5 Amps", unit: "mΩ", min: "", max: "", v: [] }, ir: { on: 1, volt: "2500 V DC after AC HV", unit: "GΩ", min: "", v: [] }, td: { on: 0, volts: "1320, 2640, 3960, 5280, 6600, 7920", cap: [], df: [], tip: [] }, mech: { on: 0, cols: "Inner width, Outer width, Inner length, Outer length, Height", v: [] } },
+  testedBy: "K. Loganathan", verifiedBy: "C. Arun Kumar", approvedBy: "M. Sasikumar", cc: "" });
+const trJudge148 = r => { const T = r.t, n = +r.qty || 0, bad = []; for (let i = 0; i < n; i++) { const d = parseFloat(T.dcr.v[i]), ir = parseFloat(T.ir.v[i]);
+  if (T.dcr.on && !isNaN(d) && ((T.dcr.min !== "" && d < +T.dcr.min) || (T.dcr.max !== "" && d > +T.dcr.max))) bad.push(i);
+  if (T.ir.on && !isNaN(ir) && T.ir.min !== "" && ir < +T.ir.min) bad.push(i); }
+  const fail = bad.length || [T.hv, T.surge].some(x => x.on && /fail/i.test(x.res)); return { bad: [...new Set(bad)], res: fail ? "FAIL" : "PASS" }; };
+function trHtml148(r, forMail) {
+  const T = r.t, n = +r.qty || 0, J = trJudge148(r), co = r.co === "RCR" ? "Rivera Coil Rewinding" : "Rivera Coil Manufacturing India Private Limited";
+  const head = `<div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #02315B;padding-bottom:8px;margin-bottom:10px">${forMail ? "" : `<img src="${LOGO73}" style="height:54px">`}<div style="flex:1;text-align:center"><div style="font-size:18px;font-weight:800;color:#02315B">${esc(co)}</div><div style="font-size:11px">191/1, Perundurai Main Road, Opp Veerappampalayam by-pass road, Thindal (post), Erode - 638012.</div></div></div>`;
+  const kv = (a, b, c, d) => `<tr><th style="width:22%">${a}</th><td>${b}</td>${c ? `<th style="width:20%">${c}</th><td>${d}</td>` : `<td colspan="2"></td>`}</tr>`;
+  const pg1 = `${head}<h2 style="text-align:center;margin:8px 0 12px">Test Report</h2><table>${kv("Test Report No", esc(r.trNo || ""), "Test Report Date", esc(dmy(r.date)))}${kv("Tested At", esc(r.testedAt || ""), "Temp / Humidity", esc(r.temp || ""))}<tr><th>Customer Name &amp; Address</th><td colspan="3"><b>${esc(r.customer || "")}</b><br>${esc(r.address || "").replace(/\n/g, "<br>")}</td></tr>${kv("Contract No &amp; Date", esc(r.contract || ""), "", "")}</table>
+    <h3 style="text-align:center">Product Details</h3><table>${kv("Product Under Testing", esc(r.product || ""), "No of coils", n)}${kv("Material No", esc(r.matNo || ""), "Manufacturer Part No", esc(r.partNo || ""))}${r.weight ? kv("Weight", esc(r.weight), "", "") : ""}</table>
+    <h3 style="text-align:center">Equipments Used for Testing</h3><table><tr><th>Instrument Name</th><th>Range</th></tr>${(r.equip || []).filter(e => e[0]).map(e => `<tr><td>${esc(e[0])}</td><td>${esc(e[1])}</td></tr>`).join("")}</table>
+    <p style="font-size:11px"><b>Note:</b><br>1. The results indicated in this report are valid at the time of test and under the stated conditions of measurement and testing.<br>2. This report shall not be reproduced, except in full, without permission of the owner, Rivera Coil Laboratory.</p>`;
+  const blk = (title, lines, table) => `<div style="margin:10px 0 14px"><div><b>Test : ${title}</b></div>${lines.filter(x => x[1]).map(([k, v]) => `<div><b>${k} :</b> ${esc(v)}</div>`).join("")}${table}</div>`;
+  const grid = (vals, unit, lim) => { const half = Math.ceil(n / 2), col = (a, b) => `<table style="width:49%;display:inline-table;vertical-align:top;margin-right:1%"><tr><th>S.No</th><th>Coil No</th><th>Value in ${esc(unit)}</th><th>Result</th></tr>${Array.from({ length: b - a }, (_, k) => { const i = a + k; return `<tr><td>${i + 1}</td><td>${i + 1}</td><td>${esc(vals[i] ?? "")}</td><td>${vals[i] === "" || vals[i] == null ? "" : J.bad.includes(i) ? "<b style='color:#b42318'>FAIL</b>" : "PASS"}</td></tr>`; }).join("")}</table>`; return n > 12 ? col(0, half) + col(half, n) : col(0, n).replace("width:49%", "width:100%"); };
+  let p2 = `${head}<h2 style="text-align:center;margin:6px 0 10px">ELECTRICAL TEST REPORT</h2>`;
+  if (T.hv.on) p2 += blk("AC High Voltage Test", [["Test Voltage", T.hv.volt], ["Test Duration", T.hv.dur], ["Acceptance", T.hv.acc]], `<table><tr><th>S.No</th><th>Coil Qty</th><th>Leakage Current in mA</th><th>Result</th></tr><tr><td>1</td><td>${n}</td><td>${esc(T.hv.leak)}</td><td>${esc(T.hv.res)}</td></tr></table>`);
+  if (T.surge.on) p2 += blk("Surge Comparison Test", [["Test Voltage", T.surge.volt], ["Rise Time", T.surge.rise], ["Acceptance", T.surge.acc]], `<table><tr><th>S.No</th><th>Coil Qty</th><th>Error in %</th><th>Result</th></tr><tr><td>1</td><td>${n}</td><td>${esc(T.surge.err)}</td><td>${esc(T.surge.res)}</td></tr></table>`);
+  if (T.dcr.on) p2 += blk("DC Resistance Measurement", [["Test Current", T.dcr.cur], ["Acceptance", T.dcr.min !== "" || T.dcr.max !== "" ? `${T.dcr.min || "-"} to ${T.dcr.max || "-"} ${T.dcr.unit}` : ""]], grid(T.dcr.v, T.dcr.unit));
+  if (T.ir.on) p2 += blk("Insulation Resistance Test", [["Test Voltage", T.ir.volt], ["Acceptance", T.ir.min !== "" ? `Min ${T.ir.min} ${T.ir.unit}` : ""]], grid(T.ir.v, T.ir.unit));
+  if (T.td.on) { const V = String(T.td.volts).split(/[,\s]+/).filter(Boolean); p2 += blk("Tan Delta & Capacitance Measurement", [["Acceptance", "1) At 1320 V DF < 2%  2) DF per 1320 V step < 0.5%"]], `<table style="font-size:10px"><tr><th>Coil</th><th></th>${V.map(x => `<th>${esc(x)} V</th>`).join("")}<th>DF tip-up</th><th>Result</th></tr>${Array.from({ length: n }, (_, i) => `<tr><td rowspan="2">${i + 1}</td><td>Cap in pF</td>${V.map((_, j) => `<td>${esc(T.td.cap[i]?.[j] ?? "")}</td>`).join("")}<td rowspan="2">${esc(T.td.tip[i] ?? "")}</td><td rowspan="2">PASS</td></tr><tr><td>Dis factor %</td>${V.map((_, j) => `<td>${esc(T.td.df[i]?.[j] ?? "")}</td>`).join("")}</tr>`).join("")}</table>`); }
+  if (T.mech.on) { const C = String(T.mech.cols).split(",").map(s => s.trim()).filter(Boolean); p2 += blk("Mechanical Measurement", [], `<table><tr><th>S.No</th><th>Coil No</th>${C.map(c => `<th>${esc(c)}</th>`).join("")}</tr>${Array.from({ length: n }, (_, i) => `<tr><td>${i + 1}</td><td>${i + 1}</td>${C.map((_, j) => `<td>${esc(T.mech.v[i]?.[j] ?? "")}</td>`).join("")}</tr>`).join("")}</table>`); }
+  p2 += `<p><b>Overall result: ${J.res}</b>${J.bad.length ? ` - coil${J.bad.length > 1 ? "s" : ""} ${J.bad.map(i => i + 1).join(", ")} out of limit` : ""}</p>
+    <table style="border:0;margin-top:40px"><tr>${[["Tested By", r.testedBy], ["Verified by", r.verifiedBy], ["Approved By", r.approvedBy]].map(([a, b]) => `<td style="border:0;text-align:center;width:33%"><br><br>${a}<br>(${esc(String(b || "").toUpperCase())})</td>`).join("")}</tr></table>`;
+  const css = `body{font:12px Arial,sans-serif;color:#111}table{width:100%;border-collapse:collapse;margin:4px 0}td,th{border:1px solid #555;padding:4px 6px;text-align:left}th{background:#eef2f6}.pb{page-break-before:always}`;
+  return { css, body: `${pg1}<div class="pb"></div>${p2}`, J };
+}
+function trPanel148(src) {
+  const r = src ? JSON.parse(JSON.stringify(src)) : trNew148(); if (!r.trNo) r.trNo = trNext148(r.date, r.co);
+  const T = r.t, cust = [...new Set(all28("qtr").map(x => x.customer).filter(Boolean))];
+  const cell = (k, i, val) => `<input data-cv="${k}" data-i="${i}" value="${esc(val ?? "")}" style="width:84px">`;
+  const draw = () => {
+    const n = Math.max(0, Math.min(400, +r.qty || 0)), V = String(T.td.volts).split(/[,\s]+/).filter(Boolean), C = String(T.mech.cols).split(",").map(s => s.trim()).filter(Boolean), J = trJudge148(r);
+    return `<div class="fields">${field28(["co", "Company", "select", [["RCM", "RCM"], ["RCR", "RCR"]]], r)}${field28(["trNo", "Test report no", "text"], r)}${field28(["date", "Test report date", "date"], r)}${field28(["customer", "Customer *", "list", cust], r)}${field28(["address", "Customer address", "textarea"], r)}${field28(["contract", "Contract no & date", "text"], r)}${field28(["product", "Product under testing *", "text"], r)}${field28(["qty", "No of coils tested *", "number"], r)}${field28(["matNo", "Material no", "text"], r)}${field28(["partNo", "Manufacturer part no", "text"], r)}${field28(["weight", "Weight", "text"], r)}${field28(["testedAt", "Tested at", "text"], r)}${field28(["temp", "Temp / humidity", "text"], r)}</div>
+    <section class="dr26-sec"><h3>Equipments used</h3>${(r.equip || []).map((e, i) => `<div class="row" style="gap:6px;margin:3px 0"><input data-eq="${i}" data-j="0" value="${esc(e[0])}" style="flex:2"><input data-eq="${i}" data-j="1" value="${esc(e[1])}" style="flex:1"><button type="button" class="btn sm ghost" data-eqx="${i}">✕</button></div>`).join("")}<button type="button" class="btn sm" id="tr148eq">+ Add instrument</button></section>
+    <section class="dr26-sec"><h3>Which tests</h3><div class="row" style="gap:10px;flex-wrap:wrap">${TRT148.map(([k, l]) => `<label class="row" style="gap:4px"><input type="checkbox" data-on="${k}" ${T[k].on ? "checked" : ""}> ${l}</label>`).join("")}</div></section>
+    ${T.hv.on ? `<section class="dr26-sec"><h3>AC High Voltage Test</h3><div class="fields">${[["volt", "Test voltage"], ["dur", "Duration"], ["leak", "Leakage current (mA)"], ["res", "Result"], ["acc", "Acceptance"]].map(([k, l]) => `<label class="f">${l}<input data-t="hv" data-k2="${k}" value="${esc(T.hv[k] || "")}"></label>`).join("")}</div></section>` : ""}
+    ${T.surge.on ? `<section class="dr26-sec"><h3>Surge Comparison Test</h3><div class="fields">${[["volt", "Test voltage"], ["rise", "Rise time"], ["err", "Error in %"], ["res", "Result"], ["acc", "Acceptance"]].map(([k, l]) => `<label class="f">${l}<input data-t="surge" data-k2="${k}" value="${esc(T.surge[k] || "")}"></label>`).join("")}</div></section>` : ""}
+    ${T.dcr.on || T.ir.on ? `<section class="dr26-sec"><h3>Coil by coil - DC resistance / insulation resistance</h3><div class="fields">${T.dcr.on ? [["cur", "DCR test current"], ["unit", "DCR unit"], ["min", "DCR min"], ["max", "DCR max"]].map(([k, l]) => `<label class="f">${l}<input data-t="dcr" data-k2="${k}" value="${esc(T.dcr[k] ?? "")}"></label>`).join("") : ""}${T.ir.on ? [["volt", "IR test voltage"], ["unit", "IR unit"], ["min", "IR minimum"]].map(([k, l]) => `<label class="f">${l}<input data-t="ir" data-k2="${k}" value="${esc(T.ir[k] ?? "")}"></label>`).join("") : ""}</div>
+      <div class="small muted" style="margin:6px 0">Type each coil's value, or copy a column from Excel and press <b>Paste column</b>.</div>
+      <div class="row" style="gap:6px;margin:0 0 6px">${T.dcr.on ? `<button type="button" class="btn sm" data-paste="dcr">📋 Paste DCR column</button>` : ""}${T.ir.on ? `<button type="button" class="btn sm" data-paste="ir">📋 Paste IR column</button>` : ""}</div>
+      <div style="overflow:auto;max-height:420px"><table class="t"><thead><tr><th>Coil</th>${T.dcr.on ? `<th>DCR (${esc(T.dcr.unit)})</th>` : ""}${T.ir.on ? `<th>IR (${esc(T.ir.unit)})</th>` : ""}<th>Result</th></tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td>${i + 1}</td>${T.dcr.on ? `<td>${cell("dcr", i, T.dcr.v[i])}</td>` : ""}${T.ir.on ? `<td>${cell("ir", i, T.ir.v[i])}</td>` : ""}<td>${J.bad.includes(i) ? '<b class="bad62">FAIL</b>' : (T.dcr.v[i] || T.ir.v[i]) ? '<span class="ok62">PASS</span>' : ""}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
+    ${T.td.on ? `<section class="dr26-sec"><h3>Tan delta & capacitance</h3><label class="f">Test voltages (V)<input data-t="td" data-k2="volts" value="${esc(T.td.volts)}"></label><div style="overflow:auto;max-height:420px"><table class="t"><thead><tr><th>Coil</th><th></th>${V.map(x => `<th>${esc(x)} V</th>`).join("")}<th>Tip-up</th></tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td rowspan="2">${i + 1}</td><td>Cap pF</td>${V.map((_, j) => `<td><input data-tdk="cap" data-i="${i}" data-j="${j}" value="${esc(T.td.cap[i]?.[j] ?? "")}" style="width:64px"></td>`).join("")}<td rowspan="2"><input data-tdk="tip" data-i="${i}" value="${esc(T.td.tip[i] ?? "")}" style="width:60px"></td></tr><tr><td>DF %</td>${V.map((_, j) => `<td><input data-tdk="df" data-i="${i}" data-j="${j}" value="${esc(T.td.df[i]?.[j] ?? "")}" style="width:64px"></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""}
+    ${T.mech.on ? `<section class="dr26-sec"><h3>Mechanical measurement</h3><label class="f">Columns (comma separated)<input data-t="mech" data-k2="cols" value="${esc(T.mech.cols)}"></label><div style="overflow:auto;max-height:420px"><table class="t"><thead><tr><th>Coil</th>${C.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td>${i + 1}</td>${C.map((_, j) => `<td><input data-mk="${i}" data-j="${j}" value="${esc(T.mech.v[i]?.[j] ?? "")}" style="width:74px"></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : ""}
+    <section class="dr26-sec"><h3>Signatures &amp; email</h3><div class="fields">${field28(["testedBy", "Tested by", "text"], r)}${field28(["verifiedBy", "Verified by", "text"], r)}${field28(["approvedBy", "Approved by", "text"], r)}${field28(["cc", "Also email to (customer etc.)", "text"], r)}</div><p class="small muted">"Send test report" always goes to riveratap1507@gmail.com.</p></section>
+    <p><b>Result: ${J.res === "PASS" ? '<span class="ok62">PASS</span>' : '<span class="bad62">FAIL</span>'}</b></p>`;
+  };
+  const D = panel28({ title: src ? `${r.trNo} · ${r.customer || ""}` : "New coil test report", body: `<div id="tr148b">${draw()}</div>`, foot: `<button class="btn" id="tr148p" type="button">🖨 PDF / print</button><button class="btn" id="tr148m" type="button">📧 Send test report</button><span style="flex:1"></span><button class="btn primary" id="tr148s" type="button">Save</button>` });
+  const read = () => { $$("#tr148b .fields", D).forEach(f => readForm28(f, r));
+    $$("[data-eq]", D).forEach(i => { r.equip[+i.dataset.eq][+i.dataset.j] = i.value; }); $$("[data-t]", D).forEach(i => { T[i.dataset.t][i.dataset.k2] = i.value; });
+    $$("[data-cv]", D).forEach(i => { T[i.dataset.cv].v[+i.dataset.i] = i.value.trim(); }); $$("[data-tdk]", D).forEach(i => { const k = i.dataset.tdk, a = +i.dataset.i; if (k === "tip") T.td.tip[a] = i.value; else { (T.td[k][a] ||= [])[+i.dataset.j] = i.value; } });
+    $$("[data-mk]", D).forEach(i => { (T.mech.v[+i.dataset.mk] ||= [])[+i.dataset.j] = i.value; }); };
+  const redraw = () => { read(); $("#tr148b").innerHTML = draw(); wire(); };
+  const wire = () => {
+    $$("#tr148b .fields [data-k]", D).forEach(i => i.onchange = redraw); $$("[data-t]", D).forEach(i => i.onchange = redraw); $$("[data-cv]", D).forEach(i => i.onchange = redraw);
+    $$("[data-on]", D).forEach(c => c.onchange = () => { read(); T[c.dataset.on].on = c.checked ? 1 : 0; $("#tr148b").innerHTML = draw(); wire(); });
+    $("#tr148eq", D).onclick = () => { read(); r.equip.push(["", ""]); $("#tr148b").innerHTML = draw(); wire(); };
+    $$("[data-eqx]", D).forEach(b => b.onclick = () => { read(); r.equip.splice(+b.dataset.eqx, 1); $("#tr148b").innerHTML = draw(); wire(); });
+    $$("[data-paste]", D).forEach(b => b.onclick = async () => { read(); let t = ""; try { t = await navigator.clipboard.readText(); } catch { t = prompt("Paste the column here") || ""; } const L = t.split(/\r?\n/).map(s => s.split("\t")[0].trim()).filter(s => s !== ""); if (!L.length) return toast("Nothing to paste", "bad"); T[b.dataset.paste].v = L; if (L.length > (+r.qty || 0)) r.qty = L.length; $("#tr148b").innerHTML = draw(); wire(); toast(`${L.length} values pasted`); });
+  };
+  wire();
+  const ok = () => { read(); if (!r.customer || !r.product) { toast("Write the customer and the product", "bad"); return false; } r.result = trJudge148(r).res; return true; };
+  $("#tr148s").onclick = async e => { if (!ok()) return; if (await save28(e.target, r, "Test report saved")) { closeDrawer26(); render(); } };
+  $("#tr148p").onclick = () => { if (!ok()) return; const H = trHtml148(r); const f = document.createElement("iframe"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.appendChild(f); f.contentDocument.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(r.trNo)}</title><style>${H.css}@page{size:A4;margin:14mm}</style></head><body>${H.body}</body></html>`); f.contentDocument.close(); setTimeout(() => { f.contentWindow.print(); setTimeout(() => f.remove(), 4000); }, 500); };
+  $("#tr148m").onclick = async e => { if (!ok()) return; const b = e.target; b.disabled = true; b.textContent = "Sending…"; try { if (!r.id) { const out = await bizPut28(r); const sv = (out?.recs || out || [])[0]; if (sv?.id) r.id = sv.id; }
+      const H = trHtml148(r, true); const res = await AUTH.call("trMail", { html: `<html><head><meta charset="utf-8"><style>${H.css}</style></head><body>${H.body}</body></html>`, name: `${r.trNo.replace(/\//g, "-")} ${r.customer} ${r.product}`, no: r.trNo, customer: r.customer, product: r.product, qty: r.qty, result: H.J.res, cc: r.cc }, 120000);
+      r.mailedAt = now62(); r.mailedTo = (res.to || []).join(", "); await bizPut28(r); toast("Sent to " + r.mailedTo); }
+    catch (er) { toast(/Unknown action|not allowed/i.test(er.message) ? "Update the server (Code.gs v148) first" : er.message, "bad"); } b.disabled = false; b.textContent = "📧 Send test report"; };
+}
+try {
+  ROUTES.push(["tr148", "Coil test reports", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "tr148") return _al.call(this, "quality") || _al.call(this, "jobs") || isAdmin28() || (myDepts63?.() || []).some(d => ["prod", "quality"].includes(d)); return _al.apply(this, arguments); }; }
+  VIEWS.tr148 = v => {
+    bizSync28(); const L = all28("qtr").filter(x => x.f148).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.trNo).localeCompare(String(a.trNo)));
+    v.innerHTML = top62("Production", "Coil test reports", "Type every coil's test values - the PDF comes out in Rivera's format and goes by email.", `<button class="btn primary" id="tr148n" type="button">${icon("plus")}New test report</button>`) + (loadNote28() || `<section class="panel"><div class="body" style="overflow:auto">${L.length ? `<table class="t"><thead><tr><th>Report no</th><th>Date</th><th>Customer</th><th>Product</th><th>Coils</th><th>Result</th><th>Emailed</th></tr></thead><tbody>${L.map(x => `<tr data-tr148="${x.id}" style="cursor:pointer"><td><b>${esc(x.trNo || x.no)}</b></td><td>${esc(dmy(x.date))}</td><td>${esc(x.customer || "")}</td><td>${esc(x.product || "")}</td><td>${esc(String(x.qty || ""))}</td><td><span class="chip ${x.result === "PASS" ? "ok" : "bad"}">${esc(x.result || "")}</span></td><td class="small">${x.mailedAt ? "✓ " + esc(dmy(String(x.mailedAt).slice(0, 10))) : ""}</td></tr>`).join("")}</tbody></table>` : '<p class="muted">No test reports yet. Tap <b>New test report</b>.</p>'}</div></section>`);
+    $("#tr148n", v).onclick = () => trPanel148(null); $$("[data-tr148]", v).forEach(t => t.onclick = () => trPanel148(BIZ.rows[t.dataset.tr148]));
+  };
+  ["prod", "quality"].forEach(id => { const m = MODS32.find(x => x.id === id); if (m) { const c = ["🧪 Coil test reports", "tr148", {}, "Type each coil's test values → PDF in Rivera's format → email"]; (m.groups.Transactions ||= []).unshift(c); try { CARDMOD64.set(c, id); } catch { } } });
+} catch (e) { console.warn("p148", e); }
+
+
+/* p148b: testing back in Sales, Operations and Production - coil test reports, QAP & test values, testing calculator */
+try {
+  const put = (id, c) => { const m = MODS32.find(x => x.id === id); if (!m) return; const T = (m.groups.Transactions ||= []); if (T.some(x => x[1] === c[1] && JSON.stringify(x[2] || {}) === JSON.stringify(c[2] || {}))) return; T.push(c); try { CARDMOD64.set(c, id); } catch { } };
+  ["sales", "ops", "prod"].forEach(id => { put(id, ["🧪 Coil test reports", "tr148", {}, "Each coil's test values → PDF → email"]); put(id, ["QAP & test values", "quality", { q62: "calc" }, "Test voltages from the Rivera QAP"]); put(id, ["Testing calculator", "test88", {}, "All test values for a rated voltage"]); });
+  put("ops", ["QAP", "quality", { q62: "qap" }, "Quality assurance plan"]); put("sales", ["QAP", "quality", { q62: "qap" }, "Quality assurance plan"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "tr148" || r === "test88") { const D = myDepts63?.() || []; if (D.some(d => ["sales", "ops", "prod", "quality"].includes(d))) return true; } return _al.apply(this, arguments); }; }
+} catch (e) { console.warn("p148b", e); }
+
+
+/* p148c: test values straight from Rivera QAP R2 (01.07.26) - type the rated voltage Un, every test voltage and acceptance fills in */
+try {
+  const _tp = trPanel148;
+  trPanel148 = function (src) {
+    _tp.apply(this, arguments);
+    try {
+      const D = $("#dr26"), host = $("#tr148b", D); if (!host || $(".qp148", D)) return;
+      host.insertAdjacentHTML("beforebegin", `<section class="dr26-sec qp148" style="background:#f4f8fc;border-radius:12px;padding:10px 12px"><h3 style="margin-top:0">📐 Fill from Rivera QAP (R2, 01.07.26)</h3><div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="max-width:180px">Rated voltage Un (kV)<input id="qp148u" type="number" step="any" placeholder="e.g. 6.6" value="${esc(src?.un148 || "")}"></label><button type="button" class="btn sm primary" id="qp148g">Fill test voltages & limits</button></div>
+        <div class="small muted" style="margin-top:6px">Surge 1.7×Un+2 kV, 0.2 µs ± 0.1 µs, 5 pulses · AC HV (2×Un+1) kV for 1 min on slot portion · IR 5000 V DC 1 min, min 300 MΩ · Tan δ 0.2 Un → 1.2 Un: DF at 0.2 Un &lt; 2 %, per step &lt; 0.5 %, tip-up 0.6–0.2 Un &lt; 0.5 % · DCR as per design</div></section>`);
+      $("#qp148g", D).onclick = () => {
+        const un = parseFloat($("#qp148u", D).value); if (!(un > 0)) return toast("Type the rated voltage Un in kV", "bad");
+        const f = (t, k, v) => { const i = $(`#tr148b [data-t="${t}"][data-k2="${k}"]`, D); if (i) { i.value = v; } };
+        const on = k => { const c = $(`#tr148b [data-on="${k}"]`, D); if (c && !c.checked) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } };
+        ["hv", "surge", "ir", "td"].forEach(on);
+        const r2 = x => Math.round(x * 100) / 100;
+        f("hv", "volt", `${r2(2 * un + 1)} kV AC (2 × Un + 1)`); f("hv", "dur", "1 Minute"); f("hv", "acc", "Should not be a failure on the slot portion at specified voltage for 1 minute");
+        f("surge", "volt", `${r2(1.7 * un + 2)} kV (1.7 × Un + 2), 5 pulses`); f("surge", "rise", "0.2 µs ± 0.1 µs"); f("surge", "acc", "Conductor strand insulations should not be short circuited");
+        f("ir", "volt", "5000 V DC for 1 Minute"); f("ir", "unit", "GΩ"); f("ir", "min", "0.3");
+        f("td", "volts", [0.2, 0.4, 0.6, 0.8, 1.0, 1.2].map(k => Math.round(k * un * 1000)).join(", "));
+        const any = $(`#tr148b [data-t="td"][data-k2="volts"]`, D) || $(`#tr148b [data-t="hv"][data-k2="volt"]`, D); any && any.dispatchEvent(new Event("change", { bubbles: true }));
+        toast("Filled from the QAP for Un = " + un + " kV - type each coil's values");
+      };
+    } catch (e) { console.warn("p148c", e); }
+  };
+} catch (e) { console.warn("p148c0", e); }
 
 boot();
 
