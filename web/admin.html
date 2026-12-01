@@ -21161,6 +21161,16 @@ try {
   };
 } catch (e) { console.warn("p154 open", e); }
 
+
+/* p155: mechanical measurement in the testing calculator */
+try {
+  const _t = window.TPLAN152;
+  if (_t) window.TPLAN152 = (prod, sys, V) => { const R = _t(prod, sys, V), at = (stage, row) => { let i = R.map(r => r.stage).lastIndexOf(stage); R.splice(i < 0 ? R.length : i + 1, 0, row); };
+    at("2. Intermediate - after coil forming", { stage: "2. Intermediate - after coil forming", test: "Mechanical measurement (after forming)", val: "Inner / outer width, inner / outer length, height, slot-portion size", how: "Per coil, against the template / drawing", acc: "Within drawing tolerance (e.g. ± 5 mm)", std: "Drawing / Rivera norms", per: "coil" });
+    at("3. Final routine test - individual coils", { stage: "3. Final routine test - individual coils", test: "Mechanical measurement (final)", val: "Inner / outer width, inner / outer length, height", how: "Per coil · recorded in the test report", acc: "Within drawing tolerance", std: "Drawing / Rivera norms", per: "coil" });
+    return R; };
+} catch (e) { console.warn("p155", e); }
+
 boot();
 
 </script>
