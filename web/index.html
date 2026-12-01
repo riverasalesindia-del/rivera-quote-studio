@@ -21189,7 +21189,7 @@ function sub156(f) {
   if (g === "Rental shops") { const s = String(m.sub || "").replace(/^\d+[.)]\s*/, ""); return s ? tc156(s) + " - shop" : "(no folder)"; }
   if (g === "Loans & EMI") { const s = String(m.sub || ""); return s ? clean156(s) : "(no folder)"; }
   if (g === "Legal & compliance" && parts.length > 3) { const co = /^0?1_?RCM/i.test(parts[1]) ? "RCM" : /^0?2_?RCR/i.test(parts[1]) ? "RCR" : clean156(parts[1]); let i = 2; while (i < parts.length - 2 && /^(legal & compliance|legal and compliance|legal)$/i.test(parts[i])) i++; const sub = i < parts.length - 1 ? clean156(parts[i]) : "Files"; return `${co} · ${sub}`; }
-  if (g === "Registrations & certificates" && parts.length > 3) { const a = clean156(parts[2]), b = parts.length > 4 && /^(RCM|RCR)$/i.test(parts[3]) ? " - " + parts[3].toUpperCase() : ""; return a + b; }
+  if (g === "Registrations & certificates" && /^\/Operation\//i.test(nas) && parts.length > 3) { const a = clean156(parts[2]), b = parts.length > 4 && /^(RCM|RCR)$/i.test(parts[3]) ? " - " + parts[3].toUpperCase() : ""; return a + b; }
   const s = String(m.sub || ""); if (!s) return "(no folder)"; return s.split(" / ").filter(x => !/\.[a-z0-9]{2,5}$/i.test(x)).map(clean156).join(" · ") || "(files on top)";
 }
 
