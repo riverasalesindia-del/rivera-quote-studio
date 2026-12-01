@@ -21263,6 +21263,89 @@ try {
   if (window.DEPT63?.hr && !DEPT63.hr.extra.includes("intv156")) DEPT63.hr.extra.push("intv156");
 } catch (e) { console.warn("p156 intv", e); }
 
+
+/* =============== p158: Coil test report in Rivera's own format (logo on every page, navy table heads, values with units,
+   one coil list per test in order, mechanical page, signatures + seal like the PO) · Enter goes to the next coil (down the column)
+   without jumping back · the same layout goes in the email PDF =============== */
+let LOGO158 = "";
+const logo158 = async () => { if (LOGO158) return LOGO158; try { const b = await (await fetch("lh/rivera-logo.png")).blob(); LOGO158 = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); }); } catch { LOGO158 = "lh/rivera-logo.png"; } return LOGO158; };
+logo158();
+const SIG158 = () => { try { return JSON.parse(localStorage.getItem("rqs.trsig158") || "{}"); } catch { return {}; } };
+trHtml148 = function (r, forMail) {
+  const T = r.t, n = +r.qty || 0, J = trJudge148(r), co = r.co === "RCR" ? "Rivera Coil Rewinding" : "Rivera Coil Manufacturing India Private Limited", L = LOGO158 || "lh/rivera-logo.png";
+  const S = { ...SIG158(), ...(r.sig158 || {}) }, P = id => all28("sig").find(s => s.id === id);
+  const u = (v, unit) => v === "" || v == null ? "" : /[a-zA-ZΩµ%]/.test(String(v)) ? esc(v) : `${esc(v)} ${esc(unit || "")}`;
+  const res = i => J.bad.includes(i) ? `<b style="color:#b42318">FAIL</b>` : "PASS";
+  const logoHead = t => `<table class="lh"><tr><td style="width:110px"><img src="${L}" style="height:74px"></td><td class="ttl">${t}</td><td style="width:110px"></td></tr></table>`;
+  const firstHead = `<table class="lh"><tr><td style="width:110px"><img src="${L}" style="height:78px"></td><td style="text-align:center"><div class="co">${esc(co)}</div><div class="ad">191/1, Perundurai Main Road, Opp Veerappampalayam by-pass road,<br>Thindal (post) Erode - 638012.</div></td><td style="width:60px"></td></tr></table>`;
+  const box = (title, rows) => `<table class="bx"><tr><th colspan="4" class="cap">${title}</th></tr>${rows}</table>`;
+  const p1 = `${firstHead}${box("Test Report", `<tr><th>Test Report No</th><td>${esc(r.trNo || "")}</td><th>Test Report Date</th><td>${esc(dmy(r.date))}</td></tr><tr><th>Tested At</th><td>${esc(r.testedAt || "")}</td><th>Temp/Humidity</th><td>${esc(r.temp || "")}</td></tr><tr><th>Customer Name &amp; Address</th><td colspan="3">${esc([r.customer, r.address].filter(Boolean).join(", ")).replace(/\n/g, " ")}</td></tr><tr><th>Contract No &amp; Date</th><td colspan="3">${esc(r.contract || "")}</td></tr>`)}
+    ${box("Product Details", `<tr><th>Product Under Testing</th><td colspan="3">${esc(r.product || "")}</td></tr><tr><th>Material No</th><td>${esc(r.matNo || "")}</td><th>Manufacturer Part No</th><td>${esc(r.partNo || "")}</td></tr><tr><th>No of Coils Tested</th><td>${n}</td><th>${r.weight ? "Weight" : ""}</th><td>${esc(r.weight || "")}</td></tr>`)}
+    <table class="bx"><tr><th colspan="2" class="cap">Equipments Used for Testing</th></tr><tr><th>Instrument Name</th><th>Range</th></tr>${(r.equip || []).filter(e => e[0]).map(e => `<tr><td>${esc(e[0])}</td><td>${esc(e[1])}</td></tr>`).join("")}</table>
+    <div class="note"><b><u>Note :</u></b><ol><li>The results indicated in this report are valid at the time of tested and under the stated conditions of measurement and testing.</li><li>This report shall not be reproduced, except in full with out permission of owner, Rivera Coil Laboratory.</li></ol></div>`;
+  const kv = L2 => `<table class="kv">${L2.filter(x => x[1]).map(([k, v]) => `<tr><td class="k">${k}</td><td>: ${esc(v)}</td></tr>`).join("")}</table>`;
+  const sec = (title, lines, table) => `<div class="sec"><div class="tt">Test : ${title}</div>${kv(lines)}${table}</div>`;
+  const list = (head, vals, unit) => `<table class="g"><thead><tr><th>S.No</th><th>Coil No</th><th>${head}</th><th>Result</th></tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td>${i + 1}</td><td>${i + 1}</td><td>${u(vals[i], unit)}</td><td>${vals[i] === "" || vals[i] == null ? "" : res(i)}</td></tr>`).join("")}</tbody></table>`;
+  let p2 = "";
+  if (T.hv.on) p2 += sec("AC High Voltage Test", [["Test Voltage", T.hv.volt], ["Test Duration", T.hv.dur], ["Acceptance", T.hv.acc]], `<table class="g"><thead><tr><th>S.No</th><th>Coil Qty</th><th>Leakage Current in mA</th><th>Result</th></tr></thead><tbody><tr><td>1</td><td>${String(n).padStart(2, "0")}</td><td>${esc(T.hv.leak)}</td><td>${esc(T.hv.res)}</td></tr></tbody></table>`);
+  if (T.surge.on) p2 += sec("Surge Comparison Test", [["Test Voltage", T.surge.volt], ["Rise Time", T.surge.rise], ["Acceptance", T.surge.acc]], `<table class="g"><thead><tr><th>S.No</th><th>Coil Qty</th><th>Error in %</th><th>Result</th></tr></thead><tbody><tr><td>1</td><td>${String(n).padStart(2, "0")}</td><td>${esc(T.surge.err)}</td><td>${esc(T.surge.res)}</td></tr></tbody></table>`);
+  if (T.dcr.on) p2 += sec("DC Resistance Measurement", [["Test Current", T.dcr.cur], ["Acceptance", T.dcr.min !== "" && T.dcr.max !== "" && T.dcr.min != null && T.dcr.max != null ? `${T.dcr.min} to ${T.dcr.max} ${T.dcr.unit}` : T.dcr.acc || "As per design"]], list("DCR Value", T.dcr.v, T.dcr.unit));
+  if (T.ir.on) p2 += sec("Insulation Resistance Test", [["Test Voltage", T.ir.volt], ["Acceptance", T.ir.min !== "" && T.ir.min != null ? `Min ${T.ir.min} ${T.ir.unit}` : "Min 300 MΩ"]], list("IR Value", T.ir.v, T.ir.unit));
+  if (T.td.on) { const V = String(T.td.volts).split(/[,\s]+/).filter(Boolean);
+    p2 += sec("Tan Delta & Capacitance Measurement", [["Test Voltage", V.length ? V[0] + " V to " + V[V.length - 1] + " V" : ""], ["Acceptance", "1) DF < 2 % at 0.2 Un  2) DF per 0.2 Un step < 0.5 %  3) Tip-up 0.6 Un - 0.2 Un < 0.5 %"]],
+      `<table class="g sm"><thead><tr><th>Coil No</th><th></th>${V.map(x => `<th>${esc(x)} V</th>`).join("")}<th>Tip-up</th><th>Result</th></tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td rowspan="2">${i + 1}</td><td>Cap (pF)</td>${V.map((_, j) => `<td>${esc(T.td.cap[i]?.[j] ?? "")}</td>`).join("")}<td rowspan="2">${esc(T.td.tip[i] ?? "")}</td><td rowspan="2">${res(i)}</td></tr><tr><td>DF (%)</td>${V.map((_, j) => `<td>${esc(T.td.df[i]?.[j] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`); }
+  let p3 = "";
+  if (T.mech.on) { const C = String(T.mech.cols).split(",").map(s => s.trim()).filter(Boolean); p3 = `<div class="sec"><div class="tt">Mechanical Measurement</div><table class="g"><thead><tr><th>S.No</th><th>Coil No</th>${C.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: n }, (_, i) => `<tr><td>${i + 1}</td><td>${i + 1}</td>${C.map((_, j) => `<td>${u(T.mech.v[i]?.[j] ?? "", "mm")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`; }
+  const sg = (lbl, nm, id) => { const p = P(id); return `<td><div class="sgi">${p?.img ? `<img src="${p.img}">` : ""}</div><div>${lbl}</div><div class="nm">(${esc(String(nm || p?.name || "").toUpperCase())})</div></td>`; };
+  const seal = P(S.seal);
+  const signs = `<div class="sec ov"><b>Overall result : ${J.res}</b>${J.bad.length ? ` - coil${J.bad.length > 1 ? "s" : ""} ${J.bad.map(i => i + 1).join(", ")} out of limit` : ""}</div>
+    <table class="sg"><tr>${sg("Tested By", r.testedBy, S.tested)}${sg("Verified by", r.verifiedBy, S.verified)}${seal?.img ? `<td style="width:120px"><img src="${seal.img}" style="height:92px;opacity:.9"></td>` : ""}${sg("Approved By", r.approvedBy, S.approved)}</tr></table>`;
+  const css = `@page{size:A4;margin:12mm}body{font:11.5px "Cambria","Times New Roman",serif;color:#111;margin:0}
+    table{border-collapse:collapse}.lh{width:100%;margin:0 0 10px}.lh td{border:0;vertical-align:middle}.co{font:bold 19px Arial,sans-serif;color:#1a6fc4}.ad{font:11.5px Arial,sans-serif;margin-top:3px}.ttl{text-align:center;font:bold 16px Arial,sans-serif;color:#1a6fc4;letter-spacing:.02em}
+    .bx{width:88%;margin:0 0 18px}.bx th,.bx td{border:1px solid #222;padding:4px 6px;text-align:left;vertical-align:top}.bx th{width:24%;font-weight:700}.bx .cap{text-align:center;font-size:13px;color:#14325c;width:auto}
+    .note{width:88%;font-size:11px;margin-top:30px}.note ol{margin:6px 0 0 20px;padding:0}
+    .sec{margin:0 0 16px;page-break-inside:auto}.tt{font-weight:700;color:#14325c;font-size:13px;margin:0 0 3px}.kv td{border:0;padding:1px 4px 1px 0;font-size:11.5px}.kv .k{font-weight:700;white-space:nowrap}
+    .g{width:72%;margin-top:6px}.g th,.g td{border:1px solid #222;padding:3px 6px;text-align:center}.g thead th{background:#1f3a64;color:#fff;font-weight:700}.g thead{display:table-header-group}.g tr{page-break-inside:avoid}.g.sm{width:100%;font-size:10px}
+    .ov{margin-top:14px}.sg{width:100%;margin-top:40px;page-break-inside:avoid}.sg td{border:0;text-align:center;vertical-align:bottom;width:30%}.sgi{height:56px;display:flex;align-items:flex-end;justify-content:center}.sgi img{max-height:54px;max-width:150px}.nm{margin-top:18px}
+    .pb{page-break-before:always}`;
+  const body = `${p1}<div class="pb"></div>${logoHead("ELECTRICAL TEST")}${p2}${p3 ? `<div class="pb"></div>${logoHead("ELECTRICAL TEST")}${p3}` : ""}${signs}`;
+  return { css, body, J };
+};
+
+/* panel: Enter moves down the column; no redraw while typing; signatures + seal */
+try {
+  const _tp = trPanel148;
+  trPanel148 = function (src) {
+    _tp.apply(this, arguments); logo158();
+    try {
+      const D = $("#dr26"); if (!D || D.__p158) return; D.__p158 = 1;
+      const typing = e => e.target.matches?.("[data-cv],[data-tdk],[data-mk]");
+      D.addEventListener("change", e => { if (typing(e)) e.stopPropagation(); }, true);
+      let last = null; const sel = t => { const A = t.dataset.cv != null ? "data-cv" : t.dataset.tdk != null ? "data-tdk" : "data-mk"; return `#tr148b [${A}="${CSS.escape(t.getAttribute(A))}"]` + (t.dataset.i != null ? `[data-i="${t.dataset.i}"]` : "") + (t.dataset.j != null ? `[data-j="${t.dataset.j}"]` : ""); };
+      D.addEventListener("pointerdown", e => { const t = e.target.closest?.("[data-cv],[data-tdk],[data-mk]"); last = t ? sel(t) : null; }, true);
+      new MutationObserver(() => { if (last && !D.contains(document.activeElement?.closest?.("#tr148b") ? document.activeElement : null)) { const el = $(last, D); if (el && document.activeElement !== el) { el.focus(); } } }).observe(D, { childList: true, subtree: true });
+      D.addEventListener("focusin", e => { if (typing(e)) last = sel(e.target); });
+      D.addEventListener("keydown", e => {
+        if (e.key !== "Enter" || !typing(e)) return; e.preventDefault(); const t = e.target, A = t.dataset.cv ? "data-cv" : t.dataset.tdk ? "data-tdk" : "data-mk", key = t.getAttribute(A), j = t.dataset.j;
+        const col = A === "data-mk" ? $$(`#tr148b [data-mk][data-j="${j}"]`, D) : $$(`#tr148b [${A}="${CSS.escape(key)}"]${j != null ? `[data-j="${j}"]` : ""}`, D), at = col.indexOf(t);
+        let nx = col[at + 1];
+        if (!nx && A === "data-cv") { const K = [...new Set($$("#tr148b [data-cv]", D).map(x => x.dataset.cv))], k2 = K[K.indexOf(key) + 1]; nx = k2 && $(`#tr148b [data-cv="${k2}"][data-i="0"]`, D); }
+        if (!nx && A === "data-mk") nx = $(`#tr148b [data-mk="0"][data-j="${+j + 1}"]`, D);
+        if (!nx && A === "data-tdk" && j != null) nx = $(`#tr148b [data-tdk="${key}"][data-i="0"][data-j="${+j + 1}"]`, D);
+        if (nx) { nx.focus(); nx.select?.(); }
+      });
+      const S = { ...SIG158(), ...(src?.sig158 || {}) }, ppl = all28("sig").filter(s => s.type === "person" && s.img && !s.off), seals = all28("sig").filter(s => s.type === "seal" && s.img && !s.off && !/stamp/i.test(s.name || ""));
+      if (!S.seal) S.seal = (seals.find(s => /quality/i.test(s.name)) || seals.find(s => /company/i.test(s.name)) || {}).id || "";
+      const opt = (L, v) => `<option value="">- none -</option>` + L.map(p => `<option value="${p.id}" ${p.id === v ? "selected" : ""}>${esc(p.name)}${p.desig ? " - " + esc(p.desig) : ""}</option>`).join("");
+      $("#tr148b", D).insertAdjacentHTML("afterend", `<section class="dr26-sec" id="ts158"><h3>✍ Sign &amp; seal on the report</h3><div class="fields"><label class="f">Tested by - signature<select data-s158="tested">${opt(ppl, S.tested)}</select></label><label class="f">Verified by - signature<select data-s158="verified">${opt(ppl, S.verified)}</select></label><label class="f">Approved by - signature<select data-s158="approved">${opt(ppl, S.approved)}</select></label><label class="f">Seal<select data-s158="seal">${opt(seals, S.seal)}</select></label></div><p class="small muted">Pick each person's e-signature (Admin ▸ Signatures &amp; seals). The names typed above print under the signatures. Your choice is remembered for the next report.</p></section>`);
+      $$("[data-s158]", D).forEach(s => s.onchange = () => { const o = Object.fromEntries($$("[data-s158]", D).map(x => [x.dataset.s158, x.value])); window.__trSig158 = o; try { localStorage.setItem("rqs.trsig158", JSON.stringify(o)); } catch { } });
+      window.__trSig158 = Object.fromEntries($$("[data-s158]", D).map(x => [x.dataset.s158, x.value]));
+    } catch (e) { console.warn("p158 panel", e); }
+  };
+  const _bp = bizPut28;
+  bizPut28 = function (recs) { try { (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "qtr" && $("#ts158") && window.__trSig158) r.sig158 = { ...window.__trSig158 }; }); } catch { } return _bp.apply(this, arguments); };
+} catch (e) { console.warn("p158", e); }
+
 boot();
 
 </script>
