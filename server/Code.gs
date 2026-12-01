@@ -1142,6 +1142,7 @@ var REG119 = { fire: "hr", lic: "hr", mnt: "hr", kit: "hr", sec: "hr", legal: "h
 var REGPG119 = { admin: /^(dept\.admin|admin|docs71|assets62|vis71|gate71|courier)/, hr: /^(dept\.hr|hr|hrx)/, store: /^(dept\.store|purchase|stock|store|jobs)/, mgmt: /^(dept\.mgmt|mgmt|mis|work\.team)/, sales: /^(dept\.sales|sales|crm|leads|cust|quote)/, accounts: /^(dept\.accounts|accounts|bank|brs)/, bond: /^(dept\.(mgmt|accounts|sales|purchase|mkt|marketing)|mgmt|accounts|sales|purchase|crm|leads|mkt)/ };
 function can119(r, me) {
   var x = data62(r), P = userPages(me);
+  if (r.kind === "rq") { var e = me.email; return x.by === e || (x.toUsers || []).indexOf(e) >= 0 || P.indexOf("dept." + x.toDept) >= 0 || P.indexOf("dept." + x.fromDept) >= 0 || P.indexOf("rq85") >= 0 && !(x.toUsers || []).length && P.indexOf("dept." + x.toDept) >= 0; } /* p153: the person / department a request is for can open it */
   if (r.kind === "dc" && x.reg116) { var m = REG119[x.reg116]; if (!m) return false; if (me.email === md62()) return true; return P.some(function (p) { return REGPG119[m].test(p); }) || (m === "hr" && me.role === "finance") || (m === "accounts" && me.role === "finance") || (m === "sales" && me.role === "sales"); }
   if (r.kind === "fa" && x.src132 === "purchase" && P.some(function (p) { return /^(dept\.purchase|purchase)/.test(p); })) return true;
   if (r.kind === "fa" || r.kind === "vlt") return me.role === "finance" || P.some(function (p) { return /^dept\.(mgmt|admin|accounts)$/.test(p); });
@@ -1161,7 +1162,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 148, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 153, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
