@@ -20733,6 +20733,163 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .bar145{display:flex;gap:6px;align-items:flex-end;height:200px;padding-top:6px}.bar145>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}.bar145 span{width:70%;background:#02315B;border-radius:6px 6px 0 0;display:block}.bar145 small{font-size:.7rem;color:#5b6b7f;margin-top:4px;white-space:nowrap}
 .tip145{margin:0;padding-left:18px;display:grid;gap:6px}@media(max-width:700px){.kp145{grid-template-columns:repeat(2,1fr)}}</style>`);
 
+
+/* =============== p146: PO "Verified by" prints the ticked person (Gowthami or Jaikumar) · rent receipt prints as a receipt ·
+   PO: pick stock items in one place · courier app reads the slip by itself, any number of photos, sends to HR + Purchase + AGM ·
+   Purchase analysis also counts the purchase history + the Synology bills (canteen / civil / business) · upload bills of any format ·
+   Management sees only the charts =============== */
+/* rent receipt */
+function rentRcpt146(x) {
+  const shop = regRows116("shop").find(s => String(s.shop || "").trim().toLowerCase() === String(x.shop || "").trim().toLowerCase()) || {};
+  const amt = +x.received || ((+x.amount || 0) - (+x.tds || 0)), no = x.invNo || x.no || "";
+  const mon = x.month ? new Date(x.month + (x.month.length === 7 ? "-01" : "")).toLocaleDateString("en-IN", { month: "long", year: "numeric" }) : "";
+  const from = shop.owner || "Rivera", words = (typeof wordsIndian === "function" ? wordsIndian(Math.round(amt)) : String(amt)).replace(/\s+/g, " ").trim().replace(/\b\w/g, c => c.toUpperCase());
+  printHtml28("Rent receipt " + no, `<div style="max-width:720px;margin:0 auto;border:2px solid #02315B;border-radius:10px;padding:26px 30px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #02315B;padding-bottom:10px;margin-bottom:16px"><div><div style="font-size:20px;font-weight:800;color:#02315B">${esc(from)}</div><div style="color:#555">${esc(shop.ownerAddr || "")}</div></div><div style="text-align:right"><div style="font-size:22px;font-weight:800;letter-spacing:.08em">RENT RECEIPT</div><div>No: <b>${esc(no || "-")}</b></div><div>Date: <b>${esc(x.date ? dmy(x.date) : dmy(todayISO()))}</b></div></div></div>
+    <p style="font-size:15px;line-height:2">Received with thanks from <b>${esc(shop.tenant || x.shop || "")}</b>${shop.shop && shop.tenant ? ` (${esc(shop.shop)})` : ""}<br>the sum of <b>Rupees ${esc(words)} only</b><br>towards <b>${esc(x.rtype || "Rent")}</b> for the month of <b>${esc(mon)}</b>${x.mode || x.utr ? `<br>by <b>${esc(x.mode || "")}</b>${x.utr ? ` · Ref <b>${esc(x.utr)}</b>` : ""}` : ""}.</p>
+    <table style="width:auto;min-width:320px"><tr><td>${esc(x.rtype || "Rent")} as per invoice</td><td class="n">₹ ${(+x.amount || amt).toLocaleString("en-IN")}</td></tr>${+x.tds ? `<tr><td>Less: TDS deducted</td><td class="n">₹ ${(+x.tds).toLocaleString("en-IN")}</td></tr>` : ""}<tr><th>Amount received</th><th class="n">₹ ${amt.toLocaleString("en-IN")}</th></tr></table>
+    ${x.note ? `<p style="color:#555">${esc(x.note)}</p>` : ""}
+    <div style="display:flex;justify-content:space-between;margin-top:56px"><div style="color:#555;font-size:12px">This is a computer-generated receipt.</div><div style="text-align:center"><div style="border-top:1px solid #333;padding-top:4px;min-width:200px">For ${esc(from)}<br>Authorised signatory</div></div></div></div>`);
+}
+try {
+  const _r = VIEWS.reg116;
+  VIEWS.reg116 = function (v) {
+    _r.apply(this, arguments);
+    try {
+      if (BIZ.ui.rg116 !== "rentrc") return;
+      const t = $("table.t", v); if (!t) return;
+      $("thead tr", t)?.insertAdjacentHTML("beforeend", "<th>Receipt</th>");
+      $$("tbody tr[data-rg116]", t).forEach(tr => { if (BIZ.rows[tr.dataset.rg116]?.file145) { tr.insertAdjacentHTML("beforeend", "<td></td>"); return; } tr.insertAdjacentHTML("beforeend", `<td><button type="button" class="btn sm" data-rc146="${tr.dataset.rg116}">🧾 Print</button></td>`); });
+      $$("[data-rc146]", v).forEach(b => b.onclick = e => { e.stopPropagation(); rentRcpt146(BIZ.rows[b.dataset.rc146]); });
+    } catch (e) { console.warn("p146 rc", e); }
+  };
+  REG116.rentrc && (REG116.rentrc.t = "Rent receipts");
+} catch (e) { console.warn("p146 rent", e); }
+
+/* PO signature: the ticked person, even before the PO is saved */
+try {
+  const _pp = poPrint85;
+  poPrint85 = async function (r) {
+    const live = $("#dr26 .sg132") && $('#dr26 input[name="sg132"]:checked')?.value;
+    const id = live || r?.signBy132 || "";
+    if (!id) return _pp.apply(this, arguments);
+    const C = sigCfg99(); C.map ||= {}; const m = (C.map.po ||= {}), keep = [m.verified, m.verifiedOn];
+    m.verified = id; m.verifiedOn = true; window.__poPrintSign132 = id;
+    try { return await _pp.call(this, { ...r, signBy132: id }); } finally { m.verified = keep[0]; m.verifiedOn = keep[1]; window.__poPrintSign132 = ""; }
+  };
+  const _bp = bizPut28;
+  bizPut28 = function (recs) {
+    try { (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.kind === "po") { const live = $("#dr26 .sg132") && $('#dr26 input[name="sg132"]:checked')?.value; if (live) r.signBy132 = live; } }); } catch { }
+    return _bp.apply(this, arguments);
+  };
+} catch (e) { console.warn("p146 po", e); }
+
+/* ---------- PO: pick stock items in one place ---------- */
+function stockPick146() {
+  const D = $("#dr26"); if (!D) return;
+  const its = all28("item").map(it => { const on = stockOf28(it.id), mn = Number(it.min || it.reorder || 0); return { it, on, mn, low: mn > 0 && on <= mn }; }).sort((a, b) => (b.low - a.low) || String(a.it.name).localeCompare(String(b.it.name)));
+  const ov = document.createElement("div"); ov.className = "sp146";
+  ov.innerHTML = `<div class="sp146c"><header><b>📦 Pick stock items for this PO</b><button type="button" class="sp146x">✕</button></header>
+    <div class="row" style="gap:8px;margin:0 0 8px"><input class="sp146q" placeholder="Search item…" style="flex:1"><label class="row small" style="gap:4px"><input type="checkbox" class="sp146l"> Only low stock</label></div>
+    <div class="sp146t"><table class="t"><thead><tr><th></th><th>Item</th><th style="text-align:right">In stock</th><th style="text-align:right">Minimum</th><th>Unit</th><th style="text-align:right">Last rate</th><th>Order qty</th></tr></thead><tbody>
+    ${its.map(({ it, on, mn, low }, i) => `<tr data-i="${i}" class="${low ? "low146" : ""}"><td><input type="checkbox" data-c="${i}"></td><td><b>${esc(it.name)}</b>${it.code ? ` <small class="muted">${esc(it.code)}</small>` : ""}${low ? ' <span class="chip bad">Low</span>' : ""}</td><td style="text-align:right">${on}</td><td style="text-align:right">${mn || "-"}</td><td>${esc(it.unit || "")}</td><td style="text-align:right">${lastRate28(it.id) ? inr28(lastRate28(it.id)) : "-"}</td><td><input type="number" min="0" step="any" data-q="${i}" value="${Math.max(1, mn ? mn * 2 - on : 1)}" style="width:90px"></td></tr>`).join("") || '<tr><td colspan="7" class="muted">No stock items yet - add them in Store ▸ Items.</td></tr>'}
+    </tbody></table></div><footer class="row" style="justify-content:space-between;margin-top:10px"><span class="small muted sp146n">0 ticked</span><button type="button" class="btn primary sp146a">Add to PO</button></footer></div>`;
+  document.body.appendChild(ov);
+  const filt = () => { const q = $(".sp146q", ov).value.toLowerCase(), lo = $(".sp146l", ov).checked; $$("tbody tr[data-i]", ov).forEach(tr => { const x = its[+tr.dataset.i]; tr.style.display = (!q || String(x.it.name + " " + (x.it.code || "")).toLowerCase().includes(q)) && (!lo || x.low) ? "" : "none"; }); };
+  $(".sp146q", ov).oninput = filt; $(".sp146l", ov).onchange = filt; $(".sp146q", ov).focus();
+  $$("[data-c]", ov).forEach(c => c.onchange = () => { $(".sp146n", ov).textContent = $$("[data-c]:checked", ov).length + " ticked"; });
+  $(".sp146x", ov).onclick = () => ov.remove();
+  $(".sp146a", ov).onclick = async () => {
+    const pick = $$("[data-c]:checked", ov).map(c => [its[+c.dataset.c].it, Number($(`[data-q="${c.dataset.c}"]`, ov).value) || 1]); if (!pick.length) return toast("Tick at least one item", "bad");
+    ov.remove();
+    for (const [it, q] of pick) {
+      const DD = $("#dr26"); let rows = $$(".pl28[data-ln]", DD), last = rows[rows.length - 1];
+      if (!last || last.querySelector("select[data-l=item]").value) { $("#p28add", DD).click(); await new Promise(r => setTimeout(r, 30)); rows = $$(".pl28[data-ln]", $("#dr26")); last = rows[rows.length - 1]; }
+      const sel = last.querySelector("select[data-l=item]"); sel.value = it.id; sel.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(r => setTimeout(r, 30));
+      rows = $$(".pl28[data-ln]", $("#dr26")); last = rows[rows.length - 1]; const qi = last.querySelector("input[data-l=qty]"); if (qi) { qi.value = q; qi.dispatchEvent(new Event("input", { bubbles: true })); qi.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+    toast(`${pick.length} item${pick.length > 1 ? "s" : ""} added`);
+  };
+}
+try {
+  new MutationObserver(() => { const b = $("#p28add"); if (b && !$("#sp146b")) b.insertAdjacentHTML("afterend", `<button class="btn sm" id="sp146b" type="button">📦 Pick from stock</button>`), $("#sp146b").onclick = stockPick146; }).observe(document.body, { childList: true, subtree: true });
+} catch (e) { console.warn("p146 sp", e); }
+
+/* ---------- courier app: read the slip, any number of photos, send to HR + Purchase + AGM ---------- */
+try {
+  const _f = form81;
+  form81 = function (dir, key, team, done) {
+    _f.apply(this, arguments);
+    try {
+      const ov = $$(".k81-f").pop(); if (!ov) return; const shots = [];
+      const ph = $(".k81-ph", ov); ph.insertAdjacentHTML("afterend", `<div class="k81-shots"></div><div class="k81-st small"></div>`);
+      const fi = $("input[type=file]", ph); $("span", ph).textContent = "Tap to scan - you can scan again as many times as you like";
+      const fill = o => { Object.entries(o).forEach(([k, val]) => { const el = $(`[data-f="${k}"]`, ov); if (el && val && !el.value) { if (el.tagName === "SELECT" && ![...el.options].some(op => op.value === val)) { if (k === "company") el.insertAdjacentHTML("beforeend", `<option>${esc(val)}</option>`); else return; } el.value = val; el.classList.add("k81-auto"); } }); };
+      fi.onchange = async () => {
+        const f = fi.files[0]; if (!f) return; fi.value = ""; shots.push(f);
+        $(".k81-shots", ov).innerHTML = shots.map((s, i) => `<span>📷 ${i + 1}</span>`).join("");
+        const st = $(".k81-st", ov); st.textContent = "Reading the slip… (first time ~20 s)";
+        try { W62.team = (team || []).length ? team : W62.team || []; const txt = await ocrImages([await shrink64(f)], t => st.textContent = t); fill(parseCourier64(txt)); st.textContent = "✓ Details filled from photo " + shots.length + " - check them, scan again if something is missing"; }
+        catch (e) { st.textContent = "Could not read this photo - type the details or scan again"; }
+      };
+      const sv = $(".k81-sv", ov); sv.textContent = "Save & send to HR, Purchase, AGM";
+      sv.onclick = async e => {
+        const b = e.target, x = { dir }; $$("[data-f]", ov).forEach(i => x[i.dataset.f] = i.value.trim()); if (!x.party) return toast(dir === "in" ? "Write who sent it" : "Write who it goes to", "bad");
+        x.forName = (team || []).find(u => u.email === x.forEmail)?.name || ""; try { if (x.handler) localStorage.setItem(CK81 + ".g", x.handler); } catch { }
+        x.sendTo = "AGM"; x.notify = "hr@rivera.co.in,purchase@rivera.co.in";
+        b.disabled = true;
+        try {
+          const ids = []; for (let i = 0; i < shots.length; i++) { b.textContent = `Sending photo ${i + 1} of ${shots.length}…`; const f = await shrink71(shots[i], 1400); const r = await AUTH.call("pubFile", { kind: "cr", k: key, who: "courier-app", name: f.name, type: f.type, b64: await b6462(f) }, 120000); ids.push(r.id); }
+          if (ids.length) { x.scan = ids[0]; x.scanName = shots[0].name; x.scans = ids; }
+          b.textContent = "Saving…"; const r = await AUTH.call("pubSubmit", { kind: "cr", k: key, who: "courier-app", data: x }, 60000); ov.remove(); toast(`Saved ${r.no || ""} - sent to HR, Purchase and AGM`); done();
+        } catch (er) { toast(er.message, "bad"); b.disabled = false; b.textContent = "Save & send to HR, Purchase, AGM"; }
+      };
+    } catch (e) { console.warn("p146 cr", e); }
+  };
+} catch (e) { console.warn("p146 cr0", e); }
+
+/* ---------- purchase analysis: purchase history + Synology bills too; uploads; Management = charts only ---------- */
+const phRows146 = () => all28("ph").filter(x => !x.del).map(x => { const amt = Number(x.total) || Number(x.amount) || 0, p = { supplier: x.supplier, notes: x.product + " " + (x.cat146 || ""), lines: [{ desc: x.product || "" }] };
+  return { date: x.date || String(x.at || "").slice(0, 10), no: x.poNo || x.no || "", party: x.supplier || "", cat: x.pcat || (/copper|mica|varnish|insulat|enamel|lamination|bearing|winding|nomex|polyester|resin|sleev|fibre glass|fiberglass|wedge|tape/i.test(x.product || "") ? "Business (raw material)" : pcatGuess145(p)) || "Others", amt, lines: [{ desc: x.product || "", qty: x.qty, rate: x.rate }] }; }).filter(x => x.amt > 0);
+try {
+  const _a = anaPage145;
+  anaPage145 = function (v, o) {
+    if (o.id === "pan" && !o.__146) { const r0 = o.rows; o = { ...o, __146: 1, blurb: "Purchase orders + purchase history + bills from Synology (canteen, civil, business) - by type, supplier and month.", rows: () => [...r0(), ...phRows146()] }; }
+    _a.call(this, v, o);
+    try {
+      if (o.id === "pan" && !W62.mgView146) {
+        const top = $(".topbar", v); top && top.insertAdjacentHTML("afterend", `<section class="panel"><div class="body row" style="gap:10px;flex-wrap:wrap;align-items:center"><b>⬆ Add bills</b><select id="pu146c">${PCAT145.map(c => `<option>${esc(c)}</option>`).join("")}</select><label class="btn sm primary">Upload any file<input type="file" multiple hidden id="pu146f"></label><span class="small muted">PDF, photo, Excel… File names like <code>20261125_Supplier_Rs.1800.pdf</code> fill date, supplier and amount by themselves.</span></div></section>`);
+        $("#pu146f", v) && ($("#pu146f", v).onchange = e => upBills146([...e.target.files], $("#pu146c", v).value));
+      }
+      if (W62.mgView146) { $$("section.panel", v).forEach(s => { const h = $("h2", s)?.textContent || ""; if (/Biggest|Where to save/i.test(h)) s.remove(); }); }
+    } catch (e) { console.warn("p146 ana", e); }
+  };
+} catch (e) { console.warn("p146 ana0", e); }
+const billParse146 = n => { const b = n.replace(/\.[a-z0-9]+$/i, ""), d = b.match(/(20\d\d)[-_.]?(\d\d)[-_.]?(\d\d)/), a = b.match(/Rs\.?\s*([\d,]+(?:\.\d+)?)/i), parts = b.split("_"); const sup = (parts.length >= 2 ? parts.slice(1).filter(p => !/^Rs\.?/i.test(p) && !/^\d+$/.test(p)).join(" ") : "").trim();
+  return { date: d ? `${d[1]}-${d[2]}-${d[3]}` : "", amount: a ? Number(a[1].replace(/,/g, "")) : 0, supplier: sup }; };
+async function upBills146(files, cat) {
+  let n = 0;
+  for (const f of files) {
+    try { toast(`Uploading ${f.name}…`); const id = "pb_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), p = billParse146(f.name);
+      await DSTORE.put(id, f, { kind: "doc133", folder: "Tax invoice", group: "Purchase bills", sub: cat, title: f.name.replace(/\.[a-z0-9]+$/i, ""), by: me28(), at: now62() });
+      await bizPut28([{ kind: "ph", product: f.name.replace(/\.[a-z0-9]+$/i, ""), supplier: p.supplier, date: p.date || todayISO(), amount: p.amount, total: p.amount, pcat: cat, file146: id, src: "upload" }]); n++;
+    } catch (e) { toast(f.name + ": " + e.message, "bad"); }
+  }
+  toast(`${n} bill${n === 1 ? "" : "s"} added - edit the amount in Purchase history if the file name did not have it`); render();
+}
+try {
+  ROUTES.push(["mch146", "Purchase & sales charts", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "mch146") return isMD141() || isAdmin28(); return _al.apply(this, arguments); }; }
+  VIEWS.mch146 = v => { const t = W62.mch146 || "pan"; W62.mgView146 = 1; try { (t === "pan" ? VIEWS.pan145 : VIEWS.san145)(v); } finally { W62.mgView146 = 0; }
+    const top = $(".topbar", v), h1 = top && $("h1", top); if (h1) h1.textContent = "Purchase & sales charts";
+    top && top.insertAdjacentHTML("afterend", `<div class="sn144s"><button type="button" class="${t === "pan" ? "on" : ""}" data-m146="pan">🛒 Purchase</button><button type="button" class="${t === "san" ? "on" : ""}" data-m146="san">💼 Sales</button></div>`);
+    $$("[data-m146]", v).forEach(b => b.onclick = () => { W62.mch146 = b.dataset.m146; render(); }); };
+  const M = MODS32.find(x => x.id === "mgmt"); if (M) { const c = ["📊 Purchase & sales charts", "mch146", {}, "Pie charts and month graphs - purchase by type, supplier; sales by customer"]; (M.groups.Reports ||= []).unshift(c); try { CARDMOD64.set(c, "mgmt"); } catch { } }
+} catch (e) { console.warn("p146 mch", e); }
+document.head.insertAdjacentHTML("beforeend", `<style>.sp146{position:fixed;inset:0;background:rgba(2,20,40,.45);z-index:9999;display:grid;place-items:center}.sp146c{background:#fff;border-radius:16px;padding:16px 18px;width:min(920px,96vw);max-height:90vh;display:flex;flex-direction:column}
+.sp146c header{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px}.sp146x{border:0;background:none;font-size:1.2rem;cursor:pointer}.sp146t{overflow:auto;flex:1}.low146{background:#fff6f0}
+.k81-shots{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.k81-shots span{background:#eef3f9;border-radius:8px;padding:4px 8px;font-size:.85rem}.k81-st{color:#02315B;margin:0 0 8px}.k81-auto{background:#effaf3!important}</style>`);
+
 boot();
 
 </script>
