@@ -20849,12 +20849,16 @@ try {
 } catch (e) { console.warn("p146 cr0", e); }
 
 /* ---------- purchase analysis: purchase history + Synology bills too; uploads; Management = charts only ---------- */
-const phRows146 = () => all28("ph").filter(x => !x.del).map(x => { const amt = Number(x.total) || Number(x.amount) || 0, p = { supplier: x.supplier, notes: x.product + " " + (x.cat146 || ""), lines: [{ desc: x.product || "" }] };
-  return { date: x.date || String(x.at || "").slice(0, 10), no: x.poNo || x.no || "", party: x.supplier || "", cat: x.pcat || (/copper|mica|varnish|insulat|enamel|lamination|bearing|winding|nomex|polyester|resin|sleev|fibre glass|fiberglass|wedge|tape/i.test(x.product || "") ? "Business (raw material)" : pcatGuess145(p)) || "Others", amt, lines: [{ desc: x.product || "", qty: x.qty, rate: x.rate }] }; }).filter(x => x.amt > 0);
+const phCov147 = () => new Set(all28("ph").filter(x => !x.del && x.src === "Synology bills").map(x => x.company + "|" + String(x.date).slice(0, 7)));
+const phExp147 = () => { const out = []; all28("ph").filter(x => !x.del && x.src === "Synology bills" && Array.isArray(x.agg146)).forEach(x => x.agg146.forEach(([sup0, cat, amt, n]) => { if (!(amt > 0)) return; const sup = String(sup0 || "").replace(/^(?:[A-Z]{0,5}[\s-]*\d[\d/-]*\s+)+(?:20\d\d-\d\d\s+)?/i, "").replace(/\b(GST|NON GST|INV|INVOICE)\b/gi, "").replace(/\s{2,}/g, " ").trim() || "(no name)";
+  out.push({ date: x.date, no: `${n} bill${n > 1 ? "s" : ""}`, party: sup, cat: cat || (/copper|mica|varnish|insulat|enamel|conductor|wire|swarnagiri|palej|palaj|vijay trading|ruby/i.test(sup) ? "Business (raw material)" : pcatGuess145({ supplier: sup, notes: "", lines: [{ desc: sup }] })) || "Others", amt, lines: [{ desc: sup, qty: n }] }); })); return out; };
+/* p147: Synology bill summaries (one record per company-month) are expanded; Excel lines of a covered company-month are not counted twice */
+const phRows146 = () => { const cov = phCov147(); return [...phExp147(), ...all28("ph").filter(x => !x.del && x.src !== "Synology bills" && !cov.has((x.company || "") + "|" + String(x.date || "").slice(0, 7))).map(x => { const amt = Number(x.total) || Number(x.amount) || 0, p = { supplier: x.supplier, notes: x.product + " " + (x.cat146 || ""), lines: [{ desc: x.product || "" }] };
+  return { date: x.date || String(x.at || "").slice(0, 10), no: x.poNo || x.no || "", party: x.supplier || "", cat: x.pcat || (/copper|mica|varnish|insulat|enamel|lamination|bearing|winding|nomex|polyester|resin|sleev|fibre glass|fiberglass|wedge|tape/i.test(x.product || "") ? "Business (raw material)" : pcatGuess145(p)) || "Others", amt, lines: [{ desc: x.product || "", qty: x.qty, rate: x.rate }] }; }).filter(x => x.amt > 0)]; };
 try {
   const _a = anaPage145;
   anaPage145 = function (v, o) {
-    if (o.id === "pan" && !o.__146) { const r0 = o.rows; o = { ...o, __146: 1, blurb: "Purchase orders + purchase history + bills from Synology (canteen, civil, business) - by type, supplier and month.", rows: () => [...r0(), ...phRows146()] }; }
+    if (o.id === "pan" && !o.__146) { const r0 = o.rows; o = { ...o, __146: 1, countLabel: "Bills & POs", blurb: "Purchase orders + purchase history + bills from Synology (canteen, civil, business) - by type, supplier and month.", rows: () => [...r0(), ...phRows146()] }; }
     _a.call(this, v, o);
     try {
       if (o.id === "pan" && !W62.mgView146) {
