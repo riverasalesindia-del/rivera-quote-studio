@@ -1009,6 +1009,7 @@ function api(d) {
   if (a === "tdbStats") return tdbStats();
   if (a === "tdbNote") return tdbNote(d, me);
   /* ---- business records: leads, repair jobs, purchase orders, stock, tasks ---- */
+  if (a === "trMail") return trMail148(me, d);
   if (a === "apprCfg") { if (me.role !== "admin" && me.email !== ADMIN) throw "Only Admin sets the approval email"; if (d.set) { var em = String(d.set.email || "").trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw "Write a valid email"; var on = {}; ["quote", "so", "wo", "po"].forEach(function (k) { on[k] = !(d.set.on && d.set.on[k] === false); }); props().setProperty("APPR145", JSON.stringify({ email: em, on: on, by: me.email, at: new Date().toISOString() })); log(me.email, "appr145-cfg", em); } return { ok: true, cfg: apprCfg145() }; }
   if (a === "apprSend") { var rq = apprCreate145(me, d.x || {}); return rq ? { ok: true, to: rq.to, id: rq.id } : { ok: true, skipped: true }; }
   if (a === "recList") return recList(d, me);
@@ -1126,6 +1127,7 @@ function recCan(kind, me) {
   if (me.role === "admin" || me.email === ADMIN) return true;
   if (OPEN62.indexOf(kind) >= 0) return true;
   var P = userPages(me);
+  if (kind === "qtr" && P.some(function (x) { return /^(prod|tr148|quality|dept\.prod|dept\.quality)/.test(x); })) return true; /* p148 */
   if (P.length) { var pg = KIND_PAGE[kind]; if (!pg) return true; return P.some(function (x) { return x === pg || x.indexOf(pg + ".") === 0; }) || (kind === "item" || kind === "move") && P.some(function (x) { return /^jobs|^purchase/.test(x); }) || kind === "inv" && P.some(function (x) { return x.indexOf("purchase.so") === 0 || x.indexOf("purchase.dn") === 0; }) || kind === "fa" && P.some(function (x) { return x === "dept.quality" || x === "dept.store" || x === "dept.admin"; }) || kind === "po" && P.indexOf("dept.accounts") >= 0 || kind === "so" && (P.indexOf("dept.mgmt") >= 0 || P.indexOf("dept.accounts") >= 0); }
   var a = REC_ACCESS[kind]; return !a || a.indexOf(me.role) >= 0;
 }
@@ -1158,7 +1160,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 145, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 148, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1547,7 +1549,7 @@ function workEvening62() {
   var head78 = "<p>Daily work report for <b>" + dmyS(t) + "</b>: " + W.length + "/" + (W.length + miss.length) + " sent · total " + Math.floor(mins / 60) + "h " + (mins % 60) + "m</p>" + (miss.length ? "<p style='color:#c0392b'><b>Not sent:</b> " + miss.map(function (u) { return esc(u.name); }).join(", ") + "</p>" : "");
   var pdf = []; try { pdf = [Utilities.newBlob("<html><head><meta charset='utf-8'><style>body{font-family:Arial,sans-serif;font-size:12px;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:4px 6px;text-align:left}a{display:none}</style></head><body><h2 style='color:#02315B'>Rivera Group - Daily work report " + dmyS(t) + "</h2>" + head78 + rows + "</body></html>", "text/html", "report.html").getAs("application/pdf").setName("Daily work report " + t + ".pdf")]; } catch (eP) { }
   html = "<p>Dear Sir,</p><p>Please find today's work report attached (PDF).</p>" + head78 + btn(link62("work"), "Open Work Board", "#02315B");
-  try { mail(md62(), "Daily work report - " + dmyS(t), html, pdf); } catch (e) { try { mail(md62(), "Daily work report - " + dmyS(t), html); } catch (e2) { } }
+  try { mail(mdTo148(), "Daily work report - " + dmyS(t), html, pdf); } catch (e) { try { mail(mdTo148(), "Daily work report - " + dmyS(t), html); } catch (e2) { } }
   log("automation", "work-evening", W.length + " updates");
 }
 function work62Api(d, me) {
@@ -1560,7 +1562,7 @@ function work62Api(d, me) {
     var b64 = String(d.b64 || ""); if (!b64 || b64.length > 7e6) throw "Image missing or too large";
     var title = clean(d.title || "Pending approval list", 120), who = esc(me.name || me.email);
     var img = Utilities.newBlob(Utilities.base64Decode(b64), "image/png", title.replace(/[^A-Za-z0-9 ._-]/g, "").slice(0, 80) + ".png");
-    mail(md62(), title + " - " + clean(me.name || me.email, 60), "<p>Dear Sir,</p><p><b>" + who + "</b> sent this:</p><img src='cid:rm62' style='max-width:100%;border:1px solid #ddd'>" + (d.html ? "<div style='margin-top:12px'>" + String(d.html).replace(/<(?!\/?(table|tr|td|th|tbody|thead|b|br)\b)[^>]*>/gi, "").slice(0, 20000) + "</div>" : "") + btn(link62("work"), "Open Work Board", "#02315B"), [img], { rm62: img });
+    mail(mdTo148(), title + " - " + clean(me.name || me.email, 60), "<p>Dear Sir,</p><p><b>" + who + "</b> sent this:</p><img src='cid:rm62' style='max-width:100%;border:1px solid #ddd'>" + (d.html ? "<div style='margin-top:12px'>" + String(d.html).replace(/<(?!\/?(table|tr|td|th|tbody|thead|b|br)\b)[^>]*>/gi, "").slice(0, 20000) + "</div>" : "") + btn(link62("work"), "Open Work Board", "#02315B"), [img], { rm62: img });
     log(me.email, "share-img", title); return { ok: true, to: md62() };
   }
   if (me.role !== "admin" && me.email !== ADMIN) throw "Only the admin";
@@ -1700,7 +1702,7 @@ function lateMail139() {
 /* =============== p145: approval by email (quotation, sales order, work order, purchase order) =============== */
 var apprQ145 = [];
 var APR145T = { quote: "Quotation", so: "Sales order", wo: "Work order", po: "Purchase order" };
-function apprCfg145() { try { return JSON.parse(props().getProperty("APPR145") || "{}"); } catch (e) { return {}; } }
+function apprCfg145() { var c = {}; try { c = JSON.parse(props().getProperty("APPR145") || "{}"); } catch (e) { } if (!c.email) c.email = "riveratap1507@gmail.com"; return c; } /* p148: default approval email */
 function apprAuto145(kind, data, before, r, me) {
   if (/@rivera\.form$/.test(me.email || "") || data.apr145skip) return;
   var t = kind === "po" && data.status === "pending" && (!before || before.status !== "pending") ? "po" : kind === "so" && !before ? "so" : kind === "job" && !before ? "wo" : "";
@@ -1745,4 +1747,18 @@ function apprPage145(p) {
     log(rec.to, "appr145-" + rec.status, rec.type + " " + rec.refNo);
     return page(act === "ok" ? "Approved ✓" : "Rejected", head + "<p>" + esc(rec.reqName || "") + " gets this by email and in Rivera ERP.</p>", act === "ok" ? "#1a7f37" : "#b42318");
   } catch (err) { return page("Error", esc(String(err)), "#b42318"); }
+}
+
+
+/* =============== p148: daily work report + shared approval pictures also go to the MD's email (WORK_MD_CC, default riveratap1507@gmail.com);
+   coil test report → PDF → email =============== */
+function mdTo148() { var cc = String(props().getProperty("WORK_MD_CC") || "riveratap1507@gmail.com").trim().toLowerCase(), md = md62(); return cc && cc !== md ? md + "," + cc : md; }
+function trMail148(me, d) {
+  var html = String(d.html || ""); if (!html || html.length > 3e6) throw "Report missing or too large";
+  var to = [String(props().getProperty("TR_MAIL") || "riveratap1507@gmail.com")].concat(String(d.cc || "").split(/[,;\s]+/)).map(function (s) { return s.trim().toLowerCase(); }).filter(function (s, i, a) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(s) && a.indexOf(s) === i; }).slice(0, 6);
+  var name = clean(d.name || "Test report", 90).replace(/[\\/:*?"<>|]/g, "-");
+  var pdf = Utilities.newBlob(html, "text/html", name + ".html").getAs("application/pdf").setName(name + ".pdf");
+  mail(to.join(","), "Test report " + clean(d.no || "", 40) + " - " + clean(d.customer || "", 80), "<p>Please find the test report attached.</p><table style='border-collapse:collapse;font-size:14px'><tr><td style='padding:3px 12px 3px 0;color:#667'>Report no</td><td><b>" + esc(d.no || "") + "</b></td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Customer</td><td>" + esc(d.customer || "") + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Product</td><td>" + esc(d.product || "") + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Coils</td><td>" + esc(String(d.qty || "")) + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Result</td><td><b>" + esc(d.result || "") + "</b></td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Sent by</td><td>" + esc(me.name || me.email) + "</td></tr></table>", [pdf]);
+  log(me.email, "tr148-mail", (d.no || "") + " → " + to.join(","));
+  return { ok: true, to: to };
 }
