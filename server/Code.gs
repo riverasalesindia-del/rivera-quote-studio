@@ -95,6 +95,7 @@ function filePut(d, by, canOverwrite) {
     var rows = fileRows(), old = null; rows.forEach(function (r) { if (r.id === id) old = r; });
     if (old && !canOverwrite) return { ok: true, id: id, exists: true };
     var loc, sh;
+    if (old && rows.some(function (o) { return o.id !== old.id && String(o.tab) === String(old.tab); })) { var bk2 = filesBook(), tb2 = "f" + Utilities.getUuid().replace(/-/g, "").slice(0, 16); old.tab = bk2.getId() + "|" + tb2; }
     if (old) { loc = bookOf(old.tab); sh = loc.book.getSheetByName(loc.tab) || loc.book.insertSheet(loc.tab); }
     else { var book = filesBook(), tab = "f" + Utilities.getUuid().replace(/-/g, "").slice(0, 16); loc = { book: book, tab: tab }; sh = book.insertSheet(tab); }
     sh.clear(); var parts = []; for (var i = 0; i < b64.length; i += FCHUNK) parts.push([b64.slice(i, i + FCHUNK)]);
@@ -113,7 +114,7 @@ function fileGet(id) {
   var n = sh.getLastRow(), v = n ? sh.getRange(1, 1, n, 1).getValues() : [];
   return { ok: true, id: id, name: r.name, type: r.type, b64: v.map(function (x) { return String(x[0]); }).join("") };
 }
-function fileDel(id) { fileRows().forEach(function (r) { if (r.id === id) { var loc = bookOf(r.tab), sh = loc.book.getSheetByName(loc.tab); if (sh) loc.book.deleteSheet(sh); fileIndex().deleteRow(r.row); } }); }
+function fileDel(id) { var R = fileRows(); R.forEach(function (r) { if (r.id === id) { var shared = R.some(function (o) { return o.id !== id && String(o.tab) === String(r.tab); }); if (!shared) { var loc = bookOf(r.tab), sh = loc.book.getSheetByName(loc.tab); if (sh) loc.book.deleteSheet(sh); } fileIndex().deleteRow(r.row); } }); }
 
 /* ================= Tender automation (Tender247-style) =================
  * scanTenderMail(): reads tender alert emails from GeM, CPPP / NIC portals, Coal India, PSU portals and
@@ -962,6 +963,8 @@ function api(d) {
   if (a === "fileList") return { ok: true, files: fileList() };
   if (a === "fileAdd") { if (["doc", "doc133", "cv", "bank", "backup126", "doc124"].indexOf(String(d.kind || "doc")) < 0) throw "Only documents can be added"; var ra = filePut(d, me.email, false); if (!ra.exists) log(me.email, "file-add", String(d.name || d.id).slice(0, 120)); return ra; }
   if (a === "fileGet") return fileGet(String(d.id || ""));
+  if (a === "fileOps") return fileOps162(d, me);
+  if (a === "mgmtSend") return mgmtSend162(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
     if (hit && !d.fresh) return { ok: true, alerts: JSON.parse(hit), cached: true };
@@ -1164,7 +1167,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 161, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 162, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1217,6 +1220,7 @@ function recPut(d, me) {
       try { mails62(kind, data, before, r, me, mails); } catch (e62) { }
       try { mails127(kind, data, before, r, me, mails); } catch (e127) { }
       try { apprAuto145(kind, data, before, r, me); } catch (e145) { }
+      try { wdMail162(kind, data, before, r, me, mails); } catch (e162) { }
       if (kind === "task" && /@/.test(data.assignee || "") && data.assignee !== me.email && (!before || before.assignee !== data.assignee)) mails.push([data.assignee, "New task for you: " + clean(data.title, 120), "<p><b>" + esc(me.name || me.email) + "</b> gave you a task:</p><p style=\"font-size:16px\"><b>" + esc(data.title || "") + "</b></p><p>" + esc(data.note || "") + "</p><p>Due: <b>" + esc(data.due || "—") + "</b></p><p>" + btn(LINKS.site + "#tasks", "Open My work", "#02315B") + "</p>"]);
       if (kind === "cmt" && data.mentions && data.mentions.length) data.mentions.forEach(function (to) { if (/@/.test(to) && to !== me.email) mails.push([to, (me.name || me.email) + " mentioned you", "<p><b>" + esc(me.name || me.email) + "</b> wrote on <b>" + esc(data.onTitle || "") + "</b>:</p><blockquote style=\"border-left:3px solid #E26A0C;margin:0;padding:6px 12px\">" + esc(data.text || "") + "</blockquote><p>" + btn(LINKS.site + "#" + (data.route || "tasks"), "Open in Rivera", "#02315B") + "</p>"]); });
       if (kind === "leave" && data.status === "applied" && (!before || before.status !== "applied")) mails.push([ADMIN, "Leave request: " + clean(data.empName, 60) + " " + clean(data.from, 12) + " to " + clean(data.to, 12), "<p>" + esc(data.empName || "") + " asked for " + esc(data.type || "leave") + " from <b>" + esc(data.from || "") + "</b> to <b>" + esc(data.to || "") + "</b>.</p><p>" + esc(data.reason || "") + "</p><p>" + btn(LINKS.site + "#hr", "Open HR", "#02315B") + "</p>"]);
@@ -1806,4 +1810,77 @@ function floorJoin161(d) {
   var hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in");
   [hr, ADMIN].forEach(function (to) { try { mail(to, APP + " — Leave app login request: " + name, "<p><b>" + esc(name) + "</b> (" + esc(email) + (phone ? ", " + esc(phone) : "") + ") asked for a login to the floor staff leave app.</p>" + btn(SITE + "#users", "Approve in Admin ▸ Users")); } catch (e2) { } });
   return { ok: true };
+}
+
+
+/* =============== p162: (1) files: copy / cut / paste / rename / new folder anywhere in Documents - a copy shares the stored file
+   (2) "Send to management": quotation, quote workings, purchase order → management email with the key points on top + the PDF
+   (3) every work update that is sent also goes to the management email =============== */
+var FOK162 = ["doc", "doc133", "cv", "bank", "doc124", "empdoc", "backup126"];
+function fileOps162(d, me) {
+  if (me.role === "viewer") throw "Not allowed";
+  var ops = (d.ops || []).slice(0, 500); if (!ops.length) return { ok: true, files: [] };
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var R = fileRows(), byId = {}, out = [], sh = fileIndex(), adm = me.role === "admin" || me.email === ADMIN || me.role === "management";
+    R.forEach(function (r) { byId[r.id] = r; });
+    ops.forEach(function (o) {
+      var r = byId[String(o.id || "")]; if (!r) return;
+      var m = {}; try { m = JSON.parse(r.meta || "{}"); } catch (e) { }
+      if (m.mgmt && !adm) throw "Only Management can move this file";
+      if (FOK162.indexOf(String(r.kind || "doc")) < 0 && !adm) throw "This file can't be moved";
+      var nm = {}; Object.keys(m).forEach(function (k) { nm[k] = m[k]; });
+      var set = o.meta || {}; ["group", "sub", "title", "folder"].forEach(function (k) { if (set[k] !== undefined) nm[k] = String(set[k] || "").slice(0, 300); });
+      nm.movedBy = me.email; nm.movedAt = new Date().toISOString();
+      var name = o.name ? String(o.name).slice(0, 200) : r.name;
+      if (o.copy) {
+        var id = "cp_" + Utilities.getUuid().replace(/-/g, "").slice(0, 18);
+        nm.copyOf = r.id; var row = [id, name, r.type, r.size, r.kind, JSON.stringify(nm).slice(0, 4000), r.tab, new Date(), me.email];
+        sh.appendRow(row); out.push({ id: id, name: name, type: r.type, size: Number(r.size || 0), kind: r.kind, meta: nm, updated: new Date().toISOString() });
+      } else {
+        sh.getRange(r.row, 2).setValue(name); sh.getRange(r.row, 6).setValue(JSON.stringify(nm).slice(0, 4000)); sh.getRange(r.row, 8).setValue(new Date());
+        out.push({ id: r.id, name: name, type: r.type, size: Number(r.size || 0), kind: r.kind, meta: nm, updated: new Date().toISOString() });
+      }
+    });
+    log(me.email, "file-ops", ops.length + " " + (ops[0].copy ? "copied" : "moved/renamed"));
+    return { ok: true, files: out };
+  } finally { lock.releaseLock(); }
+}
+function mgmtTo162() { return String(apprCfg145().email || "riveratap1507@gmail.com").trim().toLowerCase(); }
+function kvTable162(rows) {
+  return "<table style='border-collapse:collapse;font-size:15px;margin:6px 0 14px;min-width:340px'>" + (rows || []).slice(0, 30).filter(function (x) { return x && x[1] !== undefined && x[1] !== null && String(x[1]) !== ""; }).map(function (x, i) {
+    return "<tr style='background:" + (i % 2 ? "#ffffff" : "#f4f7fb") + "'><td style='padding:7px 14px 7px 10px;color:#5b6b80;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(x[0]) + "</td><td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;color:#111'><b>" + esc(String(x[1]).slice(0, 400)) + "</b></td></tr>"; }).join("") + "</table>";
+}
+function mgmtSend162(me, d) {
+  if (!me || !me.email) throw "Sign in first";
+  var to = mgmtTo162(); if (!/@/.test(to)) throw "Set the management email in Admin first";
+  var type = clean(d.type || "Document", 40), no = clean(d.no || "", 60), party = clean(d.party || "", 100), name = clean(d.file || (type + " " + no), 100).replace(/[\\/:*?"<>|]/g, "-");
+  var att = [];
+  if (d.b64) { var b = String(d.b64); if (b.length > 25e6) throw "PDF too large"; att.push(Utilities.newBlob(Utilities.base64Decode(b), "application/pdf", name + ".pdf")); }
+  else if (d.html) { var h = String(d.html); if (h.length > 3e6) throw "Too large"; att.push(Utilities.newBlob(h, "text/html", name + ".html").getAs("application/pdf").setName(name + ".pdf")); }
+  var hi = (d.highlights || []).slice(0, 6).map(function (x) { return "<td style='padding:10px 16px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>" + esc(x[0]) + "</div><div style='font-size:19px;font-weight:bold'>" + esc(String(x[1])) + "</div></td>"; }).join("<td style='width:8px'></td>");
+  var html = "<p>Dear Sir,</p><p><b>" + esc(me.name || me.email) + "</b> sent this <b>" + esc(type) + "</b> to Management" + (d.note ? " with a note:" : ".") + "</p>"
+    + (d.note ? "<p style='background:#fff4ec;border-left:4px solid #E8711A;padding:8px 12px'>" + esc(String(d.note).slice(0, 1500)) + "</p>" : "")
+    + (hi ? "<table style='border-collapse:separate;margin:8px 0 6px'><tr>" + hi + "</tr></table>" : "")
+    + kvTable162(d.rows)
+    + ((d.lines || []).length ? "<p style='margin:6px 0 2px'><b>Items</b></p><table style='border-collapse:collapse;font-size:13px'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Description</th><th style='padding:5px 8px;text-align:right'>Qty</th><th style='padding:5px 8px;text-align:right'>Rate</th><th style='padding:5px 8px;text-align:right'>Amount</th></tr>" + d.lines.slice(0, 40).map(function (l, i) { return "<tr><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef'>" + (i + 1) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef'>" + esc(String(l[0] || "").slice(0, 200)) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef;text-align:right'>" + esc(String(l[1] || "")) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef;text-align:right'>" + esc(String(l[2] || "")) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef;text-align:right'>" + esc(String(l[3] || "")) + "</td></tr>"; }).join("") + "</table>" : "")
+    + (att.length ? "<p style='margin-top:14px'>📎 The full " + esc(type.toLowerCase()) + " is attached as PDF.</p>" : "")
+    + (d.link ? btn(String(d.link), "Open in Rivera ERP", "#02315B") : "");
+  mail(to, type + " " + no + (party ? " - " + party : "") + " - from " + clean(me.name || me.email, 40), html, att);
+  log(me.email, "mgmt162", type + " " + no + " → " + to);
+  return { ok: true, to: to };
+}
+function wdMail162(kind, data, before, r, me, mails) {
+  if (kind !== "wd" || !data.submittedAt || (before && before.submittedAt === data.submittedAt)) return;
+  if (String(props().getProperty("WD_MAIL162") || "1") === "0") return;
+  var to = mgmtTo162(); if (!/@/.test(to)) return;
+  var ST = { done: ["Completed", "#1e8e3e"], progress: ["In progress", "#1a73e8"], pending: ["Pending", "#E26A0C"] }, mins = 0, nd = 0;
+  var it = (data.items || []).map(function (i, k) { var a = String(i.from || ""), b = String(i.to || ""), m = a && b ? (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5))) : 0; if (m > 0) mins += m; if (i.state === "done") nd++; var s = ST[i.state] || ["", "#555"];
+    return "<tr><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + (k + 1) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + esc(i.title) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(a && b ? a + " - " + b : "") + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;color:" + s[1] + ";font-weight:bold'>" + s[0] + (i.state !== "done" && i.pct ? " · " + Number(i.pct) + "%" : "") + "</td></tr>"; }).join("");
+  var who = data.whoName || me.name || me.email;
+  var html = "<p>Dear Sir,</p><p><b>" + esc(who) + "</b> sent today's work update (" + esc(dmyS(data.day || todayIST())) + ").</p>"
+    + "<table style='border-collapse:separate;margin:6px 0 10px'><tr><td style='padding:9px 14px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Works</div><div style='font-size:18px;font-weight:bold'>" + (data.items || []).length + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#1e8e3e;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Completed</div><div style='font-size:18px;font-weight:bold'>" + nd + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#E8711A;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Time</div><div style='font-size:18px;font-weight:bold'>" + Math.floor(mins / 60) + "h " + (mins % 60) + "m</div></td></tr></table>"
+    + "<table style='border-collapse:collapse;font-size:13px;width:100%'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Work</th><th style='padding:5px 8px;text-align:left'>Time</th><th style='padding:5px 8px;text-align:left'>Status</th></tr>" + it + "</table>"
+    + (data.remarks ? "<p><b>Remarks:</b> " + esc(data.remarks) + "</p>" : "") + btn(link62("work"), "Open Work Board", "#02315B");
+  mails.push([to, "Work update - " + clean(who, 50) + " - " + dmyS(data.day || todayIST()), html]);
 }
