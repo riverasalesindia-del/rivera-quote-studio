@@ -1009,6 +1009,8 @@ function api(d) {
   if (a === "tdbStats") return tdbStats();
   if (a === "tdbNote") return tdbNote(d, me);
   /* ---- business records: leads, repair jobs, purchase orders, stock, tasks ---- */
+  if (a === "apprCfg") { if (me.role !== "admin" && me.email !== ADMIN) throw "Only Admin sets the approval email"; if (d.set) { var em = String(d.set.email || "").trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw "Write a valid email"; var on = {}; ["quote", "so", "wo", "po"].forEach(function (k) { on[k] = !(d.set.on && d.set.on[k] === false); }); props().setProperty("APPR145", JSON.stringify({ email: em, on: on, by: me.email, at: new Date().toISOString() })); log(me.email, "appr145-cfg", em); } return { ok: true, cfg: apprCfg145() }; }
+  if (a === "apprSend") { var rq = apprCreate145(me, d.x || {}); return rq ? { ok: true, to: rq.to, id: rq.id } : { ok: true, skipped: true }; }
   if (a === "recList") return recList(d, me);
   if (a === "work62") return work62Api(d, me);
   if (a === "recPut") return recPut(d, me);
@@ -1090,6 +1092,7 @@ function doPost(e) {
 function page(title, msg, color) { return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:Arial,sans-serif;max-width:480px;margin:60px auto;padding:24px;border-top:6px solid ' + color + ';box-shadow:0 2px 12px rgba(0,0,0,.12);border-radius:8px"><h2 style="color:#02315B;margin-top:0">' + esc(title) + '</h2><p style="font-size:15px">' + msg + '</p><p style="color:#888;font-size:12px">' + APP + '</p></div>').setTitle(title); }
 function doGet(e) {
   var p = e.parameter || {};
+  if (p.r === "apr") return apprPage145(p);
   if (!p.a) return page(APP, "Sign-in server is running.", "#02A9F0");
   try {
     var sid = String(p.e || ""), body = p.a + "|" + sid + "|" + p.x;
@@ -1112,7 +1115,7 @@ function setup() { secret(); users(); sessions(); sheet("Log", ["time", "email",
 
 /* ================= p28: business records (GrowSmart-style) — leads & follow-ups, repair jobs, purchase orders, stock, tasks ================= */
 var RCH = ["id", "kind", "no", "data", "by", "at", "del"];
-var REC_KINDS = { lead: "LD", job: "RJ", po: "PO", item: "IT", move: "MV", task: "TK", svc: "SR", amc: "AMC", asset: "EQ", proj: "PRJ", inv: "INV", rcpt: "RC", exp: "EX", bill: "BL", spay: "PY", emp: "EMP", att: "AT", leave: "LV", sal: "SAL", cmt: "CM", so: "SO", dn: "DN", cq: "CQ", sr: "RT", wk: "WK", wd: "DU", cr: "CR", ho: "HO", fa: "FA", vlt: "VL", qap: "QA", qtr: "TR", pret: "PR", pcs: "CS", cert: "CE", rm: "RM", lv: "LVR", onb: "NE", vis: "VS", appt: "AP", tqs: "TQ", cw: "CW", pl: "PL", mg: "MG", vr: "VR", mkt: "MK", dc: "DC", rn: "GRN", rq: "RQ", ph: "PH", pd: "PD", pp: "PP", sig: "SG" };
+var REC_KINDS = { apr145: "APR", lead: "LD", job: "RJ", po: "PO", item: "IT", move: "MV", task: "TK", svc: "SR", amc: "AMC", asset: "EQ", proj: "PRJ", inv: "INV", rcpt: "RC", exp: "EX", bill: "BL", spay: "PY", emp: "EMP", att: "AT", leave: "LV", sal: "SAL", cmt: "CM", so: "SO", dn: "DN", cq: "CQ", sr: "RT", wk: "WK", wd: "DU", cr: "CR", ho: "HO", fa: "FA", vlt: "VL", qap: "QA", qtr: "TR", pret: "PR", pcs: "CS", cert: "CE", rm: "RM", lv: "LVR", onb: "NE", vis: "VS", appt: "AP", tqs: "TQ", cw: "CW", pl: "PL", mg: "MG", vr: "VR", mkt: "MK", dc: "DC", rn: "GRN", rq: "RQ", ph: "PH", pd: "PD", pp: "PP", sig: "SG" };
 /* who may see / change each kind (admin always) — salaries and books stay with admin + finance */
 var REC_ACCESS = { vlt: ["-"], fa: ["finance", "operation"], qap: ["operation"], qtr: ["operation"], pret: ["operation", "finance"], pcs: ["operation", "finance"], cert: ["finance"], emp: ["finance"], att: ["finance"], sal: ["finance"], exp: ["finance"], bill: ["finance"], spay: ["finance"], inv: ["finance", "sales"], rcpt: ["finance", "sales"] };
 var KIND_PAGE = { sig: "admin", lead: "crm", job: "jobs", po: "purchase", item: "purchase", move: "purchase", svc: "service", amc: "service", asset: "service", proj: "projects", inv: "accounts", rcpt: "accounts", exp: "accounts", bill: "accounts", spay: "accounts", emp: "hr", att: "hr", sal: "hr", so: "purchase", dn: "purchase", cq: "compq", sr: "salesret", fa: "assets62", vlt: "vault", qap: "quality", qtr: "quality", pret: "pur62", pcs: "pur62", cert: "hrx", onb: "hrx", tqs: "tqs71", cw: "coil71", pl: "coil71", mg: "gate71", vr: "vreg71", mkt: "mkt71", dc: "docs71", rn: "purchase", ph: "purchase", pd: "hr" };
@@ -1155,7 +1158,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 140, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 145, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1207,6 +1210,7 @@ function recPut(d, me) {
       out.push(recOut(r));
       try { mails62(kind, data, before, r, me, mails); } catch (e62) { }
       try { mails127(kind, data, before, r, me, mails); } catch (e127) { }
+      try { apprAuto145(kind, data, before, r, me); } catch (e145) { }
       if (kind === "task" && /@/.test(data.assignee || "") && data.assignee !== me.email && (!before || before.assignee !== data.assignee)) mails.push([data.assignee, "New task for you: " + clean(data.title, 120), "<p><b>" + esc(me.name || me.email) + "</b> gave you a task:</p><p style=\"font-size:16px\"><b>" + esc(data.title || "") + "</b></p><p>" + esc(data.note || "") + "</p><p>Due: <b>" + esc(data.due || "—") + "</b></p><p>" + btn(LINKS.site + "#tasks", "Open My work", "#02315B") + "</p>"]);
       if (kind === "cmt" && data.mentions && data.mentions.length) data.mentions.forEach(function (to) { if (/@/.test(to) && to !== me.email) mails.push([to, (me.name || me.email) + " mentioned you", "<p><b>" + esc(me.name || me.email) + "</b> wrote on <b>" + esc(data.onTitle || "") + "</b>:</p><blockquote style=\"border-left:3px solid #E26A0C;margin:0;padding:6px 12px\">" + esc(data.text || "") + "</blockquote><p>" + btn(LINKS.site + "#" + (data.route || "tasks"), "Open in Rivera", "#02315B") + "</p>"]); });
       if (kind === "leave" && data.status === "applied" && (!before || before.status !== "applied")) mails.push([ADMIN, "Leave request: " + clean(data.empName, 60) + " " + clean(data.from, 12) + " to " + clean(data.to, 12), "<p>" + esc(data.empName || "") + " asked for " + esc(data.type || "leave") + " from <b>" + esc(data.from || "") + "</b> to <b>" + esc(data.to || "") + "</b>.</p><p>" + esc(data.reason || "") + "</p><p>" + btn(LINKS.site + "#hr", "Open HR", "#02315B") + "</p>"]);
@@ -1219,6 +1223,7 @@ function recPut(d, me) {
     writeTable(sh, RCH, all);
   } finally { lock.releaseLock(); }
   mails.forEach(function (m) { try { mail(m[0], APP + " — " + m[1], m[2], m[3]); } catch (e) { try { mail(m[0], APP + " — " + m[1], m[2]); } catch (e2) { } } });
+  apprQ145.splice(0).forEach(function (q) { try { apprCreate145(q[0], q[1]); } catch (e145) { log("automation", "appr145-error", String(e145)); } });
   if (!d._att127 && list.some(function (x) { return x.kind === "pd"; })) { try { attFill127(); } catch (e127) { log("automation", "att127-error", String(e127)); } }
   return { ok: true, recs: out };
 }
@@ -1689,4 +1694,55 @@ function lateMail139() {
   ["agm@rivera.co.in", "hr@rivera.co.in"].forEach(function (a) { mail(a, APP + " — Late check-in today: " + L.length + " person" + (L.length > 1 ? "s" : ""), html); });
   L.forEach(function (p) { sent.ids.push(String(p.uid)); }); P.setProperty("LATE139", JSON.stringify(sent));
   return L.length;
+}
+
+
+/* =============== p145: approval by email (quotation, sales order, work order, purchase order) =============== */
+var apprQ145 = [];
+var APR145T = { quote: "Quotation", so: "Sales order", wo: "Work order", po: "Purchase order" };
+function apprCfg145() { try { return JSON.parse(props().getProperty("APPR145") || "{}"); } catch (e) { return {}; } }
+function apprAuto145(kind, data, before, r, me) {
+  if (/@rivera\.form$/.test(me.email || "") || data.apr145skip) return;
+  var t = kind === "po" && data.status === "pending" && (!before || before.status !== "pending") ? "po" : kind === "so" && !before ? "so" : kind === "job" && !before ? "wo" : "";
+  if (!t) return;
+  var lines = (data.lines || []).slice(0, 40).map(function (l) { return { item: String(l.desc || l.item || l.name || "").slice(0, 160), qty: l.qty, unit: l.unit || "", rate: l.rate }; });
+  var amt = Number(data.total || data.grand || data.amount || 0) || (data.lines || []).reduce(function (a, l) { return a + (Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 + (Number(l.gst) || 0) / 100); }, 0);
+  apprQ145.push([me, { type: t, refKind: kind, refId: r.id, refNo: r.no, party: data.customer || data.supplier || data.client || "", title: data.title || data.subject || data.equipment || data.jobNo || "", amount: Math.round(amt), lines: lines, note: data.notes || "" }]);
+}
+function apprHtml145(x) {
+  var rows = (x.lines || []).map(function (l, i) { return "<tr><td style='padding:5px 8px;border:1px solid #ddd'>" + (i + 1) + "</td><td style='padding:5px 8px;border:1px solid #ddd'>" + esc(l.item || "") + "</td><td style='padding:5px 8px;border:1px solid #ddd'>" + esc(String(l.qty == null ? "" : l.qty)) + " " + esc(l.unit || "") + "</td><td style='padding:5px 8px;border:1px solid #ddd;text-align:right'>" + (l.rate !== "" && l.rate != null ? esc(String(l.rate)) : "") + "</td></tr>"; }).join("");
+  return "<table style='border-collapse:collapse;font-size:14px'><tr><td style='padding:3px 12px 3px 0;color:#667'>What</td><td><b>" + esc(APR145T[x.type] || x.type) + " " + esc(x.refNo || "") + "</b></td></tr>" + (x.party ? "<tr><td style='padding:3px 12px 3px 0;color:#667'>" + (x.type === "po" ? "Supplier" : "Customer") + "</td><td><b>" + esc(x.party) + "</b></td></tr>" : "") + (x.title ? "<tr><td style='padding:3px 12px 3px 0;color:#667'>Subject</td><td>" + esc(x.title) + "</td></tr>" : "") + (x.amount ? "<tr><td style='padding:3px 12px 3px 0;color:#667'>Amount</td><td><b>" + (x.currency && x.currency !== "INR" ? esc(x.currency) + " " : "₹") + Number(x.amount).toLocaleString("en-IN") + "</b></td></tr>" : "") + "<tr><td style='padding:3px 12px 3px 0;color:#667'>Sent by</td><td>" + esc(x.reqName || x.reqBy || "") + "</td></tr></table>" + (rows ? "<table style='border-collapse:collapse;margin-top:10px;font-size:13px'><tr><th style='padding:5px 8px;border:1px solid #ddd'>#</th><th style='padding:5px 8px;border:1px solid #ddd'>Item</th><th style='padding:5px 8px;border:1px solid #ddd'>Qty</th><th style='padding:5px 8px;border:1px solid #ddd'>Rate</th></tr>" + rows + "</table>" : "") + (x.note ? "<p><b>Note:</b> " + esc(x.note) + "</p>" : "");
+}
+function apprLink145(act, id) { var x = String(Date.now() + 30 * 864e5); return appUrl() + "?r=apr&a=" + act + "&i=" + encodeURIComponent(id) + "&x=" + x + "&s=" + encodeURIComponent(hmac("apr|" + act + "|" + id + "|" + x)); }
+function apprCreate145(me, x) {
+  var C = apprCfg145(), to = String(C.email || "").trim(); if (!/@/.test(to)) return null;
+  var t = String(x.type || ""); if (!APR145T[t] || (C.on && C.on[t] === false)) return null;
+  var rec = { kind: "apr145", type: t, refKind: String(x.refKind || (t === "quote" ? "quote" : "")).slice(0, 20), refId: String(x.refId || "").slice(0, 80), refNo: String(x.refNo || "").slice(0, 80), party: String(x.party || "").slice(0, 160), title: String(x.title || "").slice(0, 300), amount: Number(x.amount) || 0, currency: String(x.currency || "INR").slice(0, 6), lines: (x.lines || []).slice(0, 40), note: String(x.note || "").slice(0, 800), status: "pending", to: to, reqBy: me.email, reqName: me.name || me.email };
+  var sys = { email: me.email, name: me.name, role: "admin" };
+  var r = recPut({ recs: [rec] }, sys).recs[0];
+  var html = "<p><b>" + esc(rec.reqName) + "</b> sent this for your approval:</p>" + apprHtml145(rec) + "<p style='margin-top:18px'><a href='" + apprLink145("ok", r.id) + "' style='background:#1a7f37;color:#fff;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:bold'>✓ Approve</a> &nbsp; <a href='" + apprLink145("no", r.id) + "' style='background:#b42318;color:#fff;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:bold'>✕ Reject</a></p><p style='color:#888;font-size:12px'>You can add a remark on the next page. The answer goes back to " + esc(rec.reqName) + " and into Rivera ERP.</p>";
+  mail(to, APP + " — Approve " + APR145T[t] + " " + rec.refNo + (rec.party ? " · " + clean(rec.party, 60) : ""), html);
+  return r;
+}
+function apprPage145(p) {
+  try {
+    var act = p.a === "ok" ? "ok" : "no", id = String(p.i || ""), x = String(p.x || "");
+    if (!eq(hmac("apr|" + act + "|" + id + "|" + x), p.s || "") || Number(x) < Date.now()) return page("Link expired", "This approval link is invalid or expired. Open Rivera ERP ▸ Work Board ▸ Approval.", "#b42318");
+    var rec = rows62("apr145").filter(function (r) { return r.id === id; })[0]; if (!rec) return page("Not found", "This approval request no longer exists.", "#b42318");
+    var label = act === "ok" ? "Approve" : "Reject";
+    if (rec.status !== "pending") return page("Already " + rec.status, esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + " was already <b>" + esc(rec.status) + "</b>" + (rec.decidedAt ? " on " + new Date(rec.decidedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "") + ".", "#02A9F0");
+    if (p.c !== "1") {
+      var hid = ["r", "a", "i", "x", "s"].map(function (k) { return '<input type="hidden" name="' + k + '" value="' + esc(p[k]) + '">'; }).join("") + '<input type="hidden" name="c" value="1">';
+      return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:Arial,sans-serif;max-width:620px;margin:40px auto;padding:24px;border-top:6px solid ' + (act === "ok" ? "#1a7f37" : "#b42318") + ';box-shadow:0 2px 12px rgba(0,0,0,.12);border-radius:8px;color:#02315B"><h2 style="margin-top:0">' + label + ' ' + esc(APR145T[rec.type] || "") + ' ' + esc(rec.refNo || "") + '?</h2>' + apprHtml145(rec) + '<form method="get" action="' + appUrl() + '" target="_top" style="margin-top:16px">' + hid + '<label style="display:block;margin-bottom:6px">Remark (optional)</label><textarea name="n" rows="3" style="width:100%;box-sizing:border-box;padding:8px;font-size:14px"></textarea><button style="margin-top:12px;padding:11px 22px;border:0;border-radius:6px;background:' + (act === "ok" ? "#1a7f37" : "#b42318") + ';color:#fff;font-weight:bold;font-size:15px;cursor:pointer">' + label + '</button></form><p style="color:#888;font-size:12px">' + APP + '</p></div>').setTitle(label);
+    }
+    var note = String(p.n || "").slice(0, 600), now = new Date().toISOString();
+    rec.status = act === "ok" ? "approved" : "rejected"; rec.decidedAt = now; rec.decidedBy = rec.to; rec.decNote = note;
+    var sys = { email: rec.to, name: rec.to + " (email)", role: "admin" }, list = [rec];
+    if (rec.refId && /^(po|so|job)$/.test(rec.refKind || "")) { var ref = rows62(rec.refKind).filter(function (r) { return r.id === rec.refId; })[0]; if (ref) { ref.apr145 = { status: rec.status, by: rec.to, at: now, note: note }; if (rec.refKind === "po" && ref.status === "pending") ref.status = act === "ok" ? "approved" : "draft"; ref.log = (ref.log || []).concat([{ at: now, by: rec.to, t: (act === "ok" ? "Approved" : "Rejected") + " by email" + (note ? ": " + note : "") }]); list.push(ref); } }
+    recPut({ recs: list }, sys);
+    var head = "<p><b>" + esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + "</b> was <b style='color:" + (act === "ok" ? "#1a7f37" : "#b42318") + "'>" + rec.status.toUpperCase() + "</b> by " + esc(rec.to) + ".</p>" + (note ? "<p><b>Remark:</b> " + esc(note) + "</p>" : "");
+    if (/@/.test(rec.reqBy || "")) mail(rec.reqBy, APP + " — " + (APR145T[rec.type] || "") + " " + rec.refNo + " " + rec.status, head + apprHtml145(rec));
+    log(rec.to, "appr145-" + rec.status, rec.type + " " + rec.refNo);
+    return page(act === "ok" ? "Approved ✓" : "Rejected", head + "<p>" + esc(rec.reqName || "") + " gets this by email and in Rivera ERP.</p>", act === "ok" ? "#1a7f37" : "#b42318");
+  } catch (err) { return page("Error", esc(String(err)), "#b42318"); }
 }
