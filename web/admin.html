@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 162;
+const SV124 = 163;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -21676,6 +21676,81 @@ try {
     return out;
   };
 } catch (e) { console.warn("p162 po hook", e); }
+
+
+/* =============== p163: Accounts - upload any file anywhere (PDF, Excel, Word, photo, ZIP, Tally backup …), also password-protected ones.
+   (1) every Accounts form gets a 📎 Attachments box (many files, any format, optional "file password" note)
+   (2) uploads work for every login (before, only Admin could store a file), up to 24 MB
+   (3) a password-protected PDF is asked for its password once when the app needs to read it (bank statement import, bills …);
+       skip it and the file is still saved as it is
+   (4) Accounts pages accept every file type =============== */
+try {
+  const _c = AUTH.call.bind(AUTH);
+  AUTH.call = function (action, body, ...a) { if (action === "filePut" && !AUTH.isAdmin && body && body.b64 && !body.seed) return _c("fileUp", body, ...a); return _c(action, body, ...a); };
+} catch (e) { console.warn("p163 call", e); }
+upFile71 = async function (file, prefix) {
+  if (file.size > 24e6) throw new Error(file.name + " is bigger than 24 MB");
+  const id = (prefix || "att") + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), b64 = await b6462(file);
+  await AUTH.call(AUTH.isAdmin ? "filePut" : "fileUp", { id, b64, name: file.name, type: file.type || "application/octet-stream", kind: "att" }, 300000);
+  return { id, name: file.name, type: file.type, size: file.size };
+};
+/* (3) PDF passwords: try the ones already typed this session, then ask */
+const PW163 = [];
+try {
+  const _g = getPdfjs;
+  getPdfjs = async function () {
+    const L = await _g.apply(this, arguments); if (L.__p163) return L;
+    return new Proxy(L, { get(t, k) {
+      if (k === "__p163") return true;
+      if (k !== "getDocument") return t[k];
+      return (...a) => { const task = t.getDocument(...a); let i = 0;
+        task.onPassword = (upd, reason) => {
+          if (i < PW163.length) return upd(PW163[i++]);
+          const pw = prompt(reason === 2 ? "Wrong password - type the PDF password again (or Cancel to save the file without reading it)" : "This PDF is locked with a password.\nType the password so the app can read it (Cancel = just save the file as it is):");
+          if (pw) { if (!PW163.includes(pw)) PW163.push(pw); upd(pw); } else task.destroy();
+        };
+        return task; };
+    } });
+  };
+} catch (e) { console.warn("p163 pdf", e); }
+/* (4) Accounts pages: any file type */
+const ACC163 = new Set(["accounts", "bank117", "rq85", "brs116", "reg116", "cust88", "sup91", "cobank132", "tds132", "dep115", "cmp84", "docs133", "rep62", "pur62", "purchase"]);
+document.addEventListener("click", e => { const i = e.target; if (i && i.tagName === "INPUT" && i.type === "file" && !i.hasAttribute("capture") && ACC163.has(location.hash.slice(1).split("?")[0])) i.removeAttribute("accept"); }, true);
+/* (1) attachments box */
+const att163 = r => { try { return JSON.parse(r?.att163Json || "[]"); } catch { return []; } };
+function attBox163(D, src) {
+  const f = $(".fields", D); if (!f || $("#at163", D)) return;
+  let L = att163(src);
+  f.insertAdjacentHTML("afterend", `<input type="hidden" data-k="att163Json" id="at163j"><section class="dr26-sec" id="at163"><h3>📎 Attachments <span class="small muted">(any file: PDF, Excel, Word, photo, ZIP … · password-protected files too)</span></h3>
+    <div id="at163l"></div>
+    <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="btn sm primary">⬆ Upload files<input type="file" id="at163f" multiple hidden></label><label class="f" style="flex:1;min-width:180px">File password (if the file has one)<input type="text" id="at163p" placeholder="optional - kept with the file" autocomplete="off"></label></div>
+    <div class="small muted" id="at163s" style="margin-top:4px"></div></section>`);
+  const persist = async () => {
+    $("#at163j", D).value = JSON.stringify(L);
+    if (src?.id && BIZ.rows[src.id]) { try { const R = JSON.parse(JSON.stringify(BIZ.rows[src.id])); R.att163Json = JSON.stringify(L); await bizPut28(R); } catch (e) { toast("Saved the file, but not on the record yet - tap Save: " + e.message, "bad"); } }
+  };
+  const draw = () => {
+    $("#at163j", D).value = JSON.stringify(L);
+    $("#at163l", D).innerHTML = L.length ? L.map((a, i) => `<div class="a89r" style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #eef1f5"><button type="button" class="linkish" data-at163o="${i}" style="flex:1;text-align:left">${/pdf/i.test(a.type || a.name) ? "📄" : /sheet|excel|xls|csv/i.test(a.type || a.name) ? "📊" : /word|doc/i.test(a.type || a.name) ? "📝" : /image/i.test(a.type || "") ? "🖼" : /zip|rar|7z/i.test(a.name) ? "🗜" : "📎"} ${esc(a.name)} <span class="small muted">${a.size ? (a.size >= 1e6 ? (a.size / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(a.size / 1e3)) + " KB") : ""}</span></button>${a.pw ? `<button type="button" class="btn sm ghost" data-at163w="${i}" title="Show the file password">🔒 password</button>` : ""}<button type="button" class="btn sm ghost" data-at163x="${i}" title="Remove from this record">✕</button></div>`).join("") : `<p class="small muted" style="margin:0">No files yet.</p>`;
+    $$("[data-at163o]", D).forEach(b => b.onclick = () => { const a = L[+b.dataset.at163o]; openFile62(a.id, a.name); });
+    $$("[data-at163w]", D).forEach(b => b.onclick = () => { const a = L[+b.dataset.at163w]; b.textContent = "🔓 " + a.pw; try { navigator.clipboard.writeText(a.pw); toast("Password copied"); } catch { } });
+    $$("[data-at163x]", D).forEach(b => b.onclick = () => sure71(b, async () => { L.splice(+b.dataset.at163x, 1); draw(); await persist(); }, "Tap again to remove"));
+  };
+  draw();
+  $("#at163f", D).onchange = async e => {
+    const files = [...e.target.files]; e.target.value = ""; if (!files.length) return; const pw = $("#at163p", D).value.trim(); if (pw && !PW163.includes(pw)) PW163.push(pw); let n = 0;
+    for (const fl of files) { $("#at163s", D).textContent = `Uploading ${fl.name} (${n + 1}/${files.length})…`; try { const up = await upFile71(fl, "acc"); L.push({ ...up, type: fl.type || "", pw: pw || "", by: me28(), at: now62() }); n++; draw(); } catch (er) { toast(fl.name + ": " + er.message, "bad"); } }
+    $("#at163s", D).textContent = n ? `${n} file${n > 1 ? "s" : ""} attached${src?.id ? "" : " - tap Save to keep them with this entry"}` : ""; $("#at163p", D).value = "";
+    if (n) await persist();
+  };
+}
+try {
+  const P = ["invPanel29", "rcptPanel29", "expPanel29", "billPanel29", "payPanel85", "rqPanel85", "bankPanel117", "supPanel90", "poPanel28", "regPanel116", "faPanel62"];
+  P.forEach(nm => { try { const _f = eval(nm); if (typeof _f !== "function") return;
+    const w = function (src, ...a) { const out = _f.call(this, src, ...a); const go = () => { const D = $("#dr26"); if (D) attBox163(D, src && src.id ? (BIZ.rows[src.id] || src) : src); };
+      if (out && typeof out.then === "function") out.then(() => setTimeout(go, 50)); else setTimeout(go, 50); return out; };
+    eval(nm + " = w"); } catch (e) { console.warn("p163 hook " + nm, e); } });
+} catch (e) { console.warn("p163 hooks", e); }
 
 boot();
 
