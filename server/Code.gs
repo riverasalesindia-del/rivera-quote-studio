@@ -1013,6 +1013,8 @@ function api(d) {
     log(me.email, "tender-alerts", al.length + " alerts"); return { ok: true, alerts: al, auto: (function () { try { return automationState(); } catch (e) { return { on: false }; } })() };
   }
   if (a === "sync") {
+    /* p182: most syncs (every 2 minutes from every open app) bring nothing new - answer them without taking the save lock or rewriting the register */
+    if (!off182()) { var cur0 = getBlob("register") || { quotes: [], data: {}, deleted: [] }; if (!syncNew182(cur0, d.snapshot || {})) return { ok: true, register: cur0 }; }
     var lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
       var cur = getBlob("register") || { quotes: [], data: {}, deleted: [] }, inc = d.snapshot || {};
@@ -1195,10 +1197,64 @@ function flvSees119(x, me) {
 function recSheet() { var sh = sheet("Records", RCH); tdbFmt(sh, RCH.length); return sh; }
 function recRows() { return fastRead("Records", RCH, recSheet); }
 function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (e) { } o.id = r.id; o.kind = r.kind; o.no = r.no; o.by = r.by; o.at = r.at; return o; }
+/* p182: speed - a save writes only the rows it changed (it used to clear and rewrite the whole Records sheet), and the
+   "anything new?" check every few seconds is answered from a short list of recent changes kept in the script cache,
+   without loading the whole table. Kill switch: Script property P182OFF = 1 goes back to the old way. */
+/* does a sync snapshot hold anything the register does not have yet? (same rule as mergeList: missing, or updatedAt newer) */
+function syncNew182(cur, inc) {
+  var newer = function (mine, theirs) { var m = {}; (mine || []).forEach(function (x) { if (x && x.id) m[x.id] = Number(x.updatedAt || 0); }); return (theirs || []).some(function (x) { return x && x.id && (!(x.id in m) || Number(x.updatedAt || 0) > m[x.id]); }); };
+  var dset = {}; (cur.deleted || []).forEach(function (k) { dset[k] = 1; });
+  if ((inc.deleted || []).some(function (k) { return !dset[k]; })) return true;
+  var cd = cur.data || {}, idata = inc.data || {};
+  if (newer(cur.quotes, (inc.quotes || []).filter(function (q) { return q && !dset[q.id]; }))) return true;
+  if (Object.keys(idata).some(function (c) { return /^[a-z]{2,20}$/.test(c) && newer(cd[c], (idata[c] || []).filter(function (x) { return x && !dset[c + ":" + x.id]; })); })) return true;
+  if (inc.settings && Number(inc.settings.updatedAt || 0) > Number((cur.settings || {}).updatedAt || 0)) return true;
+  return false;
+}
+function off182() { try { return props().getProperty("P182OFF") === "1"; } catch (e) { return false; } }
+var RCL182 = "rc182";
+function rcGet182() { try { var s = CacheService.getScriptCache().get(RCL182); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function rcAdd182(rows, floor) {
+  var c = CacheService.getScriptCache();
+  try {
+    var L = rcGet182() || { floor: floor, rows: [] };
+    rows.forEach(function (r) { L.rows = L.rows.filter(function (x) { return x.id !== r.id; }); L.rows.push({ id: r.id, kind: r.kind, no: r.no, data: r.data, by: r.by, at: r.at, del: r.del || "" }); });
+    var size = function () { return Utilities.newBlob(JSON.stringify(L)).getBytes().length; };
+    while (L.rows.length && size() > 90000) { var x = L.rows.shift(); if (String(x.at) > String(L.floor)) L.floor = String(x.at); }
+    c.put(RCL182, JSON.stringify(L), 21600);
+  } catch (e) { try { c.remove(RCL182); } catch (e2) { } }
+}
+/* the Records sheet for one save: an index of id / kind / no (small), full rows read only when needed, and only changed rows written */
+function recOpen182(sh, list) {
+  if (off182()) { var A = readTableRaw(sh, RCH); return { all: A, find: function (id) { return A.filter(function (x) { return x.id === id; })[0]; }, add: function () { }, touch: function () { }, save: function () { writeTable(sh, RCH, A); } }; }
+  var floor = new Date().toISOString(), full = list.length > 15 || list.some(function (x) { return x && !x.id && x.from53 === "so"; });
+  var nc = full ? RCH.length : 3, last = sh.getLastRow(), n = Math.max(0, last - 1), v = n ? sh.getRange(2, 1, n, nc).getValues() : [], all = [], byId = {}, dirty = {};
+  for (var i = 0; i < v.length; i++) { if (!v[i][0]) continue; var o = { _row: i + 2, _full: full }; for (var j = 0; j < nc; j++) o[RCH[j]] = cellStr(v[i][j]); all.push(o); if (!byId[o.id]) byId[o.id] = o; }
+  var next = Math.max(last, 1);
+  return {
+    all: all,
+    find: function (id) {
+      var r = byId[id]; if (!r) return null;
+      if (!r._full) { var w = sh.getRange(r._row, 1, 1, RCH.length).getValues()[0]; for (var k = 0; k < RCH.length; k++) r[RCH[k]] = cellStr(w[k]); r._full = true; }
+      return r;
+    },
+    add: function (r) { r._row = ++next; r._full = true; byId[r.id] = r; },
+    touch: function (r) { dirty[r._row] = r; },
+    save: function () {
+      var rows = Object.keys(dirty).map(Number).sort(function (a, b) { return a - b; }); if (!rows.length) return;
+      if (sh.getMaxRows() < rows[rows.length - 1]) sh.insertRowsAfter(sh.getMaxRows(), rows[rows.length - 1] - sh.getMaxRows());
+      var val = function (r) { return RCH.map(function (k) { var x = r[k]; return x === undefined || x === null ? "" : String(x).slice(0, 49000); }); };
+      for (var a = 0; a < rows.length;) { var b = a; while (b + 1 < rows.length && rows[b + 1] === rows[b] + 1) b++; sh.getRange(rows[a], 1, b - a + 1, RCH.length).setNumberFormat("@").setValues(rows.slice(a, b + 1).map(function (x) { return val(dirty[x]); })); a = b + 1; }
+      SpreadsheetApp.flush(); tblBump("Records");
+      rcAdd182(rows.map(function (x) { return dirty[x]; }), floor);
+    }
+  };
+}
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
-  var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 168, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  var keep = function (r) { return kinds.indexOf(r.kind) >= 0 && (!since ? r.del !== "1" : String(r.at) > since) && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me); };
+  var L = since && !off182() ? rcGet182() : null, rows = L && L.floor && since >= String(L.floor) ? L.rows.filter(keep) : recRows().filter(keep);
+  return { ok: true, sv: 182, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1228,25 +1284,26 @@ function recPut(d, me) {
   if (list.length > 200) throw "Too many at once";
   var lock = LockService.getScriptLock(), out = [], mails = []; lock.waitLock(25000);
   try {
-    var sh = recSheet(), all = readTableRaw(sh, RCH), now = new Date().toISOString();
+    var sh = recSheet(), st = recOpen182(sh, list), all = st.all, now = new Date().toISOString();
     list.forEach(function (rec) {
       var kind = rec.kind; if (!REC_KINDS[kind]) throw "Unknown record type";
       if (kind === "lead" && ["admin", "sales"].indexOf(me.role) < 0) throw "Only sales can change leads";
       if (me.role !== "admin" && me.email !== ADMIN && KIND_PAGE[kind] && userPages(me).indexOf("ro." + KIND_PAGE[kind]) >= 0) throw "You can only see this module - ask Admin for edit access";
       if (!recCan(kind, me) && !roleCan74(kind, me) && !handoffOk(rec, all, me) && !can119({ kind: kind, data: JSON.stringify(rec) }, me)) { log(me.email, "denied", "save " + kind + " " + (rec.id || "new")); throw "Your login can't save " + (KN74[kind] || kind) + " - ask Admin to give this page"; }
-      var r = rec.id ? all.filter(function (x) { return x.id === rec.id; })[0] : null, before = null;
+      var r = rec.id ? st.find(rec.id) : null, before = null;
       if (r) { try { before = JSON.parse(r.data || "{}"); } catch (e) { before = {}; } }
       if (r && OPEN62.indexOf(kind) >= 0 && !vis62(r, me)) { log(me.email, "denied", "change " + kind + " " + r.id); throw "This " + (KN74[kind] || kind) + " belongs to someone else - only they (or Admin) can change it"; }
       if (!r) {
         var fy = fyShort(), pre = REC_NO[kind] ? REC_NO[kind] + fy + "/" : REC_KINDS[kind] + "-", seq = 0;
         all.forEach(function (x) { if (x.kind === kind && String(x.no).indexOf(pre) === 0) seq = Math.max(seq, Number(String(x.no).slice(pre.length)) || 0); });
         r = { id: REC_KINDS[kind] + Utilities.getUuid().replace(/-/g, "").slice(0, 10), kind: kind, no: pre + String(seq + 1).padStart(kind === "move" || kind === "item" || kind === "task" ? 4 : 3, "0"), del: "" };
-        all.push(r);
+        all.push(r); st.add(r);
       }
       var data = {}; Object.keys(rec).forEach(function (k) { if (["id", "kind", "no", "by", "at", "_del"].indexOf(k) < 0) data[k] = rec[k]; });
       var js = JSON.stringify(data); if (js.length > 45000) throw "Record too large";
       r.data = js; r.by = me.email; r.at = now;
       if (kind === "po" && data.noManual) r.no = String(data.noManual).slice(0, 40);
+      st.touch(r);
       out.push(recOut(r));
       try { mails62(kind, data, before, r, me, mails); } catch (e62) { }
       try { mails127(kind, data, before, r, me, mails); } catch (e127) { }
@@ -1261,7 +1318,7 @@ function recPut(d, me) {
       if (kind === "po" && data.from53 === "so" && data.status === "indent" && !before) deptMails85("purchase").forEach(function (to85) { mails.push([to85, "Material indent " + r.no + " for sales order " + clean(data.jobNo || "", 40), "<p>Material is short for sales order <b>" + esc(data.jobNo || "") + "</b>. Indent <b>" + esc(r.no) + "</b> needs a purchase order" + (data.needBy ? " — needed by <b>" + esc(data.needBy) + "</b>" : "") + ".</p><ul>" + (data.lines || []).map(function (l) { return "<li>" + esc(l.desc || "") + " — " + esc(String(l.qty || "")) + " " + esc(l.unit || "") + "</li>"; }).join("") + "</ul><p>" + btn(LINKS.site + "#flow53", "Open Order flow", "#02315B") + "</p>"]); });
       if (kind === "po" && data.status === "pending" && (!before || before.status !== "pending")) ((data.toUsers && data.toUsers.length) ? data.toUsers.filter(function (e, i, a) { return /@/.test(e) && e !== me.email && a.indexOf(e) === i; }) : deptMails85("accounts")).forEach(function (to) { mails.push([to, "Purchase order " + r.no + " waiting for Finance approval", "<p><b>" + esc(me.name || me.email) + "</b> raised <b>" + esc(r.no) + "</b> to <b>" + esc(data.supplier || "") + "</b> for ₹" + Number(data.total || 0).toLocaleString("en-IN") + ".</p><p>" + btn(LINKS.site + "#purchase", "Open Purchase", "#02315B") + "</p>"]); });
     });
-    writeTable(sh, RCH, all);
+    st.save();
   } finally { lock.releaseLock(); }
   mails.forEach(function (m) { try { mail(m[0], APP + " — " + m[1], m[2], m[3]); } catch (e) { try { mail(m[0], APP + " — " + m[1], m[2]); } catch (e2) { } } });
   apprQ145.splice(0).forEach(function (q) { try { apprCreate145(q[0], q[1]); } catch (e145) { log("automation", "appr145-error", String(e145)); } });
@@ -1272,11 +1329,11 @@ function recDel(d, me) {
   if (me.role === "viewer" || me.access === "view") throw "View-only login";
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    var sh = recSheet(), all = readTableRaw(sh, RCH), r = all.filter(function (x) { return x.id === d.id; })[0]; if (!r) throw "Not found";
+    var sh = recSheet(), st = recOpen182(sh, [{ id: d.id }]), r = st.find(d.id); if (!r) throw "Not found";
     if (r.kind === "lead" && ["admin", "sales"].indexOf(me.role) < 0) throw "Only sales can change leads";
     if (OPEN62.indexOf(r.kind) >= 0 && me.role !== "admin" && r.by !== me.email && !own62(r, me)) throw "Your login can't remove this";
     if (["vlt", "fa", "qap", "qtr", "pret", "pcs", "cert"].indexOf(r.kind) >= 0 && !recCan(r.kind, me) && !can119(r, me)) throw "Your login can't remove this";
-    r.del = "1"; r.at = new Date().toISOString(); r.by = me.email; writeTable(sh, RCH, all);
+    r.del = "1"; r.at = new Date().toISOString(); r.by = me.email; st.touch(r); st.save();
   } finally { lock.releaseLock(); }
   log(me.email, "record-delete", d.id);
   return { ok: true };
