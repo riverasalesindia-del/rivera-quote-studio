@@ -1017,6 +1017,7 @@ function api(d) {
   /* ---- business records: leads, repair jobs, purchase orders, stock, tasks ---- */
   if (a === "trMail") return trMail148(me, d);
   if (a === "apprCfg") { if (me.role !== "admin" && me.email !== ADMIN) throw "Only Admin sets the approval email"; if (d.set) { var em = String(d.set.email || "").trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw "Write a valid email"; var on = {}; ["quote", "so", "wo", "po"].forEach(function (k) { on[k] = !(d.set.on && d.set.on[k] === false); }); props().setProperty("APPR145", JSON.stringify({ email: em, on: on, by: me.email, at: new Date().toISOString() })); log(me.email, "appr145-cfg", em); } return { ok: true, cfg: apprCfg145() }; }
+  if (a === "aprDecide") return aprDecideApi164(me, d);
   if (a === "apprSend") { var rq = apprCreate145(me, d.x || {}); return rq ? { ok: true, to: rq.to, id: rq.id } : { ok: true, skipped: true }; }
   if (a === "recList") return recList(d, me);
   if (a === "work62") return work62Api(d, me);
@@ -1168,7 +1169,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 163, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 164, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1763,7 +1764,8 @@ function apprPage145(p) {
 
 /* =============== p148: daily work report + shared approval pictures also go to the MD's email (WORK_MD_CC, default riveratap1507@gmail.com);
    coil test report → PDF → email =============== */
-function mdTo148() { var cc = String(props().getProperty("WORK_MD_CC") || "riveratap1507@gmail.com").trim().toLowerCase(), md = md62(); return cc && cc !== md ? md + "," + cc : md; }
+function mdTo148() { return mgmtTo162(); } /* p164: management mails only to the management email (not info@) */
+function mdTo148_old() { var cc = String(props().getProperty("WORK_MD_CC") || "riveratap1507@gmail.com").trim().toLowerCase(), md = md62(); return cc && cc !== md ? md + "," + cc : md; }
 function trMail148(me, d) {
   var html = String(d.html || ""); if (!html || html.length > 3e6) throw "Report missing or too large";
   var to = [String(props().getProperty("TR_MAIL") || "riveratap1507@gmail.com")].concat(String(d.cc || "").split(/[,;\s]+/)).map(function (s) { return s.trim().toLowerCase(); }).filter(function (s, i, a) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(s) && a.indexOf(s) === i; }).slice(0, 6);
@@ -1884,4 +1886,84 @@ function wdMail162(kind, data, before, r, me, mails) {
     + "<table style='border-collapse:collapse;font-size:13px;width:100%'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Work</th><th style='padding:5px 8px;text-align:left'>Time</th><th style='padding:5px 8px;text-align:left'>Status</th></tr>" + it + "</table>"
     + (data.remarks ? "<p><b>Remarks:</b> " + esc(data.remarks) + "</p>" : "") + btn(link62("work"), "Open Work Board", "#02315B");
   mails.push([to, "Work update - " + clean(who, 50) + " - " + dmyS(data.day || todayIST()), html]);
+}
+
+
+/* =============== p164: "Send for approval" everywhere - goes ONLY to the people picked (or the management email if nobody is picked),
+   key points on top + PDF, Approve / Reject from the email or inside the app, the answer reaches the sender at once =============== */
+APR145T = { quote: "Quotation", qw: "Quote workings", so: "Sales order", wo: "Work order", po: "Purchase order", inv: "Sales invoice", bill: "Purchase bill", exp: "Expense", rq: "Request", indent: "Indent", other: "Document" };
+function aprTo164(x) {
+  var L = (Array.isArray(x.to) ? x.to : String(x.to || "").split(/[,;\s]+/)).map(function (e) { return String(e || "").trim().toLowerCase(); }).filter(function (e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); });
+  L = L.filter(function (e, i) { return L.indexOf(e) === i; }).slice(0, 8);
+  return L.length ? L : [mgmtTo162()];
+}
+function apprLink164(act, id, w) { var x = String(Date.now() + 30 * 864e5); return appUrl() + "?r=apr&a=" + act + "&i=" + encodeURIComponent(id) + "&w=" + encodeURIComponent(w) + "&x=" + x + "&s=" + encodeURIComponent(hmac("apr|" + act + "|" + id + "|" + x + "|" + w)); }
+function apprCreate145(me, x) {
+  var t = String(x.type || "other"); if (!APR145T[t]) t = "other";
+  var C = apprCfg145(); if (C.on && C.on[t] === false && !(x.to && x.to.length)) return null;
+  var to = aprTo164(x);
+  var rec = { kind: "apr145", type: t, refKind: String(x.refKind || (t === "quote" ? "quote" : "")).slice(0, 20), refId: String(x.refId || "").slice(0, 80), refNo: String(x.refNo || "").slice(0, 80), party: String(x.party || "").slice(0, 160), title: String(x.title || "").slice(0, 300), amount: Number(x.amount) || 0, currency: String(x.currency || "INR").slice(0, 6), lines: (x.lines || []).slice(0, 40), rows: (x.rows || []).slice(0, 30), note: String(x.note || "").slice(0, 1500), status: "pending", to: to[0], toList: to, toMgmt: to.indexOf(mgmtTo162()) >= 0, reqBy: me.email, reqName: me.name || me.email };
+  var sys = { email: me.email, name: me.name, role: "admin" };
+  var r = recPut({ recs: [rec] }, sys).recs[0];
+  var att = [], nm = (APR145T[t] + " " + (rec.refNo || "")).replace(/[\\/:*?"<>|]/g, "-").trim();
+  try { if (x.b64 && String(x.b64).length < 25e6) att.push(Utilities.newBlob(Utilities.base64Decode(String(x.b64)), "application/pdf", nm + ".pdf")); else if (x.html && String(x.html).length < 3e6) att.push(Utilities.newBlob(String(x.html), "text/html", nm + ".html").getAs("application/pdf").setName(nm + ".pdf")); } catch (e) { }
+  var hi = (x.highlights || []).slice(0, 5).map(function (h) { return "<td style='padding:10px 16px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>" + esc(h[0]) + "</div><div style='font-size:19px;font-weight:bold'>" + esc(String(h[1])) + "</div></td>"; }).join("<td style='width:8px'></td>");
+  var body = "<p><b>" + esc(rec.reqName) + "</b> sent this <b>" + esc(APR145T[t]) + "</b> for your approval" + (rec.note ? ":" : ".") + "</p>"
+    + (rec.note ? "<p style='background:#fff4ec;border-left:4px solid #E8711A;padding:8px 12px'>" + esc(rec.note) + "</p>" : "")
+    + (hi ? "<table style='border-collapse:separate;margin:8px 0 6px'><tr>" + hi + "</tr></table>" : "")
+    + (rec.rows.length ? kvTable162(rec.rows) : apprHtml145(rec));
+  to.forEach(function (w) {
+    var html = body + "<p style='margin-top:18px'><a href='" + apprLink164("ok", r.id, w) + "' style='background:#1a7f37;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold'>✓ Approve</a> &nbsp; <a href='" + apprLink164("no", r.id, w) + "' style='background:#b42318;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold'>✕ Reject</a></p>"
+      + (att.length ? "<p>📎 The full " + esc(APR145T[t].toLowerCase()) + " is attached as PDF.</p>" : "") + "<p style='color:#888;font-size:12px'>You can add a remark on the next page. The answer goes back to " + esc(rec.reqName) + " at once, by email and inside Rivera ERP.</p>";
+    try { mail(w, "Approve " + APR145T[t] + " " + rec.refNo + (rec.party ? " · " + clean(rec.party, 60) : "") + " - from " + clean(rec.reqName, 40), html, att); } catch (e) { log(me.email, "appr164-mail-error", w + " " + e); }
+  });
+  log(me.email, "appr164-sent", t + " " + rec.refNo + " → " + to.join(","));
+  return r;
+}
+function apprAuto145(kind, data, before, r, me) {
+  if (/@rivera\.form$/.test(me.email || "") || data.apr145skip) return;
+  var t = kind === "po" && data.status === "pending" && (!before || before.status !== "pending") ? "po" : kind === "so" && !before ? "so" : kind === "job" && !before ? "wo" : "";
+  if (!t) return;
+  if (data.apr164sent) return; /* the app already sent it with the PDF */
+  var lines = (data.lines || []).slice(0, 40).map(function (l) { return { item: String(l.desc || l.item || l.name || "").slice(0, 160), qty: l.qty, unit: l.unit || "", rate: l.rate }; });
+  var amt = Number(data.total || data.grand || data.amount || 0) || (data.lines || []).reduce(function (a, l) { return a + (Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 + (Number(l.gst) || 0) / 100); }, 0);
+  apprQ145.push([me, { type: t, refKind: kind, refId: r.id, refNo: r.no, party: data.customer || data.supplier || data.client || "", title: data.title || data.subject || data.equipment || data.jobNo || "", amount: Math.round(amt), lines: lines, note: data.notes || "", to: kind === "po" ? (data.toUsers || []) : [] }]);
+}
+function aprDecide164(rec, act, note, who, whoName) {
+  var now = new Date().toISOString();
+  rec.status = act === "ok" ? "approved" : "rejected"; rec.decidedAt = now; rec.decidedBy = who; rec.decidedName = whoName || who; rec.decNote = String(note || "").slice(0, 600);
+  var sys = { email: who, name: (whoName || who), role: "admin" }, list = [rec];
+  if (rec.refId && rec.refKind) { var ref = rows62(rec.refKind).filter(function (r) { return r.id === rec.refId; })[0];
+    if (ref) { ref.apr145 = { status: rec.status, by: who, at: now, note: rec.decNote }; if (rec.refKind === "po" && (ref.status === "pending" || ref.status === "draft")) { ref.status = act === "ok" ? "approved" : "draft"; if (act === "ok") { ref.approvedBy = whoName || who; ref.approvedAt = now; } }
+      ref.log = (ref.log || []).concat([{ at: now, by: who, t: (act === "ok" ? "Approved" : "Rejected") + " by " + (whoName || who) + (rec.decNote ? ": " + rec.decNote : "") }]); list.push(ref); } }
+  recPut({ recs: list }, sys);
+  var head = "<p><b>" + esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + "</b>" + (rec.party ? " (" + esc(rec.party) + ")" : "") + " was <b style='color:" + (act === "ok" ? "#1a7f37" : "#b42318") + "'>" + rec.status.toUpperCase() + "</b> by " + esc(whoName || who) + ".</p>" + (rec.decNote ? "<p><b>Remark:</b> " + esc(rec.decNote) + "</p>" : "") + (act === "ok" && rec.type === "po" ? "<p><b>Next step:</b> send the PO to the supplier.</p>" : "");
+  if (/@/.test(rec.reqBy || "")) try { mail(rec.reqBy, (APR145T[rec.type] || "") + " " + rec.refNo + " " + rec.status + " by " + clean(whoName || who, 40), head + apprHtml145(rec) + btn(appUrlWeb164(), "Open Rivera ERP", "#02315B")); } catch (e) { }
+  (rec.toList || []).filter(function (e) { return e !== who; }).forEach(function (e) { try { mail(e, "FYI: " + (APR145T[rec.type] || "") + " " + rec.refNo + " already " + rec.status, head); } catch (er) { } });
+  log(who, "appr164-" + rec.status, rec.type + " " + rec.refNo);
+  return rec;
+}
+function appUrlWeb164() { try { return link62("work"); } catch (e) { return ""; } }
+function aprDecideApi164(me, d) {
+  var rec = rows62("apr145").filter(function (r) { return r.id === String(d.id || ""); })[0]; if (!rec) throw "Not found";
+  var L = rec.toList || [rec.to], mine = L.indexOf(me.email) >= 0 || (me.role === "admin" || me.email === ADMIN || me.role === "management") ;
+  if (!mine) throw "Only the person it was sent to can approve this";
+  if (rec.status !== "pending") return { ok: true, rec: rec, already: true };
+  return { ok: true, rec: aprDecide164(rec, d.act === "ok" ? "ok" : "no", d.note, me.email, me.name) };
+}
+function apprPage145(p) {
+  try {
+    var act = p.a === "ok" ? "ok" : "no", id = String(p.i || ""), x = String(p.x || ""), w = String(p.w || "");
+    var good = w ? eq(hmac("apr|" + act + "|" + id + "|" + x + "|" + w), p.s || "") : eq(hmac("apr|" + act + "|" + id + "|" + x), p.s || "");
+    if (!good || Number(x) < Date.now()) return page("Link expired", "This approval link is invalid or expired. Open Rivera ERP ▸ Work Board ▸ Approval.", "#b42318");
+    var rec = rows62("apr145").filter(function (r) { return r.id === id; })[0]; if (!rec) return page("Not found", "This approval request no longer exists.", "#b42318");
+    var label = act === "ok" ? "Approve" : "Reject", who = w || rec.to;
+    if (rec.status !== "pending") return page("Already " + rec.status, esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + " was already <b>" + esc(rec.status) + "</b>" + (rec.decidedName ? " by " + esc(rec.decidedName) : "") + (rec.decidedAt ? " on " + new Date(rec.decidedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "") + ".", "#02A9F0");
+    if (p.c !== "1") {
+      var hid = ["r", "a", "i", "w", "x", "s"].map(function (k) { return '<input type="hidden" name="' + k + '" value="' + esc(p[k] || "") + '">'; }).join("") + '<input type="hidden" name="c" value="1">';
+      return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:Arial,sans-serif;max-width:620px;margin:40px auto;padding:24px;border-top:6px solid ' + (act === "ok" ? "#1a7f37" : "#b42318") + ';box-shadow:0 2px 12px rgba(0,0,0,.12);border-radius:8px;color:#02315B"><h2 style="margin-top:0">' + label + ' ' + esc(APR145T[rec.type] || "") + ' ' + esc(rec.refNo || "") + '?</h2>' + ((rec.rows || []).length ? kvTable162(rec.rows) : apprHtml145(rec)) + '<form method="get" action="' + appUrl() + '" target="_top" style="margin-top:16px">' + hid + '<label style="display:block;margin-bottom:6px">Remark (optional)</label><textarea name="n" rows="3" style="width:100%;box-sizing:border-box;padding:8px;font-size:14px"></textarea><button style="margin-top:12px;padding:11px 22px;border:0;border-radius:6px;background:' + (act === "ok" ? "#1a7f37" : "#b42318") + ';color:#fff;font-weight:bold;font-size:15px;cursor:pointer">' + label + '</button></form><p style="color:#888;font-size:12px">' + APP + '</p></div>').setTitle(label);
+    }
+    aprDecide164(rec, act, String(p.n || ""), who, who);
+    return page(act === "ok" ? "Approved ✓" : "Rejected", "<p><b>" + esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + "</b> " + rec.status + ".</p><p>" + esc(rec.reqName || "") + " gets this at once by email and in Rivera ERP.</p>", act === "ok" ? "#1a7f37" : "#b42318");
+  } catch (err) { return page("Error", esc(String(err)), "#b42318"); }
 }
