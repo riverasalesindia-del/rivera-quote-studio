@@ -22606,6 +22606,129 @@ try {
   HELP110?.push?.([/automation|automatic|trigger|not running|mail scan/i, "Admin ▸ Automation centre", "auto167", {}, "See every automatic job, switch them on, run one now."]);
 } catch (e) { console.warn("p167 auto", e); }
 
+/* =============== p168: coil productivity without IoT
+   (1) Production ▸ 🔢 Shop-floor counter - the operator (or supervisor) taps "+1 coil" at the station; every tap is time-stamped,
+       so the ERP knows how many coils were done in each hour, morning and afternoon (works like a machine counter, no hardware)
+   (2) Production ▸ ⏱ Coil productivity - per operator: morning vs afternoon coils, coils per hour, rejects, % of target,
+       today's hour-by-hour chart against the target line, and "by now we should have done N coils".
+       Reads the counter taps + Daily production entries + Coil process logs, so earlier data counts too.
+   Shifts: Morning 08:00-13:00 · Afternoon 13:00-18:00 · Evening / OT after 18:00. Targets (coils per hour per stage) are set on this page. =============== */
+const SH168 = [["Morning", 8, 13], ["Afternoon", 13, 18], ["Evening / OT", 18, 24]];
+const shiftOf168 = (h, txt) => { const t = String(txt || "").toLowerCase(); if (/morn|shift\s*1|\bfirst\b|^a$|^1$/.test(t)) return "Morning"; if (/after|shift\s*2|\bsecond\b|^b$|^2$/.test(t)) return "Afternoon"; if (/night|even|shift\s*3|overtime|\bot\b|^c$|^3$/.test(t)) return "Evening / OT"; if (h == null || isNaN(h)) return "General"; return h < 13 ? "Morning" : h < 18 ? "Afternoon" : "Evening / OT"; };
+const tgtKey168 = "rqs.tgt168";
+const tgt168 = () => { try { return JSON.parse(localStorage.getItem(tgtKey168) || "{}"); } catch { return {}; } };
+const stages168 = () => { let s = [...PSTAGE71]; try { s = s.concat(Object.values(STEP165 || {}).map(x => x.t).filter(Boolean)); } catch { } return [...new Set(s)]; };
+const istHour168 = iso => { const d = new Date(iso); return isNaN(d) ? null : d.getHours(); };
+/* every coil event from all three sources → { day, hour, shift, op, stage, qty, rej, hours, wo } */
+function events168(from, to) {
+  const E = [], inR = d => d && d >= from && d <= to;
+  for (const p of all28("pl")) {
+    if (p.src168 === "counter" && Array.isArray(p.taps)) { for (const t of p.taps) { const day = String(t).slice(0, 10); if (inR(day)) { const h = istHour168(t); E.push({ day, hour: h, shift: shiftOf168(h), op: p.operator || "-", stage: p.stage || "-", qty: 1, rej: 0, wo: p.wo }); } } if (inR(p.date) && Number(p.rej)) E.push({ day: p.date, hour: null, shift: p.shift || "General", op: p.operator || "-", stage: p.stage || "-", qty: 0, rej: Number(p.rej) || 0, wo: p.wo }); continue; }
+    if (!inR(p.date)) continue; const h = istHour168(p.at);
+    E.push({ day: p.date, hour: p.date === String(p.at || "").slice(0, 10) ? h : null, shift: shiftOf168(String(p.date) === String(p.at || "").slice(0, 10) ? h : null, p.shift), op: p.operator || "-", stage: p.stage || "-", qty: Number(p.qty) || 0, rej: Number(p.rej) || 0, hours: Number(p.hours) || 0, wo: p.wo });
+  }
+  try { for (const l of all28("pl165")) for (const [k, rows] of Object.entries(l.rows || {})) for (const r of rows || []) { const day = r.date || l.date; if (!inR(day)) continue; E.push({ day, hour: null, shift: shiftOf168(null, r.shift), op: r.op || l.sup || "-", stage: STEP165?.[k]?.t || k, qty: 1, rej: /no|fail|nc|not/i.test(String(r.vis || r.qc || "")) || r.nc ? 1 : 0, wo: l.iwo }); } } catch { }
+  return E;
+}
+/* (1) shop-floor counter */
+const CTR168 = { pend: 0, timer: 0, saving: false };
+async function ctrFlush168() {
+  if (CTR168.saving || !CTR168.pend) return; const st = W62.ctr168 || {}; if (!st.op || !st.stage) return;
+  CTR168.saving = true; const n = CTR168.pend, taps = CTR168.taps || []; CTR168.pend = 0; CTR168.taps = [];
+  try {
+    const day = todayISO(), shift = shiftOf168(new Date().getHours());
+    let rec = all28("pl").find(p => p.src168 === "counter" && p.date === day && p.operator === st.op && p.stage === st.stage && (p.wo || "") === (st.wo || "") && p.shift === shift);
+    rec = rec ? JSON.parse(JSON.stringify(rec)) : { kind: "pl", src168: "counter", date: day, shift, operator: st.op, stage: st.stage, wo: st.wo || "", customer: st.customer || "", qty: 0, rej: 0, taps: [] };
+    rec.taps = [...(rec.taps || []), ...taps].slice(-600); rec.qty = Math.max(0, rec.taps.length);
+    const h = SH168.find(s => s[0] === shift); rec.hours = h ? Math.max(0, Math.min(h[2], new Date().getHours() + new Date().getMinutes() / 60) - h[1]).toFixed(1) : "";
+    await bizPut28(rec);
+  } catch (e) { CTR168.pend += n; CTR168.taps = [...taps, ...(CTR168.taps || [])]; toast("Not saved yet (" + (e.message || e) + ") - will retry", "bad"); }
+  CTR168.saving = false; if (CTR168.pend) { clearTimeout(CTR168.timer); CTR168.timer = setTimeout(ctrFlush168, 4000); }
+  if (/ctr168|prod168/.test(location.hash)) render();
+}
+try {
+  ROUTES.push(["ctr168", "Shop-floor counter", "wrench28"], ["prod168", "Coil productivity", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "ctr168" || r === "prod168") { try { return isAdmin28() || isMD141() || _al.call(this, "coil71") || _al.call(this, "jobs") || isMyDept85?.("prod"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.ctr168 = v => {
+    bizSync28();
+    const st = (W62.ctr168 ||= { op: localStorage.getItem("rqs.ctr168op") || "", stage: localStorage.getItem("rqs.ctr168st") || "Winding", wo: "" });
+    const day = todayISO(), E = events168(day, day), mine = E.filter(e => e.op === st.op && e.stage === st.stage);
+    const nowH = new Date().getHours(), shift = shiftOf168(nowH), pend = CTR168.pend;
+    const today = mine.reduce((a, e) => a + e.qty, 0) + pend, thisHour = mine.filter(e => e.hour === nowH).reduce((a, e) => a + e.qty, 0) + pend, inShift = mine.filter(e => e.shift === shift).reduce((a, e) => a + e.qty, 0) + pend;
+    const T = Number(tgt168()[st.stage]) || 0, S = SH168.find(s => s[0] === shift), elapsed = S ? Math.max(0, Math.min(S[2], nowH + new Date().getMinutes() / 60) - S[1]) : 0, should = T ? Math.floor(T * elapsed) : 0;
+    const WO = [...all28("so").filter(s => ["confirmed", "part"].includes(s.status)), ...all28("job").filter(j => !["dispatched", "invoiced", "closed"].includes(j.stage))].slice(-80);
+    v.innerHTML = top62("Production", "🔢 Shop-floor counter", "Tap <b>+1 coil</b> each time a coil is finished at this station. Every tap is time-stamped - the ERP counts coils per hour, morning and afternoon by itself.")
+      + `<section class="panel"><div class="body"><div class="fields">
+        <label class="f">Operator *<select id="c168op"><option value="">- choose -</option>${people71().map(p => `<option ${p === st.op ? "selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+        <label class="f">Stage *<select id="c168st">${stages168().map(s => `<option ${s === st.stage ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>
+        <label class="f">Work order / sales order<select id="c168wo"><option value="">- general -</option>${WO.map(w => `<option value="${esc(w.no)}" ${w.no === st.wo ? "selected" : ""}>${esc(w.no)} · ${esc((w.customer || "").slice(0, 40))}</option>`).join("")}</select></label></div></div></section>
+      <section class="panel"><div class="body" style="text-align:center">
+        <div class="small muted">${esc(shift)} shift · ${new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}${pend ? ` · <b>${pend} saving…</b>` : ""}</div>
+        <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:14px 0">
+          ${[["This hour", thisHour], ["This shift", inShift], ["Today", today]].map(([l, n]) => `<div style="min-width:120px;padding:12px 16px;border-radius:14px;background:#f4f7fb"><div class="small muted">${l}</div><div style="font-size:2.4rem;font-weight:800;color:#02315B">${n}</div></div>`).join("")}
+          ${T ? `<div style="min-width:150px;padding:12px 16px;border-radius:14px;background:${inShift >= should ? "#ecf8ef" : "#fdecea"}"><div class="small muted">Should have by now</div><div style="font-size:2.4rem;font-weight:800;color:${inShift >= should ? "#1e8e3e" : "#d93025"}">${should}</div><div class="small">${inShift >= should ? "✓ on target" : `${should - inShift} behind`}</div></div>` : ""}
+        </div>
+        <button type="button" id="c168p" class="btn primary" style="font-size:2rem;padding:28px 60px;border-radius:22px" ${st.op && st.stage ? "" : "disabled"}>＋1 coil</button>
+        <div style="margin-top:12px"><button type="button" id="c168m" class="btn sm ghost" ${today ? "" : "disabled"}>− undo last tap</button></div>
+        ${!st.op ? '<p class="small" style="color:#d93025">Choose the operator first.</p>' : ""}
+      </div></section>`;
+    $("#c168op", v).onchange = e => { ctrFlush168(); st.op = e.target.value; localStorage.setItem("rqs.ctr168op", st.op); render(); };
+    $("#c168st", v).onchange = e => { ctrFlush168(); st.stage = e.target.value; localStorage.setItem("rqs.ctr168st", st.stage); render(); };
+    $("#c168wo", v).onchange = e => { ctrFlush168(); st.wo = e.target.value; st.customer = WO.find(w => w.no === st.wo)?.customer || ""; render(); };
+    $("#c168p", v).onclick = () => { CTR168.pend++; (CTR168.taps ||= []).push(new Date().toISOString()); try { navigator.vibrate?.(40); } catch { } clearTimeout(CTR168.timer); CTR168.timer = setTimeout(ctrFlush168, 1500); render(); };
+    $("#c168m", v).onclick = async () => {
+      if (CTR168.pend) { CTR168.pend--; CTR168.taps.pop(); render(); return; }
+      const rec = all28("pl").filter(p => p.src168 === "counter" && p.date === todayISO() && p.operator === st.op && p.stage === st.stage && (p.wo || "") === (st.wo || "") && (p.taps || []).length).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+      if (!rec) return; const x = JSON.parse(JSON.stringify(rec)); x.taps.pop(); x.qty = x.taps.length; try { await bizPut28(x); toast("Last tap removed"); } catch (e) { toast(e.message, "bad"); } render();
+    };
+  };
+  /* (2) productivity dashboard */
+  VIEWS.prod168 = v => {
+    bizSync28();
+    const U = BIZ.ui, rng = U.p168r || "today", t = todayISO(), d = new Date(t);
+    const from = rng === "today" ? t : rng === "yday" ? new Date(d - 864e5).toISOString().slice(0, 10) : rng === "week" ? new Date(d - ((d.getDay() + 6) % 7) * 864e5).toISOString().slice(0, 10) : rng === "month" ? t.slice(0, 8) + "01" : (U.p168f || t);
+    const to = rng === "yday" ? from : rng === "custom" ? (U.p168t || t) : t, stg = U.p168s || "";
+    const E = events168(from, to).filter(e => !stg || e.stage === stg), TG = tgt168();
+    const ops = {}; E.forEach(e => { const o = (ops[e.op] ||= { op: e.op, Morning: 0, Afternoon: 0, "Evening / OT": 0, General: 0, qty: 0, rej: 0, days: new Set(), hrs: 0, tgt: 0 }); o[e.shift in o ? e.shift : "General"] += e.qty; o.qty += e.qty; o.rej += e.rej; o.days.add(e.day); o.hrs += e.hours || 0; });
+    const days = new Set(E.map(e => e.day)).size || 1;
+    const L = Object.values(ops).map(o => { const h = o.hrs || o.days.size * 8; const t1 = stg ? Number(TG[stg]) || 0 : 0; return { ...o, perH: h ? o.qty / h : 0, pctT: t1 ? Math.round(o.qty / (t1 * h) * 100) : null, rejP: o.qty ? Math.round(o.rej / o.qty * 100) : 0 }; }).sort((a, b) => b.qty - a.qty);
+    const tot = E.reduce((a, e) => a + e.qty, 0), m = E.filter(e => e.shift === "Morning").reduce((a, e) => a + e.qty, 0), af = E.filter(e => e.shift === "Afternoon").reduce((a, e) => a + e.qty, 0), rej = E.reduce((a, e) => a + e.rej, 0);
+    /* hour by hour (only events that know their hour) */
+    const HH = Array.from({ length: 13 }, (_, i) => i + 8), byH = HH.map(h => E.filter(e => e.hour === h).reduce((a, e) => a + e.qty, 0));
+    const tH = stg ? (Number(TG[stg]) || 0) * Math.max(1, new Set(E.filter(e => e.hour != null).map(e => e.op)).size) / days : 0;
+    const mx = Math.max(1, ...byH, tH), W = 640, H = 200, pl = 30, bw = (W - pl - 8) / HH.length, y = q => H - 24 - (H - 44) * q / mx;
+    const hourSvg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${[0, .5, 1].map(f => `<line x1="${pl}" x2="${W - 8}" y1="${y(mx * f)}" y2="${y(mx * f)}" stroke="#e6ebf2"/><text x="${pl - 4}" y="${y(mx * f) + 4}" text-anchor="end" font-size="10" fill="#6b7a8c">${Math.round(mx * f)}</text>`).join("")}
+      ${byH.map((q, i) => `<rect x="${pl + bw * i + bw * .18}" y="${y(q)}" width="${bw * .64}" height="${Math.max(0, H - 24 - y(q))}" rx="3" fill="${HH[i] < 13 ? "#1A73E8" : HH[i] < 18 ? "#E8711A" : "#9334E6"}"><title>${HH[i]}:00-${HH[i] + 1}:00 · ${q} coils</title></rect><text x="${pl + bw * (i + .5)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#44546a">${HH[i]}</text>${q ? `<text x="${pl + bw * (i + .5)}" y="${y(q) - 3}" text-anchor="middle" font-size="10" font-weight="700" fill="#02315B">${q}</text>` : ""}`).join("")}
+      ${tH ? `<line x1="${pl}" x2="${W - 8}" y1="${y(tH)}" y2="${y(tH)}" stroke="#d93025" stroke-dasharray="5 4" stroke-width="2"/><text x="${W - 10}" y="${y(tH) - 4}" text-anchor="end" font-size="10" fill="#d93025">target ${Math.round(tH * 10) / 10}/h</text>` : ""}</svg>`;
+    const bmx = Math.max(1, ...L.map(o => Math.max(o.Morning, o.Afternoon)));
+    const bar = (n, c) => `<div style="display:flex;align-items:center;gap:6px"><div style="height:12px;border-radius:6px;background:${c};width:${Math.max(2, n / bmx * 160)}px"></div><b class="small">${n}</b></div>`;
+    v.innerHTML = top62("Production", "⏱ Coil productivity", "Who made how many coils - morning vs afternoon, per hour, against the target. From the Shop-floor counter, Daily production entries and Coil process logs.",
+      `<button class="btn primary" type="button" onclick="location.hash='ctr168'">🔢 Open counter</button><button class="btn" type="button" id="p168x">⬇ Excel</button>`)
+      + `<section class="panel"><div class="body row" style="gap:8px;flex-wrap:wrap;align-items:center">${[["today", "Today"], ["yday", "Yesterday"], ["week", "This week"], ["month", "This month"], ["custom", "Dates…"]].map(([k, l]) => `<button type="button" class="btn sm ${rng === k ? "primary" : ""}" data-p168r="${k}">${l}</button>`).join("")}
+        ${rng === "custom" ? `<input type="date" id="p168f" value="${esc(from)}"><input type="date" id="p168t" value="${esc(to)}">` : ""}
+        <select id="p168s"><option value="">All stages</option>${stages168().map(s => `<option ${s === stg ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+        ${stg ? `<label class="small">Target for ${esc(stg)}: <input type="number" min="0" step="0.5" id="p168tg" value="${esc(TG[stg] ?? "")}" style="width:80px"> coils / hour / person</label>` : '<span class="small muted">Pick a stage to set its hourly target</span>'}</div></section>
+      <div class="chs165">${[["Coils", tot, "#02315B"], ["Morning (8-1)", m, "#1A73E8"], ["Afternoon (1-6)", af, "#E8711A"], ["Rejects / rework", rej + (tot ? ` (${Math.round(rej / tot * 100)}%)` : ""), "#d93025"], ["Operators", L.length, "#1E8E3E"]].map(([l, n, c]) => `<div class="ch165" style="min-width:150px"><h4>${l}</h4><div style="font-size:2rem;font-weight:800;color:${c}">${n}</div></div>`).join("")}</div>
+      <section class="panel"><header><h2>Hour by hour ${rng === "today" ? "today" : `(${days} day${days > 1 ? "s" : ""}, total)`}</h2><span class="small muted">blue = morning · orange = afternoon · purple = evening / OT${tH ? " · red line = target" : ""}</span></header><div class="body">${byH.some(Boolean) ? hourSvg : '<div class="empty">No hour-stamped coils yet - the Shop-floor counter records the exact hour of every coil.</div>'}</div></section>
+      <section class="panel"><header><h2>Operator comparison</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>#</th><th>Operator</th><th>Morning</th><th>Afternoon</th><th class="n">Evening / OT</th><th class="n">Total coils</th><th class="n">Coils / hour</th><th class="n">% of target</th><th class="n">Rejects</th></tr></thead><tbody>
+        ${L.map((o, i) => `<tr><td>${i === 0 && o.qty ? "🥇" : i === 1 && o.qty ? "🥈" : i === 2 && o.qty ? "🥉" : i + 1}</td><td><b>${esc(o.op)}</b><div class="small muted">${o.days.size} day${o.days.size > 1 ? "s" : ""}</div></td><td>${bar(o.Morning, "#1A73E8")}</td><td>${bar(o.Afternoon, "#E8711A")}</td><td class="n">${o["Evening / OT"] || ""}</td><td class="n"><b>${o.qty}</b>${o.General ? `<div class="small muted">${o.General} no shift</div>` : ""}</td><td class="n">${o.perH ? o.perH.toFixed(1) : "-"}</td><td class="n">${o.pctT == null ? '<span class="muted small">set target</span>' : `<span class="chip ${o.pctT >= 100 ? "ok" : o.pctT >= 80 ? "warn" : "bad"}">${o.pctT}%</span>`}</td><td class="n">${o.rej ? `<span style="color:#d93025">${o.rej} (${o.rejP}%)</span>` : "0"}</td></tr>`).join("") || '<tr><td colspan="9" class="muted">No production in these dates. Use the 🔢 Shop-floor counter, Daily production entry or Coil process logs.</td></tr>'}
+      </tbody></table><p class="small muted">Coils / hour uses the hours typed in the production entry, else 8 h per working day. Morning = 8:00-13:00, Afternoon = 13:00-18:00.</p></div></section>`;
+    $$("[data-p168r]", v).forEach(b => b.onclick = () => { U.p168r = b.dataset.p168r; render(); });
+    $("#p168f", v) && ($("#p168f", v).onchange = e => { U.p168f = e.target.value; render(); });
+    $("#p168t", v) && ($("#p168t", v).onchange = e => { U.p168t = e.target.value; render(); });
+    $("#p168s", v).onchange = e => { U.p168s = e.target.value; render(); };
+    $("#p168tg", v) && ($("#p168tg", v).onchange = e => { const o = tgt168(); o[stg] = Number(e.target.value) || 0; localStorage.setItem(tgtKey168, JSON.stringify(o)); toast("Target saved on this device"); render(); });
+    $("#p168x", v).onclick = () => xlsx71(`coil-productivity-${from}-to-${to}.xlsx`, [["Operator", "Morning", "Afternoon", "Evening / OT", "No shift", "Total coils", "Coils per hour", "% of target", "Rejects", "Days"], ...L.map(o => [o.op, o.Morning, o.Afternoon, o["Evening / OT"], o.General, o.qty, Number(o.perH.toFixed(2)), o.pctT ?? "", o.rej, o.days.size])], "Productivity");
+  };
+  /* menus: Production + Management */
+  const add168 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add168("prod", "Transactions", ["🔢 Shop-floor counter", "ctr168", {}, "Tap +1 for every finished coil - counts per hour by itself"]);
+  add168("prod", "Reports", ["⏱ Coil productivity", "prod168", {}, "Operator-wise coils: morning vs afternoon, per hour, vs target"]);
+  add168("mgmt", "Reports", ["⏱ Coil productivity", "prod168", {}, "Operator-wise coils: morning vs afternoon, per hour, vs target"]);
+  HELP110?.push?.([/productivity|how many coils|coils per hour|operator (wise|comparison)|morning|afternoon|counter/i, "Production ▸ Coil productivity", "prod168", {}, "Operator-wise coils, morning vs afternoon, per hour, vs target."]);
+  window.addEventListener("beforeunload", () => { try { ctrFlush168(); } catch { } });
+} catch (e) { console.warn("p168", e); }
+
 boot();
 
 </script>
