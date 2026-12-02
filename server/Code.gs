@@ -242,6 +242,7 @@ function hourlyWatch() {
   try { attFill127(); } catch (e) { log("automation", "att127-error", String(e)); }
   try { lateMail139(); } catch (e) { log("automation", "late139-error", String(e)); }
   try { shipMail127(); } catch (e) { log("automation", "ship-mail-error", String(e)); }
+  try { woMail167(false); } catch (e) { log("automation", "wo167-error", String(e)); }
   CacheService.getScriptCache().remove("tenderAlerts");
   log("automation", "hourly-watch", alerts.length + " alerts, " + res.added.length + " added, " + res.changed.length + " date changes, " + hot.length + " mailed; database +" + tw.email + " email, +" + tw.gem + " GeM, +" + tw.results + " results");
   return { alerts: alerts.length, added: res.added.length, changed: res.changed.length, mailed: hot.length, db: { email: tw.email, gem: tw.gem, results: tw.results } };
@@ -297,6 +298,24 @@ function installAutomation() {
   try { work62Install(); } catch (e) { }
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
+}
+/* p167: Automation centre - every automatic job in one place: is its timer on, when did it last run, what did it do, any error */
+var AUTO167 = ["hourlyWatch", "dailyDigest", "gemSweepJob", "hrDates71", "regs71", "attDaily89", "workRemind62", "workEvening62"];
+var AUTORUN167 = { hourlyWatch: function () { return hourlyWatch(); }, attFill127: function () { return attFill127(); }, shipMail127: function () { return shipMail127(); }, woMail167: function () { return woMail167(true); }, dailyDigest: function () { return dailyDigest(); } };
+function autoStatus167() {
+  var have = {}; try { ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = (have[t.getHandlerFunction()] || 0) + 1; }); } catch (e) { }
+  var sh = sheet("Log", ["time", "email", "action", "detail"]), last = sh.getLastRow(), rows = [];
+  if (last > 1) { var n = Math.min(1500, last - 1); rows = sh.getRange(last - n + 1, 1, n, 4).getValues(); }
+  var jobs = {}, errors = [], day = Date.now() - 864e5;
+  rows.forEach(function (r) {
+    if (String(r[1]) !== "automation") return;
+    var t = r[0] instanceof Date ? r[0] : new Date(r[0]), a = String(r[2] || ""), err = /error|-save$|fail/i.test(a), k = a.replace(/-error$|-save$/, "");
+    var j = jobs[k] = jobs[k] || { action: k, runs24: 0, last: "", lastDetail: "", lastError: "", lastErrorAt: "" };
+    if (t.getTime() > day) j.runs24++;
+    if (err) { j.lastError = String(r[3] || "").slice(0, 300); j.lastErrorAt = t.toISOString(); errors.push({ at: t.toISOString(), action: a, detail: String(r[3] || "").slice(0, 300) }); }
+    else { j.last = t.toISOString(); j.lastDetail = String(r[3] || "").slice(0, 300); }
+  });
+  return { ok: true, triggers: AUTO167.map(function (h) { return { h: h, on: !!have[h] }; }), jobs: Object.keys(jobs).map(function (k) { return jobs[k]; }), errors: errors.slice(-40).reverse(), woBack: props().getProperty("WOMAIL167_BACK") || "0", state: automationState() };
 }
 function automationState() {
   var on = false; try { on = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "hourlyWatch"; }); } catch (e) { }
@@ -1016,6 +1035,13 @@ function api(d) {
   if (a === "tdbNote") return tdbNote(d, me);
   /* ---- business records: leads, repair jobs, purchase orders, stock, tasks ---- */
   if (a === "trMail") return trMail148(me, d);
+  if (a === "autoStatus" || a === "autoRun" || a === "autoInstall") {
+    if (me.role !== "admin" && me.email !== ADMIN) throw "Only Admin sees the Automation centre";
+    if (a === "autoInstall") { installAutomation(); log(me.email, "auto167-install", "all timers switched on"); return autoStatus167(); }
+    if (a === "autoRun") { var fn = AUTORUN167[d.job]; if (!fn) throw "Unknown job"; var res = fn(); log(me.email, "auto167-run", d.job); var st = autoStatus167(); st.result = res; return st; }
+    return autoStatus167();
+  }
+  if (a === "woMail") { if (me.role === "viewer" || me.access === "view") throw "View-only login"; return { ok: true, added: woMail167(true), back: props().getProperty("WOMAIL167_BACK") || "0" }; }
   if (a === "apprCfg") { if (me.role !== "admin" && me.email !== ADMIN) throw "Only Admin sets the approval email"; if (d.set) { var em = String(d.set.email || "").trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw "Write a valid email"; var on = {}; ["quote", "so", "wo", "po"].forEach(function (k) { on[k] = !(d.set.on && d.set.on[k] === false); }); props().setProperty("APPR145", JSON.stringify({ email: em, on: on, by: me.email, at: new Date().toISOString() })); log(me.email, "appr145-cfg", em); } return { ok: true, cfg: apprCfg145() }; }
   if (a === "aprDecide") return aprDecideApi164(me, d);
   if (a === "apprSend") { var rq = apprCreate145(me, d.x || {}); return rq ? { ok: true, to: rq.to, id: rq.id } : { ok: true, skipped: true }; }
@@ -1169,7 +1195,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 166, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 167, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1655,6 +1681,40 @@ function shipMail127() {
     });
   });
   var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 600), keep = {}; keys.forEach(function (k) { keep[k] = seen[k]; }); P.setProperty("SHIP127", JSON.stringify(keep));
+  return n;
+}
+
+/* p167: customer work orders / purchase orders / GeM contracts that arrive by mail go into the Work order repository by themselves.
+   First run reads back ~4 years (in pages, across hourly runs); after that only the last 3 days. Each one is marked ⚠ "check" until someone opens it.
+   Rivera's own supplier POs (RCM/PO/…) and mails sent by Rivera are skipped. */
+function woMail167(manual) {
+  var P = props(), seen = {}; try { seen = JSON.parse(P.getProperty("WOMAIL167") || "{}"); } catch (e) { }
+  var back = P.getProperty("WOMAIL167_BACK") || "0", start = Number(back) || 0, done = back === "done";
+  var Q = '-from:me -in:sent ("GEMC-" OR "contract no" OR "purchase order" OR "work order" OR "letter of award" OR "LOA") -"RCM/PO/" -category:promotions -category:social ';
+  var th = done ? GmailApp.search(Q + "newer_than:3d", 0, 60) : GmailApp.search(Q + "newer_than:1500d", start, manual ? 100 : 60);
+  var norm = function (s) { return String(s || "").replace(/\s+/g, "").toLowerCase(); };
+  var have = {}; rows62("wo165").forEach(function (r) { have[norm(r.poNo || r.no)] = 1; }); rows62("so").forEach(function (s) { if (s.poNo) have[norm(s.poNo)] = 1; });
+  var sys = { email: "automation@rivera", name: "Rivera ERP (mail)", role: "admin", status: "approved" }, recs = [];
+  var CUST = /\b((?:Northern|Central|Mahanadi|South Eastern|Western|Eastern|Bharat|Singareni)\s+Coalfields?\s+Limited|Hindustan Copper Limited|Petronet LNG Limited|NTPC[A-Za-z ]*|TANGEDCO[A-Za-z ()-]*|Tamil Nadu [A-Za-z ]+(?:Limited|Ltd|Corporation)|[A-Z][A-Za-z&.\- ]{2,60}(?:Private Limited|Pvt\.? Ltd\.?|Limited|Ltd\.?|Corporation|Board))/;
+  th.forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      var id = m.getId(); if (seen[id]) return; seen[id] = Date.now();
+      var sub = m.getSubject() || "", body = (m.getPlainBody() || "").slice(0, 8000), txt = sub + "\n" + body;
+      if (/RCM\/PO\/|request for quotation|\bRFQ\b|enquiry|tender (?:notice|alert)|bid (?:opening|alert)/i.test(sub)) return;
+      var po = (txt.match(/(GEMC-\d{10,})/i) || txt.match(/\b(PO-?\d{8,})\b/i) || txt.match(/(?:work\s*order|purchase\s*order|contract|LOA|letter of award)\s*(?:no|number|ref)\.?\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\/\-\.]{3,40})/i) || [])[1];
+      if (!po) return; po = String(po).replace(/[.\-\/]+$/, "").trim(); if (have[norm(po)]) return; have[norm(po)] = 1;
+      var cust = (txt.match(CUST) || [])[1] || clean(String(m.getFrom()).replace(/<.*>/, "").replace(/"/g, ""), 60);
+      var val = Number(((txt.match(/(?:total\s*(?:order\s*)?value|order\s*value|contract\s*value|grand\s*total|total\s*amount)[^0-9₹]{0,30}(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)/i) || [])[1] || "").replace(/,/g, "")) || 0;
+      var qty = Number(((txt.match(/(?:total\s*)?qty\.?\s*[:\-]?\s*([\d,]+)/i) || [])[1] || "").replace(/,/g, "")) || 0;
+      var low = txt.toLowerCase(), isR = /rewind|overhaul|recondition|repair|at site|slip.?ring|balancing/.test(low) && !/new coils?|coil manufactur|stator coils?|armature coils?|pole coils?|equali[sz]er/.test(low);
+      recs.push({ kind: "wo165", co: isR ? "RCR" : "RCM", date: Utilities.formatDate(m.getDate(), "Asia/Kolkata", "yyyy-MM-dd"), poNo: po, customer: clean(cust, 80), desc: clean(sub, 200), qty: qty, value: Math.round(val),
+        status: "Open", route: /gemc-|gem\.gov/i.test(txt) ? "GeM" : "Direct WO", check166: true, src167: "mail", mailFrom: clean(m.getFrom(), 120), mailSubject: clean(sub, 160), mailId: id, mailLink: "https://mail.google.com/mail/u/0/#all/" + t.getId() });
+    });
+  });
+  var n = 0; for (var i = 0; i < recs.length; i += 25) { try { recPut({ recs: recs.slice(i, i + 25) }, sys); n += Math.min(25, recs.length - i); } catch (e) { log("automation", "wo167-save", String(e)); } }
+  if (!done) P.setProperty("WOMAIL167_BACK", th.length < (manual ? 100 : 60) ? "done" : String(start + th.length));
+  var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 200), keep = {}; keys.forEach(function (k) { keep[k] = seen[k]; }); P.setProperty("WOMAIL167", JSON.stringify(keep));
+  if (n) log("automation", "wo167", n + " work orders from mail");
   return n;
 }
 

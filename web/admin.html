@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 166;
+const SV124 = 167;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -22273,12 +22273,12 @@ async function woSeed165() {
   const mon = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 }, iso = s => { const m = String(s).match(/(\d{1,2})-([A-Za-z]{3})-(\d{4})/); return m ? `${m[3]}-${String(mon[m[2].toLowerCase()] + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
   const recs = [...WOSEED165.RCM.map(r => ({ kind: "wo165", co: "RCM", date: iso(r[1]), fy: r[2], no: r[3], poNo: r[3], customer: r[4], industry: r[5], route: r[6], cat: r[7], desc: r[8], qty: Number(String(r[9]).replace(/,/g, "")) || 0, status: r[10], seed: 1 })),
     ...WOSEED165.RCR.map(r => ({ kind: "wo165", co: "RCR", date: iso(r[1]), no: r[2], poNo: r[2], sector: r[3], industry: r[4], customer: r[5], ref: r[6], desc: r[7], rating: r[8], kv: r[9], make: r[10], status: r[11], route: r[3], cat: /rewind/i.test(r[7]) ? "Rewinding" : /overhaul/i.test(r[7]) ? "Overhauling" : /recondition/i.test(r[7]) ? "Reconditioning" : /coil manufactur/i.test(r[7]) ? "Coil manufacturing" : /insulation/i.test(r[7]) ? "Insulation" : "Other", seed: 1 }))];
-  try { for (let i = 0; i < recs.length; i += 25) await bizPut28(recs.slice(i, i + 25)); toast(`${recs.length} past work orders added to the register`); } catch (e) { toast("Couldn't add the past work orders: " + e.message, "bad"); } W62.woSeeding165 = 0; render();
+  try { for (let i = 0; i < recs.length; i += 25) await bizPut28(recs.slice(i, i + 25)); toast(`${recs.length} past work orders added to the repository`); } catch (e) { toast("Couldn't add the past work orders: " + e.message, "bad"); } W62.woSeeding165 = 0; render();
 }
 function woExport165(L, fmt, co) {
   const H = co === "RCR" ? ["S.No", "WO date", "FY", "WO / PO no", "Our no", "Customer", "Sector / route", "Industry", "Work", "Rating", "Voltage", "Make", "Qty", "Value ₹", "Status"] : ["S.No", "WO date", "FY", "WO / PO no", "Our no", "Customer", "Industry", "Order route", "Product / work", "Technical details", "Qty (Nos)", "Value ₹", "Status"];
   const row = (r, i) => co === "RCR" ? [i + 1, dmy(r.date), r.fy || fy165(r.date), r.no, r.ourNo || "", r.customer, r.route || r.sector || "", r.industry, r.desc, r.rating || "", r.kv || "", r.make || "", r.qty || "", r.value ? Math.round(r.value) : "", r.status] : [i + 1, dmy(r.date), r.fy || fy165(r.date), r.no, r.ourNo || "", r.customer, r.industry, r.route, r.cat, r.desc, r.qty || "", r.value ? Math.round(r.value) : "", r.status];
-  const R = L.map(row), title = `${co === "RCR" ? "Rivera Coil Rewinding (RCR)" : "Rivera Coil Manufacturing India Pvt Ltd (RCM)"} - Work order register`, name = `${co}_Work_Order_Register_${todayISO()}`;
+  const R = L.map(row), title = `${co === "RCR" ? "Rivera Coil Rewinding (RCR)" : "Rivera Coil Manufacturing India Pvt Ltd (RCM)"} - Work order repository`, name = `${co}_Work_Order_Repository_${todayISO()}`;
   const html = (forPrint) => `<table style="border-collapse:collapse;font-family:Arial;font-size:${forPrint ? 9 : 11}px"><tr><td colspan="${H.length}" style="background:#02315B;color:#fff;font-size:16px;font-weight:bold;padding:10px">${esc(title)}</td></tr><tr><td colspan="${H.length}" style="background:#E8711A;color:#fff;padding:5px 10px">${L.length} work orders · made ${dmy(todayISO())}</td></tr><tr>${H.map(h => `<th style="background:#1F4E79;color:#fff;border:1px solid #9bb;padding:6px">${esc(h)}</th>`).join("")}</tr>${R.map((r, i) => `<tr>${r.map((c, j) => `<td style="border:1px solid #c9d3df;padding:5px;background:${i % 2 ? "#EAF1FB" : "#FFFFFF"};${H[j] === "Status" ? `color:${/complet|invoic|deliver/i.test(c) ? "#1E8E3E" : "#B06000"};font-weight:bold;` : ""}${/Qty|Value/.test(H[j]) ? "text-align:right;" : ""}">${esc(String(c ?? ""))}</td>`).join("")}</tr>`).join("")}</table>`;
   const dl = (blob, n) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = n; a.click(); };
   if (fmt === "xls") dl(new Blob([`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>${co}</x:Name><x:WorksheetOptions><x:FreezePanes/><x:SplitHorizontal>3</x:SplitHorizontal></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--></head><body>${html()}</body></html>`], { type: "application/vnd.ms-excel" }), name + ".xls");
@@ -22295,7 +22295,7 @@ function woPanel165(r) {
   $("#wo165d", D) && ($("#wo165d", D).onclick = e => sure71(e.target, async () => { await bizDel28(r.id); closeDrawer26(); render(); toast("Removed"); }));
 }
 try {
-  ROUTES.push(["wo165", "Work order register", "doc"]);
+  ROUTES.push(["wo165", "Work order repository", "doc"]);
   { const _al = allowed21; allowed21 = function (r) { if (r === "wo165") return _al.call(this, "sales") || _al.call(this, "so") || isMyDept85?.("sales") || isMD141(); return _al.apply(this, arguments); }; }
   VIEWS.wo165 = v => {
     bizSync28(); if (!all28("wo165").length && BIZ.at) woSeed165();
@@ -22305,7 +22305,7 @@ try {
     const qty = (c, k) => { const m = {}; c.forEach(r => { const key = r[k] || "-"; m[key] = (m[key] || 0) + (Number(r.qty) || 0); }); return Object.entries(m); };
     const months = (() => { const m = {}; inCo.forEach(r => { const d = String(r.date || "").slice(0, 7); if (d) m[d] = (m[d] || 0) + 1; }); const ks = Object.keys(m).sort(); if (!ks.length) return []; const out = []; let [y, mo] = ks[0].split("-").map(Number); const [ey, em] = ks.at(-1).split("-").map(Number); if ((ey - y) * 12 + em - mo > 40) { return Object.entries(inCo.reduce((a, r) => { const f = r.fy || fy165(r.date); if (f) a[f] = (a[f] || 0) + 1; return a; }, {})).sort().map(([f, n]) => ["FY " + f, n]); } while (y < ey || (y === ey && mo <= em)) { const k = `${y}-${String(mo).padStart(2, "0")}`; out.push([new Date(k + "-01").toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), m[k] || 0]); mo++; if (mo > 12) { mo = 1; y++; } } return out; })();
     const fys = [...new Set(inCo.map(r => r.fy || fy165(r.date)).filter(Boolean))].sort().reverse();
-    v.innerHTML = top62("Sales", "📚 Work order register", "Every work order - past and new. New sales orders go into RCM or RCR by themselves (change it with ✏ if needed).", `<button class="btn" type="button" id="wo165n">${icon("plus")}Add work order</button>`)
+    v.innerHTML = top62("Sales", "📚 Work order repository", "Every work order - past, new and from email. New sales orders go into RCM or RCR by themselves (change it with ✏ if needed).", `<button class="btn" type="button" id="wo165n">${icon("plus")}Add work order</button>`)
       + `<div class="fold165">${[["", "📚 All", "RCM + RCR"], ["RCM", "📁 RCM", "Rivera Coil Manufacturing - new coils & re-insulation"], ["RCR", "📁 RCR", "Rivera Coil Rewinding - rewinding, overhauling, site work"]].map(([k, t, s]) => `<button type="button" class="${co === k ? "on" : ""}" data-wc165="${k}"><b>${t}</b><span class="big">${A.filter(r => !k || r.co === k).length}</span> <span class="small muted">work orders</span><div class="small muted">${s}</div></button>`).join("")}</div>`
       + `<div class="chs165">${donut165("By industry", cnt(inCo, "industry"))}${donut165(co === "RCR" ? "By sector / route" : "By order route", cnt(inCo, "route"))}${donut165("Coils / qty by customer", qty(inCo, "customer").map(([k, n]) => [k, n]), n => Math.round(n).toLocaleString("en-IN"))}${donut165("By work category", cnt(inCo, "cat"))}${flow165(months.length && months[0][0].startsWith("FY") ? "Work orders per financial year" : "Work orders - month by month", months)}</div>`
       + `<section class="panel"><header style="flex-wrap:wrap;gap:8px"><h2>${co || "All"} · ${L.length} work orders</h2><span style="flex:1"></span><select id="wo165fy"><option value="">All years</option>${fys.map(f => `<option ${f === fy ? "selected" : ""}>${f}</option>`).join("")}</select>${srch71(U, "wo165q", "Search customer, PO no, work, make…")}
@@ -22319,11 +22319,11 @@ try {
     $("#wo165all", v).onchange = e => { L.forEach(r => e.target.checked ? sel.add(r.id) : sel.delete(r.id)); render(); };
     $("#wo165c", v) && ($("#wo165c", v).onclick = () => { sel.clear(); render(); });
     $("#wo165x", v).onclick = () => { const X = sel.size ? L.filter(r => sel.has(r.id)) : L; if (!X.length) return toast("Nothing to download", "bad"); const cs = [...new Set(X.map(r => r.co))]; cs.forEach(c => woExport165(X.filter(r => r.co === c), $("#wo165fmt", v).value, c)); };
-    $("#wo165rm", v) && ($("#wo165rm", v).onclick = e => sure71(e.target, async () => { const X = woRows165().filter(r => sel.has(r.id)); const recs = []; for (const r of X) { if (r.src === "so") { const s = JSON.parse(JSON.stringify(BIZ.rows[r.id])); s.hide165 = true; recs.push(s); } else await bizDel28(r.id); } if (recs.length) await bizPut28(recs); sel.clear(); render(); toast(`${X.length} removed from the register`); }, "Tap again to remove from the register"));
+    $("#wo165rm", v) && ($("#wo165rm", v).onclick = e => sure71(e.target, async () => { const X = woRows165().filter(r => sel.has(r.id)); const recs = []; for (const r of X) { if (r.src === "so") { const s = JSON.parse(JSON.stringify(BIZ.rows[r.id])); s.hide165 = true; recs.push(s); } else await bizDel28(r.id); } if (recs.length) await bizPut28(recs); sel.clear(); render(); toast(`${X.length} removed from the repository`); }, "Tap again to remove from the repository"));
     $$("[data-we165]", v).forEach(b => b.onclick = () => { const id = b.dataset.we165, r = BIZ.rows[id]; if (r?.kind === "so") { const D = panel28({ title: `${r.no} · ${r.customer}`, body: `<div class="fields">${field28(["co165", "Goes into", "select", ["RCM", "RCR"]], { co165: woCo165(r) })}${field28(["industry165", "Industry", "text"], r)}${field28(["route165", "Order route", "text"], r)}${field28(["cat165", "Product / work category", "text"], r)}</div><p class="small muted">The order itself is edited in Sales ▸ Sales orders.</p>`, foot: `<button class="btn ghost" type="button" id="so165o">Open sales order</button><span style="flex:1"></span><button class="btn primary" type="button" id="so165s">Save</button>` }); $("#so165o", D).onclick = () => soPanel31(r); $("#so165s", D).onclick = async () => { const s = JSON.parse(JSON.stringify(r)); readForm28(D, s); await bizPut28(s); closeDrawer26(); render(); }; } else woPanel165(r); });
   };
-  const s = MODS32.find(x => x.id === "sales"); if (s) { const c = ["📚 Work order register", "wo165", {}, "RCM & RCR folders - all work orders, charts, download in any format"]; (s.groups.Reports ||= s.groups.Transactions).unshift(c); try { CARDMOD64.set(c, "sales"); } catch { } }
-  ["mgmt"].forEach(id => { const m = MODS32.find(x => x.id === id); if (!m) return; const c = ["📚 Work order register", "wo165", {}, "RCM & RCR work orders with charts"]; (m.groups.Reports ||= []).push(c); try { CARDMOD64.set(c, id); } catch { } });
+  const s = MODS32.find(x => x.id === "sales"); if (s) { const c = ["📚 Work order repository", "wo165", {}, "RCM & RCR folders - all work orders, charts, download in any format"]; (s.groups.Reports ||= s.groups.Transactions).unshift(c); try { CARDMOD64.set(c, "sales"); } catch { } }
+  ["mgmt"].forEach(id => { const m = MODS32.find(x => x.id === id); if (!m) return; const c = ["📚 Work order repository", "wo165", {}, "RCM & RCR work orders with charts"]; (m.groups.Reports ||= []).push(c); try { CARDMOD64.set(c, id); } catch { } });
 } catch (e) { console.warn("p165 wo", e); }
 
 /* ---------- (6) Sales order: no Linked documents / Connected, Attachments at the end ---------- */
@@ -22505,6 +22505,106 @@ try {
     return D;
   };
 } catch (e) { console.warn("p166 so", e); }
+
+/* =============== p167: Work order repository never empty + work orders pulled from email (hourly on the server, 📧 button for now),
+   sections removed in p166 brought back (HR ▸ Interview register, Management ▸ Purchase analysis) =============== */
+/* ---------- 1. the 51 past work orders (RCM 33 + RCR 18) and the old Quote Studio orders always show, even before they are saved ---------- */
+try {
+  const _r167 = woRows165;
+  const iso167 = s => { const mon = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }, m = String(s).match(/(\d{1,2})-([A-Za-z]{3})-(\d{4})/); return m ? `${m[3]}-${String(mon[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
+  const key167 = s => String(s || "").replace(/\s+/g, "").toLowerCase();
+  woRows165 = function () {
+    const L = _r167.apply(this, arguments), have = new Set(L.map(r => key167(r.no)).filter(Boolean));
+    const add = r => { const k = key167(r.no); if (!k || have.has(k)) return; have.add(k); L.push(r); };
+    if (!all28("wo165").some(r => r.seed)) {
+      WOSEED165.RCM.forEach(r => add({ id: "seed167_RCM_" + r[0], src: "seed", co: "RCM", date: iso167(r[1]), fy: r[2], no: r[3], customer: r[4], industry: r[5], route: r[6], cat: r[7], desc: r[8], qty: Number(String(r[9]).replace(/,/g, "")) || 0, status: r[10] }));
+      WOSEED165.RCR.forEach(r => add({ id: "seed167_RCR_" + r[0], src: "seed", co: "RCR", date: iso167(r[1]), no: r[2], sector: r[3], industry: r[4], customer: r[5], ref: r[6], desc: r[7], rating: r[8], kv: r[9], make: r[10], status: r[11], route: r[3] }));
+    }
+    const old = [...((typeof STATE !== "undefined" && STATE.data?.orders) || []), ...((typeof DATAPACK !== "undefined" && DATAPACK?.orders) || [])];
+    old.forEach((o, i) => add({ id: "lg167_" + (o.id || i), src: "legacy", co: woCo165({ no: o.po, customer: o.customer, title: o.desc }), date: o.date, no: o.po, customer: o.customer, desc: o.desc, qty: Number(o.qty) || 0, value: Number(o.total) || 0, status: { dispatched: "Delivered", invoiced: "Invoiced", paid: "Completed", closed: "Completed" }[o.status] || (o.status ? "Open" : "Completed"), route: /gem/i.test(o.po || "") ? "GeM" : "Direct WO" }));
+    return L.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  };
+  /* ✏ on a row that is only shown (not saved yet) → opens a filled form; Save keeps it as a real work order */
+  document.addEventListener("click", e => {
+    const b = e.target.closest?.("[data-we165]"); if (!b || !/^(seed167_|lg167_)/.test(b.dataset.we165)) return;
+    e.stopImmediatePropagation(); const r = woRows165().find(x => x.id === b.dataset.we165); if (!r) return;
+    const { id, src, ...rest } = r; woPanel165({ ...rest, kind: "wo165", poNo: r.no, seed: src === "seed" ? 1 : undefined });
+  }, true);
+} catch (e) { console.warn("p167 rows", e); }
+
+/* ---------- 2. repository page: 📧 Pull from email, mail / seed markers, save the shown past orders in one tap ---------- */
+async function woMail167(btn) {
+  btn && (btn.disabled = true, btn.textContent = "📧 Reading mail…");
+  try { const r = await AUTH.call("woMail", {}, 280000); await bizSync28?.(true); toast(r.added ? `${r.added} work order${r.added === 1 ? "" : "s"} found in email - check the ones marked ⚠` : (r.back === "done" ? "No new work orders in email" : "Reading older mail - tap again to read the next batch")); }
+  catch (e) { toast("Email: " + (e.message || e), "bad"); }
+  btn && (btn.disabled = false, btn.textContent = "📧 Pull from email"); render();
+}
+try {
+  const _v167 = VIEWS.wo165;
+  VIEWS.wo165 = function (v) {
+    _v167.apply(this, arguments);
+    try {
+      $("#wo166u", v)?.parentNode?.insertAdjacentHTML("beforebegin", `<button class="btn" type="button" id="wo167m" title="Customer POs, GeM contracts and work orders in the mailbox come in by themselves every hour - tap to read now">📧 Pull from email</button>`);
+      $("#wo167m", v) && ($("#wo167m", v).onclick = e => woMail167(e.currentTarget));
+      const shown = woRows165().filter(r => r.src === "seed").length;
+      if (shown) {
+        $(".fold165", v)?.insertAdjacentHTML("beforebegin", `<div class="note" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span>📥 ${shown} past work orders (RCM + RCR) are shown from the office register but not saved in the ERP yet.</span><span style="flex:1"></span><button class="btn sm primary" type="button" id="wo167s">Save them to the ERP</button></div>`);
+        $("#wo167s", v).onclick = async e => {
+          e.currentTarget.disabled = true;
+          const recs = woRows165().filter(r => r.src === "seed").map(({ id, src, ...r }) => ({ ...r, kind: "wo165", poNo: r.no, seed: 1 }));
+          try { for (let i = 0; i < recs.length; i += 25) await bizPut28(recs.slice(i, i + 25)); toast(`${recs.length} past work orders saved to the repository`); } catch (x) { toast("Couldn't save: " + x.message, "bad"); }
+          render();
+        };
+      }
+      $$("[data-we165]", v).forEach(b => {
+        const id = b.dataset.we165, rec = BIZ.rows[id], td = b.parentNode;
+        if (rec?.src167 === "mail") td.insertAdjacentHTML("afterbegin", `<a class="btn sm ghost" href="${esc(rec.mailLink || "#")}" target="_blank" rel="noopener" title="From mail: ${esc(rec.mailFrom || "")} · ${esc(rec.mailSubject || "")}">📧</a>`);
+      });
+    } catch (e) { console.warn("p167 view", e); }
+  };
+} catch (e) { console.warn("p167 view0", e); }
+
+/* ---------- 3. bring back what p166 took out of the menus ---------- */
+try {
+  const back = [["hr", "Transactions", ["🧑‍💼 Interview register", "reg116", { rg116: "intv" }, "Every interview - candidate, post, panel, rating, result"]],
+    ["mgmt", "Reports", ["📊 Purchase analysis", "pan145", {}, "Purchase charts, suppliers and savings"]]];
+  back.forEach(([mid, g, c]) => { const m = MODS32.find(x => x.id === mid); if (!m) return; if (Object.values(m.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2] || {}) === JSON.stringify(c[2]))) return; (m.groups[g] ||= []).push(c); try { CARDMOD64.set(c, mid); } catch { } });
+} catch (e) { console.warn("p167 menus", e); }
+
+/* ---------- 4. Admin ▸ ⚙ Automation centre - every automatic job (tender mail, work orders from mail, attendance, supplier dispatch mail,
+   morning summary, HR dates, registers, work reminders): timer on / off, last run, what it did, errors, Run now, Switch all on ---------- */
+const AUTONM167 = { "hourly-watch": "📨 Tender mail scan (every hour)", "daily-digest": "🌅 Morning summary mail (8:30)", wo167: "📚 Work orders from email", att127: "🕘 Attendance from fingerprint device", "ship-mail": "🚚 Supplier dispatch mails → PO", ship127: "🚚 Supplier dispatch mails → PO", "wk-due": "📋 Work due reminders", late139: "⏰ Late-coming mails", "role-digest": "📊 Department summaries", "saved-search": "🔎 Saved tender searches", "work-digest": "📝 Work digest", "gem-sweep": "🛒 GeM sweep (15 min)", "sales-mail": "📨 Tender mails to Sales" };
+const TRIGNM167 = { hourlyWatch: "Every hour - tender mail, attendance, dispatch mail, work orders from mail", dailyDigest: "8:30 am - morning summary", gemSweepJob: "Every 15 min - GeM sweep", hrDates71: "8:30 am - HR due dates", regs71: "7:15 pm - register due dates", attDaily89: "10:30 am - attendance report", workRemind62: "6:00 pm - work update reminder", workEvening62: "6:35 pm - evening work report" };
+async function auto167(action, extra) {
+  W62.auto167busy = action; render();
+  try { W62.auto167 = await AUTH.call(action, extra || {}, 300000); if (action !== "autoStatus") toast(action === "autoInstall" ? "All automations switched on" : "Done"); }
+  catch (e) { toast(e.message || String(e), "bad"); }
+  W62.auto167busy = ""; render();
+}
+try {
+  ROUTES.push(["auto167", "Automation centre", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "auto167") return isAdmin28(); return _al.apply(this, arguments); }; }
+  VIEWS.auto167 = v => {
+    const S = W62.auto167, busy = W62.auto167busy;
+    if (!S && !busy && !W62.auto167tried) { W62.auto167tried = 1; setTimeout(() => auto167("autoStatus"), 0); }
+    const ago = t => { if (!t) return "never"; const m = Math.round((Date.now() - new Date(t)) / 6e4); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+    const off = (S?.triggers || []).filter(t => !t.on);
+    v.innerHTML = top62("Admin", "⚙ Automation centre", "Every job the ERP does by itself - mails it reads, attendance it fills, reminders it sends. Green = working, red = needs you.",
+      `<button class="btn" type="button" id="au167r" ${busy ? "disabled" : ""}>${busy === "autoStatus" ? "Checking…" : "↻ Refresh"}</button><button class="btn primary" type="button" id="au167i" ${busy ? "disabled" : ""}>${busy === "autoInstall" ? "Switching on…" : "⚡ Switch all automations on"}</button>`)
+      + (!S ? `<section class="panel"><div class="empty">${busy ? "Reading the server…" : "Couldn't read the server - is the new Code.gs deployed? Tap ↻ Refresh."}</div></section>` :
+      `${off.length ? `<div class="note" style="border-color:#d93025;background:#fdecea"><b>${off.length} timer${off.length > 1 ? "s are" : " is"} off</b> - those jobs are not running. Tap <b>⚡ Switch all automations on</b>.</div>` : `<div class="note" style="border-color:#1e8e3e;background:#ecf8ef"><b>✓ All ${S.triggers.length} timers are on.</b> The ERP is reading mail, filling attendance and sending reminders by itself.</div>`}
+      <section class="panel"><header><h2>Timers</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Job</th><th>When</th><th>Status</th></tr></thead><tbody>${S.triggers.map(t => `<tr><td><b>${esc(t.h)}</b></td><td class="small">${esc(TRIGNM167[t.h] || "")}</td><td><span class="chip ${t.on ? "ok" : "bad"}">${t.on ? "On" : "Off"}</span></td></tr>`).join("")}</tbody></table></div></section>
+      <section class="panel"><header style="flex-wrap:wrap;gap:8px"><h2>What ran</h2><span style="flex:1"></span>${[["hourlyWatch", "📨 Read mail now"], ["woMail167", "📚 Work orders from mail"], ["attFill127", "🕘 Fill attendance now"], ["shipMail127", "🚚 Dispatch mails"]].map(([j, l]) => `<button class="btn sm" type="button" data-au167="${j}" ${busy ? "disabled" : ""}>${busy === "autoRun" && W62.auto167job === j ? "Running…" : l}</button>`).join("")}</header>
+        <div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Job</th><th>Last run</th><th class="n">Runs (24 h)</th><th>Last result</th><th>Last error</th></tr></thead><tbody>${(S.jobs || []).sort((a, b) => String(b.last || b.lastErrorAt).localeCompare(String(a.last || a.lastErrorAt))).map(j => { const bad = j.lastErrorAt && (!j.last || j.lastErrorAt > j.last); return `<tr><td><b>${esc(AUTONM167[j.action] || j.action)}</b></td><td class="small">${esc(ago(j.last))}</td><td class="n">${j.runs24}</td><td class="small" style="max-width:360px">${esc(j.lastDetail || "")}</td><td class="small" style="max-width:300px">${j.lastError ? `<span class="chip ${bad ? "bad" : ""}">${bad ? "⚠ " : ""}${esc(ago(j.lastErrorAt))}</span> ${esc(j.lastError)}` : '<span class="chip ok">none</span>'}</td></tr>`; }).join("") || '<tr><td colspan="5" class="muted">Nothing has run yet - switch the automations on.</td></tr>'}</tbody></table>
+        <p class="small muted">Work orders from mail: ${S.woBack === "done" ? "old mail fully read - now only new mail every hour" : `reading old mail (${esc(S.woBack)} threads so far)`}.</p></div></section>
+      ${S.errors?.length ? `<section class="panel"><header><h2>Recent errors</h2></header><div class="body" style="overflow:auto"><table class="t"><tbody>${S.errors.map(e => `<tr><td class="small">${esc(dmy(e.at.slice(0, 10)))} ${esc(e.at.slice(11, 16))}</td><td class="small"><b>${esc(e.action)}</b></td><td class="small">${esc(e.detail)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}`);
+    $("#au167r", v).onclick = () => auto167("autoStatus");
+    $("#au167i", v).onclick = () => auto167("autoInstall");
+    $$("[data-au167]", v).forEach(b => b.onclick = () => { W62.auto167job = b.dataset.au167; auto167("autoRun", { job: b.dataset.au167 }); });
+  };
+  const A = MODS32.find(x => x.id === "admin"); if (A) { const c = ["⚙ Automation centre", "auto167", {}, "Every automatic job - on / off, last run, errors, run now"]; (A.groups.Transactions ||= []).unshift(c); try { CARDMOD64.set(c, "admin"); } catch { } }
+  HELP110?.push?.([/automation|automatic|trigger|not running|mail scan/i, "Admin ▸ Automation centre", "auto167", {}, "See every automatic job, switch them on, run one now."]);
+} catch (e) { console.warn("p167 auto", e); }
 
 boot();
 
