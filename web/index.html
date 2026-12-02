@@ -23147,6 +23147,41 @@ table.t tr.fr164>td:first-child{box-shadow:inset 3px 0 0 var(--copper,#E26A0C)}
 @media print{.mb164,button.f164{display:none}}
 </style>`);
 
+/* ===================== p178: Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
+   right under the quick "Closing" buttons. One tap fills "Value from / to" (tap the lit button again to clear) — no typing of zeros on the phone.
+   Uses the existing value filter, so no server change ===================== */
+{
+  const VB178 = [["s", "Under ₹5 L", "", "500000"], ["m", "₹5 – 25 L", "500000", "2500000"], ["l", "₹25 L – 1 Cr", "2500000", "10000000"], ["x", "Over ₹1 Cr", "10000000", ""]];
+  const rs178 = v => ("₹" + tdbMoney(v)).replace(/^₹\s*₹/, "₹");
+  const on178 = f => (VB178.find(([, , a, b]) => String(f.vmin || "") === a && String(f.vmax || "") === b) || [""])[0];
+  function vb178(B, S) {
+    const panel = $(".fields", B)?.closest(".body"); if (!panel || $(".vb178", panel)) return;
+    const f = S.f, on = on178(f), any = !num(f.vmin) && !num(f.vmax);
+    const html = `<div class="qc29 vb178" role="group" aria-label="Quick tender value"><span>Value</span>
+      <button type="button" class="btn sm ${any ? "primary" : ""}" data-vb178="" aria-pressed="${any}">Any</button>
+      ${VB178.map(([k, l]) => `<button type="button" class="btn sm ${on === k ? "primary" : ""}" data-vb178="${k}" aria-pressed="${on === k}">${l}</button>`).join("")}
+      ${!any && !on ? `<span class="small muted" style="text-transform:none;letter-spacing:0">own range: ${num(f.vmin) ? rs178(f.vmin) : "0"} – ${num(f.vmax) ? rs178(f.vmax) : "any"}</span>` : ""}</div>`;
+    const qc = $(".qc29", panel);
+    qc ? qc.insertAdjacentHTML("afterend", html) : panel.insertAdjacentHTML("afterbegin", html);
+    $$("[data-vb178]", panel).forEach(b => b.onclick = () => {
+      const q = VB178.find(x => x[0] === b.dataset.vb178);
+      if (!q || on === q[0]) { f.vmin = ""; f.vmax = ""; } else { f.vmin = q[2]; f.vmax = q[3]; }
+      S.page = 1; render();
+    });
+  }
+  const _tdb178 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb178(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { vb178(B, S); } catch (e) { console.warn("p178", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.vb178{margin-top:-4px}
+@media (max-width:600px){.vb178{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.vb178>*{flex:none}}
+@media print{.vb178{display:none}}
+</style>`);
+
 boot();
 
 </script>
