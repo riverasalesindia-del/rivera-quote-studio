@@ -1169,7 +1169,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 164, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 165, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1833,7 +1833,7 @@ function fileOps162(d, me) {
       if (m.mgmt && !adm) throw "Only Management can move this file";
       if (FOK162.indexOf(String(r.kind || "doc")) < 0 && !adm) throw "This file can't be moved";
       var nm = {}; Object.keys(m).forEach(function (k) { nm[k] = m[k]; });
-      var set = o.meta || {}; ["group", "sub", "title", "folder"].forEach(function (k) { if (set[k] !== undefined) nm[k] = String(set[k] || "").slice(0, 300); });
+      var set = o.meta || {}; ["group", "sub", "title", "folder", "renew", "expiry"].forEach(function (k) { if (set[k] !== undefined) nm[k] = String(set[k] || "").slice(0, 300); });
       nm.movedBy = me.email; nm.movedAt = new Date().toISOString();
       var name = o.name ? String(o.name).slice(0, 200) : r.name;
       if (o.copy) {
@@ -1891,7 +1891,7 @@ function wdMail162(kind, data, before, r, me, mails) {
 
 /* =============== p164: "Send for approval" everywhere - goes ONLY to the people picked (or the management email if nobody is picked),
    key points on top + PDF, Approve / Reject from the email or inside the app, the answer reaches the sender at once =============== */
-APR145T = { quote: "Quotation", qw: "Quote workings", so: "Sales order", wo: "Work order", po: "Purchase order", inv: "Sales invoice", bill: "Purchase bill", exp: "Expense", rq: "Request", indent: "Indent", other: "Document" };
+APR145T = { quote: "Quotation", qw: "Quote workings", so: "Sales order", wo: "Work order", po: "Purchase order", inv: "Sales invoice", bill: "Purchase bill", exp: "Expense", rq: "Request", indent: "Indent", plog: "Production log", other: "Document" };
 function aprTo164(x) {
   var L = (Array.isArray(x.to) ? x.to : String(x.to || "").split(/[,;\s]+/)).map(function (e) { return String(e || "").trim().toLowerCase(); }).filter(function (e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); });
   L = L.filter(function (e, i) { return L.indexOf(e) === i; }).slice(0, 8);
