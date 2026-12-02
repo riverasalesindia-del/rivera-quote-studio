@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 163;
+const SV124 = 164;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -21613,7 +21613,7 @@ try {
     const out = _q.apply(this, arguments);
     try {
       const at = $("#qShare", v) || $("#qHtml", v); if (at && !$("#qMg162", v)) {
-        at.insertAdjacentHTML("afterend", `<button class="btn" id="qMg162" type="button">📤 Send to management</button>`);
+        at.insertAdjacentHTML("afterend", `<button class="btn" id="qMg162" type="button">📧 Send for approval</button>`);
         $("#qMg162", v).onclick = e => mgmtSend162(e.target, async () => {
           const Q = STATE.quote, t = quoteTotals(Q), cur = Q.currency || "INR", no = Q.no + (Q.rev ? "R" + Q.rev : "");
           return { type: "Quotation", no, party: Q.to?.name || "", file: `${String(no).replace(/\//g, "_")}_${Q.to?.name || ""}`, b64: await blob64_162(await quotePdf(Q)),
@@ -21633,7 +21633,7 @@ try {
     const out = _w.apply(this, arguments);
     try {
       const at = $("#wS", v) || $("#wC", v); if (at && !$("#wMg162", v)) {
-        at.insertAdjacentHTML("afterend", `<button class="btn sm" id="wMg162" type="button">📤 Send to management</button>`);
+        at.insertAdjacentHTML("afterend", `<button class="btn sm" id="wMg162" type="button">📧 Send for approval</button>`);
         $("#wMg162", v).onclick = e => mgmtSend162(e.target, async () => {
           const w = STATE.work, c = calc(w);
           return { type: "Quote workings", no: w.title || "", party: w.customer || "", file: "QUOTE WORKINGS_" + (w.customer || w.title || ""), b64: await blob64_162(await workingsPdf(w)),
@@ -21662,14 +21662,14 @@ try {
     try {
       const r = src?.id && BIZ.rows[src.id], ft = $("#dr26 .dr28-f");
       if (r && ft && !$("#po162m", ft)) {
-        ft.insertAdjacentHTML("afterbegin", `<button class="btn" id="po162m" type="button">📤 Send to management</button>`);
+        ft.insertAdjacentHTML("afterbegin", `<button class="btn" id="po162m" type="button">📧 Send for approval</button>`);
         $("#po162m", ft).onclick = e => mgmtSend162(e.target, async () => {
           const R = BIZ.rows[r.id] || r, tot = poTotal28(R), tx = sum29(R.lines || [], l => (Number(l.qty) || 0) * (Number(l.rate) || 0));
           return { type: "Purchase order", no: R.no || "", party: R.supplier || "", file: "PO " + String(R.no || "").replace(/\//g, "-") + " " + (R.supplier || ""), html: await poHtml162(R),
             highlights: [["PO value", inr162(tot)], ["Items", (R.lines || []).length], ["Status", R.status || "-"]],
             rows: [["PO no", R.no], ["Date", dmy(R.date)], ["Supplier", R.supplier], ["Supplier GSTIN", R.supplierGstin], ["Purchase type", R.ptype146 || R.ptype || R.category], ["Taxable value", inr162(tx)], ["GST", inr162(tot - tx)], ["Total", inr162(tot)], ["Delivery", R.delivery || R.deliverBy], ["Payment terms", R.payTerms || R.payment], ["For / purpose", R.purpose || R.jobNo || R.notes], ["Raised by", R.reqName || AUTH.user?.name || me28()]],
             lines: (R.lines || []).slice(0, 40).map(l => [[BIZ.rows[l.item]?.name, l.desc].filter((x, j, a) => x && a.indexOf(x) === j).join(" — "), `${l.qty ?? ""} ${l.unit || ""}`, inr162(l.rate), inr162((Number(l.qty) || 0) * (Number(l.rate) || 0))]),
-            link: location.origin + location.pathname + "#purchase", after: async () => { try { const X = JSON.parse(JSON.stringify(BIZ.rows[r.id] || r)); X.mgmt162 = { at: new Date().toISOString(), by: me28() }; logAdd28?.(X, "Sent to management", AUTH.user?.name || me28()); await bizPut28(X); } catch { } } };
+            link: location.origin + location.pathname + "#purchase", after: async () => { try { const X = JSON.parse(JSON.stringify(BIZ.rows[r.id] || r)); X.mgmt162 = { at: new Date().toISOString(), by: me28() }; logAdd28?.(X, "Sent for approval", AUTH.user?.name || me28()); await bizPut28(X); } catch { } } };
         });
       }
     } catch (e) { console.warn("p162 po", e); }
@@ -21751,6 +21751,275 @@ try {
       if (out && typeof out.then === "function") out.then(() => setTimeout(go, 50)); else setTimeout(go, 50); return out; };
     eval(nm + " = w"); } catch (e) { console.warn("p163 hook " + nm, e); } });
 } catch (e) { console.warn("p163 hooks", e); }
+
+
+/* =============== p164: (1) "📧 Send for approval" everywhere - pick who approves (only they get it; nobody picked = management email),
+   key points on top + PDF, Approve / Reject from email OR inside the app; the sender sees "Approved" within ~30 seconds
+   (2) Management ▸ Approvals & requests - everything sent to management, approve here too
+   (3) PO print always fits on one page with the signatures
+   (4) Sales ▸ Company certificates - view / download all company certificates
+   (5) Accounts: upload a bill / expense / payment proof → the form fills itself (reads the PDF or photo; locked PDFs ask the password) =============== */
+const APRT164 = { "Quotation": "quote", "Quote workings": "qw", "Purchase order": "po", "Sales order": "so", "Work order": "wo", "Sales invoice": "inv", "Purchase bill": "bill", "Supplier bill": "bill", "Expense": "exp", "Request": "rq", "Indent": "indent" };
+Object.assign(APR145T, { qw: "Quote workings", inv: "Sales invoice", bill: "Purchase bill", exp: "Expense", rq: "Request", indent: "Indent", other: "Document" });
+const aprTo164 = a => (a.toList && a.toList.length ? a.toList : [a.to]).map(x => String(x || "").toLowerCase());
+const MGMT164 = () => W62.mgmt164 || "riveratap1507@gmail.com";
+/* the picker + send (replaces p162 "Send to management") */
+mgmtSend162 = async function (btn, build, pre) {
+  const team = await team62().catch(() => W62.team || []), sel = new Set((pre || []).map(e => String(e).toLowerCase()));
+  const ppl = (team || []).filter(u => u.email && u.email !== me28());
+  const D = panel28({ title: "📧 Send for approval", body: `<p style="margin-top:0">Pick who approves - <b>only they get it</b> (email + in the app). Pick nobody and it goes to <b>Management (${esc(MGMT164())})</b>.</p>
+    <div class="to129l" id="ap164p">${ppl.map(u => `<label class="to129c ${sel.has(u.email) ? "on" : ""}"><input type="checkbox" value="${esc(u.email)}" ${sel.has(u.email) ? "checked" : ""}> ${esc(u.name || u.email)}</label>`).join("")}<label class="to129c ${sel.has("@mgmt") ? "on" : ""}"><input type="checkbox" value="@mgmt" ${sel.has("@mgmt") ? "checked" : ""}> 🏢 Management</label></div>
+    <label class="f" style="margin-top:10px">Note (optional)<textarea id="mg162n" rows="3" placeholder="e.g. Customer wants delivery in 3 weeks - please approve the rate"></textarea></label>`,
+    foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" id="mg162go" type="button">📧 Send for approval</button>` });
+  $$("#ap164p input", D).forEach(c => c.onchange = () => { c.checked ? sel.add(c.value) : sel.delete(c.value); c.closest("label").classList.toggle("on", c.checked); });
+  $("#mg162go", D).onclick = async e => {
+    const b = e.target; b.disabled = true; b.textContent = "Making PDF…";
+    try {
+      const x = await build(); const to = [...sel].map(v => v === "@mgmt" ? MGMT164() : v);
+      const X = { type: APRT164[x.type] || "other", refKind: x.refKind || "", refId: x.refId || "", refNo: x.no || "", party: x.party || "", title: x.title || "", amount: x.amount || 0, currency: x.currency || "INR",
+        rows: x.rows || [], highlights: x.highlights || [], lines: (x.lines || []).map(l => Array.isArray(l) ? { item: l[0], qty: l[1], unit: "", rate: l[2] } : l), note: $("#mg162n", D).value.trim(), b64: x.b64, html: x.html, to };
+      b.textContent = "Sending…"; const r = await AUTH.call("apprSend", { x: X }, 180000);
+      closeDrawer26(); toast(r.skipped ? "Approvals for this are switched off in Admin" : "Sent for approval to " + (to.length ? to.map(nm62).join(", ") : "Management")); x.after?.(r); bizSync28(true);
+    } catch (er) { toast(er.message, "bad"); b.disabled = false; b.textContent = "📧 Send for approval"; }
+  };
+};
+document.head.insertAdjacentHTML("beforeend", `<style>#qAp145{display:none!important}.ap164w{border:2px solid #E26A0C!important}.ap164 td .btn{margin:2px}</style>`);
+/* relabel the p162 buttons + PO: approvers already ticked on the PO are pre-picked */
+try {
+  const _r = render;
+  render = function () { const o = _r.apply(this, arguments); try { $$("#qMg162,#wMg162,#po162m").forEach(b => { if (!b.dataset.l164) { b.dataset.l164 = 1; b.textContent = "📧 Send for approval"; } }); } catch { } return o; };
+} catch { }
+try {
+  const _p = poPanel28;
+  poPanel28 = function (src) {
+    const out = _p.apply(this, arguments);
+    try {
+      const b = $("#po162m"); if (b && !b.dataset.l164) { b.dataset.l164 = 1; b.textContent = "📧 Send for approval"; const h = b.onclick; b.onclick = null;
+        b.addEventListener("click", ev => { ev.stopImmediatePropagation(); const pre = window.__poTo132 || BIZ.rows[src?.id]?.toUsers || []; const _m = mgmtSend162; mgmtSend162 = (bb, build) => { mgmtSend162 = _m; return _m(bb, async () => { const x = await build(); x.refKind = "po"; x.refId = src?.id; return x; }, pre); }; h.call(b, ev); }, true); }
+    } catch (e) { console.warn("p164 po", e); }
+    return out;
+  };
+} catch (e) { console.warn("p164 po0", e); }
+/* generic button on other forms: Sales invoice, Supplier bill, Expense, Sales order, Work order (job), Request, Indent */
+const GEN164 = { invPanel29: ["inv", "Sales invoice", "#iv29p"], billPanel29: ["bill", "Purchase bill"], expPanel29: ["exp", "Expense"], soPanel31: ["so", "Sales order", "#so31pr"], jobPanel28: ["job", "Work order", "#j28p"], rqPanel85: ["rq", "Request"], indentPanel45: ["indent", "Indent"] };
+const BASECSS164 = `<style>body{font:13px/1.45 Arial,sans-serif;color:#111;margin:24px}h1{font-size:20px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin:10px 0}td,th{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}th{background:#eef2f6}.n{text-align:right}</style>`;
+Object.entries(GEN164).forEach(([fn, [kind, label, printBtn]]) => {
+  try { const _f = eval(fn); if (typeof _f !== "function") return;
+    const w = function (src, ...a) {
+      const out = _f.call(this, src, ...a);
+      const go = () => { try {
+        const r = src?.id && BIZ.rows[src.id], ft = $("#dr26 .dr28-f"); if (!r || !ft || $("#ap164g", ft)) return;
+        ft.insertAdjacentHTML("afterbegin", `<button class="btn" id="ap164g" type="button">📧 Send for approval</button>`);
+        $("#ap164g", ft).onclick = e => mgmtSend162(e.target, async () => {
+          const R = BIZ.rows[r.id] || r, amt = Number(R.total || R.grand || R.amount || 0) + (kind === "exp" ? Number(R.gst || 0) : 0), party = R.customer || R.supplier || R.payee || R.client || R.forName || "";
+          let html = ""; const pb = printBtn && $(printBtn); if (pb) { try { const g = await capturePrint109(async () => { await pb.onclick?.(); }); if (g?.html) html = `<!doctype html><html><head><meta charset="utf-8">${BASECSS164}</head><body>${g.html}</body></html>`; } catch { } }
+          return { type: label, refKind: kind, refId: R.id, no: R.no || R.billNo || "", party, html, amount: Math.round(amt),
+            highlights: [["Amount", amt ? inr28(amt) : "-"], [kind === "inv" || kind === "so" || kind === "job" ? "Customer" : "Party", party || "-"]],
+            rows: [["No", R.no], ["Bill no", R.billNo], ["Date", R.date ? dmy(R.date) : ""], ["Customer", R.customer], ["Supplier", R.supplier], ["Paid to", R.payee], ["Category", R.cat], ["Subject / work", R.title || R.subject || R.equipment || R.item], ["Taxable", R.taxable ? inr28(R.taxable) : ""], ["GST", R.gst || R.gstAmt ? inr28(R.gst || R.gstAmt) : ""], ["Total", amt ? inr28(amt) : ""], ["Due", R.due ? dmy(R.due) : ""], ["Note", R.note || R.notes || R.reason], ["Raised by", nm62(R.by || me28())]],
+            lines: (R.lines || []).slice(0, 40).map(l => [l.desc || l.item || "", `${l.qty ?? ""} ${l.unit || ""}`, l.rate ? inr28(l.rate) : ""]) };
+        });
+      } catch (e) { console.warn("p164 gen", e); } };
+      if (out && typeof out.then === "function") out.then(() => setTimeout(go, 60)); else setTimeout(go, 60);
+      return out;
+    };
+    eval(fn + " = w");
+  } catch (e) { console.warn("p164 hook " + fn, e); }
+});
+/* approve / reject inside the app */
+async function aprDecide164(id, act, btn) {
+  const note = act === "no" ? (prompt("Reason for rejecting (optional)") ?? null) : ""; if (note === null) return;
+  if (btn) btn.disabled = true;
+  try { const r = await AUTH.call("aprDecide", { id, act, note }); if (r.rec) BIZ.rows[r.rec.id] = r.rec; toast(r.already ? "Already " + r.rec.status : act === "ok" ? "Approved ✓ - the sender sees it now" : "Rejected"); await bizSync28(true); render(); }
+  catch (e) { toast(/Unknown action/.test(e.message) ? "Update the server (Code.gs v164) first" : e.message, "bad"); if (btn) btn.disabled = false; }
+}
+const aprRow164 = (a, canAct) => { const st = { pending: '<span class="chip warn">Waiting</span>', approved: '<span class="chip ok">Approved</span>', rejected: '<span class="chip bad">Rejected</span>' }[a.status] || esc(a.status || "");
+  return `<tr class="${canAct && a.status === "pending" ? "ap164w" : ""}"><td>${esc(APR145T[a.type] || a.type)}</td><td><b>${esc(a.refNo || "")}</b>${a.note ? `<div class="small muted">${esc(a.note.slice(0, 120))}</div>` : ""}</td><td>${esc(a.party || "")}</td><td>${a.amount ? inr28(a.amount) : ""}</td><td>${esc(nm62(a.reqBy || ""))}<div class="small muted">${esc(dmy(String(a.at || "").slice(0, 10)))}</div></td><td class="small">${aprTo164(a).map(e => esc(e === MGMT164() ? "Management" : nm62(e))).join(", ")}</td><td>${st}${a.decidedAt ? `<div class="small muted">${esc(a.decidedName ? nm62(a.decidedName) : "")} ${esc(dmy(String(a.decidedAt).slice(0, 10)))}</div>` : ""}${a.decNote ? `<div class="small">${esc(a.decNote)}</div>` : ""}</td><td>${canAct && a.status === "pending" ? `<button class="btn sm primary" type="button" data-ap164="${a.id}|ok">✓ Approve</button><button class="btn sm" type="button" data-ap164="${a.id}|no">✕ Reject</button>` : a.refKind && a.refId && BIZ.rows[a.refId] ? `<button class="btn sm ghost" type="button" data-ap164o="${a.id}">Open</button>` : ""}</td></tr>`; };
+const aprTbl164 = L => `<div style="overflow:auto"><table class="t ap164"><thead><tr><th>What</th><th>No</th><th>Party</th><th>Amount</th><th>Sent by</th><th>Sent to</th><th>Status</th><th></th></tr></thead><tbody>${L.map(a => aprRow164(a, aprCan164(a))).join("")}</tbody></table></div>`;
+const aprCan164 = a => aprTo164(a).includes(me28()) || isAdmin28() || (isMD141?.() && aprTo164(a).includes(MGMT164()));
+function aprWire164(v) {
+  $$("[data-ap164]", v).forEach(b => b.onclick = () => { const [id, act] = b.dataset.ap164.split("|"); aprDecide164(id, act, b); });
+  $$("[data-ap164o]", v).forEach(b => b.onclick = () => { const a = BIZ.rows[b.dataset.ap164o], r = a && BIZ.rows[a.refId]; if (!r) return; const P = { po: poPanel28, inv: invPanel29, bill: billPanel29, exp: expPanel29, so: soPanel31, job: jobPanel28, rq: rqPanel85 }[a.refKind]; P ? P(r) : toast("Open it from its module"); });
+}
+try {
+  const _r = rem65;
+  rem65 = function () {
+    let h = _r();
+    try {
+      if (W117.tab !== "list") return h;
+      const me = me28(), L = all28("apr145").filter(a => a.reqBy === me || aprTo164(a).includes(me) || isAdmin28()).sort((a, b) => (b.status === "pending") - (a.status === "pending") || String(b.at).localeCompare(String(a.at))).slice(0, 40);
+      const W = L.filter(a => a.status === "pending" && aprTo164(a).includes(me));
+      h = h.replace(/<section class="panel ap145">[\s\S]*?<\/section>/, "");
+      h += `<section class="panel ap145"><header><h2>📧 Approvals ${W.length ? `<span class="chip warn">${W.length} waiting for you</span>` : ""}</h2>${isAdmin28() ? `<button class="btn sm" type="button" id="ap145c">⚙ Management email</button>` : ""}</header><div class="body">
+        <p class="small muted" style="margin-top:0">"Send for approval" goes only to the people picked (or Management). They approve here or from the email - the sender sees it at once.</p>${L.length ? aprTbl164(L) : '<p class="small muted">Nothing sent for approval yet.</p>'}</div></section>`;
+    } catch (e) { console.warn("p164 rem", e); }
+    return h;
+  };
+  const _w = wireRem65; wireRem65 = function (v) { _w(v); try { aprWire164(v); } catch { } };
+} catch (e) { console.warn("p164 rem0", e); }
+/* Management ▸ Approvals & requests */
+try {
+  ROUTES.push(["apr164", "Approvals & requests", "check"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "apr164") return isMD141() || isAdmin28(); return _al.apply(this, arguments); }; }
+  VIEWS.apr164 = v => {
+    bizSync28(); const f = BIZ.ui.apr164f || "pending", mg = MGMT164();
+    const A = all28("apr145").filter(a => a.toMgmt || aprTo164(a).includes(mg) || isAdmin28()), L = A.filter(a => f === "all" || a.status === f).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 200);
+    v.innerHTML = top62("Management", "Approvals & requests", `Everything sent for approval to Management (${esc(mg)}) and to others. Approve or reject here - the sender sees it at once.`, "")
+      + `<div class="sn144s">${[["pending", "⏳ Waiting"], ["approved", "✅ Approved"], ["rejected", "⛔ Rejected"], ["all", "All"]].map(([k, l]) => `<button type="button" class="${f === k ? "on" : ""}" data-f164="${k}">${l} <small>${k === "all" ? A.length : A.filter(a => a.status === k).length}</small></button>`).join("")}</div>`
+      + `<section class="panel"><div class="body">${L.length ? aprTbl164(L) : '<p class="small muted">Nothing here.</p>'}</div></section>`;
+    $$("[data-f164]", v).forEach(b => b.onclick = () => { BIZ.ui.apr164f = b.dataset.f164; render(); }); aprWire164(v);
+  };
+  const M = MODS32.find(x => x.id === "mgmt"); if (M) { const c = ["📧 Approvals & requests", "apr164", {}, "Quotations, POs, bills sent for approval - approve here"]; (M.groups.Transactions ||= M.groups[Object.keys(M.groups)[0]] || []).unshift(c); try { CARDMOD64.set(c, "mgmt"); } catch { } }
+} catch (e) { console.warn("p164 mg", e); }
+/* bell: use the full "sent to" list */
+try {
+  const _f = forMe85;
+  forMe85 = function () {
+    const L = _f.apply(this, arguments).filter(x => !/^apr145w?:/.test(x.key || ""));
+    try { const S = seen85(), me = me28();
+      all28("apr145").forEach(a => {
+        if (a.reqBy === me && a.status !== "pending") { const k = "apr145:" + a.id + ":" + a.status; L.unshift({ key: k, id: a.id, at: a.decidedAt || a.at, ic: a.status === "approved" ? "✅" : "⛔", t: `${APR145T[a.type] || "Request"} ${a.refNo || ""} ${a.status} by ${nm62(a.decidedName || a.decidedBy || a.to)}`, s: a.decNote || (a.status === "approved" && a.type === "po" ? "Next: send the PO to the supplier" : a.party || ""), unread: !S.has(k) }); }
+        if (a.status === "pending" && aprTo164(a).includes(me)) { const k = "apr145w:" + a.id; L.unshift({ key: k, id: a.id, at: a.at, ic: "📧", t: `Approve: ${APR145T[a.type] || ""} ${a.refNo || ""} from ${nm62(a.reqBy)}`, s: `${a.party || ""}${a.amount ? " · " + inr28(a.amount) : ""} - Work Board ▸ Approval`, unread: !S.has(k) }); }
+      });
+    } catch { }
+    return L;
+  };
+} catch (e) { console.warn("p164 bell", e); }
+/* fast: every 30 s while something is waiting for me / I am waiting, sync + pop-up the moment an answer arrives */
+try {
+  const seen = new Set(JSON.parse(localStorage.getItem("rqs.apr164s") || "[]"));
+  const involved = () => { const me = me28(); return all28("apr145").some(a => a.status === "pending" && (a.reqBy === me || aprTo164(a).includes(me))) || all28("po").some(p => p.status === "pending" && p.by === me); };
+  const check = () => { const me = me28(); let n = 0;
+    all28("apr145").forEach(a => { const k = a.id + ":" + a.status; if (seen.has(k)) return; seen.add(k); n++;
+      if (!BIZ.__apr164init) return;
+      let msg = ""; if (a.reqBy === me && a.status !== "pending") msg = `${APR145T[a.type] || ""} ${a.refNo || ""} ${a.status.toUpperCase()} by ${nm62(a.decidedName || a.decidedBy || "")}${a.status === "approved" && a.type === "po" ? " - send the PO to the supplier now" : ""}`;
+      else if (a.status === "pending" && aprTo164(a).includes(me)) msg = `Please approve: ${APR145T[a.type] || ""} ${a.refNo || ""} from ${nm62(a.reqBy)}`;
+      if (msg) { toast(msg); try { if (window.Notification && Notification.permission === "granted") new Notification("Rivera ERP", { body: msg, icon: "./icon-192.png" }); } catch { } } });
+    BIZ.__apr164init = true; if (n) { try { localStorage.setItem("rqs.apr164s", JSON.stringify([...seen].slice(-800))); } catch { } }
+  };
+  const _s = bizSync28;
+  bizSync28 = async function () { const r = await _s.apply(this, arguments); try { check(); } catch { } return r; };
+  setInterval(() => { try { if (document.visibilityState === "visible" && signed26() && involved()) bizSync28(true); } catch { } }, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") try { bizSync28(true); } catch { } });
+  setTimeout(() => { try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch { } }, 15000);
+} catch (e) { console.warn("p164 fast", e); }
+
+/* (3) PO print: one page */
+try {
+  const _pp = poPrint85;
+  poPrint85 = async function (r) {
+    const _p = printHtml28;
+    printHtml28 = function (t, h) { printHtml28 = _p; return _p.call(this, t, String(h || "") + `<style>@page{size:A4;margin:8mm}</style><script>(function(){function fit(){try{var d=document.documentElement,b=document.body;b.style.zoom=1;d.style.width="194mm";var mm=d.scrollHeight/3.7795;var z=Math.min(1,272/mm);b.style.zoom=z<.995?z:1;}catch(e){}}fit();addEventListener("load",fit);addEventListener("beforeprint",fit);})();<\/script>`); };
+    try { return await _pp.apply(this, arguments); } finally { printHtml28 = _p; }
+  };
+} catch (e) { console.warn("p164 poprint", e); }
+
+/* (4) Company certificates */
+try {
+  ROUTES.push(["cert164", "Company certificates", "doc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "cert164") return true; return _al.apply(this, arguments); }; }
+  const certs = () => DSTORE.list.filter(f => !f.meta?.mgmt && (["Registrations & certificates", "Safety certificates"].includes(f.meta?.group) || /certificate|\biso\b|nsic|msme|udyam|\biec\b|registration|licen[cs]e/i.test((f.meta?.title || f.name) + " " + (f.meta?.folder || ""))) && !/aadh?aar|pan card|passbook|marksheet|transfer cert|experience|\bration/i.test((f.meta?.title || f.name) + " " + (f.meta?.folder || "")) && f.meta?.group !== "Employees");
+  VIEWS.cert164 = v => {
+    const q = (BIZ.ui.cert164q || "").toLowerCase(), all = certs(), L = all.filter(f => !q || has71([f.meta?.title, f.name, f.meta?.folder, f.meta?.sub], q)).sort((a, b) => String(a.meta?.title || a.name).localeCompare(String(b.meta?.title || b.name)));
+    v.innerHTML = top62("Sales", "Company certificates", "Rivera's registrations and certificates (ISO, NSIC, MSME / Udyam, IEC, GST, safety …) - open to view, download to send to a customer.", "")
+      + `<div class="row" style="gap:8px;margin:0 0 12px"><input type="search" id="c164q" placeholder="Search certificates…" value="${esc(BIZ.ui.cert164q || "")}" style="max-width:340px"><span class="small muted">${L.length} of ${all.length}</span></div>`
+      + (L.length ? `<div class="df133g">${L.map(f => `<div class="df133c" style="cursor:pointer" data-c164="${esc(f.id)}"><div style="font-size:1.6rem">${/pdf/i.test(f.type || f.name) ? "📄" : /image/i.test(f.type || "") ? "🖼" : "📎"}</div><b style="display:block;margin:4px 0">${esc(f.meta?.title || f.name)}</b><div class="small muted">${esc(f.meta?.folder || f.meta?.group || "")}</div><div class="row" style="gap:6px;margin-top:8px"><button class="btn sm primary" type="button" data-c164v="${esc(f.id)}">👁 View</button><button class="btn sm" type="button" data-c164d="${esc(f.id)}">⬇ Download</button></div></div>`).join("")}</div>`
+        : `<section class="panel"><div class="empty"><b>No certificates found</b>Admin can upload them in All files ▸ Registrations & certificates.</div></section>`);
+    $("#c164q", v).oninput = e => { BIZ.ui.cert164q = e.target.value; clearTimeout(window.__c164t); window.__c164t = setTimeout(() => { render(); const i = $("#c164q"); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 250); };
+    $$("[data-c164v],[data-c164]", v).forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.c164v || b.dataset.c164, f = DSTORE.list.find(x => x.id === id); f && openFile62(f.id, f.name); });
+    $$("[data-c164d]", v).forEach(b => b.onclick = async e => { e.stopPropagation(); const f = DSTORE.list.find(x => x.id === b.dataset.c164d); if (!f) return; b.disabled = true; try { const r = await DSTORE.get(f.id); const a = document.createElement("a"); a.href = URL.createObjectURL(r.blob); a.download = f.name; a.click(); } catch (er) { toast(er.message, "bad"); } b.disabled = false; });
+  };
+  ["sales", "ops", "mgmt"].forEach(id => { const m = MODS32.find(x => x.id === id); if (!m) return; const g = m.groups.Masters || m.groups[Object.keys(m.groups).pop()]; const c = ["🏅 Company certificates", "cert164", {}, "ISO, NSIC, MSME, IEC, GST … view & download"]; g.unshift(c); try { CARDMOD64.set(c, id); } catch { } });
+} catch (e) { console.warn("p164 cert", e); }
+
+/* (5) Accounts: upload → the form fills itself */
+function parseDoc164(text) {
+  const T = String(text || "").replace(/[ \t]+/g, " "), o = {}, num = s => Number(String(s || "").replace(/[^\d.]/g, "")) || 0;
+  const ours = String(SETTINGS.company?.gstin || "").toUpperCase();
+  const g = [...T.toUpperCase().replace(/O(?=\d)/g, "0").matchAll(/\b(\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z])\b/g)].map(m => m[1]).filter(x => x !== ours && !/^33AAGCR/.test(x));
+  if (g.length) o.gstin = g[0];
+  const no = T.match(/(?:invoice|inv|bill|tax invoice)\s*(?:no|number|#)\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9\/\-]{1,24})/i) || T.match(/\b(?:no|number)\.?\s*[:\-]\s*([A-Z0-9][A-Z0-9\/\-]{2,24})/i); if (no) o.no = no[1].replace(/[\/\-]+$/, "");
+  const M = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const iso = s => { let m = s.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if (m) { let y = +m[3]; if (y < 100) y += 2000; const d = +m[1], mo = +m[2]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 2015 && y < 2040) return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+    m = s.match(/(\d{1,2})[\s\-]*([A-Za-z]{3})[a-z]*[\s\-,]*(\d{2,4})/); if (m && M[m[2].toLowerCase()]) { let y = +m[3]; if (y < 100) y += 2000; return `${y}-${String(M[m[2].toLowerCase()]).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}`; } return ""; };
+  const dl = T.match(/(?:invoice|bill|inv|dated|date)\s*(?:date)?\s*[:\-]?\s*(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}|\d{1,2}[\s\-]*[A-Za-z]{3,9}[\s\-,]*\d{2,4})/i); o.date = dl ? iso(dl[1]) : ""; if (!o.date) { const any = T.match(/\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b/); if (any) o.date = iso(any[0]); }
+  const amt = re => { let best = 0; for (const m of T.matchAll(re)) { const v = num(m[m.length - 1]); if (v > best && v < 1e9) best = v; } return best; };
+  o.taxable = amt(/(?:taxable\s*(?:value|amount|amt)?|sub\s*-?\s*total|assessable\s*value|total\s*before\s*tax)[^\d\n]{0,20}([\d,]+(?:\.\d{1,2})?)/gi);
+  let gst = 0; for (const t of ["cgst", "sgst", "igst", "utgst"]) { const re = new RegExp(t + "[^\\n]{0,30}?(?:\\d{1,2}(?:\\.\\d+)?\\s*%)?[^\\d\\n]{0,12}([\\d,]+\\.\\d{2})", "gi"); let best = 0; for (const m of T.matchAll(re)) { const v = num(m[1]); if (v > best && v < 1e8) best = v; } gst += best; }
+  o.gst = Math.round(gst * 100) / 100;
+  o.total = amt(/(?:grand\s*total|total\s*amount|invoice\s*(?:total|value|amount)|net\s*(?:amount|payable|total)|amount\s*payable|total\s*(?:rs|inr|₹)?)[^\d\n]{0,20}([\d,]+(?:\.\d{1,2})?)/gi);
+  if (!o.taxable && o.total && o.gst) o.taxable = Math.round((o.total - o.gst) * 100) / 100;
+  if (!o.total && o.taxable) o.total = o.taxable + o.gst;
+  if (!o.taxable && !o.total) { const r = amt(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/gi); if (r) o.total = o.taxable = r; }
+  const utr = T.match(/(?:utr|ref(?:erence)?\s*no|txn\s*(?:id|no)|transaction\s*(?:id|ref)|rrn|cheque\s*no)\W{0,6}([A-Z0-9]{6,24})/i); if (utr) o.utr = utr[1];
+  const low = T.toLowerCase(), cands = [...new Set([...all28("bill").map(b => b.supplier), ...all28("po").map(p => p.supplier), ...all28("dc").filter(d => d.reg116 === "vend").map(d => d.name), ...all28("sup").map(s => s.name)].filter(x => x && x.length > 3))];
+  const hit = cands.sort((a, b) => b.length - a.length).find(n => low.includes(String(n).toLowerCase())); if (hit) o.party = hit;
+  else { const ln = T.split(/\n/).map(s => s.trim()).find(s => /(pvt|private|ltd|limited|enterprises?|traders?|agenc|industr|& ?co\b|company|stores|electricals?|engineering|works|corporation)/i.test(s) && !/rivera/i.test(s) && s.length < 80); if (ln) o.party = ln.replace(/^(m\/s\.?|to|from|supplier|sold by|bill(ed)? (to|from))\s*[:\-]?\s*/i, "").replace(/\s{2,}.*/, ""); }
+  const custs = [...new Set(all28("inv").map(i => i.customer).concat(all28("cust").map(c => c.name)).filter(x => x && x.length > 3))]; const ch = custs.sort((a, b) => b.length - a.length).find(n => low.includes(String(n).toLowerCase())); if (ch) o.customer = ch;
+  return o;
+}
+async function fillFrom164(D, file, kind, quiet) {
+  if (!/pdf|image/i.test(file.type || "") && !/\.(pdf|jpe?g|png|webp)$/i.test(file.name)) return {};
+  const st = $("#at163s", D), say = t => { if (st) st.textContent = t; };
+  say("Reading " + file.name + " to fill the form…");
+  let text = ""; try { text = await dfText133(file, t => say(file.name + " · " + t)); } catch { }
+  const o = parseDoc164(text), set = (k, v) => { const el = $("#f28_" + k, D); if (!el || v === "" || v == null || v === 0) return false; if (el.tagName === "SELECT") { const opt = [...el.options].find(x => x.value === v || x.text === v); if (!opt) return false; el.value = opt.value; } else el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); el.classList.add("k81-auto"); return true; };
+  const done = [];
+  if (kind === "bill") { set("supplier", o.party) && done.push("supplier"); set("gstin", o.gstin) && done.push("GSTIN"); set("billNo", o.no) && done.push("bill no"); set("date", o.date) && done.push("date"); set("taxable", o.taxable) && done.push("taxable"); set("gst", o.gst) && done.push("GST"); }
+  else if (kind === "exp") { set("payee", o.party) && done.push("paid to"); set("ref", o.no) && done.push("bill no"); set("date", o.date) && done.push("date"); set("amount", o.taxable || o.total) && done.push("amount"); set("gst", o.gst) && done.push("GST"); }
+  else if (kind === "rcpt") { const c = all28("inv").find(i => i.customer === o.customer); set("customer", c?.customer || o.customer) && done.push("customer"); set("date", o.date) && done.push("date"); set("ref", o.utr) && done.push("UTR"); set("amount", o.total) && done.push("amount"); }
+  else if (kind === "inv") { set("customer", o.customer) && done.push("customer"); set("gstin", o.gstin) && done.push("GSTIN"); set("date", o.date) && done.push("date"); }
+  say(done.length ? `✨ Filled from ${file.name}: ${done.join(", ")} - check and Save` : `Couldn't read the details from ${file.name} - please type them`);
+  return o;
+}
+try {
+  const KIND164 = { billPanel29: "bill", expPanel29: "exp", rcptPanel29: "rcpt", invPanel29: "inv" };
+  const _ab = attBox163;
+  attBox163 = function (D, src) {
+    _ab(D, src);
+    try {
+      const kind = src?.kind || (D.querySelector("#f28_billNo") ? "bill" : D.querySelector("#f28_payee") ? "exp" : D.querySelector("#f28_tds") ? "rcpt" : D.querySelector("#f28_poRef") ? "inv" : ""); if (!kind || $("#up164", D)) return;
+      const f = $(".fields", D);
+      f.insertAdjacentHTML("beforebegin", `<label class="note" id="up164" style="display:flex;gap:10px;align-items:center;cursor:pointer;border:2px dashed #E26A0C;background:#fff8f2;margin:0 0 10px"><span style="font-size:1.5rem">📷</span><span><b>Upload the ${kind === "rcpt" ? "payment proof / bank SMS screenshot" : kind === "inv" ? "invoice" : "bill"}</b> - the form fills itself. PDF, photo, any file · locked PDFs ask the password.</span><input type="file" id="up164f" multiple hidden></label>`);
+      $("#up164f", D).onchange = async e => {
+        const files = [...e.target.files]; e.target.value = ""; if (!files.length) return;
+        const inp = $("#at163f", D); const dt = new DataTransfer(); files.forEach(x => dt.items.add(x)); inp.files = dt.files; inp.dispatchEvent(new Event("change"));
+        await fillFrom164(D, files[0], kind);
+      };
+    } catch (e) { console.warn("p164 up", e); }
+  };
+} catch (e) { console.warn("p164 up0", e); }
+/* bulk: Supplier bills / Expenses tab → upload many bills, one entry per file, filled by itself */
+async function bulk164(files, kind) {
+  const bar = document.createElement("div"); bar.className = "note df133bar"; document.body.append(bar); let n = 0, chk = 0;
+  for (const f of files) {
+    try {
+      bar.textContent = `${n + 1}/${files.length} · ${f.name} · reading…`;
+      let text = ""; try { text = await dfText133(f, t => bar.textContent = `${n + 1}/${files.length} · ${f.name} · ${t}`); } catch { }
+      const o = parseDoc164(text), up = await upFile71(f, "acc"), att = JSON.stringify([{ ...up, type: f.type || "", by: me28(), at: now62() }]), base = f.name.replace(/\.[a-z0-9]+$/i, "");
+      let r;
+      if (kind === "bill") { const tx = o.taxable || Math.max(0, (o.total || 0) - (o.gst || 0)), d = new Date(o.date || todayISO()); d.setDate(d.getDate() + 30);
+        r = { kind: "bill", supplier: o.party || base, gstin: o.gstin || "", billNo: o.no || base.slice(0, 30), date: o.date || todayISO(), terms: 30, taxable: Math.round(tx), gst: Math.round(o.gst || 0), total: Math.round(tx + (o.gst || 0)), due: d.toISOString().slice(0, 10), att163Json: att, auto164: 1, check164: !(o.party && o.no && tx) }; }
+      else if (kind === "exp") r = { kind: "exp", date: o.date || todayISO(), cat: "Others", payee: o.party || base, amount: Math.round(o.taxable || o.total || 0), gst: Math.round(o.gst || 0), mode: "Cash", ref: o.no || "", note: "From " + f.name, att163Json: att, auto164: 1, check164: !(o.party && (o.taxable || o.total)) };
+      if (r) { await bizPut28(r); n++; if (r.check164) chk++; }
+    } catch (e) { toast(f.name + ": " + e.message, "bad"); }
+  }
+  bar.remove(); toast(`${n} ${kind === "bill" ? "bill" : "expense"}${n === 1 ? "" : "s"} added from the files${chk ? ` - ${chk} need a check (marked ⚠)` : ""}`); render();
+}
+try {
+  const _a = VIEWS.accounts;
+  VIEWS.accounts = function (v) {
+    const out = _a.apply(this, arguments);
+    try { const k = BIZ.ui.acc; if (!["bill", "exp"].includes(k) || BIZ.ui.pay63 || $("#bk164", v)) return out; const n29 = $("#n29", v); if (!n29) return out;
+      n29.insertAdjacentHTML("beforebegin", `<label class="btn" id="bk164" title="Pick many PDFs / photos - one entry each, filled by itself">⬆ Upload ${k === "bill" ? "bills" : "expense bills"} (auto-fill)<input type="file" multiple hidden id="bk164f"></label>`);
+      $("#bk164f", v).onchange = e => { const L = [...e.target.files]; e.target.value = ""; L.length && bulk164(L, k); };
+      const L = all28(k).filter(r => r.check164); if (L.length) n29.closest(".topbar, header, .row")?.insertAdjacentHTML("afterend", `<p class="note" style="margin:8px 0">⚠ ${L.length} ${k === "bill" ? "bill" : "expense"}${L.length > 1 ? "s" : ""} made from uploads need a check: ${L.slice(0, 6).map(r => `<button type="button" class="linkish" data-ck164="${r.id}">${esc(r.billNo || r.payee || r.no)}</button>`).join(", ")}</p>`);
+      $$("[data-ck164]", v).forEach(b => b.onclick = () => (k === "bill" ? billPanel29 : expPanel29)(BIZ.rows[b.dataset.ck164]));
+    } catch (e) { console.warn("p164 acc", e); }
+    return out;
+  };
+  /* saving a checked entry clears the ⚠ */
+  const _bp = bizPut28; bizPut28 = function (recs) { try { (Array.isArray(recs) ? recs : [recs]).forEach(r => { if (r && r.check164 && $("#dr26") && ["bill", "exp"].includes(r.kind)) r.check164 = false; }); } catch { } return _bp.apply(this, arguments); };
+} catch (e) { console.warn("p164 accv", e); }
 
 boot();
 
