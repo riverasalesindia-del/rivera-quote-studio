@@ -55,7 +55,7 @@ function appUrl() { return ScriptApp.getService().getUrl(); }
 function mail(to, subject, html, att, inline) { var o = { to: to, subject: subject, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#02315B">' + html + '<p style="color:#888;font-size:12px;margin-top:24px">' + APP + ' · Rivera Coil Manufacturing (I) Pvt Ltd</p></div>', name: APP }; if (att && att.length) o.attachments = att; if (inline) o.inlineImages = inline; MailApp.sendEmail(o); }
 function esc(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 function actLink(action, email) { var exp = Date.now() + 14 * 864e5, body = action + "|" + email + "|" + exp; return appUrl() + "?a=" + action + "&e=" + encodeURIComponent(email) + "&x=" + exp + "&s=" + hmac(body); }
-function btn(href, label, color) { return '<a href="' + href + '" style="display:inline-block;padding:10px 18px;margin:4px 8px 4px 0;border-radius:6px;background:' + color + ';color:#fff;text-decoration:none;font-weight:bold">' + label + '</a>'; }
+function btn(href, label, color) { color = color || "#E8711A"; return '<a href="' + href + '" style="display:inline-block;padding:10px 18px;margin:4px 8px 4px 0;border-radius:6px;background:' + color + ';color:#fff;text-decoration:none;font-weight:bold">' + label + '</a>'; }
 function notifyAdmin(u, why) {
   mail(ADMIN, "[" + APP + "] Access request: " + u.email, "<h2 style='margin:0 0 8px'>Access request</h2><p><b>" + esc(u.name) + "</b> &lt;" + esc(u.email) + "&gt; " + esc(why) + ".</p><p>Status: <b>" + u.status + "</b> · " + new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST</p><p>" + btn(actLink("approve", u.email), "Approve access", "#1a7f37") + btn(actLink("reject", u.email), "Reject", "#b42318") + "</p><p style='font-size:12px;color:#666'>You can also approve, revoke or make admin from the app: Admin ▸ Users.</p>");
 }
@@ -95,6 +95,7 @@ function filePut(d, by, canOverwrite) {
     var rows = fileRows(), old = null; rows.forEach(function (r) { if (r.id === id) old = r; });
     if (old && !canOverwrite) return { ok: true, id: id, exists: true };
     var loc, sh;
+    if (old && rows.some(function (o) { return o.id !== old.id && String(o.tab) === String(old.tab); })) { var bk2 = filesBook(), tb2 = "f" + Utilities.getUuid().replace(/-/g, "").slice(0, 16); old.tab = bk2.getId() + "|" + tb2; }
     if (old) { loc = bookOf(old.tab); sh = loc.book.getSheetByName(loc.tab) || loc.book.insertSheet(loc.tab); }
     else { var book = filesBook(), tab = "f" + Utilities.getUuid().replace(/-/g, "").slice(0, 16); loc = { book: book, tab: tab }; sh = book.insertSheet(tab); }
     sh.clear(); var parts = []; for (var i = 0; i < b64.length; i += FCHUNK) parts.push([b64.slice(i, i + FCHUNK)]);
@@ -113,7 +114,7 @@ function fileGet(id) {
   var n = sh.getLastRow(), v = n ? sh.getRange(1, 1, n, 1).getValues() : [];
   return { ok: true, id: id, name: r.name, type: r.type, b64: v.map(function (x) { return String(x[0]); }).join("") };
 }
-function fileDel(id) { fileRows().forEach(function (r) { if (r.id === id) { var loc = bookOf(r.tab), sh = loc.book.getSheetByName(loc.tab); if (sh) loc.book.deleteSheet(sh); fileIndex().deleteRow(r.row); } }); }
+function fileDel(id) { var R = fileRows(); R.forEach(function (r) { if (r.id === id) { var shared = R.some(function (o) { return o.id !== id && String(o.tab) === String(r.tab); }); if (!shared) { var loc = bookOf(r.tab), sh = loc.book.getSheetByName(loc.tab); if (sh) loc.book.deleteSheet(sh); } fileIndex().deleteRow(r.row); } }); }
 
 /* ================= Tender automation (Tender247-style) =================
  * scanTenderMail(): reads tender alert emails from GeM, CPPP / NIC portals, Coal India, PSU portals and
@@ -241,6 +242,7 @@ function hourlyWatch() {
   try { attFill127(); } catch (e) { log("automation", "att127-error", String(e)); }
   try { lateMail139(); } catch (e) { log("automation", "late139-error", String(e)); }
   try { shipMail127(); } catch (e) { log("automation", "ship-mail-error", String(e)); }
+  try { woMail167(false); } catch (e) { log("automation", "wo167-error", String(e)); }
   CacheService.getScriptCache().remove("tenderAlerts");
   log("automation", "hourly-watch", alerts.length + " alerts, " + res.added.length + " added, " + res.changed.length + " date changes, " + hot.length + " mailed; database +" + tw.email + " email, +" + tw.gem + " GeM, +" + tw.results + " results");
   return { alerts: alerts.length, added: res.added.length, changed: res.changed.length, mailed: hot.length, db: { email: tw.email, gem: tw.gem, results: tw.results } };
@@ -296,6 +298,24 @@ function installAutomation() {
   try { work62Install(); } catch (e) { }
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
+}
+/* p167: Automation centre - every automatic job in one place: is its timer on, when did it last run, what did it do, any error */
+var AUTO167 = ["hourlyWatch", "dailyDigest", "gemSweepJob", "hrDates71", "regs71", "attDaily89", "workRemind62", "workEvening62"];
+var AUTORUN167 = { hourlyWatch: function () { return hourlyWatch(); }, attFill127: function () { return attFill127(); }, shipMail127: function () { return shipMail127(); }, woMail167: function () { return woMail167(true); }, dailyDigest: function () { return dailyDigest(); } };
+function autoStatus167() {
+  var have = {}; try { ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = (have[t.getHandlerFunction()] || 0) + 1; }); } catch (e) { }
+  var sh = sheet("Log", ["time", "email", "action", "detail"]), last = sh.getLastRow(), rows = [];
+  if (last > 1) { var n = Math.min(1500, last - 1); rows = sh.getRange(last - n + 1, 1, n, 4).getValues(); }
+  var jobs = {}, errors = [], day = Date.now() - 864e5;
+  rows.forEach(function (r) {
+    if (String(r[1]) !== "automation") return;
+    var t = r[0] instanceof Date ? r[0] : new Date(r[0]), a = String(r[2] || ""), err = /error|-save$|fail/i.test(a), k = a.replace(/-error$|-save$/, "");
+    var j = jobs[k] = jobs[k] || { action: k, runs24: 0, last: "", lastDetail: "", lastError: "", lastErrorAt: "" };
+    if (t.getTime() > day) j.runs24++;
+    if (err) { j.lastError = String(r[3] || "").slice(0, 300); j.lastErrorAt = t.toISOString(); errors.push({ at: t.toISOString(), action: a, detail: String(r[3] || "").slice(0, 300) }); }
+    else { j.last = t.toISOString(); j.lastDetail = String(r[3] || "").slice(0, 300); }
+  });
+  return { ok: true, triggers: AUTO167.map(function (h) { return { h: h, on: !!have[h] }; }), jobs: Object.keys(jobs).map(function (k) { return jobs[k]; }), errors: errors.slice(-40).reverse(), woBack: props().getProperty("WOMAIL167_BACK") || "0", state: automationState() };
 }
 function automationState() {
   var on = false; try { on = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "hourlyWatch"; }); } catch (e) { }
@@ -919,6 +939,7 @@ function api(d) {
     if (Number(u3.lockUntil || 0) > Date.now()) throw "Too many attempts — try again after " + Math.ceil((u3.lockUntil - Date.now()) / 6e4) + " min";
     if (!eq(hashPw(String(d.pw || ""), u3.salt), u3.hash)) { u3.fails = Number(u3.fails || 0) + 1; if (u3.fails >= MAX_FAIL) { u3.lockUntil = Date.now() + LOCK_MIN * 6e4; u3.fails = 0; log(id3, "locked", ""); } saveUser(u3); log(id3, "login-fail", ""); throw "Wrong username or password"; }
     u3.fails = 0; u3.lockUntil = ""; saveUser(u3);
+    if (u3.status === "requested") throw "Your request is waiting for approval from HR / admin. You can sign in once it is approved.";
     if (u3.status !== "approved") { log(id3, "login-blocked", u3.status); throw "This login is disabled. Contact crm@rivera.co.in."; }
     if (u3.role === "admin") { u3.lastLogin = new Date(); saveUser(u3); var sa = newSession(u3, d.device, "approved", "admin"); log(id3, "login", d.device || ""); return { ok: true, status: "approved", token: token(u3, sa.sid), user: pub(u3) }; }
     /* no admin approval for a new phone / PC: a working login with the right password signs straight in */
@@ -948,6 +969,7 @@ function api(d) {
   }
   /* ---- private document store (seeded once from Dropbox with a short-lived key) ---- */
   if (a === "pubSubmit" || a === "pubFile" || a === "pubList") return pub71(d);
+  if (a === "floorJoin") return floorJoin161(d);
   if (a === "attPush") return att89(d);
   if (a === "filePut" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return filePut(d, "dropbox-seed", true); }
   if (a === "fileList" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return { ok: true, files: fileList() }; }
@@ -960,6 +982,9 @@ function api(d) {
   if (a === "fileList") return { ok: true, files: fileList() };
   if (a === "fileAdd") { if (["doc", "doc133", "cv", "bank", "backup126", "doc124"].indexOf(String(d.kind || "doc")) < 0) throw "Only documents can be added"; var ra = filePut(d, me.email, false); if (!ra.exists) log(me.email, "file-add", String(d.name || d.id).slice(0, 120)); return ra; }
   if (a === "fileGet") return fileGet(String(d.id || ""));
+  if (a === "fileOps") return fileOps162(d, me);
+  if (a === "fileUp") { if (me.role === "viewer") throw "Not allowed"; d.kind = /^[a-z0-9]{2,12}$/.test(String(d.kind || "")) ? String(d.kind) : "att"; if (String(d.b64 || "").length > 32e6) throw "File is bigger than 24 MB"; var fu = filePut(d, me.email, false); if (fu.exists) throw "A file with this id already exists"; log(me.email, "file-up", String(d.name || d.id).slice(0, 120)); return fu; } /* p163: anyone signed in can attach a file (any format, also password-protected) - never overwrites */
+  if (a === "mgmtSend") return mgmtSend162(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
     if (hit && !d.fresh) return { ok: true, alerts: JSON.parse(hit), cached: true };
@@ -1010,7 +1035,15 @@ function api(d) {
   if (a === "tdbNote") return tdbNote(d, me);
   /* ---- business records: leads, repair jobs, purchase orders, stock, tasks ---- */
   if (a === "trMail") return trMail148(me, d);
+  if (a === "autoStatus" || a === "autoRun" || a === "autoInstall") {
+    if (me.role !== "admin" && me.email !== ADMIN) throw "Only Admin sees the Automation centre";
+    if (a === "autoInstall") { installAutomation(); log(me.email, "auto167-install", "all timers switched on"); return autoStatus167(); }
+    if (a === "autoRun") { var fn = AUTORUN167[d.job]; if (!fn) throw "Unknown job"; var res = fn(); log(me.email, "auto167-run", d.job); var st = autoStatus167(); st.result = res; return st; }
+    return autoStatus167();
+  }
+  if (a === "woMail") { if (me.role === "viewer" || me.access === "view") throw "View-only login"; return { ok: true, added: woMail167(true), back: props().getProperty("WOMAIL167_BACK") || "0" }; }
   if (a === "apprCfg") { if (me.role !== "admin" && me.email !== ADMIN) throw "Only Admin sets the approval email"; if (d.set) { var em = String(d.set.email || "").trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) throw "Write a valid email"; var on = {}; ["quote", "so", "wo", "po"].forEach(function (k) { on[k] = !(d.set.on && d.set.on[k] === false); }); props().setProperty("APPR145", JSON.stringify({ email: em, on: on, by: me.email, at: new Date().toISOString() })); log(me.email, "appr145-cfg", em); } return { ok: true, cfg: apprCfg145() }; }
+  if (a === "aprDecide") return aprDecideApi164(me, d);
   if (a === "apprSend") { var rq = apprCreate145(me, d.x || {}); return rq ? { ok: true, to: rq.to, id: rq.id } : { ok: true, skipped: true }; }
   if (a === "recList") return recList(d, me);
   if (a === "work62") return work62Api(d, me);
@@ -1116,10 +1149,10 @@ function setup() { secret(); users(); sessions(); sheet("Log", ["time", "email",
 
 /* ================= p28: business records (GrowSmart-style) — leads & follow-ups, repair jobs, purchase orders, stock, tasks ================= */
 var RCH = ["id", "kind", "no", "data", "by", "at", "del"];
-var REC_KINDS = { shs: "SH", apr145: "APR", lead: "LD", job: "RJ", po: "PO", item: "IT", move: "MV", task: "TK", svc: "SR", amc: "AMC", asset: "EQ", proj: "PRJ", inv: "INV", rcpt: "RC", exp: "EX", bill: "BL", spay: "PY", emp: "EMP", att: "AT", leave: "LV", sal: "SAL", cmt: "CM", so: "SO", dn: "DN", cq: "CQ", sr: "RT", wk: "WK", wd: "DU", cr: "CR", ho: "HO", fa: "FA", vlt: "VL", qap: "QA", qtr: "TR", pret: "PR", pcs: "CS", cert: "CE", rm: "RM", lv: "LVR", onb: "NE", vis: "VS", appt: "AP", tqs: "TQ", cw: "CW", pl: "PL", mg: "MG", vr: "VR", mkt: "MK", dc: "DC", rn: "GRN", rq: "RQ", ph: "PH", pd: "PD", pp: "PP", sig: "SG" };
+var REC_KINDS = { wo165: "WO", pl165: "PL", intv: "INT", shs: "SH", apr145: "APR", lead: "LD", job: "RJ", po: "PO", item: "IT", move: "MV", task: "TK", svc: "SR", amc: "AMC", asset: "EQ", proj: "PRJ", inv: "INV", rcpt: "RC", exp: "EX", bill: "BL", spay: "PY", emp: "EMP", att: "AT", leave: "LV", sal: "SAL", cmt: "CM", so: "SO", dn: "DN", cq: "CQ", sr: "RT", wk: "WK", wd: "DU", cr: "CR", ho: "HO", fa: "FA", vlt: "VL", qap: "QA", qtr: "TR", pret: "PR", pcs: "CS", cert: "CE", rm: "RM", lv: "LVR", onb: "NE", vis: "VS", appt: "AP", tqs: "TQ", cw: "CW", pl: "PL", mg: "MG", vr: "VR", mkt: "MK", dc: "DC", rn: "GRN", rq: "RQ", ph: "PH", pd: "PD", pp: "PP", sig: "SG" };
 /* who may see / change each kind (admin always) — salaries and books stay with admin + finance */
 var REC_ACCESS = { shs: ["sales", "finance", "management"], vlt: ["-"], fa: ["finance", "operation"], qap: ["operation"], qtr: ["operation"], pret: ["operation", "finance"], pcs: ["operation", "finance"], cert: ["finance"], emp: ["finance"], att: ["finance"], sal: ["finance"], exp: ["finance"], bill: ["finance"], spay: ["finance"], inv: ["finance", "sales"], rcpt: ["finance", "sales"] };
-var KIND_PAGE = { sig: "admin", lead: "crm", job: "jobs", po: "purchase", item: "purchase", move: "purchase", svc: "service", amc: "service", asset: "service", proj: "projects", inv: "accounts", rcpt: "accounts", exp: "accounts", bill: "accounts", spay: "accounts", emp: "hr", att: "hr", sal: "hr", so: "purchase", dn: "purchase", cq: "compq", sr: "salesret", fa: "assets62", vlt: "vault", qap: "quality", qtr: "quality", pret: "pur62", pcs: "pur62", cert: "hrx", onb: "hrx", tqs: "tqs71", cw: "coil71", pl: "coil71", mg: "gate71", vr: "vreg71", mkt: "mkt71", dc: "docs71", rn: "purchase", ph: "purchase", pd: "hr" };
+var KIND_PAGE = { intv: "hrx", sig: "admin", lead: "crm", job: "jobs", po: "purchase", item: "purchase", move: "purchase", svc: "service", amc: "service", asset: "service", proj: "projects", inv: "accounts", rcpt: "accounts", exp: "accounts", bill: "accounts", spay: "accounts", emp: "hr", att: "hr", sal: "hr", so: "purchase", dn: "purchase", cq: "compq", sr: "salesret", fa: "assets62", vlt: "vault", qap: "quality", qtr: "quality", pret: "pur62", pcs: "pur62", cert: "hrx", onb: "hrx", tqs: "tqs71", cw: "coil71", pl: "coil71", mg: "gate71", vr: "vreg71", mkt: "mkt71", dc: "docs71", rn: "purchase", ph: "purchase", pd: "hr" };
 /* a department login (pages ticked) may still save what its role could save before pages were ticked - pages decide what it sees, not what breaks */
 function roleCan74(kind, me) { if (me.role === "viewer" || kind === "vlt") return false; var a = REC_ACCESS[kind]; return !a || a.indexOf(me.role) >= 0; }
 var KN74 = { lead: "lead", job: "work order", po: "purchase order / indent", item: "stock item", move: "stock entry", svc: "service call", inv: "invoice", rcpt: "receipt", exp: "expense", bill: "supplier bill", emp: "employee", so: "sales order", dn: "delivery note", wk: "work", wd: "work update", cr: "courier", ho: "handover", lv: "leave", vis: "visitor", appt: "appointment", qtr: "test report", tqs: "test sheet", mg: "gate pass", dc: "document", onb: "joining form", rn: "receipt note", rq: "request", ph: "past purchase", pd: "attendance punch" };
@@ -1132,7 +1165,7 @@ function recCan(kind, me) {
   if (P.length) { var pg = KIND_PAGE[kind]; if (!pg) return true; return P.some(function (x) { return x === pg || x.indexOf(pg + ".") === 0; }) || (kind === "item" || kind === "move") && P.some(function (x) { return /^jobs|^purchase/.test(x); }) || kind === "inv" && P.some(function (x) { return x.indexOf("purchase.so") === 0 || x.indexOf("purchase.dn") === 0; }) || kind === "fa" && P.some(function (x) { return x === "dept.quality" || x === "dept.store" || x === "dept.admin"; }) || kind === "po" && P.indexOf("dept.accounts") >= 0 || kind === "so" && (P.indexOf("dept.mgmt") >= 0 || P.indexOf("dept.accounts") >= 0); }
   var a = REC_ACCESS[kind]; return !a || a.indexOf(me.role) >= 0;
 }
-var REC_NO = { rq: "RCM/RQ/", rn: "RCM/GRN/", mg: "RCM/GP/", vr: "VR/", pl: "PL/", lv: "LV/", vis: "VS/", onb: "NE/", appt: "AP/", tqs: "RCM/TQ/", cr: "RCM/CR/", pret: "RCM/PR/", pcs: "RCM/CS/", qtr: "RCM/TR/", qap: "RCM/QAP/", ho: "HO/", po: "RCM/PO/", job: "RJ/", inv: "RCM/INV/", svc: "SR/", proj: "PRJ/", sal: "SAL/", so: "RCM/SO/", dn: "RCM/DN/", sr: "RCM/CN/" };
+var REC_NO = { wo165: "RCM/WOR/", pl165: "RCM/PL/", intv: "HR/INT/", rq: "RCM/RQ/", rn: "RCM/GRN/", mg: "RCM/GP/", vr: "VR/", pl: "PL/", lv: "LV/", vis: "VS/", onb: "NE/", appt: "AP/", tqs: "RCM/TQ/", cr: "RCM/CR/", pret: "RCM/PR/", pcs: "RCM/CS/", qtr: "RCM/TR/", qap: "RCM/QAP/", ho: "HO/", po: "RCM/PO/", job: "RJ/", inv: "RCM/INV/", svc: "SR/", proj: "PRJ/", sal: "SAL/", so: "RCM/SO/", dn: "RCM/DN/", sr: "RCM/CN/" };
 
 /* p119: every login sees the employee names (for work, leave, handover pickers) - not salary, bank, phone or documents;
    registers (fire extinguishers, licences, maintenance, kitchen, security, legal, POSH, interviews, shelf life, Management documents)
@@ -1162,7 +1195,7 @@ function recOut(r) { var o = {}; try { o = JSON.parse(r.data || "{}"); } catch (
 function recList(d, me) {
   var kinds = (d.kinds || Object.keys(REC_KINDS)).filter(function (k) { return REC_KINDS[k]; }), since = String(d.since || "");
   var rows = recRows().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && (recCan(r.kind, me) || linkedRead(r, me) || r.kind === "sig" || r.kind === "pp" || r.kind === "emp" || can119(r, me)) && vis62(r, me) && (!since ? r.del !== "1" : String(r.at) > since); });
-  return { ok: true, sv: 154, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
+  return { ok: true, sv: 167, at: new Date().toISOString(), rows: rows.map(function (r) { var o = recOut(r); if (r.kind === "po" && !recCan("po", me)) o = poLite(o); if (r.kind === "emp" && !recCan("emp", me)) o = empLite119(o); if (r.del === "1") o._del = 1; return o; }) };
 }
 /* Order flow: anyone who can see sales orders also sees (read-only) the work orders and indents / POs made for a sales order,
    so every department sees where an order stands; supplier prices are left out for logins without Purchase */
@@ -1215,6 +1248,7 @@ function recPut(d, me) {
       try { mails62(kind, data, before, r, me, mails); } catch (e62) { }
       try { mails127(kind, data, before, r, me, mails); } catch (e127) { }
       try { apprAuto145(kind, data, before, r, me); } catch (e145) { }
+      try { wdMail162(kind, data, before, r, me, mails); } catch (e162) { }
       if (kind === "task" && /@/.test(data.assignee || "") && data.assignee !== me.email && (!before || before.assignee !== data.assignee)) mails.push([data.assignee, "New task for you: " + clean(data.title, 120), "<p><b>" + esc(me.name || me.email) + "</b> gave you a task:</p><p style=\"font-size:16px\"><b>" + esc(data.title || "") + "</b></p><p>" + esc(data.note || "") + "</p><p>Due: <b>" + esc(data.due || "—") + "</b></p><p>" + btn(LINKS.site + "#tasks", "Open My work", "#02315B") + "</p>"]);
       if (kind === "cmt" && data.mentions && data.mentions.length) data.mentions.forEach(function (to) { if (/@/.test(to) && to !== me.email) mails.push([to, (me.name || me.email) + " mentioned you", "<p><b>" + esc(me.name || me.email) + "</b> wrote on <b>" + esc(data.onTitle || "") + "</b>:</p><blockquote style=\"border-left:3px solid #E26A0C;margin:0;padding:6px 12px\">" + esc(data.text || "") + "</blockquote><p>" + btn(LINKS.site + "#" + (data.route || "tasks"), "Open in Rivera", "#02315B") + "</p>"]); });
       if (kind === "leave" && data.status === "applied" && (!before || before.status !== "applied")) mails.push([ADMIN, "Leave request: " + clean(data.empName, 60) + " " + clean(data.from, 12) + " to " + clean(data.to, 12), "<p>" + esc(data.empName || "") + " asked for " + esc(data.type || "leave") + " from <b>" + esc(data.from || "") + "</b> to <b>" + esc(data.to || "") + "</b>.</p><p>" + esc(data.reason || "") + "</p><p>" + btn(LINKS.site + "#hr", "Open HR", "#02315B") + "</p>"]);
@@ -1359,7 +1393,7 @@ function lvApprovers71() { return String(props().getProperty("LEAVE_APPROVERS") 
 function pubKey71(kind) { return hmac("pub71|" + kind).replace(/[^A-Za-z0-9]/g, "").slice(0, 20); }
 /* no-login forms: new employee (onb) and visitor (vis) — only with the key printed in the link / QR */
 function pub71(d) {
-  var kind = d.kind === "vis" ? "vis" : d.kind === "onb" ? "onb" : d.kind === "cr" ? "cr" : ""; if (!kind || !eq(String(d.k || ""), pubKey71(kind))) throw "This link is not valid. Ask the office for a new one.";
+  var kind = d.kind === "vis" ? "vis" : d.kind === "onb" ? "onb" : d.kind === "cr" ? "cr" : d.kind === "intv" ? "intv" : ""; if (!kind || !eq(String(d.k || ""), pubKey71(kind))) throw "This link is not valid. Ask the office for a new one.";
   var cache = CacheService.getScriptCache(), ck = "pub71:" + kind + ":" + String(d.who || "").slice(0, 40), n = Number(cache.get(ck) || 0); if (n > 30) throw "Too many tries. Please wait a few minutes.";
   if (kind !== "cr") cache.put(ck, String(n + 1), 600);
   /* courier app (security phone, no login): recent couriers to show on the screen */
@@ -1374,6 +1408,7 @@ function pub71(d) {
   var sys = { email: "public@rivera.form", name: String(x.name).slice(0, 60) + " (form)", role: "admin" };
   var out = recPut({ recs: [x] }, sys);
   if (kind === "vis") { try { gatePassMail78(out.recs && out.recs[0] || x); } catch (e) { log("automation", "gatepass-mail", String(e)); } return { ok: true, no: x.passNo || ((out.recs && out.recs[0] && out.recs[0].no) || "") }; }
+  if (kind === "intv") { try { intvDone156(x, out); } catch (e) { log("automation", "intv-mail", String(e)); } return { ok: true, no: (out.recs && out.recs[0] && out.recs[0].no) || "" }; }
   if (kind === "onb") { var hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in"); try { mail(hr, APP + " — New employee form: " + clean(x.name, 50), "<p><b>" + esc(x.name) + "</b> filled the joining form" + (x.designation ? " (" + esc(x.designation) + ")" : "") + ".</p>" + btn(link62("hrx"), "Open HR ▸ New employees", "#02315B")); } catch (e) { } }
   return { ok: true, no: (out.recs && out.recs[0] && out.recs[0].no) || "" };
 }
@@ -1556,7 +1591,8 @@ function workEvening62() {
 }
 function work62Api(d, me) {
   if (d.op === "team") return { ok: true, team: team62(), md: md62(), courier: crNotify62(), staff: staff62() };
-  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att") }; }
+  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att"), intv: pubKey71("intv"), flj: pubKey71("flj") }; }
+  if (d.op === "intvInvite") { return intvInvite156(d, me); }
   if (d.op === "lvappr") return { ok: true, list: lvApprovers71() };
   if (d.op === "regs") { if (!(me.role === "admin" || me.email === ADMIN || me.role === "finance")) throw "Only admin"; return regs71(); }
   /* Reminder / pending-approval list: the person taps "Send to email" — it goes to Management only, as an image + table */
@@ -1645,6 +1681,40 @@ function shipMail127() {
     });
   });
   var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 600), keep = {}; keys.forEach(function (k) { keep[k] = seen[k]; }); P.setProperty("SHIP127", JSON.stringify(keep));
+  return n;
+}
+
+/* p167: customer work orders / purchase orders / GeM contracts that arrive by mail go into the Work order repository by themselves.
+   First run reads back ~4 years (in pages, across hourly runs); after that only the last 3 days. Each one is marked ⚠ "check" until someone opens it.
+   Rivera's own supplier POs (RCM/PO/…) and mails sent by Rivera are skipped. */
+function woMail167(manual) {
+  var P = props(), seen = {}; try { seen = JSON.parse(P.getProperty("WOMAIL167") || "{}"); } catch (e) { }
+  var back = P.getProperty("WOMAIL167_BACK") || "0", start = Number(back) || 0, done = back === "done";
+  var Q = '-from:me -in:sent ("GEMC-" OR "contract no" OR "purchase order" OR "work order" OR "letter of award" OR "LOA") -"RCM/PO/" -category:promotions -category:social ';
+  var th = done ? GmailApp.search(Q + "newer_than:3d", 0, 60) : GmailApp.search(Q + "newer_than:1500d", start, manual ? 100 : 60);
+  var norm = function (s) { return String(s || "").replace(/\s+/g, "").toLowerCase(); };
+  var have = {}; rows62("wo165").forEach(function (r) { have[norm(r.poNo || r.no)] = 1; }); rows62("so").forEach(function (s) { if (s.poNo) have[norm(s.poNo)] = 1; });
+  var sys = { email: "automation@rivera", name: "Rivera ERP (mail)", role: "admin", status: "approved" }, recs = [];
+  var CUST = /\b((?:Northern|Central|Mahanadi|South Eastern|Western|Eastern|Bharat|Singareni)\s+Coalfields?\s+Limited|Hindustan Copper Limited|Petronet LNG Limited|NTPC[A-Za-z ]*|TANGEDCO[A-Za-z ()-]*|Tamil Nadu [A-Za-z ]+(?:Limited|Ltd|Corporation)|[A-Z][A-Za-z&.\- ]{2,60}(?:Private Limited|Pvt\.? Ltd\.?|Limited|Ltd\.?|Corporation|Board))/;
+  th.forEach(function (t) {
+    t.getMessages().forEach(function (m) {
+      var id = m.getId(); if (seen[id]) return; seen[id] = Date.now();
+      var sub = m.getSubject() || "", body = (m.getPlainBody() || "").slice(0, 8000), txt = sub + "\n" + body;
+      if (/RCM\/PO\/|request for quotation|\bRFQ\b|enquiry|tender (?:notice|alert)|bid (?:opening|alert)/i.test(sub)) return;
+      var po = (txt.match(/(GEMC-\d{10,})/i) || txt.match(/\b(PO-?\d{8,})\b/i) || txt.match(/(?:work\s*order|purchase\s*order|contract|LOA|letter of award)\s*(?:no|number|ref)\.?\s*[:#\-]?\s*([A-Z0-9][A-Z0-9\/\-\.]{3,40})/i) || [])[1];
+      if (!po) return; po = String(po).replace(/[.\-\/]+$/, "").trim(); if (have[norm(po)]) return; have[norm(po)] = 1;
+      var cust = (txt.match(CUST) || [])[1] || clean(String(m.getFrom()).replace(/<.*>/, "").replace(/"/g, ""), 60);
+      var val = Number(((txt.match(/(?:total\s*(?:order\s*)?value|order\s*value|contract\s*value|grand\s*total|total\s*amount)[^0-9₹]{0,30}(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d+)?)/i) || [])[1] || "").replace(/,/g, "")) || 0;
+      var qty = Number(((txt.match(/(?:total\s*)?qty\.?\s*[:\-]?\s*([\d,]+)/i) || [])[1] || "").replace(/,/g, "")) || 0;
+      var low = txt.toLowerCase(), isR = /rewind|overhaul|recondition|repair|at site|slip.?ring|balancing/.test(low) && !/new coils?|coil manufactur|stator coils?|armature coils?|pole coils?|equali[sz]er/.test(low);
+      recs.push({ kind: "wo165", co: isR ? "RCR" : "RCM", date: Utilities.formatDate(m.getDate(), "Asia/Kolkata", "yyyy-MM-dd"), poNo: po, customer: clean(cust, 80), desc: clean(sub, 200), qty: qty, value: Math.round(val),
+        status: "Open", route: /gemc-|gem\.gov/i.test(txt) ? "GeM" : "Direct WO", check166: true, src167: "mail", mailFrom: clean(m.getFrom(), 120), mailSubject: clean(sub, 160), mailId: id, mailLink: "https://mail.google.com/mail/u/0/#all/" + t.getId() });
+    });
+  });
+  var n = 0; for (var i = 0; i < recs.length; i += 25) { try { recPut({ recs: recs.slice(i, i + 25) }, sys); n += Math.min(25, recs.length - i); } catch (e) { log("automation", "wo167-save", String(e)); } }
+  if (!done) P.setProperty("WOMAIL167_BACK", th.length < (manual ? 100 : 60) ? "done" : String(start + th.length));
+  var keys = Object.keys(seen).sort(function (a, b) { return seen[b] - seen[a]; }).slice(0, 200), keep = {}; keys.forEach(function (k) { keep[k] = seen[k]; }); P.setProperty("WOMAIL167", JSON.stringify(keep));
+  if (n) log("automation", "wo167", n + " work orders from mail");
   return n;
 }
 
@@ -1754,7 +1824,8 @@ function apprPage145(p) {
 
 /* =============== p148: daily work report + shared approval pictures also go to the MD's email (WORK_MD_CC, default riveratap1507@gmail.com);
    coil test report → PDF → email =============== */
-function mdTo148() { var cc = String(props().getProperty("WORK_MD_CC") || "riveratap1507@gmail.com").trim().toLowerCase(), md = md62(); return cc && cc !== md ? md + "," + cc : md; }
+function mdTo148() { return mgmtTo162(); } /* p164: management mails only to the management email (not info@) */
+function mdTo148_old() { var cc = String(props().getProperty("WORK_MD_CC") || "riveratap1507@gmail.com").trim().toLowerCase(), md = md62(); return cc && cc !== md ? md + "," + cc : md; }
 function trMail148(me, d) {
   var html = String(d.html || ""); if (!html || html.length > 3e6) throw "Report missing or too large";
   var to = [String(props().getProperty("TR_MAIL") || "riveratap1507@gmail.com")].concat(String(d.cc || "").split(/[,;\s]+/)).map(function (s) { return s.trim().toLowerCase(); }).filter(function (s, i, a) { return /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(s) && a.indexOf(s) === i; }).slice(0, 6);
@@ -1763,4 +1834,196 @@ function trMail148(me, d) {
   mail(to.join(","), "Test report " + clean(d.no || "", 40) + " - " + clean(d.customer || "", 80), "<p>Please find the test report attached.</p><table style='border-collapse:collapse;font-size:14px'><tr><td style='padding:3px 12px 3px 0;color:#667'>Report no</td><td><b>" + esc(d.no || "") + "</b></td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Customer</td><td>" + esc(d.customer || "") + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Product</td><td>" + esc(d.product || "") + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Coils</td><td>" + esc(String(d.qty || "")) + "</td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Result</td><td><b>" + esc(d.result || "") + "</b></td></tr><tr><td style='padding:3px 12px 3px 0;color:#667'>Sent by</td><td>" + esc(me.name || me.email) + "</td></tr></table>", [pdf]);
   log(me.email, "tr148-mail", (d.no || "") + " → " + to.join(","));
   return { ok: true, to: to };
+}
+
+
+/* p156: interview & candidate detail form (HR/R/03) - HR sends the link by email, the candidate fills it on apply.html */
+function intvLink156(d) { var q = "k=" + encodeURIComponent(pubKey71("intv")); if (d.to) q += "&e=" + encodeURIComponent(d.to); if (d.name) q += "&n=" + encodeURIComponent(d.name); if (d.position) q += "&p=" + encodeURIComponent(d.position); return SITE + "apply.html?" + q; }
+function intvInvite156(d, me) {
+  if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|dept\.hr|hr)/.test(p); }))) throw "Only HR or admin";
+  var to = String(d.to || "").trim().toLowerCase(); var url = intvLink156({ to: to, name: clean(d.name || "", 60), position: clean(d.position || "", 60) });
+  if (!to) return { ok: true, url: url };
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(to)) throw "Check the candidate's email";
+  var nm = clean(d.name || "", 60);
+  mail(to, "Rivera Group of Companies - Interview & Candidate Detail Form", "<p>Dear " + esc(nm || "Candidate") + ",</p><p>Welcome to <b>Rivera Group of Companies</b>, Erode. Thank you for your interest" + (d.position ? " in the position of <b>" + esc(d.position) + "</b>" : "") + ".</p><p>Please fill in our Interview &amp; Candidate Detail Form before your interview. It takes about 10 minutes - keep your Aadhaar, PAN, bank details, education details and a passport-size photo ready.</p>" + btn(url, "Open the form", "#E8711A") + "<p style='font-size:12px;color:#555'>If the button does not open, copy this link into your browser:<br><a href='" + url + "'>" + esc(url) + "</a></p><p>Regards,<br>HR Department<br>Rivera Coil Manufacturing India Pvt Ltd<br>191/1, Perundurai Main Road, Thindal, Erode 638 012</p>");
+  log(me.email, "intv-invite", to);
+  return { ok: true, url: url, sent: to };
+}
+function intvDone156(x, out) {
+  var no = (out.recs && out.recs[0] && out.recs[0].no) || "", hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in");
+  mail(hr, APP + " — Interview form filled: " + clean(x.name, 50) + (x.position ? " (" + clean(x.position, 40) + ")" : ""), "<p><b>" + esc(x.name) + "</b> filled the Interview &amp; Candidate Detail Form " + esc(no) + (x.position ? " for <b>" + esc(x.position) + "</b>" : "") + ".</p><p>Phone " + esc(x.phone || "") + " · " + esc(x.email || "") + " · expected salary " + esc(x.expectedSalary || "-") + "</p>" + btn(link62("intv156"), "Open HR ▸ Interview forms"));
+  if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(String(x.email || ""))) mail(x.email, "Thank you - Rivera Group of Companies", "<p>Dear " + esc(x.name) + ",</p><p>Thank you for filling the Interview &amp; Candidate Detail Form" + (no ? " (reference " + esc(no) + ")" : "") + ". Our HR team will contact you soon.</p><p>Regards,<br>HR Department, Rivera Group of Companies</p>");
+}
+
+
+/* p161: floor staff leave app - a person opens the link, asks for a login (name, email, phone, own password); HR / admin approves;
+   then they sign in and see only Leave / permission */
+function floorJoin161(d) {
+  if (!eq(String(d.k || ""), pubKey71("flj"))) throw "This link is not valid. Ask HR for the leave app link.";
+  var c = CacheService.getScriptCache(), ck = "flj:" + String(d.email || "").slice(0, 60), n = Number(c.get(ck) || 0); if (n > 5) throw "Too many tries. Please wait a few minutes."; c.put(ck, String(n + 1), 600);
+  var email = cleanEmail(d.email), name = clean(d.name || "", 80), phone = clean(d.phone || "", 20);
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) throw "Check your email address";
+  if (!name) throw "Write your name"; if (String(d.pw || "").length < 40) throw "Password not accepted";
+  var ex = findUser(email); if (ex) throw ex.status === "requested" ? "You have already asked - wait for HR to approve, then sign in." : "This email already has a login. Sign in, or ask HR to reset the password.";
+  var u = { email: email, name: name, contact: phone, role: "viewer", status: "requested", created: new Date(), fails: 0, salt: Utilities.getUuid(), mustChange: "", pages: JSON.stringify(["floorlv"]), access: "" };
+  u.hash = hashPw(String(d.pw), u.salt); saveUser(u); log(email, "floor-join", name + " " + phone);
+  try { var E = rows62("emp"), nm = function (s) { return String(s || "").toLowerCase().replace(/[^a-z]/g, ""); }, e = E.filter(function (x) { return (x.email && String(x.email).toLowerCase() === email) || nm(x.name) === nm(name); })[0];
+    var sys = { email: "public@rivera.form", name: name + " (leave app)", role: "admin" };
+    if (e) { if (!e.email) { e.email = email; if (phone && !e.phone) e.phone = phone; recPut({ recs: [e] }, sys); } } else recPut({ recs: [{ kind: "emp", name: name, email: email, phone: phone, status: "active", src: "leave-app" }] }, sys); } catch (er) { log("automation", "floor-join-emp", String(er)); }
+  var hr = String(props().getProperty("HR_MAIL") || "hr@rivera.co.in");
+  [hr, ADMIN].forEach(function (to) { try { mail(to, APP + " — Leave app login request: " + name, "<p><b>" + esc(name) + "</b> (" + esc(email) + (phone ? ", " + esc(phone) : "") + ") asked for a login to the floor staff leave app.</p>" + btn(SITE + "#users", "Approve in Admin ▸ Users")); } catch (e2) { } });
+  return { ok: true };
+}
+
+
+/* =============== p162: (1) files: copy / cut / paste / rename / new folder anywhere in Documents - a copy shares the stored file
+   (2) "Send to management": quotation, quote workings, purchase order → management email with the key points on top + the PDF
+   (3) every work update that is sent also goes to the management email =============== */
+var FOK162 = ["doc", "doc133", "cv", "bank", "doc124", "empdoc", "backup126"];
+function fileOps162(d, me) {
+  if (me.role === "viewer") throw "Not allowed";
+  var ops = (d.ops || []).slice(0, 500); if (!ops.length) return { ok: true, files: [] };
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var R = fileRows(), byId = {}, out = [], sh = fileIndex(), adm = me.role === "admin" || me.email === ADMIN || me.role === "management";
+    R.forEach(function (r) { byId[r.id] = r; });
+    ops.forEach(function (o) {
+      var r = byId[String(o.id || "")]; if (!r) return;
+      var m = {}; try { m = JSON.parse(r.meta || "{}"); } catch (e) { }
+      if (m.mgmt && !adm) throw "Only Management can move this file";
+      if (FOK162.indexOf(String(r.kind || "doc")) < 0 && !adm) throw "This file can't be moved";
+      var nm = {}; Object.keys(m).forEach(function (k) { nm[k] = m[k]; });
+      var set = o.meta || {}; ["group", "sub", "title", "folder", "renew", "expiry"].forEach(function (k) { if (set[k] !== undefined) nm[k] = String(set[k] || "").slice(0, 300); });
+      nm.movedBy = me.email; nm.movedAt = new Date().toISOString();
+      var name = o.name ? String(o.name).slice(0, 200) : r.name;
+      if (o.copy) {
+        var id = "cp_" + Utilities.getUuid().replace(/-/g, "").slice(0, 18);
+        nm.copyOf = r.id; var row = [id, name, r.type, r.size, r.kind, JSON.stringify(nm).slice(0, 4000), r.tab, new Date(), me.email];
+        sh.appendRow(row); out.push({ id: id, name: name, type: r.type, size: Number(r.size || 0), kind: r.kind, meta: nm, updated: new Date().toISOString() });
+      } else {
+        sh.getRange(r.row, 2).setValue(name); sh.getRange(r.row, 6).setValue(JSON.stringify(nm).slice(0, 4000)); sh.getRange(r.row, 8).setValue(new Date());
+        out.push({ id: r.id, name: name, type: r.type, size: Number(r.size || 0), kind: r.kind, meta: nm, updated: new Date().toISOString() });
+      }
+    });
+    log(me.email, "file-ops", ops.length + " " + (ops[0].copy ? "copied" : "moved/renamed"));
+    return { ok: true, files: out };
+  } finally { lock.releaseLock(); }
+}
+function mgmtTo162() { return String(apprCfg145().email || "riveratap1507@gmail.com").trim().toLowerCase(); }
+function kvTable162(rows) {
+  return "<table style='border-collapse:collapse;font-size:15px;margin:6px 0 14px;min-width:340px'>" + (rows || []).slice(0, 30).filter(function (x) { return x && x[1] !== undefined && x[1] !== null && String(x[1]) !== ""; }).map(function (x, i) {
+    return "<tr style='background:" + (i % 2 ? "#ffffff" : "#f4f7fb") + "'><td style='padding:7px 14px 7px 10px;color:#5b6b80;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(x[0]) + "</td><td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;color:#111'><b>" + esc(String(x[1]).slice(0, 400)) + "</b></td></tr>"; }).join("") + "</table>";
+}
+function mgmtSend162(me, d) {
+  if (!me || !me.email) throw "Sign in first";
+  var to = mgmtTo162(); if (!/@/.test(to)) throw "Set the management email in Admin first";
+  var type = clean(d.type || "Document", 40), no = clean(d.no || "", 60), party = clean(d.party || "", 100), name = clean(d.file || (type + " " + no), 100).replace(/[\\/:*?"<>|]/g, "-");
+  var att = [];
+  if (d.b64) { var b = String(d.b64); if (b.length > 25e6) throw "PDF too large"; att.push(Utilities.newBlob(Utilities.base64Decode(b), "application/pdf", name + ".pdf")); }
+  else if (d.html) { var h = String(d.html); if (h.length > 3e6) throw "Too large"; att.push(Utilities.newBlob(h, "text/html", name + ".html").getAs("application/pdf").setName(name + ".pdf")); }
+  var hi = (d.highlights || []).slice(0, 6).map(function (x) { return "<td style='padding:10px 16px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>" + esc(x[0]) + "</div><div style='font-size:19px;font-weight:bold'>" + esc(String(x[1])) + "</div></td>"; }).join("<td style='width:8px'></td>");
+  var html = "<p>Dear Sir,</p><p><b>" + esc(me.name || me.email) + "</b> sent this <b>" + esc(type) + "</b> to Management" + (d.note ? " with a note:" : ".") + "</p>"
+    + (d.note ? "<p style='background:#fff4ec;border-left:4px solid #E8711A;padding:8px 12px'>" + esc(String(d.note).slice(0, 1500)) + "</p>" : "")
+    + (hi ? "<table style='border-collapse:separate;margin:8px 0 6px'><tr>" + hi + "</tr></table>" : "")
+    + kvTable162(d.rows)
+    + ((d.lines || []).length ? "<p style='margin:6px 0 2px'><b>Items</b></p><table style='border-collapse:collapse;font-size:13px'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Description</th><th style='padding:5px 8px;text-align:right'>Qty</th><th style='padding:5px 8px;text-align:right'>Rate</th><th style='padding:5px 8px;text-align:right'>Amount</th></tr>" + d.lines.slice(0, 40).map(function (l, i) { return "<tr><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef'>" + (i + 1) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef'>" + esc(String(l[0] || "").slice(0, 200)) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef;text-align:right'>" + esc(String(l[1] || "")) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef;text-align:right'>" + esc(String(l[2] || "")) + "</td><td style='padding:4px 8px;border-bottom:1px solid #e3e8ef;text-align:right'>" + esc(String(l[3] || "")) + "</td></tr>"; }).join("") + "</table>" : "")
+    + (att.length ? "<p style='margin-top:14px'>📎 The full " + esc(type.toLowerCase()) + " is attached as PDF.</p>" : "")
+    + (d.link ? btn(String(d.link), "Open in Rivera ERP", "#02315B") : "");
+  mail(to, type + " " + no + (party ? " - " + party : "") + " - from " + clean(me.name || me.email, 40), html, att);
+  log(me.email, "mgmt162", type + " " + no + " → " + to);
+  return { ok: true, to: to };
+}
+function wdMail162(kind, data, before, r, me, mails) {
+  if (kind !== "wd" || !data.submittedAt || (before && before.submittedAt === data.submittedAt)) return;
+  if (String(props().getProperty("WD_MAIL162") || "1") === "0") return;
+  var to = mgmtTo162(); if (!/@/.test(to)) return;
+  var ST = { done: ["Completed", "#1e8e3e"], progress: ["In progress", "#1a73e8"], pending: ["Pending", "#E26A0C"] }, mins = 0, nd = 0;
+  var it = (data.items || []).map(function (i, k) { var a = String(i.from || ""), b = String(i.to || ""), m = a && b ? (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5))) : 0; if (m > 0) mins += m; if (i.state === "done") nd++; var s = ST[i.state] || ["", "#555"];
+    return "<tr><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + (k + 1) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + esc(i.title) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(a && b ? a + " - " + b : "") + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;color:" + s[1] + ";font-weight:bold'>" + s[0] + (i.state !== "done" && i.pct ? " · " + Number(i.pct) + "%" : "") + "</td></tr>"; }).join("");
+  var who = data.whoName || me.name || me.email;
+  var html = "<p>Dear Sir,</p><p><b>" + esc(who) + "</b> sent today's work update (" + esc(dmyS(data.day || todayIST())) + ").</p>"
+    + "<table style='border-collapse:separate;margin:6px 0 10px'><tr><td style='padding:9px 14px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Works</div><div style='font-size:18px;font-weight:bold'>" + (data.items || []).length + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#1e8e3e;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Completed</div><div style='font-size:18px;font-weight:bold'>" + nd + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#E8711A;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Time</div><div style='font-size:18px;font-weight:bold'>" + Math.floor(mins / 60) + "h " + (mins % 60) + "m</div></td></tr></table>"
+    + "<table style='border-collapse:collapse;font-size:13px;width:100%'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Work</th><th style='padding:5px 8px;text-align:left'>Time</th><th style='padding:5px 8px;text-align:left'>Status</th></tr>" + it + "</table>"
+    + (data.remarks ? "<p><b>Remarks:</b> " + esc(data.remarks) + "</p>" : "") + btn(link62("work"), "Open Work Board", "#02315B");
+  mails.push([to, "Work update - " + clean(who, 50) + " - " + dmyS(data.day || todayIST()), html]);
+}
+
+
+/* =============== p164: "Send for approval" everywhere - goes ONLY to the people picked (or the management email if nobody is picked),
+   key points on top + PDF, Approve / Reject from the email or inside the app, the answer reaches the sender at once =============== */
+APR145T = { quote: "Quotation", qw: "Quote workings", so: "Sales order", wo: "Work order", po: "Purchase order", inv: "Sales invoice", bill: "Purchase bill", exp: "Expense", rq: "Request", indent: "Indent", plog: "Production log", other: "Document" };
+function aprTo164(x) {
+  var L = (Array.isArray(x.to) ? x.to : String(x.to || "").split(/[,;\s]+/)).map(function (e) { return String(e || "").trim().toLowerCase(); }).filter(function (e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); });
+  L = L.filter(function (e, i) { return L.indexOf(e) === i; }).slice(0, 8);
+  return L.length ? L : [mgmtTo162()];
+}
+function apprLink164(act, id, w) { var x = String(Date.now() + 30 * 864e5); return appUrl() + "?r=apr&a=" + act + "&i=" + encodeURIComponent(id) + "&w=" + encodeURIComponent(w) + "&x=" + x + "&s=" + encodeURIComponent(hmac("apr|" + act + "|" + id + "|" + x + "|" + w)); }
+function apprCreate145(me, x) {
+  var t = String(x.type || "other"); if (!APR145T[t]) t = "other";
+  var C = apprCfg145(); if (C.on && C.on[t] === false && !(x.to && x.to.length)) return null;
+  var to = aprTo164(x);
+  var rec = { kind: "apr145", type: t, refKind: String(x.refKind || (t === "quote" ? "quote" : "")).slice(0, 20), refId: String(x.refId || "").slice(0, 80), refNo: String(x.refNo || "").slice(0, 80), party: String(x.party || "").slice(0, 160), title: String(x.title || "").slice(0, 300), amount: Number(x.amount) || 0, currency: String(x.currency || "INR").slice(0, 6), lines: (x.lines || []).slice(0, 40), rows: (x.rows || []).slice(0, 30), note: String(x.note || "").slice(0, 1500), status: "pending", to: to[0], toList: to, toMgmt: to.indexOf(mgmtTo162()) >= 0, reqBy: me.email, reqName: me.name || me.email };
+  var sys = { email: me.email, name: me.name, role: "admin" };
+  var r = recPut({ recs: [rec] }, sys).recs[0];
+  var att = [], nm = (APR145T[t] + " " + (rec.refNo || "")).replace(/[\\/:*?"<>|]/g, "-").trim();
+  try { if (x.b64 && String(x.b64).length < 25e6) att.push(Utilities.newBlob(Utilities.base64Decode(String(x.b64)), "application/pdf", nm + ".pdf")); else if (x.html && String(x.html).length < 3e6) att.push(Utilities.newBlob(String(x.html), "text/html", nm + ".html").getAs("application/pdf").setName(nm + ".pdf")); } catch (e) { }
+  var hi = (x.highlights || []).slice(0, 5).map(function (h) { return "<td style='padding:10px 16px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>" + esc(h[0]) + "</div><div style='font-size:19px;font-weight:bold'>" + esc(String(h[1])) + "</div></td>"; }).join("<td style='width:8px'></td>");
+  var body = "<p><b>" + esc(rec.reqName) + "</b> sent this <b>" + esc(APR145T[t]) + "</b> for your approval" + (rec.note ? ":" : ".") + "</p>"
+    + (rec.note ? "<p style='background:#fff4ec;border-left:4px solid #E8711A;padding:8px 12px'>" + esc(rec.note) + "</p>" : "")
+    + (hi ? "<table style='border-collapse:separate;margin:8px 0 6px'><tr>" + hi + "</tr></table>" : "")
+    + (rec.rows.length ? kvTable162(rec.rows) : apprHtml145(rec));
+  to.forEach(function (w) {
+    var html = body + "<p style='margin-top:18px'><a href='" + apprLink164("ok", r.id, w) + "' style='background:#1a7f37;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold'>✓ Approve</a> &nbsp; <a href='" + apprLink164("no", r.id, w) + "' style='background:#b42318;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold'>✕ Reject</a></p>"
+      + (att.length ? "<p>📎 The full " + esc(APR145T[t].toLowerCase()) + " is attached as PDF.</p>" : "") + "<p style='color:#888;font-size:12px'>You can add a remark on the next page. The answer goes back to " + esc(rec.reqName) + " at once, by email and inside Rivera ERP.</p>";
+    try { mail(w, "Approve " + APR145T[t] + " " + rec.refNo + (rec.party ? " · " + clean(rec.party, 60) : "") + " - from " + clean(rec.reqName, 40), html, att); } catch (e) { log(me.email, "appr164-mail-error", w + " " + e); }
+  });
+  log(me.email, "appr164-sent", t + " " + rec.refNo + " → " + to.join(","));
+  return r;
+}
+function apprAuto145(kind, data, before, r, me) {
+  if (/@rivera\.form$/.test(me.email || "") || data.apr145skip) return;
+  var t = kind === "po" && data.status === "pending" && (!before || before.status !== "pending") ? "po" : kind === "so" && !before ? "so" : kind === "job" && !before ? "wo" : "";
+  if (!t) return;
+  if (data.apr164sent) return; /* the app already sent it with the PDF */
+  var lines = (data.lines || []).slice(0, 40).map(function (l) { return { item: String(l.desc || l.item || l.name || "").slice(0, 160), qty: l.qty, unit: l.unit || "", rate: l.rate }; });
+  var amt = Number(data.total || data.grand || data.amount || 0) || (data.lines || []).reduce(function (a, l) { return a + (Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 + (Number(l.gst) || 0) / 100); }, 0);
+  apprQ145.push([me, { type: t, refKind: kind, refId: r.id, refNo: r.no, party: data.customer || data.supplier || data.client || "", title: data.title || data.subject || data.equipment || data.jobNo || "", amount: Math.round(amt), lines: lines, note: data.notes || "", to: kind === "po" ? (data.toUsers || []) : [] }]);
+}
+function aprDecide164(rec, act, note, who, whoName) {
+  var now = new Date().toISOString();
+  rec.status = act === "ok" ? "approved" : "rejected"; rec.decidedAt = now; rec.decidedBy = who; rec.decidedName = whoName || who; rec.decNote = String(note || "").slice(0, 600);
+  var sys = { email: who, name: (whoName || who), role: "admin" }, list = [rec];
+  if (rec.refId && rec.refKind) { var ref = rows62(rec.refKind).filter(function (r) { return r.id === rec.refId; })[0];
+    if (ref) { ref.apr145 = { status: rec.status, by: who, at: now, note: rec.decNote }; if (rec.refKind === "po" && (ref.status === "pending" || ref.status === "draft")) { ref.status = act === "ok" ? "approved" : "draft"; if (act === "ok") { ref.approvedBy = whoName || who; ref.approvedAt = now; } }
+      ref.log = (ref.log || []).concat([{ at: now, by: who, t: (act === "ok" ? "Approved" : "Rejected") + " by " + (whoName || who) + (rec.decNote ? ": " + rec.decNote : "") }]); list.push(ref); } }
+  recPut({ recs: list }, sys);
+  var head = "<p><b>" + esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + "</b>" + (rec.party ? " (" + esc(rec.party) + ")" : "") + " was <b style='color:" + (act === "ok" ? "#1a7f37" : "#b42318") + "'>" + rec.status.toUpperCase() + "</b> by " + esc(whoName || who) + ".</p>" + (rec.decNote ? "<p><b>Remark:</b> " + esc(rec.decNote) + "</p>" : "") + (act === "ok" && rec.type === "po" ? "<p><b>Next step:</b> send the PO to the supplier.</p>" : "");
+  if (/@/.test(rec.reqBy || "")) try { mail(rec.reqBy, (APR145T[rec.type] || "") + " " + rec.refNo + " " + rec.status + " by " + clean(whoName || who, 40), head + apprHtml145(rec) + btn(appUrlWeb164(), "Open Rivera ERP", "#02315B")); } catch (e) { }
+  (rec.toList || []).filter(function (e) { return e !== who; }).forEach(function (e) { try { mail(e, "FYI: " + (APR145T[rec.type] || "") + " " + rec.refNo + " already " + rec.status, head); } catch (er) { } });
+  log(who, "appr164-" + rec.status, rec.type + " " + rec.refNo);
+  return rec;
+}
+function appUrlWeb164() { try { return link62("work"); } catch (e) { return ""; } }
+function aprDecideApi164(me, d) {
+  var rec = rows62("apr145").filter(function (r) { return r.id === String(d.id || ""); })[0]; if (!rec) throw "Not found";
+  var L = rec.toList || [rec.to], mine = L.indexOf(me.email) >= 0 || (me.role === "admin" || me.email === ADMIN || me.role === "management") ;
+  if (!mine) throw "Only the person it was sent to can approve this";
+  if (rec.status !== "pending") return { ok: true, rec: rec, already: true };
+  return { ok: true, rec: aprDecide164(rec, d.act === "ok" ? "ok" : "no", d.note, me.email, me.name) };
+}
+function apprPage145(p) {
+  try {
+    var act = p.a === "ok" ? "ok" : "no", id = String(p.i || ""), x = String(p.x || ""), w = String(p.w || "");
+    var good = w ? eq(hmac("apr|" + act + "|" + id + "|" + x + "|" + w), p.s || "") : eq(hmac("apr|" + act + "|" + id + "|" + x), p.s || "");
+    if (!good || Number(x) < Date.now()) return page("Link expired", "This approval link is invalid or expired. Open Rivera ERP ▸ Work Board ▸ Approval.", "#b42318");
+    var rec = rows62("apr145").filter(function (r) { return r.id === id; })[0]; if (!rec) return page("Not found", "This approval request no longer exists.", "#b42318");
+    var label = act === "ok" ? "Approve" : "Reject", who = w || rec.to;
+    if (rec.status !== "pending") return page("Already " + rec.status, esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + " was already <b>" + esc(rec.status) + "</b>" + (rec.decidedName ? " by " + esc(rec.decidedName) : "") + (rec.decidedAt ? " on " + new Date(rec.decidedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "") + ".", "#02A9F0");
+    if (p.c !== "1") {
+      var hid = ["r", "a", "i", "w", "x", "s"].map(function (k) { return '<input type="hidden" name="' + k + '" value="' + esc(p[k] || "") + '">'; }).join("") + '<input type="hidden" name="c" value="1">';
+      return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><div style="font-family:Arial,sans-serif;max-width:620px;margin:40px auto;padding:24px;border-top:6px solid ' + (act === "ok" ? "#1a7f37" : "#b42318") + ';box-shadow:0 2px 12px rgba(0,0,0,.12);border-radius:8px;color:#02315B"><h2 style="margin-top:0">' + label + ' ' + esc(APR145T[rec.type] || "") + ' ' + esc(rec.refNo || "") + '?</h2>' + ((rec.rows || []).length ? kvTable162(rec.rows) : apprHtml145(rec)) + '<form method="get" action="' + appUrl() + '" target="_top" style="margin-top:16px">' + hid + '<label style="display:block;margin-bottom:6px">Remark (optional)</label><textarea name="n" rows="3" style="width:100%;box-sizing:border-box;padding:8px;font-size:14px"></textarea><button style="margin-top:12px;padding:11px 22px;border:0;border-radius:6px;background:' + (act === "ok" ? "#1a7f37" : "#b42318") + ';color:#fff;font-weight:bold;font-size:15px;cursor:pointer">' + label + '</button></form><p style="color:#888;font-size:12px">' + APP + '</p></div>').setTitle(label);
+    }
+    aprDecide164(rec, act, String(p.n || ""), who, who);
+    return page(act === "ok" ? "Approved ✓" : "Rejected", "<p><b>" + esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + "</b> " + rec.status + ".</p><p>" + esc(rec.reqName || "") + " gets this at once by email and in Rivera ERP.</p>", act === "ok" ? "#1a7f37" : "#b42318");
+  } catch (err) { return page("Error", esc(String(err)), "#b42318"); }
 }
