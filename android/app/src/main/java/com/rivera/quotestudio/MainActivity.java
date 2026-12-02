@@ -32,19 +32,38 @@ import androidx.webkit.WebViewAssetLoader;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import android.os.Handler;
+import android.os.Looper;
 
 /**
  * Rivera Quote Studio — Android shell.
- * Serves the bundled web app from assets on a secure origin, and adds native tools:
+ * Serves the web app on a secure origin, and adds native tools:
  * file + camera picking, saving exports to Downloads/Rivera with Open / Share,
  * and receiving files shared from WhatsApp, Gmail or the file manager straight into Smart Scan.
+ * Always the newest app (like the Windows app): pages come from the live website and are kept
+ * in a cache for offline use; the copy bundled in the APK is the last fallback. The page origin
+ * stays the same, so data saved on the phone is not touched.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -52,12 +71,35 @@ public class MainActivity extends Activity {
     private static final int REQ_FILES = 1001;
     private static final long MAX_SHARE_BYTES = 30L * 1024 * 1024;
 
+    /* live website the app updates itself from */
+    private static final String LIVE = "https://riverasalesindia-del.github.io/rivera-quote-studio/";
+    private static final String WWW = "/assets/www/";
+    private static final long CHECK_EVERY_MS = 10L * 60 * 1000;
+    private static final String RELOAD_JS = "(function(){if(window.__rq182)return;window.__rq182=1;"
+            + "try{window.toast&&toast('New version of Rivera ERP - opening it…')}catch(e){}"
+            + "var ok=function(){return !document.querySelector('#dr26')&&!document.querySelector('input:focus,textarea:focus,select:focus')&&!document.querySelector('.modal.open,dialog[open]')};"
+            + "var t=function(){if(ok())location.reload();else setTimeout(t,15000)};t()})()";
+
     private WebView web;
     private WebViewAssetLoader loader;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraUri;
     private boolean pageReady = false;
     private String pendingSharedJson = null;
+
+    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private final Map<String, Object> locks = new ConcurrentHashMap<>();
+    private final Map<String, Integer> servedHash = new ConcurrentHashMap<>();
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile String mainRel = null;
+    private long lastCheck = 0;
+    private final Runnable checker = new Runnable() {
+        @Override
+        public void run() {
+            checkForUpdate();
+            ui.postDelayed(this, CHECK_EVERY_MS);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -88,7 +130,16 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return loader.shouldInterceptRequest(request.getUrl());
+                Uri u = request.getUrl();
+                try {
+                    String p = u.getPath();
+                    if (HOST.equals(u.getHost()) && "GET".equalsIgnoreCase(request.getMethod()) && p != null && p.startsWith(WWW)) {
+                        WebResourceResponse live = liveFile(p.substring(WWW.length()), request.isForMainFrame());
+                        if (live != null) return live;
+                    }
+                } catch (Exception ignored) {
+                }
+                return loader.shouldInterceptRequest(u);
             }
 
             @Override
@@ -145,6 +196,170 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack();
         else super.onBackPressed();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ui.removeCallbacks(checker);
+        long since = System.currentTimeMillis() - lastCheck;
+        ui.postDelayed(checker, lastCheck == 0 ? 20000 : Math.max(1000, CHECK_EVERY_MS - since));
+    }
+
+    @Override
+    protected void onPause() {
+        ui.removeCallbacks(checker);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        ui.removeCallbacks(checker);
+        pool.shutdownNow();
+        super.onDestroy();
+    }
+
+    /* ---------- always the newest app: live website → saved copy → bundled copy ---------- */
+    private static String mimeOf(String rel) {
+        String r = rel.toLowerCase(Locale.ROOT);
+        if (r.endsWith(".html")) return "text/html";
+        if (r.endsWith(".js")) return "text/javascript";
+        if (r.endsWith(".css")) return "text/css";
+        if (r.endsWith(".json")) return "application/json";
+        if (r.endsWith(".webmanifest")) return "application/manifest+json";
+        if (r.endsWith(".png")) return "image/png";
+        if (r.endsWith(".svg")) return "image/svg+xml";
+        if (r.endsWith(".ico")) return "image/x-icon";
+        if (r.endsWith(".txt")) return "text/plain";
+        return null;
+    }
+
+    private File cacheFile(String rel) {
+        File d = new File(getFilesDir(), "webcache");
+        if (!d.exists()) d.mkdirs();
+        return new File(d, rel.replaceAll("[^A-Za-z0-9._-]+", "_"));
+    }
+
+    private static byte[] readStream(InputStream in) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buf = new byte[64 * 1024];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        return out.toByteArray();
+    }
+
+    private static byte[] readFile(File f) {
+        try (InputStream in = new FileInputStream(f)) {
+            return readStream(in);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void writeFile(File f, byte[] b) throws Exception {
+        try (FileOutputStream os = new FileOutputStream(f)) {
+            os.write(b);
+        }
+    }
+
+    /** Downloads one file from the live website into the saved copy. True when the saved copy is up to date. */
+    private boolean download(String rel) {
+        synchronized (locks.computeIfAbsent(rel, k -> new Object())) {
+            HttpURLConnection c = null;
+            try {
+                boolean html = rel.endsWith(".html");
+                File f = cacheFile(rel), tag = new File(f.getPath() + ".etag");
+                c = (HttpURLConnection) new URL(LIVE + rel + (html ? "?v=" + System.currentTimeMillis() : "")).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(15000);
+                c.setUseCaches(false);
+                c.setRequestProperty("Cache-Control", "no-cache");
+                if (f.exists() && tag.exists()) {
+                    byte[] t = readFile(tag);
+                    if (t != null && t.length > 0) c.setRequestProperty("If-None-Match", new String(t, "UTF-8"));
+                }
+                int code = c.getResponseCode();
+                if (code == 304 && f.exists()) return true;
+                if (code != 200) return false;
+                byte[] b;
+                try (InputStream in = c.getInputStream()) {
+                    b = readStream(in);
+                }
+                if (html) {
+                    String head = new String(b, 0, Math.min(b.length, 4096), "UTF-8").toLowerCase(Locale.ROOT);
+                    if (b.length < 200 || !(head.contains("<!doctype html") || head.contains("<html"))) return false;
+                } else if (b.length == 0) return false;
+                File tmp = new File(f.getPath() + ".tmp");
+                writeFile(tmp, b);
+                if (!tmp.renameTo(f)) {
+                    f.delete();
+                    if (!tmp.renameTo(f)) return false;
+                }
+                String et = c.getHeaderField("ETag");
+                if (et != null) writeFile(tag, et.getBytes("UTF-8"));
+                else tag.delete();
+                return true;
+            } catch (Exception e) {
+                return false;
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
+    }
+
+    /**
+     * Pages: the live copy when the network answers in time (3 s when a saved copy exists, 10 s on the very first open),
+     * otherwise the saved copy at once while the download finishes in the background for next time.
+     * Other files: the saved copy at once, refreshed in the background.
+     * Returns null to fall back to the copy bundled in the APK.
+     */
+    private WebResourceResponse liveFile(final String rel, boolean mainFrame) {
+        String mime = mimeOf(rel);
+        if (mime == null || rel.isEmpty() || rel.equals("sw.js") || rel.contains("..")) return null;
+        File f = cacheFile(rel);
+        boolean have = f.exists();
+        boolean html = mime.equals("text/html");
+        if (html || !have) {
+            Future<Boolean> job = pool.submit(() -> download(rel));
+            try {
+                job.get(html ? (have ? 3000 : 10000) : 8000, TimeUnit.MILLISECONDS);
+            } catch (Exception ignored) {
+                /* slow network: keep downloading in the background, use what we have now */
+            }
+        } else {
+            pool.submit(() -> download(rel));
+        }
+        byte[] b = f.exists() ? readFile(f) : null;
+        if (html && mainFrame) {
+            mainRel = rel;
+            servedHash.put(rel, b == null ? 0 : Arrays.hashCode(b));
+        }
+        if (b == null) return null;
+        String enc = mime.startsWith("text/") || mime.contains("json") || mime.contains("svg") ? "utf-8" : null;
+        WebResourceResponse r = new WebResourceResponse(mime, enc, new ByteArrayInputStream(b));
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-cache");
+        r.setResponseHeaders(h);
+        return r;
+    }
+
+    /** Every 10 minutes while the app is open (and when it comes back to the front): new version → reload when nothing is open. */
+    private void checkForUpdate() {
+        lastCheck = System.currentTimeMillis();
+        final String rel = mainRel;
+        if (rel == null) return;
+        try {
+            pool.submit(() -> {
+                if (!download(rel)) return;
+                byte[] b = readFile(cacheFile(rel));
+                Integer served = servedHash.get(rel);
+                if (b == null || served == null || served == Arrays.hashCode(b)) return;
+                ui.post(() -> {
+                    if (web != null) web.evaluateJavascript(RELOAD_JS, null);
+                });
+            });
+        } catch (Exception ignored) {
+        }
     }
 
     /* ---------- picking files and taking photos ---------- */
