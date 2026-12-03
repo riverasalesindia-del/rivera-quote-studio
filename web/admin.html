@@ -24105,6 +24105,59 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.vb178{display:none}}
 </style>`);
 
+/* ===================== p195: Tender search — quick "Portal" and "State" buttons (Tender247-style one-tap filters): the 6 portals and 6 states with the most
+   tenders for your current search, each with its count (e.g. "GeM 412", "Tamil Nadu 37"). One tap shows only that portal / state, tap the lit one again for all.
+   Counts come from the search the app already ran (no extra server call, no server change) ===================== */
+{
+  const FAC195 = {};
+  const key195 = f => { const { portal, state, ...rest } = f; return JSON.stringify(rest); };
+  const short195 = s => { s = String(s || ""); return s.length > 22 ? s.slice(0, 20) + "…" : s; };
+  function qf195(B, S) {
+    const panel = $(".fields", B)?.closest(".body"); if (!panel || $(".pf195", panel)) return;
+    const f = S.f, d = S.cache["q:" + JSON.stringify({ ...f, page: S.page, size: 50 })]?.d, k = key195(f);
+    if (d?.facets) { const m = FAC195[k] ||= {}; if (!f.portal) m.portal = d.facets.portal || []; if (!f.state) m.state = d.facets.state || []; }
+    const mem = FAC195[k] || {};
+    const row = (fk, label) => {
+      const cur = String(f[fk] || ""); let L = (mem[fk] || []).filter(x => Array.isArray(x) && x[0]).slice(0, 6);
+      if (cur && !L.some(x => x[0] === cur)) L = [[cur, ""], ...L.slice(0, 5)];
+      if (!L.length || (L.length === 1 && !cur)) return "";
+      return `<div class="qc29 pf195" role="group" aria-label="Quick ${label.toLowerCase()}"><span>${label}</span>
+        <button type="button" class="btn sm ${!cur ? "primary" : ""}" data-pf195="${fk}" data-v="" aria-pressed="${!cur}">All</button>
+        ${L.map(([v, n]) => `<button type="button" class="btn sm ${cur === v ? "primary" : ""}" data-pf195="${fk}" data-v="${esc(v)}" aria-pressed="${cur === v}" title="${esc(v)}">${esc(short195(v))}${n !== "" && n != null ? ` <small>${(+n || 0).toLocaleString("en-IN")}</small>` : ""}</button>`).join("")}</div>`;
+    };
+    const html = row("portal", "Portal") + row("state", "State"); if (!html) return;
+    const after = $$(".vb178, .qc29", panel).pop();
+    after ? after.insertAdjacentHTML("afterend", html) : panel.insertAdjacentHTML("afterbegin", html);
+    $$("[data-pf195]", panel).forEach(b => b.onclick = () => {
+      const fk = b.dataset.pf195, v = b.dataset.v;
+      f[fk] = !v || f[fk] === v ? "" : v; S.page = 1; render();
+    });
+  }
+  const _tdb195 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb195(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { qf195(B, S); } catch (e) { console.warn("p195", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.pf195{margin-top:-4px}.pf195 small{opacity:.7;font-weight:400;margin-left:2px}
+@media (max-width:600px){.pf195{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.pf195>*{flex:none}}
+@media print{.pf195{display:none}}
+</style>`);
+
+/* ===================== p196: Tender pages speed — keyboard page keys: press "]" for the next 50 tenders and "[" for the previous 50
+   (Tender search and Results & L1 prices), like "/" already jumps to the search box. Ignored while typing in a box. Client-side only ===================== */
+addEventListener("keydown", e => {
+  if ((e.key !== "[" && e.key !== "]") || e.ctrlKey || e.metaKey || e.altKey || STATE.route !== "tdb") return;
+  const t = e.target, tag = (t?.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable) return;
+  const ids = e.key === "]" ? ["#tnx", "#rnx"] : ["#tpv", "#rpv"];
+  const b = ids.map(s => $(s)).find(x => x && !x.disabled && x.offsetParent !== null);
+  if (!b) return;
+  e.preventDefault(); b.click(); window.scrollTo?.({ top: 0, behavior: "smooth" });
+});
+
 boot();
 
 </script>
