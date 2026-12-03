@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rivera - Leave app</title><link rel="icon" href="icons/favicon-32.png"><meta name="robots" content="noindex">
+<title>Rivera - Floor app</title><link rel="icon" href="icons/favicon-32.png"><meta name="robots" content="noindex">
 <style>
 :root{--navy:#02315B;--orange:#E8711A;--bad:#b42318}*{box-sizing:border-box}body{margin:0;background:#eef2f7;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#1d2939}
 .w{max-width:460px;margin:0 auto;padding:22px 14px}.c{background:#fff;border-radius:16px;border-top:10px solid var(--navy);padding:24px 22px;box-shadow:0 1px 3px rgba(2,49,91,.06)}
@@ -15,9 +15,9 @@ label{display:block;font-weight:600;font-size:.9rem;margin:0 0 12px}input{displa
 </style></head>
 <body><div class="w"><div class="c">
 <img class="lg" src="lh/rivera-logo.png" alt="Rivera" onerror="this.src='icons/rivera-mark-512.png'">
-<h1>Rivera Leave App</h1><p class="s">For Rivera staff - ask for leave or permission from your phone</p>
+<h1>Rivera Floor App</h1><p class="s">For Rivera floor staff - coil timer, leave and permission from your phone</p>
 <div class="tabs"><button type="button" class="on" data-t="in">Sign in</button><button type="button" data-t="new">First time? Get a login</button></div>
-<div id="in"><p style="margin:0 0 14px;font-size:.93rem">Already approved by HR? Sign in with your email and password.</p><button class="b" type="button" id="go">Sign in to the leave app →</button></div>
+<div id="in"><p style="margin:0 0 14px;font-size:.93rem">Already approved by HR? Sign in with your email and password.</p><button class="b" type="button" id="ct" style="background:#1e8e3e">🔧 Coil timer (START / STOP) →</button><button class="b" type="button" id="go" style="margin-top:10px">🗓 Leave / permission →</button></div>
 <form id="new" class="hide" novalidate>
   <label>Your full name<input name="name" required autocomplete="name"></label>
   <label>Email<input name="email" type="email" required autocomplete="email"></label>
@@ -33,6 +33,7 @@ const API = "https://script.google.com/macros/s/AKfycbyQ2QR_G9qbU7KaCBVa6gO9w0hR
 const $ = s => document.querySelector(s);
 document.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-t]").forEach(x => x.classList.toggle("on", x === b)); $("#in").classList.toggle("hide", b.dataset.t !== "in"); $("#new").classList.toggle("hide", b.dataset.t !== "new"); });
 $("#go").onclick = () => location.href = "./#floorlv";
+$("#ct").onclick = () => location.href = "./#coil189"; /* p189 */
 const hash = async (pw, email) => { const enc = new TextEncoder(), key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]); const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("rivera-quote-studio|" + email.trim().toLowerCase()), iterations: 150000 }, key, 256); return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join(""); };
 $("#new").onsubmit = async e => {
   e.preventDefault(); const F = e.target.elements, m = $("#msg"), say = (t, ok) => { m.textContent = t; m.className = "m " + (ok ? "ok" : "err"); };

@@ -10781,7 +10781,7 @@ tr.n61-row>td:first-child{box-shadow:inset 3px 0 0 var(--copper)}
 
 /* ===== p62: departments - Work Board, Courier, Handover, Assets, Vault, Quality, HR docs, Purchase, Statements ===== */
 /* ===================== p62: Work Board inside Quote Studio — My work · Assign work · Today's plan · Daily update (From / To time for every work) · Work dashboard & Today's work PDF · Courier register · Handover · Asset register · Password vault · Quality (QAP & test reports) · HR documents (Form IV register, certificates) · Purchase comparative statement & return · Stock / asset / payable statements. Each department sees only its own part; admin sees everything. ===================== */
-const W62 = { team: [], md: "info@rivera.co.in", t: 0 };
+const W62 = { team: [], md: "riveratap1507@gmail.com", t: 0 };
 const adm62 = () => !!(AUTH.isAdmin || AUTH.user?.role === "admin");
 const pg62 = t => { const P = AUTH.user?.pages; return adm62() || (Array.isArray(P) && P.includes(t)); };
 const nm62 = e => (W62.team.find(u => u.email === e) || {}).name || who28(e);
@@ -12647,7 +12647,7 @@ async function pubPage71() {
     try {
       const up = async (f, label) => { const fl = await shrink71(f, 1600); if (fl.size > 5e6) throw new Error(f.name + " is bigger than 5 MB"); const d = await AUTH.call("pubFile", { kind: P.kind, k: P.k, who: x.mobile || x.phone || x.name, name: fl.name, type: fl.type, b64: await b6462(fl) }, 120000); return { id: d.id, label, name: fl.name, type: fl.type }; };
       if (onb) { x.files = []; for (const [k, l] of DOCS71) for (const f of $(`[data-doc="${k}"]`, B).files) { btn.textContent = "Uploading " + l.replace(" *", "") + "…"; x.files.push({ doc: k, ...(await up(f, l.replace(" *", ""))) }); } }
-      else { if (ph?.files[0]) { btn.textContent = "Sending photo…"; x.photo = (await up(ph.files[0], "Photo")).id; } const d = DEPT71.find(z => z[0] === x.dept); x.host = d ? d[1] : x.dept === "Management" ? "info@rivera.co.in" : ""; x.hostName = x.meet || x.dept; }
+      else { if (ph?.files[0]) { btn.textContent = "Sending photo…"; x.photo = (await up(ph.files[0], "Photo")).id; } const d = DEPT71.find(z => z[0] === x.dept); x.host = d ? d[1] : x.dept === "Management" ? "riveratap1507@gmail.com" : ""; x.hostName = x.meet || x.dept; }
       btn.textContent = "Saving…"; const d = await AUTH.call("pubSubmit", { kind: P.kind, k: P.k, who: x.mobile || x.phone || x.name, data: x }, 60000);
       B.innerHTML = `<div class="pub71-f pub71-done"><div style="font-size:54px">✅</div><h2>Thank you, ${esc(x.name)}!</h2>${onb ? `<p>Your joining form <b>${esc(d.no || "")}</b> reached HR. HR will call you if anything is missing.</p>` : `<p>Your entry <b>${esc(d.no || "")}</b> is with security. Please show this screen at the gate.</p><p class="small muted">${esc(new Date().toLocaleString("en-IN"))}</p>`}</div>`;
     } catch (er) { toast(er.message, "bad"); btn.disabled = false; btn.textContent = "Submit"; }
@@ -13153,7 +13153,7 @@ pubPage71 = async function () {
     try {
       const up = async (f, label) => { const fl = await shrink71(f, 1600); if (fl.size > 5e6) throw new Error(f.name + " is bigger than 5 MB"); const d = await call("pubFile", { kind: P.kind, k: P.k, who: x.mobile || x.phone || x.name, name: fl.name, type: fl.type, b64: await b6462(fl) }, 120000); return { id: d.id, label, name: fl.name, type: fl.type }; };
       if (onb) { x.files = []; for (const [k, l] of DOCS71) for (const f of $(`[data-doc="${k}"]`, B).files) { btn.textContent = "Uploading " + l.replace(" *", "") + "…"; x.files.push({ doc: k, ...(await up(f, l.replace(" *", ""))) }); } }
-      else { if (ph?.files[0]) { btn.textContent = "Sending photo…"; x.photo = (await up(ph.files[0], "Photo")).id; } const d = DEPT71.find(z => z[0] === x.dept); x.host = d ? d[1] : x.dept === "Management" ? "info@rivera.co.in" : ""; x.hostName = x.meet || x.dept; }
+      else { if (ph?.files[0]) { btn.textContent = "Sending photo…"; x.photo = (await up(ph.files[0], "Photo")).id; } const d = DEPT71.find(z => z[0] === x.dept); x.host = d ? d[1] : x.dept === "Management" ? "riveratap1507@gmail.com" : ""; x.hostName = x.meet || x.dept; }
       btn.textContent = "Saving…"; const d = await call("pubSubmit", { kind: P.kind, k: P.k, who: x.mobile || x.phone || x.name, data: x }, 60000);
       try { localStorage.removeItem(KEEP); } catch { }
       const when = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -13240,7 +13240,7 @@ pubPage71 = async function () {
     try {
       const up = async (f, label) => { const fl = await shrink71(f, 1600); if (fl.size > 5e6) throw new Error(f.name + " is bigger than 5 MB"); const d = await call("pubFile", { kind: P.kind, k: P.k, who: x.mobile || x.phone || x.name, name: fl.name, type: fl.type, b64: await b6462(fl) }, 120000); return { id: d.id, label, name: fl.name, type: fl.type }; };
       if (onb) { x.files = []; for (const [k, l] of DOCS71) for (const f of $(`[data-up="doc:${k}"]`, F).files) { btn.textContent = "Uploading " + l.replace(" *", "") + "…"; x.files.push({ doc: k, ...(await up(f, l.replace(" *", ""))) }); } }
-      else { const p = $('[data-up="photo"]', F).files[0]; if (p) { btn.textContent = "Sending photo…"; x.photo = (await up(p, "Photo")).id; } const d = DEPT71.find(z => z[0] === x.dept); x.host = d ? d[1] : x.dept === "Management" ? "info@rivera.co.in" : ""; x.hostName = x.meet || x.dept; }
+      else { const p = $('[data-up="photo"]', F).files[0]; if (p) { btn.textContent = "Sending photo…"; x.photo = (await up(p, "Photo")).id; } const d = DEPT71.find(z => z[0] === x.dept); x.host = d ? d[1] : x.dept === "Management" ? "riveratap1507@gmail.com" : ""; x.hostName = x.meet || x.dept; }
       btn.textContent = "Submitting…"; const d = await call("pubSubmit", { kind: P.kind, k: P.k, who: x.mobile || x.phone || x.name, data: x }, 60000);
       try { localStorage.removeItem(KEEP); } catch { }
       const when = new Date().toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 168;
+const SV124 = 166;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -20356,8 +20356,8 @@ document.head.insertAdjacentHTML("beforeend", `<style>.bc139{display:flex;gap:6p
 
 /* =============== p141: Management v2 - ONE "All files" card; inside it, sections on top:
    Files · Assets & vehicles · Banks & passwords · Loans & EMI · Rental shops & rent · Bond sheets.
-   Management is shown only to MD sir's login (info@rivera.co.in / the MD set in Work Board). =============== */
-function isMD141() { try { const e = me28(); return e === "info@rivera.co.in" || e === "crm@rivera.co.in" || (!!W62.md && e === String(W62.md).toLowerCase()); } catch { return false; } }
+   Management is shown only to MD sir's login (riveratap1507@gmail.com / the MD set in Work Board). =============== */
+function isMD141() { try { const e = me28(); return e === "riveratap1507@gmail.com" || e === "crm@rivera.co.in" || (!!W62.md && e === String(W62.md).toLowerCase()); } catch { return false; } }
 const SEC141 = [
   ["📂 Files", [["All files", "docs133", {}]]],
   ["🚗 Assets & vehicles", [["📅 Due dates", "fadue119", {}], ["🧰 Asset repository", "assets62", {}]]],
@@ -20399,7 +20399,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 /* =============== p142: All files = a page of its own. At the top, one tile per page (Due dates, Asset repository,
    Bank accounts, Passwords, …); a tile opens that page on its own - no tab strip - with "← All files" to come back.
    Management is shown to MD sir's login and to crm@rivera.co.in. =============== */
-isMD141 = function () { try { const e = me28(); return ["info@rivera.co.in", "crm@rivera.co.in"].includes(e) || (!!W62.md && e === String(W62.md).toLowerCase()); } catch { return false; } };
+isMD141 = function () { try { const e = me28(); return ["riveratap1507@gmail.com", "crm@rivera.co.in"].includes(e) || (!!W62.md && e === String(W62.md).toLowerCase()); } catch { return false; } };
 hubBar137 = function (v) {
   try {
     if (STATE.route === "docs133") {
@@ -20601,7 +20601,7 @@ try {
     b.onclick = async () => {
       let C = {}; try { C = (await AUTH.call("apprCfg", {})).cfg || {}; } catch (e) { return toast(e.message, "bad"); }
       const on = C.on || {};
-      panel28({ title: "Approval email", body: `<p class="small muted">Everything below goes to this email for approval - Approve / Reject right from the email.</p><div class="fields"><label class="f" style="grid-column:1/-1">Approval email *<input id="ap145e" type="email" value="${esc(C.email || "")}" placeholder="info@rivera.co.in"></label></div>
+      panel28({ title: "Approval email", body: `<p class="small muted">Everything below goes to this email for approval - Approve / Reject right from the email.</p><div class="fields"><label class="f" style="grid-column:1/-1">Approval email *<input id="ap145e" type="email" value="${esc(C.email || "")}" placeholder="riveratap1507@gmail.com"></label></div>
         ${Object.entries(APR145T).map(([k, t]) => `<label class="row" style="gap:8px;margin:8px 0"><input type="checkbox" data-ap145="${k}" ${on[k] !== false ? "checked" : ""}> ${t} ${k === "quote" ? '<span class="small muted">(with the "Send for approval" button on the quotation)</span>' : '<span class="small muted">(goes by itself when it is made)</span>'}</label>`).join("")}`,
         foot: `<span style="flex:1"></span><button class="btn primary" id="ap145s" type="button">Save</button>` });
       $("#ap145s").onclick = async e => { const email = $("#ap145e").value.trim().toLowerCase(); if (!/@/.test(email)) return toast("Write the approval email", "bad"); const o = {}; $$("[data-ap145]").forEach(c => o[c.dataset.ap145] = c.checked); e.target.disabled = true; try { await AUTH.call("apprCfg", { set: { email, on: o } }); toast("Saved - approvals go to " + email); closeDrawer26(); } catch (er) { e.target.disabled = false; toast(er.message, "bad"); } };
@@ -23651,6 +23651,582 @@ try {
   DASHK111?.push?.(["admin", "Data gaps to fill", () => { try { return dq181().C.reduce((a, c) => a + c.bad.length, 0); } catch { return 0; } }, "adm181", { adm181: "dq" }, "warn"]);
   HELP110?.unshift?.([/data health|data quality|missing (gstin|data|details)|duplicate (item|customer)|spelling|who is using|erp usage|inactive user|adoption/i, "Admin ▸ Data health & ERP usage", "adm181", { adm181: "dq" }, "Gaps and duplicates that stop automation working, and who is using the ERP."]);
 } catch (e) { console.warn("p181", e); }
+
+
+/* =============== p184: (1) ✉ Email the quotation / PO to the customer or supplier from the app - PDF attached, type the email, Send
+   (2) Quotation header: approval flag after GST No. - 🟢 Green = send directly, 🔴 Red = Management approval first (Email is locked until approved)
+   (3) a sent quotation with no reply gets a polite follow-up mail by itself (day 3 and day 7, server job fu184); "Customer replied" stops it
+   (4) the "Quotation builder (letterhead)" menu card is hidden - the quotation page itself is unchanged
+   (5) PO paper for mail / approval is taken like letters (the p162 iframe way failed: "Could not make the PO")
+   (6) production / coil log mail to Management = information only (button + panel say so; the server sends it without Approve / Reject)
+   Needs Code.gs p184 (actions docMail184 / dmStop184). =============== */
+try {
+  const sendDoc184 = async (btn, o) => {
+    /* o = { type: "quote"|"po", no, party, to, contact, subject, text, file, refKind, refId, flag, pdf: async () => ({ b64 } | { html }) } */
+    const D = panel28({ title: o.type === "po" ? "✉ Email the PO to the supplier" : "✉ Email the quotation to the customer", body: `
+      <label class="f">To (email - more than one: separate with a comma)<input type="text" id="dm184to" value="${esc(o.to || "")}" placeholder="name@company.com"></label>
+      <label class="f">CC (optional)<input type="text" id="dm184cc" value="" placeholder="optional"></label>
+      <label class="f">Subject<input type="text" id="dm184su" value="${esc(o.subject)}"></label>
+      <label class="f">Message<textarea id="dm184tx" rows="9">${esc(o.text)}</textarea></label>
+      <p class="small muted" style="margin:4px 0">📎 <b>${esc(o.file)}.pdf</b> is attached. The mail goes from the company mailbox; you get a copy (CC), and replies come to both.</p>
+      ${o.type === "quote" ? `<label class="f" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="dm184fu" checked style="width:auto"> Send a polite follow-up by itself if the customer does not reply (after 3 days, then 7 days)</label>` : ""}`,
+      foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" id="dm184go" type="button">📤 Send</button>` });
+    $("#dm184go", D).onclick = async e => {
+      const b = e.target, to = $("#dm184to", D).value.trim();
+      if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+([\s,;]+[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+)*$/.test(to)) return toast("Type a correct email address", "bad");
+      b.disabled = true; b.textContent = "Making PDF…";
+      try {
+        const p = await o.pdf(); b.textContent = "Sending…";
+        const r = await AUTH.call("docMail184", { type: o.type, no: o.no, party: o.party, contact: o.contact || "", to, cc: $("#dm184cc", D).value.trim(), subject: $("#dm184su", D).value.trim(), text: $("#dm184tx", D).value, file: o.file, refKind: o.refKind || "", refId: o.refId || "", flag: o.flag || "", followUp: !!$("#dm184fu", D)?.checked, ...p }, 180000);
+        closeDrawer26(); toast("Sent to " + to + (r.follow ? " - follow-up is on" : "")); o.after?.(r); bizSync28(true);
+      } catch (er) { toast(/Unknown action/.test(er.message) ? "Update the server (Code.gs p184) first" : er.message, "bad"); b.disabled = false; b.textContent = "📤 Send"; }
+    };
+  };
+  /* the old iframe trick (p162) no longer gets the PO paper ("Could not make the PO") - take the print paper the same way letters do;
+     this also mends "📧 Send for approval" on the PO */
+  poHtml162 = async function (r) {
+    const c = await capturePrint109(() => poPrint85(r)); if (!c || !c.html) throw new Error("Could not make the PO");
+    return /^\s*(<!doctype|<html)/i.test(c.html) ? c.html : `<!doctype html><html><head><meta charset="utf-8"><title>${esc(c.title || "")}</title></head><body>${c.html}</body></html>`;
+  };
+  const qNo184 = Q => Q.no + (Q.rev ? "R" + Q.rev : "");
+  const qApproved184 = no => all28("apr145").some(a => a.type === "quote" && a.refNo === no && a.status === "approved");
+  const qWaiting184 = no => all28("apr145").some(a => a.type === "quote" && a.refNo === no && a.status === "pending");
+  const sign184 = () => `${AUTH.user?.name || me28()}\nRivera Coil Manufacturing (I) Pvt Ltd`;
+  /* (1)+(2) quotation */
+  const _q = VIEWS.quote;
+  VIEWS.quote = function (v) {
+    const out = _q.apply(this, arguments);
+    try {
+      const Q = STATE.quote; if (!Q) return out;
+      const g = $('[data-p="to.gstin"]', v)?.closest("label");
+      if (g && !$("#qFlag184", v)) {
+        g.insertAdjacentHTML("afterend", `<label class="f">Approval flag<select id="qFlag184" data-p="flag184"><option value="green" ${Q.flag184 !== "red" ? "selected" : ""}>🟢 Green - send directly</option><option value="red" ${Q.flag184 === "red" ? "selected" : ""}>🔴 Red - Management approval first</option></select></label>`);
+      }
+      const at = $("#qMg162", v) || $("#qShare", v) || $("#qHtml", v);
+      if (at && !$("#qEm184", v)) {
+        at.insertAdjacentHTML("afterend", `<button class="btn" id="qEm184" type="button">✉ Email to customer</button>`);
+        const paint = () => { const b = $("#qEm184", v), f = $("#qFlag184", v); if (!b) return; const no = qNo184(STATE.quote), red = (STATE.quote.flag184 || "green") === "red", ok = qApproved184(no);
+          b.textContent = red && !ok ? (qWaiting184(no) ? "🔴 Waiting for approval" : "🔴 Email (needs approval)") : "✉ Email to customer"; b.classList.toggle("ap164w", red && !ok);
+          if (f) f.style.borderColor = red ? "#d93025" : "#1e8e3e"; };
+        paint(); $("#qFlag184", v)?.addEventListener("change", e => { STATE.quote.flag184 = e.target.value; paint(); });
+        $("#qEm184", v).onclick = e => {
+          const Q2 = STATE.quote, no = qNo184(Q2);
+          if ((Q2.flag184 || "green") === "red" && !qApproved184(no)) return toast(qWaiting184(no) ? "Red flag: waiting for Management to approve " + no : "Red flag: tap 📧 Send for approval first - Email opens after Management approves", "bad");
+          const nm = Q2.to?.contact || "", dt = dmy(Q2.date);
+          sendDoc184(e.target, { type: "quote", no, party: Q2.to?.name || "", to: Q2.to?.email || "", contact: nm, flag: Q2.flag184 || "green", refKind: "quote", refId: Q2.id || no,
+            file: `${String(no).replace(/\//g, "_")}${Q2.to?.name ? "_" + Q2.to.name : ""}`.replace(/[\\/:*?"<>|]/g, " ").trim(),
+            subject: `Quotation ${no}${Q2.subject ? " - " + Q2.subject : ""} - Rivera Coil Manufacturing`,
+            text: `Dear ${nm || "Sir / Madam"},\n\nGreetings from Rivera Coil Manufacturing.\n\nThank you for your enquiry. Please find attached our quotation ${no} dated ${dt}${Q2.subject ? " for " + Q2.subject : ""}.\n\nWe will be glad to clarify any technical or commercial point. Kindly let us know if you need any change in the offer.\n\nWith best regards,\n${sign184()}`,
+            pdf: async () => ({ b64: await blob64_162(await quotePdf(Q2)) }) });
+        };
+      }
+    } catch (e) { console.warn("p184 q", e); }
+    return out;
+  };
+  /* (1) purchase order */
+  const _p = poPanel28;
+  poPanel28 = function (src) {
+    const out = _p.apply(this, arguments);
+    try {
+      const r = src?.id && BIZ.rows[src.id], ft = $("#dr26 .dr28-f");
+      if (r && ft && !$("#po184e", ft)) {
+        ft.insertAdjacentHTML("afterbegin", `<button class="btn" id="po184e" type="button">✉ Email to supplier</button>`);
+        $("#po184e", ft).onclick = e => {
+          const R = BIZ.rows[r.id] || r;
+          if (!["approved", "sent", "part", "closed", "received"].includes(R.status)) return toast("Approve the PO first, then email it to the supplier", "bad");
+          const sup = [...all28("sup"), ...all28("vend")].find(s => norm31(s.name || "") === norm31(R.supplier || "") && (s.email || s.contact)) || {};
+          const sEm = R.supplierEmail || R.email || sup.email || "", no = R.no || "";
+          sendDoc184(e.target, { type: "po", no, party: R.supplier || "", to: sEm, contact: R.supplierContact || sup.contact || "", refKind: "po", refId: R.id,
+            file: ("PO " + String(no).replace(/\//g, "-") + " " + (R.supplier || "")).replace(/[\\/:*?"<>|]/g, " ").trim(),
+            subject: `Purchase order ${no} - Rivera Coil Manufacturing (I) Pvt Ltd`,
+            text: `Dear ${R.supplierContact || sup.contact || "Sir / Madam"},\n\nPlease find attached our purchase order ${no} dated ${dmy(R.date)}.\n\nKindly acknowledge the order and confirm the delivery date. Please quote the PO number on your invoice and delivery challan.\n\nWith best regards,\n${sign184()}`,
+            pdf: async () => ({ html: await poHtml162(R) }),
+            after: async () => { try { const X = JSON.parse(JSON.stringify(BIZ.rows[r.id] || r)); logAdd28?.(X, "Emailed to supplier", AUTH.user?.name || me28()); if (X.status === "approved") X.status = "sent"; await bizPut28(X); } catch { } } });
+        };
+      }
+    } catch (e) { console.warn("p184 po", e); }
+    return out;
+  };
+  /* (3) Quotation follow-up page: list of mailed quotations + "Customer replied" / stop */
+  const _f = VIEWS.qfu;
+  if (_f) VIEWS.qfu = function (v) {
+    const out = _f.apply(this, arguments);
+    try {
+      if ($("#dm184p", v)) return out;
+      const L = all28("dm184").filter(d => d.type === "quote").sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt))).slice(0, 60);
+      const ST = { waiting: ["Waiting for reply", "warn"], replied: ["Replied", "ok"], stopped: ["Stopped", ""], "no-reply": ["No reply after follow-ups - call", "bad"], sent: ["Sent", ""] };
+      v.insertAdjacentHTML("beforeend", `<section class="panel" id="dm184p"><header><h2>✉ Quotations mailed from the app</h2><span class="small muted">Automatic polite follow-up after 3 and 7 days if there is no reply</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Quotation</th><th>Customer</th><th>Sent</th><th>Follow-ups</th><th>Status</th><th></th></tr></thead><tbody>
+        ${L.map(d => { const s = ST[d.status] || [d.status || "", ""]; return `<tr><td><b>${esc(d.refNo || "")}</b></td><td>${esc(d.party || "")}<div class="small muted">${esc((d.to || []).join(", "))}</div></td><td class="small">${dmy(String(d.sentAt || "").slice(0, 10))}<div class="muted">${esc(d.sentName || "")}</div></td><td class="n">${d.fuCount || 0}${d.lastFu ? `<div class="small muted">${dmy(String(d.lastFu).slice(0, 10))}</div>` : ""}</td><td><span class="chip ${s[1]}">${esc(s[0])}</span></td><td>${d.status === "waiting" ? `<button class="btn sm" type="button" data-dm184s="${esc(d.id)}" data-a="replied">Customer replied</button> <button class="btn sm ghost" type="button" data-dm184s="${esc(d.id)}" data-a="stopped">Stop</button>` : ""}</td></tr>`; }).join("") || '<tr><td colspan="6" class="muted">Nothing mailed yet - open a quotation and tap ✉ Email to customer.</td></tr>'}</tbody></table></div></section>`);
+      $$("[data-dm184s]", v).forEach(b => b.onclick = async () => { b.disabled = true; try { await AUTH.call("dmStop184", { id: b.dataset.dm184s, status: b.dataset.a }); const x = BIZ.rows[b.dataset.dm184s]; if (x) x.status = b.dataset.a; toast(b.dataset.a === "replied" ? "Marked as replied - no more follow-ups" : "Follow-up stopped"); render(); } catch (er) { toast(er.message, "bad"); b.disabled = false; } });
+    } catch (e) { console.warn("p184 qfu", e); }
+    return out;
+  };
+  /* (4) hide the "Quotation builder (letterhead)" card (the page is still used from Quotations) */
+  MODS32.forEach(m => Object.keys(m.groups).forEach(g => { m.groups[g] = m.groups[g].filter(c => !/^quotation (builder )?\(letterhead\)$/i.test(String(c[0]).replace(/[^\p{L}\p{N} ()]/gu, "").trim())); }));
+  /* production / coil log: the mail to Management is for information only (no Approve / Reject) - say so on the button and the panel */
+  const plInfo184 = () => { $$("#pl165ap").forEach(b => { if (!b.dataset.i184) { b.dataset.i184 = 1; b.textContent = "📧 Send to Management (for information)"; } }); };
+  document.addEventListener("click", e => {
+    if (!e.target.closest?.("#pl165ap")) return;
+    let n = 0; const t = setInterval(() => { const go = $("#mg162go"); if (go || ++n > 20) { clearInterval(t); if (!go) return; const D = go.closest("#dr26") || document;
+      $$("h1,h2,h3,b,p", D).forEach(el => { if (el.childElementCount === 0 && /Send for approval/.test(el.textContent)) el.textContent = el.textContent.replace("Send for approval", "Send to Management - for information"); });
+      const p = $("p", D); if (p && /Pick who approves/.test(p.textContent)) p.innerHTML = "Pick who should see it - <b>for information only, no approval needed</b>. Pick nobody and it goes to <b>Management</b>.";
+      go.textContent = "📧 Send to Management"; } }, 100);
+  }, true);
+  let q184 = 0; new MutationObserver(() => { if (q184) return; q184 = requestAnimationFrame(() => { q184 = 0; if ($("#pl165ap:not([data-i184])")) plInfo184(); }); }).observe(document.body, { childList: true, subtree: true });
+} catch (e) { console.warn("p184", e); }
+/* p184b: departments as decided on 03-12-2026 - "Digital Marketing / Marketing" is now IT Admin, the AGM department is removed,
+   floor staff are "Floor" (their old section - Insulation, Testing ... - is kept on the employee as "section") */
+try {
+  DEPTS.splice(0, DEPTS.length, "Accounts", "IT Admin", "Production", "Operations", "Store", "HR", "Sales", "Purchase", "Quality", "Canteen", "Floor", "Security", "Housekeeping", "Other");
+  const mk = DEPT71.find(x => x[0] === "Marketing"); if (mk) mk[0] = "IT Admin";
+  for (let i = DEPT71.length - 1; i >= 0; i--) if (DEPT71[i][0] === "AGM") DEPT71.splice(i, 1);
+  for (let i = LOGINS64.length - 1; i >= 0; i--) if (LOGINS64[i][0] === "agm@rivera.co.in") LOGINS64.splice(i, 1);
+  for (let i = TEAM16.length - 1; i >= 0; i--) { if (TEAM16[i].email === "agm@rivera.co.in") TEAM16.splice(i, 1); else if (TEAM16[i].email === "crm@rivera.co.in") TEAM16[i].name = "Rivera CRM (Admin · IT Admin)"; }
+  if (DEPT63.mgmt) DEPT63.mgmt.name = "Management";
+  FOLDDEPT71["IT Admin"] = "mkt";
+  /* leave + handover are approved by HR + Management (info@) - no AGM */
+  HOAPR101.agm = "riveratap1507@gmail.com";
+  HOST62.submitted = ["With Management / HR", "warn"];
+  /* courier app: no AGM any more - only "SEND TO HR" is shown (the server sends every courier to HR) */
+  document.head.insertAdjacentHTML("beforeend", `<style>.k100-a{display:none!important}.k100{grid-template-columns:1fr!important}</style>`);
+  const AGMTX184 = [[/\bAGM \/ GM\b/g, "Management"], [/\bAGM and HR\b/g, "Management and HR"], [/\bAGM \+ HR\b/g, "Management + HR"], [/\bAGM & HR\b/g, "Management & HR"], [/\bAGM \/ HR\b/g, "Management / HR"], [/\bas AGM\b/g, "as Management"], [/\bAGM\b/g, "Management"]];
+  let a184 = 0;
+  const agmText184 = () => {
+    if (!/^(handover|leave|work|courier)\b/.test(location.hash.replace("#", ""))) return;
+    [$("main"), $("#dr26")].filter(Boolean).forEach(root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { if (n.nodeValue.includes("AGM")) { let t = n.nodeValue; AGMTX184.forEach(([re, s]) => t = t.replace(re, s)); if (t !== n.nodeValue) n.nodeValue = t; } } });
+  };
+  new MutationObserver(() => { if (a184) return; a184 = requestAnimationFrame(() => { a184 = 0; try { agmText184(); } catch { } }); }).observe(document.body, { childList: true, subtree: true });
+} catch (e) { console.warn("p184b", e); }
+
+
+/* =============== p185: (1) Management ▸ 📁 File workflow - Maker → Checker → Reviewer. Any number of files, each with its own name.
+       Each step: department (HR, FINANCE, IT ADMIN, OPERATIONS, PURCHASE, SALES; Reviewer can also be MANAGEMENT) + a person who punches
+       attendance + due date. "Send to …" moves it on and mails the next person with the flow chart (Code.gs p185).
+       Only Management / Admin start one; Admin can give that right to other logins. A person absent today (no punch / on leave)
+       is replaced by someone present in the same department (e.g. the other Accounts person) and the log says so.
+   (2) Employee form: PF / ESI / net pay shown live while the salary is typed (same rules as Payroll)
+   (3) Payroll card in Management and Accounts (they see salary, PF, ESI - Code.gs p185) =============== */
+try {
+  const WFD185 = [["HR", "hr@rivera.co.in", ["HR"]], ["FINANCE", "finance@rivera.co.in", ["Accounts"]], ["IT ADMIN", "crm@rivera.co.in", ["IT Admin"]], ["OPERATIONS", "operations@rivera.co.in", ["Operations"]], ["PURCHASE", "purchase@rivera.co.in", ["Purchase"]], ["SALES", "sales@rivera.co.in", ["Sales"]], ["MANAGEMENT", "riveratap1507@gmail.com", ["Management"]]];
+  const WFS185 = [["maker", "Maker"], ["checker", "Checker"], ["reviewer", "Reviewer"]];
+  const wfCfg185 = () => all28("wf185").find(x => x.cfg) || null;
+  const wfCan185 = () => { try { const me = me28(), D = myDepts63?.() || []; return isAdmin28() || isMD141() || AUTH.user?.role === "management" || D.includes("mgmt") || (wfCfg185()?.allow || []).includes(me); } catch { return false; } };
+  const presentToday185 = e => { const t = todayISO(), d = attRec29(e.id, t.slice(0, 7))?.days?.[t.slice(8)]; if (d === "P" || d === "H") return true; if (d === "A" || d === "L") return false; return all28("pd").some(p => p.day === t && (String(p.uid) === String(e.bioId) || norm31(p.devName || "") === norm31(e.name || ""))); };
+  const people185 = dept => { const D = WFD185.find(x => x[0] === dept); return D ? all28("emp").filter(e => e.status !== "left" && e.bioId && D[2].some(n => norm31(n) === norm31(e.dept || ""))) : []; };
+  /* the person whose turn it is: if absent today, give it to someone present in the same department */
+  const cover185 = (x, s) => { const st = x.stages[s]; if (!st?.person) return; const L = people185(st.dept), cur = L.find(e => e.name === st.person); if (!cur || presentToday185(cur)) return; const alt = L.find(e => e !== cur && presentToday185(e)); if (alt) { logAdd28(x, "Cover", `${cur.name} is absent today - given to ${alt.name}`); st.person = alt.name; } };
+  const chart185 = x => { const idx = { maker: 0, checker: 1, reviewer: 2, done: 3 }[x.stage] ?? 0;
+    return `<div class="row" style="gap:6px;align-items:stretch;flex-wrap:wrap;margin:6px 0">${WFS185.map(([k, l], i) => { const st = x.stages?.[k] || {}, bg = i < idx ? "#1e8e3e" : i === idx ? "#E8711A" : "#c5ccd6"; return `<div style="background:${bg};color:#fff;border-radius:8px;padding:6px 10px;min-width:110px;flex:1"><div style="font-size:.7rem;opacity:.85">${i + 1}. ${l}${i < idx ? " ✓" : i === idx ? " · now" : ""}</div><b style="font-size:.85rem">${esc(st.person || st.dept || "-")}</b><div style="font-size:.7rem;opacity:.85">${esc(st.dept || "")}${st.due ? " · " + dmy(st.due) : ""}</div></div>${i < 2 ? '<span style="align-self:center;color:#5b6b80">➜</span>' : ""}`; }).join("")}<span style="align-self:center;color:#5b6b80">➜</span><div style="background:${x.stage === "done" ? "#02315B" : "#c5ccd6"};color:#fff;border-radius:8px;padding:6px 10px;align-self:center"><b>Done${x.stage === "done" ? " ✓" : ""}</b></div></div>`; };
+  const filesBox185 = (x, editable) => `<div id="wf185f">${(x.files || []).map((f, i) => `<div class="row" style="gap:6px;align-items:center;margin:3px 0"><button class="btn sm ghost" type="button" data-wfo="${i}">📄 ${esc(f.label || f.name)}</button><span class="small muted">${esc(f.name || "")} · ${esc(f.stage || "")} · ${esc(nm62?.(f.by) || f.by || "")}</span>${editable ? `<button class="btn sm ghost" type="button" data-wfx="${i}" title="Remove">✕</button>` : ""}</div>`).join("") || '<p class="small muted">No files yet.</p>'}</div>
+    ${editable ? `<div class="row" style="gap:6px;align-items:end;margin-top:6px"><label class="f" style="flex:1">File name (what it is)<input id="wf185n" placeholder="e.g. Salary statement Nov"></label><label class="btn" style="cursor:pointer">📎 Add files<input type="file" id="wf185u" multiple hidden></label></div><span class="small muted" id="wf185s"></span>` : ""}`;
+  const wireFiles185 = (D, x, editable, redraw) => {
+    $$("[data-wfo]", D).forEach(b => b.onclick = () => { const f = x.files[+b.dataset.wfo]; openFile62(f.id, f.name); });
+    if (!editable) return;
+    $$("[data-wfx]", D).forEach(b => b.onclick = () => { x.files.splice(+b.dataset.wfx, 1); redraw(); });
+    $("#wf185u", D).onchange = async e => { const L = [...e.target.files]; e.target.value = ""; const lab = $("#wf185n", D).value.trim(); let n = 0;
+      for (const fl of L) { $("#wf185s", D).textContent = `Uploading ${fl.name} (${n + 1}/${L.length})…`; try { const up = await upFile71(fl, "wf"); x.files = [...(x.files || []), { ...up, label: lab ? (L.length > 1 ? `${lab} (${n + 1})` : lab) : fl.name.replace(/\.[^.]+$/, ""), by: me28(), at: new Date().toISOString(), stage: x.stage || "maker" }]; n++; } catch (er) { toast(fl.name + ": " + er.message, "bad"); } }
+      redraw(); };
+  };
+  const stageRow185 = (k, l, st) => { const depts = WFD185.filter(d => k === "reviewer" || d[0] !== "MANAGEMENT"); const ppl = people185(st.dept);
+    return `<div class="panel" style="padding:8px 10px;margin:6px 0"><b>${l}</b><div class="fields"><label class="f">Department<select data-wfd="${k}">${depts.map(d => `<option ${d[0] === st.dept ? "selected" : ""}>${d[0]}</option>`).join("")}</select></label>
+      <label class="f">Person (punches attendance)<select data-wfp="${k}"><option value="">- whole department -</option>${ppl.map(e => `<option value="${esc(e.name)}" ${e.name === st.person ? "selected" : ""}>${esc(e.name)}${presentToday185(e) ? "" : " (absent today)"}</option>`).join("")}</select></label>
+      <label class="f">Due date<input type="date" data-wfu="${k}" value="${esc(st.due || "")}"></label></div></div>`; };
+  function wfNew185() {
+    if (!wfCan185()) return toast("Only Management can give a file workflow - ask Admin for access", "bad");
+    const x = { kind: "wf185", title: "", notes: "", files: [], stage: "maker", stages: { maker: { dept: "FINANCE" }, checker: { dept: "HR" }, reviewer: { dept: "MANAGEMENT" } }, createdBy: me28(), byName: AUTH.user?.name || me28() };
+    const draw = () => {
+      const D = panel28({ title: "📁 New file workflow", body: `<label class="f">What is the work *<input id="wf185t" value="${esc(x.title)}" placeholder="e.g. November salary file"></label><label class="f">Notes<textarea id="wf185no" rows="2">${esc(x.notes)}</textarea></label>
+        ${WFS185.map(([k, l]) => stageRow185(k, l, x.stages[k])).join("")}<h3 style="margin:10px 0 4px">Files</h3>${filesBox185(x, true)}`,
+        foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" id="wf185go" type="button">📤 Send to Maker</button>` });
+      const keep = () => { x.title = $("#wf185t", D).value.trim(); x.notes = $("#wf185no", D).value.trim(); WFS185.forEach(([k]) => { const s = x.stages[k]; s.dept = $(`[data-wfd="${k}"]`, D).value; s.person = $(`[data-wfp="${k}"]`, D).value; s.due = $(`[data-wfu="${k}"]`, D).value; }); };
+      $$("[data-wfd]", D).forEach(s => s.onchange = () => { keep(); x.stages[s.dataset.wfd].person = ""; draw(); });
+      wireFiles185(D, x, true, () => { keep(); draw(); });
+      $("#wf185go", D).onclick = async e => { keep(); if (!x.title) return toast("Write what the work is", "bad");
+        WFS185.forEach(([k]) => { const s = x.stages[k]; s.email = WFD185.find(d => d[0] === s.dept)?.[1] || ""; }); cover185(x, "maker");
+        x.sentAt = new Date().toISOString(); logAdd28(x, "Started", `Given to Maker ${x.stages.maker.person || x.stages.maker.dept}`);
+        if (await save28(e.target, x, "Sent to the Maker - mail on its way")) { closeDrawer26(); render(); } };
+    };
+    draw();
+  }
+  function wfOpen185(src) {
+    const x = JSON.parse(JSON.stringify(BIZ.rows[src.id] || src)), me = me28(), cur = x.stages?.[x.stage] || {}, mine = x.stage !== "done" && (cur.email === me || isAdmin28()), i = WFS185.findIndex(s => s[0] === x.stage), next = WFS185[i + 1];
+    const draw = () => {
+      const D = panel28({ title: `📁 ${x.title}`, chips: `<span class="chip">${esc(x.no || "")}</span><span class="chip ${x.stage === "done" ? "ok" : "warn"}">${x.stage === "done" ? "Done" : "With " + (WFS185[i]?.[1] || "")}</span>`,
+        body: `${chart185(x)}${x.notes ? `<p>${esc(x.notes)}</p>` : ""}<p class="small muted">Given by ${esc(x.byName || x.createdBy || "")}</p><h3 style="margin:10px 0 4px">Files (${(x.files || []).length})</h3>${filesBox185(x, mine)}
+          ${mine ? `<label class="f" style="margin-top:8px">Your note (goes in the mail)<textarea id="wf185m" rows="2"></textarea></label>` : ""}<h3 style="margin:10px 0 4px">History</h3>${timeline28(x.log)}`,
+        foot: mine ? `${i > 0 ? `<button class="btn" type="button" id="wf185b">↩ Send back to Maker</button>` : ""}<span style="flex:1"></span><button class="btn primary" type="button" id="wf185n2">${next ? `✓ Done - Send to ${next[1]}` : "✓ Approve & finish"}</button>` : "" });
+      wireFiles185(D, x, mine, draw);
+      const go = async (btn, to, ret) => { const note = $("#wf185m", D)?.value.trim() || ""; const from = WFS185[i][1];
+        x.stage = to; x.returned = !!ret; x.lastNote = note; x.lastBy = AUTH.user?.name || me; x.sentAt = new Date().toISOString();
+        x.stages[WFS185[i][0]].doneAt = ret ? "" : x.sentAt; if (to !== "done") cover185(x, to);
+        logAdd28(x, ret ? "Sent back" : to === "done" ? "Finished" : "Sent on", `${from} → ${to === "done" ? "Done" : (WFS185.find(s => s[0] === to)[1] + " " + (x.stages[to].person || x.stages[to].dept))}${note ? " · " + note : ""}`);
+        if (await save28(btn, x, ret ? "Sent back to the Maker" : to === "done" ? "Finished ✓" : "Sent - mail on its way")) { closeDrawer26(); render(); } };
+      $("#wf185n2", D) && ($("#wf185n2", D).onclick = e => go(e.target, next ? next[0] : "done", false));
+      $("#wf185b", D) && ($("#wf185b", D).onclick = e => { if (!$("#wf185m", D).value.trim()) return toast("Write what to correct", "bad"); go(e.target, "maker", true); });
+    };
+    draw();
+  }
+  function wfAccess185() {
+    if (!isAdmin28()) return; const c = JSON.parse(JSON.stringify(wfCfg185() || { kind: "wf185", cfg: 1, title: "(access)", allow: [] }));
+    team62().then(T => { const ppl = (T || []).filter(u => u.email);
+      const D = panel28({ title: "Who can give file workflows", body: `<p class="small">Management and Admin always can. Tick other logins:</p><div class="to129l">${ppl.map(u => `<label class="to129c ${c.allow.includes(u.email) ? "on" : ""}"><input type="checkbox" value="${esc(u.email)}" ${c.allow.includes(u.email) ? "checked" : ""}> ${esc(u.name || u.email)}</label>`).join("")}</div>`, foot: `<span style="flex:1"></span><button class="btn primary" id="wf185a" type="button">Save</button>` });
+      $("#wf185a", D).onclick = async e => { c.allow = $$("input:checked", D).map(i => i.value); if (await save28(e.target, c, "Access saved")) closeDrawer26(); }; });
+  }
+  ROUTES.push(["wf185", "File workflow", "check28"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "wf185") return true; return _al.apply(this, arguments); }; }
+  VIEWS.wf185 = v => {
+    bizSync28();
+    const me = me28(), U = BIZ.ui, tab = U.wf185 || "to", L = all28("wf185").filter(x => !x.cfg);
+    const toMe = L.filter(x => x.stage !== "done" && x.stages?.[x.stage]?.email === me), byMe = L.filter(x => x.createdBy === me), all = isAdmin28() || isMD141() || wfCan185() ? L : [...new Set([...toMe, ...byMe, ...L.filter(x => WFS185.some(([k]) => x.stages?.[k]?.email === me))])];
+    const list = { to: toMe, by: byMe, all }[tab] || toMe, T = (k, l, n) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-wft="${k}">${l} <span class="chip">${n}</span></button>`;
+    const late = x => { const d = x.stages?.[x.stage]?.due; return x.stage !== "done" && d && d < todayISO(); };
+    v.innerHTML = top62("Management", "📁 File workflow", "Maker → Checker → Reviewer. Each step gets a mail with the flow chart when it is their turn.", `${wfCan185() ? '<button class="btn primary" type="button" id="wf185new">＋ New file workflow</button>' : ""}${isAdmin28() ? '<button class="btn" type="button" id="wf185acc">🔑 Access</button>' : ""}`)
+      + `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">${T("to", "📥 Given to me", toMe.length)}${T("by", "📤 Given by me", byMe.length)}${T("all", "All", all.length)}</div>
+      <section class="panel"><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Work</th><th style="min-width:320px">Flow</th><th>Files</th><th>Given</th></tr></thead><tbody>
+      ${list.sort((a, b) => String(b.sentAt || b.at).localeCompare(String(a.sentAt || a.at))).map(x => `<tr data-wfr="${esc(x.id)}" style="cursor:pointer"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.no || "")}${late(x) ? ' · <span class="chip bad">late</span>' : ""}${x.returned && x.stage !== "done" ? ' · <span class="chip warn">sent back</span>' : ""}</div></td><td>${chart185(x)}</td><td class="n">${(x.files || []).length}</td><td class="small">${esc(x.byName || "")}<div class="muted">${dmy(String(x.log?.[0]?.at || x.at || "").slice(0, 10))}</div></td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nothing here.</td></tr>`}</tbody></table></div></section>`;
+    $$("[data-wft]", v).forEach(b => b.onclick = () => { U.wf185 = b.dataset.wft; render(); });
+    $$("[data-wfr]", v).forEach(r => r.onclick = () => wfOpen185(BIZ.rows[r.dataset.wfr]));
+    $("#wf185new", v) && ($("#wf185new", v).onclick = wfNew185);
+    $("#wf185acc", v) && ($("#wf185acc", v).onclick = wfAccess185);
+  };
+  const add185 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add185("mgmt", "Transactions", ["📁 File workflow", "wf185", { wf185: "all" }, "Maker → Checker → Reviewer, files, mail at each step"]);
+  add185("work", "Transactions", ["📁 Files given to me", "wf185", { wf185: "to" }, "Maker / Checker / Reviewer work waiting for you"]);
+  window.wfNew185 = wfNew185; window.wfCan185 = wfCan185; /* p190: Assign work opens it too */
+  DASHK111?.push?.(["work", "Files waiting for me", () => { try { const me = me28(); return all28("wf185").filter(x => !x.cfg && x.stage !== "done" && x.stages?.[x.stage]?.email === me).length; } catch { return 0; } }, "wf185", { wf185: "to" }, "warn"]);
+  HELP110?.unshift?.([/maker|checker|reviewer|file workflow|send to next/i, "Management ▸ File workflow", "wf185", { wf185: "all" }, "Give a file to a Maker, then Checker, then Reviewer - each gets a mail with the flow chart."]);
+
+  /* (2) live PF / ESI in the employee form */
+  const _ep = empPanel29;
+  empPanel29 = function (src) {
+    const out = _ep.apply(this, arguments);
+    try {
+      const D = $("#dr26"), f = $("#f28_basic", D)?.closest(".fields"); if (!f) return out;
+      f.insertAdjacentHTML("afterend", `<div class="panel" id="pf185" style="padding:8px 12px;margin-top:8px"></div>`);
+      const n = k => Number($("#f28_" + k, D)?.value) || 0, v = k => $("#f28_" + k, D)?.value;
+      const calc = () => { const basic = n("basic"), gross = basic + n("hra") + n("allow"), pfB = Math.min(basic, 15000), pf = v("pf") === "yes" ? Math.round(pfB * .12) : 0, erPf = v("pf") === "yes" ? Math.round(pfB * .13) : 0;
+        const esiOk = v("esi") === "yes" && gross <= 21000, esi = esiOk ? Math.ceil(gross * .0075) : 0, erEsi = esiOk ? Math.ceil(gross * .0325) : 0, r = x => "₹" + Math.round(x).toLocaleString("en-IN");
+        $("#pf185", D).innerHTML = gross ? `<b>Full month (auto)</b><div class="row" style="gap:14px;flex-wrap:wrap;margin-top:4px"><span>Gross <b>${r(gross)}</b></span><span>PF 12% <b>${r(pf)}</b></span><span>ESI 0.75% <b>${r(esi)}</b>${v("esi") === "yes" && !esiOk ? ' <span class="small muted">(gross over ₹21,000 - no ESI)</span>' : ""}</span><span>Net pay <b>${r(gross - pf - esi)}</b></span></div><div class="small muted">Company pays: PF ${r(erPf)} · ESI ${r(erEsi)} · cost to company ${r(gross + erPf + erEsi)}. Payroll uses the days present from attendance.</div>` : '<span class="small muted">Type the salary - PF, ESI and net pay show here.</span>'; };
+      ["basic", "hra", "allow", "pf", "esi"].forEach(k => { const el = $("#f28_" + k, D); if (el) { el.addEventListener("input", calc); el.addEventListener("change", calc); } });
+      calc();
+    } catch (e) { console.warn("p185 pf", e); }
+    return out;
+  };
+  /* (3) Payroll for Management and Accounts */
+  const pay185 = () => { try { const D = myDepts63?.() || []; return isAdmin28() || isMD141() || ["finance", "management"].includes(AUTH.user?.role) || D.some(d => ["accounts", "mgmt", "hr"].includes(d)); } catch { return false; } };
+  const hrMe185 = () => { try { return isAdmin28() || (myDepts63?.() || []).includes("hr") || !(myDepts63?.() || []).length; } catch { return true; } };
+  { const _al = allowed21; allowed21 = function (r) { if (r === "hr" && pay185()) return true; return _al.apply(this, arguments); }; }
+  { const _h = VIEWS.hr; VIEWS.hr = function (v) { if (!hrMe185() && pay185()) BIZ.ui.hr = "pay"; return _h.apply(this, arguments); }; }
+  add185("mgmt", "Reports", ["💰 Payroll (salary, PF, ESI)", "hr", { hr: "pay" }, "Monthly salary with PF and ESI worked out"]);
+  add185("accounts", "Transactions", ["💰 Payroll (salary, PF, ESI)", "hr", { hr: "pay" }, "Monthly salary with PF and ESI worked out"]);
+} catch (e) { console.warn("p185", e); }
+
+
+/* =============== p186: Purchase - (1) supplier bill AGAINST a PO, line by line: every PO line shows ordered / received / already billed,
+       you type this bill's qty, rate and GST % (filled from the PO, change as on the supplier's bill); taxable and GST total themselves;
+       more qty than ordered or a rate above the PO rate is flagged. Extra lines (freight, packing …) can be typed too.
+   (2) Supplier credit note: CN no, date, taxable + GST, reason, against a bill - the bill's balance to pay drops by that amount
+       (kept like "Advance adjusted": a non-cash entry on the bill, mode "Credit note"). =============== */
+try {
+  const lineAmt186 = l => (Number(l.qty) || 0) * (Number(l.rate) || 0);
+  const billedBefore186 = (poId, idx, skipId) => all28("bill").filter(b => b.po === poId && b.id !== skipId && b.status !== "cancelled").reduce((s, b) => s + (Number((b.lines || []).find(l => l.pl === idx)?.qty) || 0), 0);
+  const _b = billPanel29;
+  billPanel29 = function (src) {
+    const out = _b.apply(this, arguments);
+    try {
+      const D = $("#dr26"); if (!D) return out; const r = src?.id ? (BIZ.rows[src.id] || src) : {};
+      const f = $(".fields", D); if (!f) return out;
+      f.insertAdjacentHTML("afterend", `<section class="dr26-sec bl186" style="display:none"><h3>Bill lines against the PO <span class="small muted">- type what is on the supplier's bill</span></h3><div style="overflow:auto"><table class="t"><thead><tr><th>Item</th><th class="n">Ordered</th><th class="n">Received</th><th class="n">Billed before</th><th class="n">This bill qty</th><th class="n">Rate ₹</th><th class="n">GST %</th><th class="n">Amount ₹</th></tr></thead><tbody id="bl186b"></tbody></table></div><button class="btn sm" type="button" id="bl186x">＋ Extra line (freight, packing …)</button> <span class="small" id="bl186w"></span></section>`);
+      const S = $(".bl186", D), B = $("#bl186b", D);
+      let L = [];
+      const total = () => { const tx = L.reduce((s, l) => s + lineAmt186(l), 0), g = L.reduce((s, l) => s + lineAmt186(l) * (Number(l.gst) || 0) / 100, 0);
+        const t = $("#f28_taxable", D), gg = $("#f28_gst", D); if (t) { t.value = Math.round(tx * 100) / 100; t.dispatchEvent(new Event("input", { bubbles: true })); } if (gg) { gg.value = Math.round(g * 100) / 100; gg.dispatchEvent(new Event("input", { bubbles: true })); }
+        const w = L.filter(l => l.pl != null && ((l.ord && (Number(l.qty) || 0) + (l.before || 0) > l.ord) || (l.poRate && (Number(l.rate) || 0) > l.poRate)));
+        $("#bl186w", D).innerHTML = w.length ? `<span class="chip warn">⚠ ${w.length} line${w.length > 1 ? "s" : ""} above the PO qty or rate - check before saving</span>` : ""; };
+      const draw = () => {
+        B.innerHTML = L.map((l, i) => { const over = l.pl != null && l.ord && (Number(l.qty) || 0) + (l.before || 0) > l.ord, hiR = l.pl != null && l.poRate && (Number(l.rate) || 0) > l.poRate;
+          return `<tr><td>${l.pl == null ? `<input data-l186="${i}" data-c="desc" value="${esc(l.desc || "")}" placeholder="e.g. Freight" style="min-width:140px">` : esc(l.desc || "")}</td><td class="n">${l.pl == null ? "" : (l.ord ?? "") + " " + esc(l.unit || "")}</td><td class="n">${l.pl == null ? "" : l.recd ?? "-"}</td><td class="n">${l.pl == null ? "" : l.before || 0}</td>
+            <td class="n"><input type="number" step="any" min="0" data-l186="${i}" data-c="qty" value="${esc(l.qty ?? "")}" style="width:80px;${over ? "border-color:#d93025" : ""}"></td><td class="n"><input type="number" step="any" min="0" data-l186="${i}" data-c="rate" value="${esc(l.rate ?? "")}" style="width:95px;${hiR ? "border-color:#d93025" : ""}"></td><td class="n"><input type="number" step="any" min="0" data-l186="${i}" data-c="gst" value="${esc(l.gst ?? "")}" style="width:60px"></td><td class="n">${inr28(lineAmt186(l))}</td></tr>`; }).join("") || '<tr><td colspan="8" class="muted">No lines.</td></tr>';
+        $$("[data-l186]", B).forEach(el => el.oninput = () => { const l = L[+el.dataset.l186]; l[el.dataset.c] = el.dataset.c === "desc" ? el.value : (el.value === "" ? "" : Number(el.value)); const amt = el.closest("tr").lastElementChild; amt.textContent = inr28(lineAmt186(l));
+          if (l.pl != null && el.dataset.c === "qty") el.style.borderColor = l.ord && (Number(l.qty) || 0) + (l.before || 0) > l.ord ? "#d93025" : "";
+          if (l.pl != null && el.dataset.c === "rate") el.style.borderColor = l.poRate && (Number(l.rate) || 0) > l.poRate ? "#d93025" : "";
+          total(); });
+        total();
+      };
+      const load = poId => {
+        const p = BIZ.rows[poId]; S.style.display = p ? "" : "none"; if (!p) { L = []; return; }
+        const saved = r.po === poId && Array.isArray(r.lines) ? r.lines : null;
+        L = (p.lines || []).map((l, i) => { const before = billedBefore186(poId, i, r.id), s = saved?.find(x => x.pl === i), ord = Number(l.qty) || 0, recd = l.recd != null && l.recd !== "" ? Number(l.recd) : null;
+          return { pl: i, desc: [BIZ.rows[l.item]?.name, l.desc].filter((x, j, a) => x && a.indexOf(x) === j).join(" — "), unit: l.unit || "", ord, recd, before, poRate: Number(l.rate) || 0,
+            qty: s ? s.qty : Math.max(0, (recd ?? ord) - before), rate: s ? s.rate : Number(l.rate) || 0, gst: s ? s.gst : (l.gst ?? 18) }; });
+        (saved || []).filter(x => x.pl == null).forEach(x => L.push({ ...x }));
+        draw();
+      };
+      $("#bl186x", D).onclick = () => { L.push({ pl: null, desc: "", qty: 1, rate: 0, gst: 18 }); draw(); };
+      $("#f28_po", D)?.addEventListener("change", e => load(e.target.value));
+      if (r.po) load(r.po);
+      window.__bl186 = () => S.style.display === "none" ? null : L.filter(l => (Number(l.qty) || 0) > 0 || l.pl == null && l.desc).map(l => ({ pl: l.pl, desc: l.desc, unit: l.unit || "", qty: Number(l.qty) || 0, rate: Number(l.rate) || 0, gst: Number(l.gst) || 0 }));
+      /* (2) credit note on a saved bill */
+      if (r.id) {
+        const cns = all28("spay").filter(p => p.bill === r.id && p.mode === "Credit note");
+        $(".dr26-b", D).insertAdjacentHTML("beforeend", `<section class="dr26-sec"><h3>Supplier credit notes</h3>${cns.map(c => `<div class="small">${esc(c.ref || "")} · ${dmy(c.date)} · <b>${inr28(c.amount)}</b>${c.reason ? " · " + esc(c.reason) : ""}</div>`).join("") || '<p class="small muted">None.</p>'}<button class="btn sm" type="button" id="cn186">＋ Credit note from supplier</button></section>`);
+        $("#cn186", D).onclick = () => cnPanel186(r);
+      }
+    } catch (e) { console.warn("p186 bill", e); }
+    return out;
+  };
+  const _bp = bizPut28;
+  bizPut28 = function (recs) {
+    try { (Array.isArray(recs) ? recs : [recs]).forEach(x => { if (x && x.kind === "bill" && window.__bl186 && $("#dr26 .bl186")) { const L = window.__bl186(); if (L) x.lines = L; else delete x.lines; } }); } catch { }
+    return _bp.apply(this, arguments);
+  };
+  /* (2) credit note panel - from a bill, or from the menu (pick supplier + bill) */
+  window.cnPanel186 = function (bill) {
+    const open = all28("bill").filter(b => b.status !== "cancelled" && billDue45(b) > 0);
+    const c = { supplier: bill?.supplier || "", bill: bill?.id || "", ref: "", date: todayISO(), taxable: "", gstPct: 18, reason: "" };
+    const D = panel28({ title: "Credit note from supplier", body: `<p class="small muted" style="margin-top:0">The supplier gave a credit (rate difference, short supply, rejected material, discount …). It is taken off the bill's balance to pay.</p>
+      <div class="fields"><label class="f">Against bill *<select id="cn186b"><option value="">- choose -</option>${(bill ? [bill, ...open.filter(b => b.id !== bill.id)] : open).map(b => `<option value="${esc(b.id)}" ${b.id === c.bill ? "selected" : ""}>${esc(b.supplier || "")} · ${esc(b.billNo || b.no || "")} · to pay ${inr28(billDue45(b))}</option>`).join("")}</select></label>
+      <label class="f">Credit note no *<input id="cn186n"></label><label class="f">Date<input type="date" id="cn186d" value="${c.date}"></label><label class="f">Taxable ₹ *<input type="number" step="any" min="0" id="cn186t"></label><label class="f">GST %<input type="number" step="any" min="0" id="cn186g" value="18"></label><label class="f">Total credit ₹<input type="number" id="cn186a" readonly></label>
+      <label class="f" style="grid-column:1/-1">Reason<input id="cn186r" placeholder="e.g. Rate difference on PO line 2"></label></div>`,
+      foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" id="cn186s" type="button">Save credit note</button>` });
+    const calc = () => { const t = Number($("#cn186t", D).value) || 0, g = Number($("#cn186g", D).value) || 0; $("#cn186a", D).value = Math.round(t * (1 + g / 100) * 100) / 100; };
+    ["#cn186t", "#cn186g"].forEach(s => $(s, D).oninput = calc);
+    $("#cn186s", D).onclick = async e => {
+      const b = BIZ.rows[$("#cn186b", D).value], n = $("#cn186n", D).value.trim(), t = Number($("#cn186t", D).value) || 0, g = Number($("#cn186g", D).value) || 0, amt = Math.round(t * (1 + g / 100) * 100) / 100;
+      if (!b || !n || !(t > 0)) return toast("Choose the bill, type the credit note no and the taxable amount", "bad");
+      if (amt > billDue45(b) + 0.5 && !confirm(`The credit ${inr28(amt)} is more than the bill's balance ${inr28(billDue45(b))}. Save anyway?`)) return;
+      if (await save28(e.target, { kind: "spay", bill: b.id, po: b.po || "", supplier: b.supplier, amount: amt, taxable: t, gstPct: g, gst: Math.round((amt - t) * 100) / 100, mode: "Credit note", ref: n, cnNo: n, reason: $("#cn186r", D).value.trim(), date: $("#cn186d", D).value || todayISO() }, "Credit note saved - bill balance reduced")) { closeDrawer26(); render(); }
+    };
+  };
+  const add186 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[0] === c[0])) return; (M.groups[g] ||= []).push(c); try { CARDMOD64.set(c, mid); } catch { } };
+  ROUTES.push(["cn186", "Supplier credit note", "acc29"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "cn186") return _al.call(this, "accounts") || _al.call(this, "purchase"); return _al.apply(this, arguments); }; }
+  VIEWS.cn186 = v => {
+    const C = all28("spay").filter(p => p.mode === "Credit note").sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    v.innerHTML = top62("Purchase", "Supplier credit notes", "Credits from suppliers - each one is taken off its bill's balance to pay.", '<button class="btn primary" type="button" id="cn186new">＋ Credit note</button>')
+      + `<section class="panel"><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Date</th><th>CN no</th><th>Supplier</th><th>Bill</th><th class="n">Taxable</th><th class="n">GST</th><th class="n">Credit</th><th>Reason</th></tr></thead><tbody>${C.map(c => { const b = BIZ.rows[c.bill]; return `<tr><td>${dmy(c.date)}</td><td><b>${esc(c.cnNo || c.ref || "")}</b></td><td>${esc(c.supplier || "")}</td><td>${b ? `<button class="btn sm ghost" type="button" data-cnb="${esc(b.id)}">${esc(b.billNo || b.no || "")}</button>` : "-"}</td><td class="n">${inr28(c.taxable || 0)}</td><td class="n">${inr28(c.gst || 0)}</td><td class="n"><b>${inr28(c.amount)}</b></td><td class="small">${esc(c.reason || "")}</td></tr>`; }).join("") || '<tr><td colspan="8" class="muted">No credit notes yet.</td></tr>'}</tbody></table></div></section>`;
+    $("#cn186new", v).onclick = () => cnPanel186(null);
+    $$("[data-cnb]", v).forEach(b => b.onclick = () => billPanel29(BIZ.rows[b.dataset.cnb]));
+  };
+  add186("purchase", "Transactions", ["Supplier bill against PO", "accounts", { acc: "bill" }, "Pick the PO - lines fill in, type the bill's qty and rate"]);
+  add186("purchase", "Transactions", ["Supplier credit notes", "cn186", {}, "Credit from a supplier - reduces the bill to pay"]);
+  add186("accounts", "Transactions", ["Supplier credit notes", "cn186", {}, "Credit from a supplier - reduces the bill to pay"]);
+  HELP110?.unshift?.([/credit note|bill against po|against po|supplier bill/i, "Purchase ▸ Supplier credit notes / bill against PO", "cn186", {}, "Bill against a PO line by line, and credit notes from suppliers."]);
+} catch (e) { console.warn("p186", e); }
+
+
+/* =============== p187: (1) PO tracking - every supplier PO (sent → received → billed → paid) and every customer order
+       (work order → dispatched → invoiced → paid) on one screen, late ones in red. The same list is mailed every morning (Code.gs track187).
+   (2) CRM - "Needs attention": overdue follow-ups, quoted leads gone silent, new enquiries not contacted - grouped by salesperson,
+       with one-tap "Called - next in 3 days", and a Customer 360 (leads, orders, dispatches, invoices, balance of one customer).
+   (3) Management gets "Assign work", "Given by me" and "Team work" in its own module. =============== */
+try {
+  const T187 = () => todayISO(), D187 = v => String(v || "").slice(0, 10), N187 = v => Number(v) || 0;
+  const add187 = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const step187 = (ok, label, warn) => `<span class="chip ${ok ? "ok" : warn ? "bad" : ""}" style="font-size:.72rem">${ok ? "✓" : warn ? "⚠" : "○"} ${esc(label)}</span>`;
+  const open187 = (fn, r) => { try { (window[fn] || (() => toast("Cannot open this here", "bad")))(r); } catch (e) { toast(e.message, "bad"); } };
+  window.poTrack187 = function () {
+    const t = T187(), rn = all28("rn"), bill = all28("bill").filter(b => b.status !== "cancelled"), sp = all28("spay");
+    const P = all28("po").filter(p => !["draft", "cancelled", "closed"].includes(p.status)).map(p => {
+      const L = p.lines || [], g = rn.filter(x => x.po === p.id), full = L.length && L.every(l => N187(l.recd) >= N187(l.qty));
+      const got = full || (g.length && !L.some(l => l.recd != null && l.recd !== "" && N187(l.recd) < N187(l.qty)));
+      const bl = bill.filter(b => b.po === p.id), billed = bl.length > 0, bal = bl.reduce((s, b) => s + billDue45(b), 0), paid = billed && bal <= 1;
+      const late = p.needBy && D187(p.needBy) < t && !got, lastG = g.map(x => D187(x.date)).sort().pop(), nb = lastG && lastG <= add187(t, -7) && !billed, bDue = bl.some(b => billDue45(b) > 1 && b.due && D187(b.due) < t);
+      return { r: p, late, nb, bDue, bad: late || nb || bDue, html: [step187(["sent", "approved", "acknowledged", "part", "received"].includes(p.status) || g.length, "Sent"), step187(got, g.length && !got ? "Part received" : "Received", late), step187(billed, "Billed", nb), step187(paid, "Paid", bDue)].join(" "),
+        why: [late && "need by " + dmy(D187(p.needBy)) + " - not received", nb && "received " + dmy(lastG) + " - no bill", bDue && "bill past due"].filter(Boolean).join(" · ") };
+    });
+    const dn = all28("dn"), inv = all28("inv").filter(i => i.status !== "cancelled"), job = all28("job");
+    const S = all28("so").filter(s => !["cancelled", "closed", "done", "complete"].includes(s.status)).map(s => {
+      const j = job.filter(x => x.soId === s.id), d = dn.filter(x => x.so === s.id), iv = inv.filter(x => x.so === s.id);
+      const ni = d.filter(x => !x.inv && !iv.some(i => String(i.dns || "").includes(x.id))), paid = iv.length && iv.every(i => N187(i.balance) <= 1);
+      const late = s.deliveryDate && D187(s.deliveryDate) < t && !d.length, iDue = iv.some(i => N187(i.balance) > 1 && i.due && D187(i.due) < t);
+      return { r: s, late, bad: late || ni.length > 0 || iDue, html: [step187(j.length, "Work order"), step187(d.length, "Dispatched", late), step187(iv.length && !ni.length, "Invoiced", ni.length > 0), step187(paid, "Paid", iDue)].join(" "),
+        why: [late && "delivery " + dmy(D187(s.deliveryDate)) + " - nothing dispatched", ni.length && ni.length + " dispatch not invoiced", iDue && "invoice past due"].filter(Boolean).join(" · ") };
+    });
+    return { P, S };
+  };
+  ROUTES.push(["pot187", "PO tracking", "orders"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "pot187") return _al.call(this, "purchase") || _al.call(this, "accounts") || _al.call(this, "gs") || isAdmin28() || isMD141(); if (r === "crm187") return _al.call(this, "gs") || _al.call(this, "crm") || isAdmin28() || isMD141(); return _al.apply(this, arguments); }; }
+  VIEWS.pot187 = v => {
+    const U = BIZ.ui; U.pot187 ||= "sup"; U.pot187f ||= "bad"; const { P, S } = poTrack187(), L = U.pot187 === "sup" ? P : S, shown = U.pot187f === "bad" ? L.filter(x => x.bad) : L;
+    v.innerHTML = top62("Purchase · Sales", "PO tracking", "Every order and where it stands - late ones first. The same list is mailed every morning at 10.", "")
+      + `<div class="hero-strip"><div><span>Supplier POs open</span><b>${P.length}</b></div><div><span>Supplier POs late / stuck</span><b style="color:var(--bad)">${P.filter(x => x.bad).length}</b></div><div><span>Customer orders open</span><b>${S.length}</b></div><div><span>Customer orders needing action</span><b style="color:var(--bad)">${S.filter(x => x.bad).length}</b></div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin:10px 0">${tabs28(U.pot187, [["sup", "Supplier POs"], ["cus", "Customer orders"]], "pt187")}${tabs28(U.pot187f, [["bad", "Needs action"], ["all", "All open"]], "pf187")}</div>
+      <section class="panel"><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>${U.pot187 === "sup" ? "PO" : "Sales order"}</th><th>${U.pot187 === "sup" ? "Supplier" : "Customer"}</th><th>Date</th><th>Progress</th><th>What to do</th><th class="n">Value</th></tr></thead><tbody>
+      ${shown.sort((a, b) => (b.bad - a.bad) || String(a.r.date).localeCompare(String(b.r.date))).map(x => `<tr class="r26" data-p187="${esc(x.r.id)}" tabindex="0"><td class="mono" style="font-size:.75rem">${esc(x.r.no || "")}${x.r.poNo ? `<div class="muted">PO ${esc(x.r.poNo)}</div>` : ""}</td><td><b>${esc(x.r.supplier || x.r.customer || "")}</b></td><td>${dmy(x.r.date)}</td><td style="white-space:nowrap">${x.html}</td><td class="small" style="color:var(--bad)">${esc(x.why || "")}</td><td class="n">${inr28(x.r.total || 0)}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">${U.pot187f === "bad" ? "Nothing late - all on track." : "No open orders."}</td></tr>`}</tbody></table></div></section>`;
+    $$("[data-pt187]", v).forEach(b => b.onclick = () => { U.pot187 = b.dataset.pt187; render(); });
+    $$("[data-pf187]", v).forEach(b => b.onclick = () => { U.pot187f = b.dataset.pf187; render(); });
+    $$("[data-p187]", v).forEach(el => el.onclick = () => { const r = BIZ.rows[el.dataset.p187]; if (r) open187(r.kind === "po" ? "poPanel28" : "soPanel31", r); });
+  };
+  /* (2) CRM - needs attention + customer 360 */
+  window.crmAtt187 = function () {
+    const t = T187(), out = [];
+    all28("lead").filter(l => !["won", "lost"].includes(l.stage)).forEach(l => {
+      const last = D187(l.lastAt || l.at || l.date); let why = "", lvl = 0;
+      if (l.next && D187(l.next) < t) { why = "Follow-up was due " + dmy(D187(l.next)); lvl = 3; }
+      else if (l.next && D187(l.next) === t) { why = "Follow-up today"; lvl = 2; }
+      else if (l.stage === "quoted" && last && last <= add187(t, -7)) { why = "Quoted - no contact since " + dmy(last); lvl = 2; }
+      else if ((!l.stage || l.stage === "new") && !l.next && last && last <= add187(t, -1)) { why = "New enquiry - not contacted"; lvl = 3; }
+      if (why) out.push({ l, why, lvl, owner: String(l.owner || l.by || "").toLowerCase() });
+    });
+    return out;
+  };
+  VIEWS.crm187 = v => {
+    const U = BIZ.ui; U.crm187 ||= "att"; const A = crmAtt187(), mine = me28(), boss = isAdmin28() || isMD141();
+    let body = "";
+    if (U.crm187 === "att") {
+      const L = boss ? A : A.filter(x => x.owner === mine), by = {}; L.forEach(x => (by[x.owner] ||= []).push(x));
+      body = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([o, xs]) => `<section class="panel"><header><h2>${esc(typeof who28 === "function" ? who28(o) : o) || "No owner"} <span class="chip warn">${xs.length}</span></h2></header><div class="body" style="overflow:auto"><table class="t"><tbody>
+        ${xs.sort((a, b) => b.lvl - a.lvl).map(x => `<tr><td class="mono" style="font-size:.75rem">${esc(x.l.no || "")}</td><td><b>${esc(x.l.company || x.l.name || "")}</b><div class="small muted">${esc(x.l.contact || "")} ${esc(x.l.phone || "")}</div></td><td>${esc((LEAD_ST.find(s => s[0] === x.l.stage) || [0, x.l.stage || "New"])[1])}</td><td class="small" style="color:${x.lvl > 2 ? "var(--bad)" : "inherit"}">${esc(x.why)}</td><td class="n">${x.l.value ? inr28(x.l.value) : ""}</td>
+        <td style="white-space:nowrap"><button class="btn sm" type="button" data-c187="${esc(x.l.id)}">✓ Called - next in 3 days</button> <button class="btn sm ghost" type="button" data-o187="${esc(x.l.id)}">Open</button></td></tr>`).join("")}</tbody></table></div></section>`).join("") || '<section class="panel"><div class="body"><p class="muted">Nothing pending - every lead has a follow-up date ahead. 👍</p></div></section>';
+    } else {
+      const names = [...new Set([...all28("lead").map(x => x.company), ...all28("so").map(x => x.customer), ...all28("inv").map(x => x.customer)].filter(Boolean))].sort();
+      const c = U.c187 || "", n = norm31 ? (s => norm31(s || "")) : (s => String(s || "").toLowerCase()), m = x => c && n(x) === n(c);
+      const ld = all28("lead").filter(x => m(x.company)), so = all28("so").filter(x => m(x.customer)), dn = all28("dn").filter(x => m(x.customer)), iv = all28("inv").filter(x => m(x.customer) && x.status !== "cancelled");
+      const log = ld.flatMap(l => (l.log || []).map(g => ({ at: g.at || g.date || "", t: g.text || g.t || g.note || "", by: g.by || "" }))).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 30);
+      const row = (t, L, f) => `<section class="panel"><header><h2>${t} <span class="chip">${L.length}</span></h2></header><div class="body">${L.map(f).join("") || '<p class="small muted">None.</p>'}</div></section>`;
+      body = `<div class="row" style="gap:8px;margin-bottom:10px"><input class="q28" id="c187" list="c187l" placeholder="Type a customer name…" value="${esc(c)}" style="min-width:280px"><datalist id="c187l">${names.map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>`
+        + (c ? `<div class="hero-strip"><div><span>Leads</span><b>${ld.length}</b></div><div><span>Orders</span><b>${so.length}</b></div><div><span>Order value</span><b>${inr28(sum29(so, "total"))}</b></div><div><span>To collect</span><b>${inr28(sum29(iv, "balance"))}</b></div></div><div class="grid28">`
+          + row("Leads", ld, x => `<div class="small" style="cursor:pointer" data-o187="${esc(x.id)}">${esc(x.no)} · ${esc((LEAD_ST.find(s => s[0] === x.stage) || [0, x.stage])[1])} · next ${x.next ? dmy(x.next) : "-"}</div>`)
+          + row("Orders", so, x => `<div class="small" style="cursor:pointer" data-s187="${esc(x.id)}">${esc(x.no)} · PO ${esc(x.poNo || "-")} · ${inr28(x.total)} · ${esc(x.status || "")}</div>`)
+          + row("Dispatches", dn, x => `<div class="small">${esc(x.no)} · ${dmy(x.date)}</div>`)
+          + row("Invoices", iv, x => `<div class="small">${esc(x.no)} · ${inr28(x.total)} · balance ${inr28(x.balance)}</div>`)
+          + row("Activity", log, x => `<div class="small">${dmy(String(x.at).slice(0, 10))} · ${esc(String(x.t).slice(0, 140))}</div>`) + `</div>` : '<p class="muted">Pick a customer to see everything about them on one page.</p>');
+    }
+    const n = boss ? A.length : A.filter(x => x.owner === mine).length;
+    v.innerHTML = top62("CRM", "Sales follow-ups", "What needs a call today - and everything about one customer. Each salesperson also gets this list by mail at 10.", '<button class="btn" type="button" id="l187">＋ New lead</button>')
+      + `<div class="row" style="gap:8px;margin-bottom:10px">${tabs28(U.crm187, [["att", `Needs attention (${n})`], ["c360", "Customer 360"]], "ct187")}</div>${body}`;
+    $("#l187", v).onclick = () => leadPanel28();
+    $$("[data-ct187]", v).forEach(b => b.onclick = () => { U.crm187 = b.dataset.ct187; render(); });
+    $$("[data-o187]", v).forEach(b => b.onclick = () => leadPanel28(BIZ.rows[b.dataset.o187]));
+    $$("[data-s187]", v).forEach(b => b.onclick = () => open187("soPanel31", BIZ.rows[b.dataset.s187]));
+    const ci = $("#c187", v); ci && (ci.onchange = () => { U.c187 = ci.value.trim(); render(); });
+    $$("[data-c187]", v).forEach(b => b.onclick = async e => { const R = JSON.parse(JSON.stringify(BIZ.rows[b.dataset.c187])); R.next = add187(T187(), 3); R.lastAt = T187(); if (!R.stage || R.stage === "new") R.stage = "contacted"; try { logAdd28(R, "call", "Called - next follow-up " + dmy(R.next)); } catch { } if (await save28(e.target, R, "Next follow-up in 3 days")) render(); });
+  };
+  const addM187 = (mid, g, c, first) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= [])[first ? "unshift" : "push"](c); try { CARDMOD64.set(c, mid); } catch { } };
+  /* (3) Management: give and follow up work from its own module */
+  addM187("mgmt", "Transactions", ["👥 Team work (all people)", "work", { w62: "team" }, "Everyone's work, late ones first"], true);
+  addM187("mgmt", "Transactions", ["📤 Given by me", "work", { w62: "given" }, "Work you gave - done / pending"], true);
+  addM187("mgmt", "Transactions", ["➕ Assign work", "work", { w62: "assign" }, "Give work to anyone, with a due date"], true);
+  addM187("mgmt", "Reports", ["🚚 PO tracking", "pot187", {}, "Supplier POs and customer orders - late ones"], true);
+  addM187("mgmt", "Reports", ["📞 Sales follow-ups", "crm187", {}, "Overdue follow-ups by salesperson"], true);
+  addM187("purchase", "Transactions", ["🚚 PO tracking", "pot187", {}, "Sent → received → billed → paid, late ones in red"], true);
+  addM187("sales", "Transactions", ["📞 Follow-ups needing attention", "crm187", {}, "Overdue and silent leads - call today"], true);
+  addM187("sales", "Transactions", ["🚚 Order tracking (customer PO)", "pot187", {}, "Work order → dispatch → invoice → paid"], false);
+  addM187("sales", "Reports", ["👤 Customer 360", "crm187", { crm187: "c360" }, "Everything about one customer"], false);
+  addM187("accounts", "Reports", ["🚚 PO tracking", "pot187", {}, "Billed / paid status of every order"], false);
+  try { const fo = () => crmAtt187().filter(x => x.lvl > 2 && (isAdmin28() || isMD141() || x.owner === me28())).length, pl = () => poTrack187().P.filter(x => x.bad).length;
+    DASHK111.push(["sales", "Follow-ups overdue", fo, "crm187", {}, "warn"], ["mgmt", "Follow-ups overdue", fo, "crm187", {}, "warn"], ["purchase", "Supplier POs late / stuck", pl, "pot187", {}, "warn"], ["mgmt", "Supplier POs late / stuck", pl, "pot187", {}, "warn"]); } catch { }
+  HELP110?.unshift?.([/po track|order track|late po|follow.?up|crm|customer 360/i, "PO tracking / Sales follow-ups", "pot187", {}, "Where every PO and order stands; leads to call today."]);
+} catch (e) { console.warn("p187", e); }
+
+
+/* =============== p188: Work Board - time given vs time completed. Every work card shows when it was given (and by whom), when it was
+   completed, how long it took and on time / late; "Given by me" and "My work" get a summary (on time, late, average time);
+   the evening Daily update shows the same line under each work linked from the Work Board (the 6:35 PM mail does too - Code.gs wkT188). =============== */
+try {
+  const ms188 = s => { const v = String(s || ""); return v ? Date.parse(v.length <= 10 ? v + "T23:59:59+05:30" : v) : NaN; };
+  const dur188 = ms => { const h = Math.round(ms / 36e5); return h >= 24 ? Math.floor(h / 24) + "d " + (h % 24) + "h" : Math.max(h, 0) + "h"; };
+  window.wkTime188 = x => {
+    if (!x || !x.created) return null; const g = Date.parse(x.created), d = x.status === "done" && x.doneAt ? Date.parse(x.doneAt) : NaN, due = ms188(x.due);
+    const r = { given: x.created, done: x.status === "done" ? x.doneAt : "", took: !isNaN(d) ? d - g : NaN, late: !isNaN(d) && !isNaN(due) ? d - due : (!isNaN(due) && x.status !== "done" && x.status !== "cancelled" ? Date.now() - due : NaN) };
+    r.txt = `Given${x.from && x.from !== x.to ? " by " + esc(nm62(x.from)) : ""} ${esc(dt62(x.created))}` + (!isNaN(d) ? ` → completed ${esc(dt62(x.doneAt))} · took ${dur188(r.took)}` + (!isNaN(due) ? (r.late > 0 ? ` · <b style="color:#c0392b">late ${dur188(r.late)}</b>` : ' · <b style="color:#1e8e3e">on time</b>') : "")
+      : x.status === "cancelled" ? "" : x.status === "done" ? " → completed (time not recorded)" : ` · open ${dur188(Date.now() - g)}` + (!isNaN(due) && r.late > 0 ? ` · <b style="color:#c0392b">overdue ${dur188(r.late)}</b>` : ""));
+    return r;
+  };
+  const _c = wkCard62;
+  wkCard62 = function (x) { const h = _c.apply(this, arguments); try { const t = wkTime188(x); if (!t) return h; return h.replace(/<\/small><\/span>/, `</small><small class="wk188" style="display:block;color:var(--muted,#6b7686);font-size:.72rem;margin-top:2px">${t.txt}</small></span>`); } catch { return h; } };
+  const sum188 = L => { const D = L.filter(x => x.status === "done" && x.doneAt && x.created), T = D.map(wkTime188), ot = T.filter(t => !(t.late > 0)).length, late = T.filter(t => t.late > 0).length, avg = T.length ? T.reduce((a, t) => a + t.took, 0) / T.length : 0, open = L.filter(x => !["done", "cancelled"].includes(x.status)), od = open.filter(x => (wkTime188(x)?.late || 0) > 0).length;
+    return `<div class="hero-strip" style="margin-bottom:10px"><div><span>Given</span><b>${L.length}</b></div><div><span>Completed on time</span><b style="color:var(--ok)">${ot}</b></div><div><span>Completed late</span><b style="color:var(--bad)">${late}</b></div><div><span>Average time to finish</span><b>${T.length ? dur188(avg) : "-"}</b></div><div><span>Open / overdue</span><b>${open.length} / <span style="color:var(--bad)">${od}</span></b></div></div>`; };
+  const _w = VIEWS.work;
+  VIEWS.work = function (v) {
+    const out = _w.apply(this, arguments);
+    try { const t = BIZ.ui.w62 || "mine", me = me28(), K = all28("wk"), b = $("#w62b", v); if (b && (t === "given" || t === "mine")) b.insertAdjacentHTML("afterbegin", sum188(t === "given" ? K.filter(x => x.from === me && x.to !== me) : K.filter(x => x.to === me)));
+      if (b && t === "du") $$(".du62", b).forEach(row => { const i = W62.duItems?.[+row.dataset.n], x = i?.wk && BIZ.rows[i.wk], tt = wkTime188(x); if (tt && !$(".wk188", row)) row.insertAdjacentHTML("beforeend", `<div class="wk188 small muted" style="margin-top:4px">${tt.txt}</div>`); });
+    } catch (e) { console.warn("p188 view", e); }
+    return out;
+  };
+} catch (e) { console.warn("p188", e); }
+
+
+/* =============== p189: Floor - 🔧 Coil timer. Floor staff open the same floor link (leave.html, their own login) → START when they begin a
+   coil, STOP when it is finished: the time of every coil is kept (who, stage, work order, coil no, minutes, qty, rejects).
+   Production ▸ ⏱ Coil time: per person per day - coils, minutes per coil, running now; Machine / IoT box with the device key.
+   Coil productivity (p168) counts these coils too. Server: Code.gs coil189 / coilPush189. =============== */
+try {
+  const CT189 = { st: null, busy: false, tick: 0 };
+  const mm189 = m => { m = Math.round(Number(m) || 0); return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + " min"; };
+  const API189 = "https://script.google.com/macros/s/AKfycbyQ2QR_G9qbU7KaCBVa6gO9w0hRkVeaSiqqCNOVAjQaVolGdUmgfy0FWQis14vo_By3/exec";
+  const call189 = async (op, extra) => { CT189.busy = true; try { CT189.st = await AUTH.call("coil189", { op, ...(extra || {}) }); } finally { CT189.busy = false; } return CT189.st; };
+  ROUTES.push(["coil189", "Coil timer", "wrench28"], ["ct189r", "Coil time", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "coil189") { try { return !!me28(); } catch { return false; } } if (r === "ct189r") { try { return _al.call(this, "prod168") || _al.call(this, "coil71") || isAdmin28() || isMD141(); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.coil189 = v => {
+    const S = CT189.st, stg = (() => { try { return stages168(); } catch { return PSTAGE71; } })(), pref = (() => { try { return JSON.parse(localStorage.getItem("rqs.coil189") || "{}"); } catch { return {}; } })();
+    clearInterval(CT189.tick);
+    if (!S) { v.innerHTML = top62("Floor", "🔧 Coil timer", "Loading…"); call189("list").then(() => render()).catch(e => { v.innerHTML = top62("Floor", "🔧 Coil timer", esc(e.message || String(e))) + '<p class="small muted">If this says "Unknown action", the server (Code.gs p189) is not updated yet.</p>'; }); return; }
+    const o = S.open, T = S.today || [], coils = T.reduce((a, x) => a + (Number(x.qty) || 0), 0), mins = T.reduce((a, x) => a + (Number(x.mins) || 0), 0);
+    v.innerHTML = top62("Floor", "🔧 Coil timer", `${esc(S.who?.name || "")} - press <b>START</b> when you begin a coil and <b>STOP</b> when it is finished.`)
+      + (o ? `<section class="panel"><div class="body" style="text-align:center">
+          <div class="small muted">Running: <b>${esc(o.stage)}</b>${o.wo ? " · " + esc(o.wo) : ""}${o.coilNo ? " · coil " + esc(o.coilNo) : ""} · started ${new Date(o.start).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</div>
+          <div id="ct189t" style="font-size:3.4rem;font-weight:800;color:#02315B;margin:10px 0;font-variant-numeric:tabular-nums">00:00</div>
+          <div class="fields" style="max-width:360px;margin:0 auto"><label class="f">Coils finished<input type="number" id="ct189q" min="1" value="1"></label><label class="f">Rejected<input type="number" id="ct189j" min="0" value="0"></label></div>
+          <button type="button" id="ct189s" class="btn" style="font-size:1.8rem;padding:24px 56px;border-radius:22px;background:#d93025;color:#fff;margin-top:10px">■ STOP</button>
+          <div style="margin-top:10px"><button type="button" id="ct189c" class="btn sm ghost">Started by mistake - cancel</button></div></div></section>`
+        : `<section class="panel"><div class="body"><div class="fields">
+          <label class="f">Stage *<select id="ct189g">${stg.map(s => `<option ${s === (pref.stage || "Winding") ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>
+          <label class="f">Work order<select id="ct189w"><option value="">- general -</option>${(S.wo || []).map(([n, c]) => `<option value="${esc(n)}" ${n === pref.wo ? "selected" : ""}>${esc(n)} · ${esc(c)}</option>`).join("")}</select></label>
+          <label class="f">Coil no / mark (optional)<input id="ct189n" maxlength="40" placeholder="e.g. 12 of 870"></label></div>
+          <div style="text-align:center;margin-top:14px"><button type="button" id="ct189b" class="btn primary" style="font-size:1.8rem;padding:24px 56px;border-radius:22px;background:#1e8e3e">▶ START</button></div></div></section>`)
+      + `<section class="panel"><header><h2>Today</h2><span class="chip">${coils} coil${coils === 1 ? "" : "s"} · ${mm189(mins)}${coils ? " · " + mm189(mins / coils) + " per coil" : ""}</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Stage</th><th>Work order</th><th>Coil</th><th>Start</th><th>End</th><th class="n">Time</th><th class="n">Qty</th><th class="n">Rej</th></tr></thead><tbody>
+        ${T.sort((a, b) => String(b.start).localeCompare(String(a.start))).map(x => `<tr><td>${esc(x.stage)}</td><td>${esc(x.wo || "-")}</td><td>${esc(x.coilNo || "")}</td><td>${new Date(x.start).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</td><td>${x.end ? new Date(x.end).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : ""}</td><td class="n">${mm189(x.mins)}</td><td class="n">${esc(x.qty)}</td><td class="n">${Number(x.rej) ? esc(x.rej) : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No coil finished today yet.</td></tr>'}</tbody></table></div></section>`;
+    const go = async (btn, op, extra, msg) => { if (CT189.busy) return; btn.disabled = true; try { await call189(op, extra); toast(msg); try { navigator.vibrate?.(60); } catch { } } catch (e) { toast(e.message || String(e), "bad"); } render(); };
+    if (o) {
+      const t = $("#ct189t", v), st = Date.parse(o.start), upd = () => { if (!document.body.contains(t)) return clearInterval(CT189.tick); const s = Math.max(0, Math.floor((Date.now() - st) / 1000)), h = Math.floor(s / 3600); t.textContent = (h ? h + ":" : "") + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+      upd(); CT189.tick = setInterval(upd, 1000);
+      $("#ct189s", v).onclick = e => go(e.target, "stop", { qty: $("#ct189q", v).value, rej: $("#ct189j", v).value }, "Coil saved ✓");
+      $("#ct189c", v).onclick = e => confirm("Cancel this coil? The time will not be counted.") && go(e.target, "cancel", {}, "Cancelled");
+    } else $("#ct189b", v).onclick = e => { const stage = $("#ct189g", v).value, wo = $("#ct189w", v).value; try { localStorage.setItem("rqs.coil189", JSON.stringify({ stage, wo })); } catch { } go(e.target, "start", { stage, wo, customer: (S.wo || []).find(w => w[0] === wo)?.[1] || "", coilNo: $("#ct189n", v).value.trim() }, "Started - timer running"); };
+  };
+  /* supervisor report */
+  VIEWS.ct189r = v => {
+    const U = BIZ.ui; U.ct189d ||= todayISO(); const d = U.ct189d, R = all28("ct189").filter(x => x.day === d && x.status !== "cancelled"), run = all28("ct189").filter(x => x.status === "running");
+    const by = {}; R.filter(x => x.status === "done").forEach(x => { const g = by[x.op || "-"] ||= { n: 0, q: 0, m: 0, r: 0, st: new Set() }; g.n++; g.q += Number(x.qty) || 0; g.m += Number(x.mins) || 0; g.r += Number(x.rej) || 0; g.st.add(x.stage); });
+    v.innerHTML = top62("Production", "⏱ Coil time", "Time taken for every coil, by person - from the floor Coil timer and machines.", `<input type="date" id="ct189d" value="${esc(d)}">`)
+      + `<div class="hero-strip"><div><span>Running now</span><b>${run.length}</b></div><div><span>Coils (${dmy(d)})</span><b>${Object.values(by).reduce((a, g) => a + g.q, 0)}</b></div><div><span>Total time</span><b>${mm189(Object.values(by).reduce((a, g) => a + g.m, 0))}</b></div><div><span>Rejected</span><b>${Object.values(by).reduce((a, g) => a + g.r, 0)}</b></div></div>`
+      + (run.length ? `<section class="panel"><header><h2>Running now</h2></header><div class="body">${run.map(x => `<div class="small">● <b>${esc(x.op)}</b> · ${esc(x.stage)}${x.wo ? " · " + esc(x.wo) : ""}${x.station ? " · " + esc(x.station) : ""} · for ${mm189((Date.now() - Date.parse(x.start)) / 6e4)}</div>`).join("")}</div></section>` : "")
+      + `<section class="panel"><header><h2>By person</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Person</th><th>Stages</th><th class="n">Coils</th><th class="n">Total time</th><th class="n">Per coil</th><th class="n">Rejected</th></tr></thead><tbody>${Object.entries(by).sort((a, b) => b[1].q - a[1].q).map(([p, g]) => `<tr><td><b>${esc(p)}</b></td><td class="small">${esc([...g.st].join(", "))}</td><td class="n">${g.q}</td><td class="n">${mm189(g.m)}</td><td class="n"><b>${g.q ? mm189(g.m / g.q) : "-"}</b></td><td class="n">${g.r || ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No coils recorded on this day.</td></tr>'}</tbody></table></div></section>`
+      + `<section class="panel"><header><h2>Every coil</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Person</th><th>Stage</th><th>Work order</th><th>Coil</th><th>Start</th><th class="n">Time</th><th class="n">Qty</th><th>From</th></tr></thead><tbody>${R.sort((a, b) => String(a.start).localeCompare(String(b.start))).map(x => `<tr><td>${esc(x.op)}</td><td>${esc(x.stage)}</td><td>${esc(x.wo || "-")}</td><td>${esc(x.coilNo || "")}</td><td>${new Date(x.start).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</td><td class="n">${x.status === "running" ? "running" : mm189(x.mins)}</td><td class="n">${esc(x.qty || "")}</td><td class="small">${x.src === "device" ? "🤖 " + esc(x.station || "machine") : "📱 app"}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">-</td></tr>'}</tbody></table></div></section>`
+      + (isAdmin28() ? `<section class="panel"><header><h2>🤖 Machine / IoT</h2></header><div class="body"><p class="small">A machine counter, ESP32 or PLC gateway can send coils straight here - no login. POST (text/plain JSON) to:</p><pre style="white-space:pre-wrap;font-size:.75rem;background:#f4f7fb;padding:10px;border-radius:8px">${esc(API189)}
+{"action":"coilPush","k":"<span id="ct189k">(press Show key)</span>","station":"Winding-1",
+ "events":[{"ts":"2026-12-03 10:15:00","type":"start|stop|count","op":"<fingerprint id or name>","stage":"Winding","wo":"RJ/26-27/001","qty":1}]}</pre><button type="button" class="btn sm" id="ct189kb">Show key</button> <span class="small muted">Keep the key private - anyone with it can add coil counts.</span></div></section>` : "");
+    $("#ct189d", v).onchange = e => { U.ct189d = e.target.value || todayISO(); render(); };
+    $("#ct189kb", v) && ($("#ct189kb", v).onclick = async () => { try { const K = await AUTH.call("work62", { op: "pubkeys" }); $("#ct189k", v).textContent = K.coil || "(update Code.gs p189 first)"; } catch (e) { toast(e.message, "bad"); } });
+  };
+  /* p168 productivity also counts the coil timer */
+  try { const _e = events168; events168 = function (from, to) { const E = _e.apply(this, arguments); try { for (const x of all28("ct189")) { if (x.status !== "done" || !(x.day >= from && x.day <= to)) continue; const h = new Date(x.end || x.start).getHours(); E.push({ day: x.day, hour: h, shift: shiftOf168(h), op: x.op || "-", stage: x.stage || "-", qty: Number(x.qty) || 1, rej: Number(x.rej) || 0, hours: (Number(x.mins) || 0) / 60, wo: x.wo }); } } catch { } return E; }; } catch { }
+  const addF189 = (mid, g, c, first) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= [])[first ? "unshift" : "push"](c); try { CARDMOD64.set(c, mid); } catch { } };
+  addF189("floor", "Transactions", ["🔧 Coil timer", "coil189", {}, "START / STOP each coil - your time is saved"], true);
+  addF189("floor", "Reports", ["⏱ Coil time", "ct189r", {}, "Time per coil, by person"], false);
+  addF189("prod", "Reports", ["⏱ Coil time (floor timer)", "ct189r", {}, "Time per coil, by person, running now"], true);
+  addF189("mgmt", "Reports", ["⏱ Coil time (floor)", "ct189r", {}, "Time per coil, by person"], false);
+} catch (e) { console.warn("p189", e); }
+
+
+/* =============== p190: Assign work asks the type of work - 📝 Normal work, or 📁 Maker → Checker → Reviewer (opens the p185 file
+   workflow: file names, department + person who punches attendance + due date for each step, mail at each step). =============== */
+try {
+  const _as = assign62;
+  assign62 = function () {
+    const out = _as.apply(this, arguments), can = (() => { try { return !!window.wfCan185?.(); } catch { return false; } })();
+    if (!can || !window.wfNew185) return out;
+    return `<section class="panel" style="margin-bottom:10px"><div class="body"><b>Type of work</b><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">
+      <button type="button" class="btn primary" data-as190="n">📝 Normal work (below)</button>
+      <button type="button" class="btn" data-as190="w" style="border-color:#E8711A;color:#E8711A">📁 Maker → Checker → Reviewer (with files)</button></div>
+      <p class="small muted" style="margin:6px 0 0">Maker → Checker → Reviewer: pick department, person and due date for each step, add files with names - each one gets a mail with the flow chart when it is their turn.</p></div></section>` + out;
+  };
+  const _wa = wireAssign62;
+  wireAssign62 = function (v) { _wa.apply(this, arguments); const b = $('[data-as190="w"]', v); if (b) b.onclick = () => window.wfNew185(); const n = $('[data-as190="n"]', v); if (n) n.onclick = () => $("#as62t", v)?.focus(); };
+} catch (e) { console.warn("p190", e); }
 
 boot();
 
