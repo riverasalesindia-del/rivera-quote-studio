@@ -24248,33 +24248,121 @@ try {
   new MutationObserver(() => { const t = $("#wf185t"); if (!t || t.dataset.f197) return; t.dataset.f197 = "1"; if (!t.value && !box197()?.contains(document.activeElement)) t.focus(); }).observe(document.body, { childList: true });
 } catch (e) { console.warn("p197", e); }
 
-/* =============== p198: Windows desktop app (Rivera ERP) gets new versions by itself. The desktop app opens pages through rivera://, where the
+/* =============== p211 (was p198 - renumbered, p198-p200 are taken by the Documents / speed / people work): Windows desktop app (Rivera ERP) gets new versions by itself. The desktop app opens pages through rivera://, where the
    service worker (p119 auto-update) does not run and there is no menu, so Ctrl+F5 did nothing and the window kept the old version until the app was quit.
    Now, only in the desktop app: (1) F5 / Ctrl+R / Ctrl+F5 / Ctrl+Shift+R reload the app; (2) every 5 minutes and whenever the window comes back to the front,
    it checks the live website's version (sw.js) and, if a new one is out, reloads by itself as soon as nothing is open or being typed. Browsers / phones unchanged. =============== */
 try {
   if (location.protocol === "rivera:") {
-    const LIVE198 = "https://riverasalesindia-del.github.io/rivera-quote-studio/sw.js";
+    const LIVE211 = "https://riverasalesindia-del.github.io/rivera-quote-studio/sw.js";
     addEventListener("keydown", e => {
       const k = e.key, ctl = e.ctrlKey || e.metaKey;
       if (k === "F5" || (ctl && (k === "r" || k === "R"))) { e.preventDefault(); location.reload(); }
     }, true);
-    let base198 = "", busy198 = false, going198 = false;
-    const safe198 = () => !$("#dr26") && !document.querySelector("input:focus,textarea:focus,select:focus") && !document.querySelector(".modal.open,dialog[open]");
-    const go198 = () => { if (going198) return; going198 = true; toast("New version of Rivera ERP - opening it…"); const t = () => { if (safe198()) location.reload(); else setTimeout(t, 15000); }; setTimeout(t, 1500); };
-    const chk198 = async () => {
-      if (busy198 || going198 || !navigator.onLine) return; busy198 = true;
+    let base211 = "", busy211 = false, going211 = false;
+    const safe211 = () => !$("#dr26") && !document.querySelector("input:focus,textarea:focus,select:focus") && !document.querySelector(".modal.open,dialog[open]");
+    const go211 = () => { if (going211) return; going211 = true; toast("New version of Rivera ERP - opening it…"); const t = () => { if (safe211()) location.reload(); else setTimeout(t, 15000); }; setTimeout(t, 1500); };
+    const chk211 = async () => {
+      if (busy211 || going211 || !navigator.onLine) return; busy211 = true;
       try {
-        const r = await fetch(LIVE198 + "?v=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+        const r = await fetch(LIVE211 + "?v=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
         const v = ((await r.text()).match(/VERSION\s*=\s*"([^"]+)"/) || [])[1] || ""; if (!v) return;
-        if (!base198) base198 = v; else if (v !== base198) go198();
-      } catch { } finally { busy198 = false; }
+        if (!base211) base211 = v; else if (v !== base211) go211();
+      } catch { } finally { busy211 = false; }
     };
-    setTimeout(chk198, 4000); setInterval(chk198, 5 * 60 * 1000);
-    addEventListener("focus", () => setTimeout(chk198, 500));
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(chk198, 500); });
+    setTimeout(chk211, 4000); setInterval(chk211, 5 * 60 * 1000);
+    addEventListener("focus", () => setTimeout(chk211, 500));
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(chk211, 500); });
   }
-} catch (e) { console.warn("p198", e); }
+} catch (e) { console.warn("p211", e); }
+
+/* =============== p210: Supplier bill - upload (or drag & drop) the bill and the form fills itself, better than before; you can still type everything by hand.
+   (1) Reads Tally-style bills where the heading is on one line and the value under it ("Invoice No. | Dated" → "TB/45 | 30-Nov-26") - before, "Dated" could
+       land in Bill no. (2) Also fills Against PO (PO number printed on the bill, e.g. "Buyer's Order No."), Credit days ("30 days"), Total check,
+       and the supplier from a GSTIN already known. (3) Drop the PDF / photo anywhere on the Supplier bill panel. (4) From a receipt note the PO is always filled.
+   Every filled box turns green - check and Save. Nothing is saved by itself. =============== */
+try {
+  const cells210 = text => String(text || "").split(/\n/).map(l => l.split(/\t| {3,}/).map(c => c.replace(/\s+/g, " ").trim()).filter(Boolean)).filter(r => r.length);
+  const iso210 = s => {
+    const M = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 }; s = String(s || "");
+    let m = s.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/); if (m) { let y = +m[3]; if (y < 100) y += 2000; const d = +m[1], mo = +m[2]; if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 2015 && y < 2040) return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`; }
+    m = s.match(/\b(\d{1,2})[\s\-]*([A-Za-z]{3})[a-z]*\.?[\s\-,]*(\d{2,4})\b/); if (m && M[m[2].toLowerCase()]) { let y = +m[3]; if (y < 100) y += 2000; if (y > 2015 && y < 2040) return `${y}-${String(M[m[2].toLowerCase()]).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}`; }
+    return "";
+  };
+  const LAB210 = /^(?:tax\s*)?(?:invoice|inv|bill|e-?way\s*bill|buyer'?s?\s*order|order|p\.?\s*o|dated?|delivery\s*note|dispatch(?:ed)?|despatch|mode|terms|reference|other\s*references?|supplier'?s?\s*ref|destination|vehicle|gstin|state|place)\b/i;
+  /* value for a heading: same cell after ":", next cell on the line, or the cell under it on the next line */
+  const val210 = (R, re, ok) => {
+    for (let i = 0; i < R.length; i++) for (let j = 0; j < R[i].length; j++) {
+      const c = R[i][j], m = c.match(re); if (!m) continue;
+      const rest = c.slice(m.index + m[0].length).replace(/^[\s:.\-#]+/, "").trim();
+      const tries = [rest, R[i][j + 1] && !LAB210.test(R[i][j + 1]) ? R[i][j + 1] : "", ...[1, 2].map(k => (R[i + k] || [])[Math.min(j, (R[i + k] || []).length - 1)] || "")];
+      for (const t of tries) { const v = String(t || "").trim(); if (v && !LAB210.test(v) && ok(v)) return v; }
+    }
+    return "";
+  };
+  const noOK210 = v => /\d/.test(v) && v.length <= 30 && !iso210(v) && !/^[\d,]+\.\d{2}$/.test(v) && !/^(dated?|date|no\.?)$/i.test(v);
+  const nrm210 = s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const parse210 = text => {
+    const R = cells210(text), o = {}, T = String(text || "");
+    const no = val210(R, /(?:tax\s*)?(?:invoice|inv|bill)\.?\s*(?:no|number|#)\.?/i, noOK210); if (no) o.no = no.split(/\s+/)[0].replace(/[\/\-]+$/, "");
+    const dt = val210(R, /(?:invoice\s*date|bill\s*date|dated|date)\b/i, v => !!iso210(v)); if (dt) o.date = iso210(dt);
+    const pos = (typeof all28 === "function" ? all28("po") : []).filter(p => p.no && nrm210(p.no).length >= 5), NT = nrm210(T);
+    const po = pos.sort((a, b) => String(b.no).length - String(a.no).length).find(p => NT.includes(nrm210(p.no)));
+    if (po) o.po = po.id; else { const pn = val210(R, /(?:buyer'?s?\s*order|purchase\s*order|p\.?\s*o\.?)\s*(?:no|number|ref)?\.?/i, v => /\d/.test(v) && v.length <= 40); if (pn) { const p2 = pos.find(p => nrm210(p.no) === nrm210(pn)); if (p2) o.po = p2.id; } }
+    const tm = (T.match(/(?:terms\s*of\s*payment|payment\s*terms|credit(?:\s*period)?|due\s*in|within)[^\n]{0,40}?(\d{1,3})\s*days/i) || T.match(/\b(\d{1,3})\s*days\b/i) || [])[1]; if (tm && +tm > 0 && +tm <= 180) o.terms = +tm;
+    return o;
+  };
+  const knownGst210 = g => { if (!g) return ""; const G = String(g).toUpperCase(); const hit = [...all28("bill"), ...all28("sup"), ...all28("po"), ...all28("dc").filter(d => d.reg116 === "vend")].find(x => String(x.gstin || "").toUpperCase() === G && (x.supplier || x.name)); return hit ? (hit.supplier || hit.name) : ""; };
+  window.parseBill210 = text => { const a = parseDoc164(text), b = parse210(text); const o = { ...a };
+    if (b.no && (!a.no || !noOK210(a.no))) o.no = b.no; if (b.date) o.date = b.date; if (b.po) o.po = b.po; if (b.terms) o.terms = b.terms;
+    const k = knownGst210(a.gstin); if (k) o.party = k; else if (o.po && BIZ.rows[o.po]?.supplier && !a.party) o.party = BIZ.rows[o.po].supplier;
+    return o; };
+  const _fill210 = fillFrom164;
+  fillFrom164 = async function (D, file, kind, quiet) {
+    if (kind !== "bill") return _fill210.apply(this, arguments);
+    if (!/pdf|image/i.test(file.type || "") && !/\.(pdf|jpe?g|png|webp)$/i.test(file.name)) return {};
+    const st = $("#at163s", D) || $("#up164", D)?.querySelector("span:last-of-type"), say = t => { if (st) st.textContent = t; };
+    say("Reading " + file.name + " to fill the form…");
+    let text = ""; try { text = await dfText133(file, t => say(file.name + " · " + t)); } catch { }
+    const o = window.parseBill210(text), done = [];
+    const set = (k, v) => { const el = $("#f28_" + k, D); if (!el || v === "" || v == null || v === 0) return false;
+      if (el.tagName === "SELECT") { let opt = [...el.options].find(x => x.value === v || x.text === v); if (!opt && k === "po" && BIZ.rows[v]) { el.insertAdjacentHTML("beforeend", `<option value="${esc(v)}">${esc(BIZ.rows[v].no || v)} · ${esc(BIZ.rows[v].supplier || "")}</option>`); opt = el.options[el.options.length - 1]; } if (!opt) return false; el.value = opt.value; }
+      else el.value = v;
+      el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); el.classList.add("k81-auto"); return true; };
+    if ($("#f28_po", D)?.value !== o.po) set("po", o.po) && done.push("PO");          /* first: picking a PO fills supplier + amounts from the PO … */
+    set("supplier", o.party) && done.push("supplier"); set("gstin", o.gstin) && done.push("GSTIN");   /* … then the bill's own figures win */
+    set("billNo", o.no) && done.push("bill no"); set("date", o.date) && done.push("date"); set("terms", o.terms) && done.push("credit days");
+    set("taxable", o.taxable) && done.push("taxable"); set("gst", o.gst) && done.push("GST");
+    const tx = Number($("#f28_taxable", D)?.value) || 0, g = Number($("#f28_gst", D)?.value) || 0;
+    const chk = o.total && tx ? (Math.abs(tx + g - o.total) <= Math.max(2, o.total * 0.01) ? ` · total ₹${fmt(o.total, "INR", 0)} matches ✓` : ` · ⚠ bill total ₹${fmt(o.total, "INR", 0)} ≠ taxable + GST ₹${fmt(tx + g, "INR", 0)} - please check`) : "";
+    say(done.length ? `✨ Filled from ${file.name}: ${done.join(", ")}${chk} - check the green boxes and Save` : `Couldn't read the details from ${file.name} - please type them`);
+    if (!quiet) toast(done.length ? "Bill read - check the green boxes and Save" : "Couldn't read this bill - please type the details", done.length ? "" : "bad");
+    return o;
+  };
+  /* drag & drop a bill anywhere on the Supplier bill panel */
+  const _ab210 = attBox163;
+  attBox163 = function (D) {
+    const r = _ab210.apply(this, arguments);
+    try {
+      const up = $("#up164f", D); if (!up || !$("#f28_billNo", D) || D.dataset.dd210) return r; D.dataset.dd210 = "1";
+      const box = $("#up164", D); const lab = box?.querySelector("span:last-of-type"); if (lab && !/drop/i.test(lab.innerHTML)) lab.insertAdjacentHTML("beforeend", " <b>Or drop the file here.</b> You can still type everything yourself.");
+      const on = x => box?.classList.toggle("dd210", x);
+      D.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); on(true); } });
+      D.addEventListener("dragleave", e => { if (e.target === D || !D.contains(e.relatedTarget)) on(false); });
+      D.addEventListener("drop", e => { const fl = e.dataTransfer?.files; if (!fl?.length) return; e.preventDefault(); on(false); try { up.files = fl; up.dispatchEvent(new Event("change")); } catch (er) { toast(er.message, "bad"); } });
+    } catch (e) { console.warn("p210 dd", e); }
+    return r;
+  };
+  /* from a receipt note: the PO box is never left empty */
+  const _rn210 = billFromRn83;
+  billFromRn83 = function (rn) {
+    const r = _rn210.apply(this, arguments);
+    try { const D = $("#dr26"), s = D && $("#f28_po", D), p = rn?.po && BIZ.rows[rn.po];
+      if (s && !s.value && (rn.po || rn.poNo)) { const id = rn.po || ""; if (![...s.options].some(o => o.value === id)) s.insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(p?.no || rn.poNo || id)} · ${esc(p?.supplier || rn.supplier || "")}</option>`); s.value = id; } } catch (e) { console.warn("p210 rn", e); }
+    return r;
+  };
+} catch (e) { console.warn("p210", e); }
+document.head.insertAdjacentHTML("beforeend", `<style>#up164.dd210{background:#ffe9d6!important;border-color:#c25400!important;outline:3px solid rgba(226,106,12,.25)}</style>`);
 
 boot();
 
