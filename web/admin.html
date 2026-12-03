@@ -24248,6 +24248,34 @@ try {
   new MutationObserver(() => { const t = $("#wf185t"); if (!t || t.dataset.f197) return; t.dataset.f197 = "1"; if (!t.value && !box197()?.contains(document.activeElement)) t.focus(); }).observe(document.body, { childList: true });
 } catch (e) { console.warn("p197", e); }
 
+/* =============== p198: Windows desktop app (Rivera ERP) gets new versions by itself. The desktop app opens pages through rivera://, where the
+   service worker (p119 auto-update) does not run and there is no menu, so Ctrl+F5 did nothing and the window kept the old version until the app was quit.
+   Now, only in the desktop app: (1) F5 / Ctrl+R / Ctrl+F5 / Ctrl+Shift+R reload the app; (2) every 5 minutes and whenever the window comes back to the front,
+   it checks the live website's version (sw.js) and, if a new one is out, reloads by itself as soon as nothing is open or being typed. Browsers / phones unchanged. =============== */
+try {
+  if (location.protocol === "rivera:") {
+    const LIVE198 = "https://riverasalesindia-del.github.io/rivera-quote-studio/sw.js";
+    addEventListener("keydown", e => {
+      const k = e.key, ctl = e.ctrlKey || e.metaKey;
+      if (k === "F5" || (ctl && (k === "r" || k === "R"))) { e.preventDefault(); location.reload(); }
+    }, true);
+    let base198 = "", busy198 = false, going198 = false;
+    const safe198 = () => !$("#dr26") && !document.querySelector("input:focus,textarea:focus,select:focus") && !document.querySelector(".modal.open,dialog[open]");
+    const go198 = () => { if (going198) return; going198 = true; toast("New version of Rivera ERP - opening it…"); const t = () => { if (safe198()) location.reload(); else setTimeout(t, 15000); }; setTimeout(t, 1500); };
+    const chk198 = async () => {
+      if (busy198 || going198 || !navigator.onLine) return; busy198 = true;
+      try {
+        const r = await fetch(LIVE198 + "?v=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+        const v = ((await r.text()).match(/VERSION\s*=\s*"([^"]+)"/) || [])[1] || ""; if (!v) return;
+        if (!base198) base198 = v; else if (v !== base198) go198();
+      } catch { } finally { busy198 = false; }
+    };
+    setTimeout(chk198, 4000); setInterval(chk198, 5 * 60 * 1000);
+    addEventListener("focus", () => setTimeout(chk198, 500));
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(chk198, 500); });
+  }
+} catch (e) { console.warn("p198", e); }
+
 boot();
 
 </script>
