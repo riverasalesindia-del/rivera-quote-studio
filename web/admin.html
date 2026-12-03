@@ -24364,6 +24364,229 @@ try {
 } catch (e) { console.warn("p210", e); }
 document.head.insertAdjacentHTML("beforeend", `<style>#up164.dd210{background:#ffe9d6!important;border-color:#c25400!important;outline:3px solid rgba(226,106,12,.25)}</style>`);
 
+/* =============== p230: Enter = next box, everywhere and safely. Enter already moves to the next box in forms (p71) - but it also jumped away from boxes
+   that do their own thing on Enter (search box remembers the search, "add a line" boxes, unlock / password boxes), so the action was lost.
+   Now every box that has its own Enter action keeps it, and all other boxes in every form / side panel go to the next box on Enter.
+   Big text boxes (Notes, Details, Address) still take Enter as a new line; Tab works as always; Enter never saves - press the Save button. =============== */
+try {
+  const _ael230 = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function (type, fn, o) {
+    try { if ((type === "keydown" || type === "keypress" || type === "keyup") && this && this.nodeType === 1 && /^(INPUT|SELECT)$/.test(this.tagName) && !this.dataset.enter) this.dataset.enter = "own"; } catch { }
+    return _ael230.call(this, type, fn, o);
+  };
+} catch (e) { console.warn("p230", e); }
+
+/* =============== p231: HR ▸ 🏛 PF & ESI files - one clear page for the monthly PF / ESI papers.
+   Every salary month of the financial year is one row: PF ECR · PF challan (TRRN receipt) · ESI contribution (return) · ESI challan.
+   HR taps ⬆ Upload in the right box → the file gets a proper name ("PF ECR - Nov 2026") and goes to Documents ▸ HR files ▸ PF & ESI ▸ FY 2026-27.
+   Due date = 15th of the next month; a missing paper after that shows ⛔ Late. Old ECR / challan files already in Documents are found by
+   their month and shown as "Found" - one tap files them in the right box (only the name / folder changes, the file is not touched).
+   When PF ECR + challan (or ESI return + challan) are both in, the Compliance calendar entry is ticked done by itself.
+   Dashboard (HR / Accounts): "PF / ESI papers missing". =============== */
+try {
+  const SL231 = [["pfecr", "PF ECR", "pf"], ["pfch", "PF challan / TRRN", "pf"], ["esiret", "ESI contribution", "esi"], ["esich", "ESI challan", "esi"]];
+  const MN231 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const fyOf231 = ym => { const [y, m] = ym.split("-").map(Number); const s = m >= 4 ? y : y - 1; return `FY ${s}-${String((s + 1) % 100).padStart(2, "0")}`; };
+  const months231 = fyStart => Array.from({ length: 12 }, (_, i) => { const m = (3 + i) % 12 + 1, y = fyStart + (m < 4 ? 1 : 0); return `${y}-${String(m).padStart(2, "0")}`; });
+  const due231 = ym => { const [y, m] = ym.split("-").map(Number); const d = new Date(Date.UTC(y, m, 15)); return d.toISOString().slice(0, 10); };
+  const lab231 = ym => { const [y, m] = ym.split("-").map(Number); return `${MN231[m - 1]} ${y}`; };
+  const can231 = () => { try { return isAdmin28() || isMD141() || in84("hr", "accounts", "mgmt"); } catch { return true; } };
+  const filed231 = () => { const o = {}; DSTORE.list.forEach(f => { const k = f.meta?.pf231; if (k && !f.meta?.del) o[k] = f; }); return o; };
+  /* old files: find month + type from the name */
+  const guess231 = f => {
+    if (f.meta?.pf231) return null; const s = ((f.meta?.title || "") + " " + f.name).replace(/[_\.]+/g, " ");
+    if (!/\b(ecr|epf|pf|esi|esic|trrn|challan|contribution)\b/i.test(s)) return null;
+    let ym = ""; let m = s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-']*((?:20)?\d{2})\b/i);
+    if (m) { let y = +m[2]; if (y < 100) y += 2000; ym = `${y}-${String(MN231.findIndex(x => x.toLowerCase() === m[1].toLowerCase().slice(0, 3)) + 1).padStart(2, "0")}`; }
+    if (!ym) { m = s.match(/\b(20\d{2})[\-\s]?(0[1-9]|1[0-2])\b/) || s.match(/\b(0[1-9]|1[0-2])[\-\s](20\d{2})\b/); if (m) ym = m[1].length === 4 ? `${m[1]}-${m[2]}` : `${m[2]}-${m[1]}`; }
+    if (!ym) return null;
+    const esi = /\besic?\b/i.test(s), ch = /challan|trrn|payment|receipt|paid/i.test(s);
+    return `${ym}|${esi ? (ch ? "esich" : "esiret") : (ch ? "pfch" : "pfecr")}`;
+  };
+  const found231 = () => { const o = {}; DSTORE.list.forEach(f => { const k = guess231(f); if (k && !o[k]) o[k] = f; }); return o; };
+  const meta231 = (key, extra) => { const [ym, sl] = key.split("|"), S = SL231.find(x => x[0] === sl); return { group: "HR files", sub: `PF & ESI ▸ ${fyOf231(ym)}`, folder: "PF & ESI", title: `${S[1].replace(" / TRRN", "")} - ${lab231(ym)}`, pf231: key, renew: "no", ...(extra || {}) }; };
+  const tick231 = async ym => {   /* both papers in → compliance calendar done */
+    const F = filed231();
+    for (const k of ["pf", "esi"]) {
+      const sl = SL231.filter(x => x[2] === k).map(x => x[0]); if (!sl.every(s => F[`${ym}|${s}`])) continue;
+      const due = due231(ym); if (all28("task").some(t => t.cmp84 === k && t.due === due)) continue;
+      try { await bizPut28({ kind: "task", title: (k === "pf" ? "PF payment + ECR" : "ESI payment") + " · " + dmy(due), due, status: "done", cmp84: k, doneOn: todayISO(), ref: F[`${ym}|${sl[1]}`]?.meta?.title || "", by: me28(), assignee: me28() }); } catch { }
+    }
+  };
+  async function up231(key, file) {
+    const [ym, sl] = key.split("|"), ext = (file.name.match(/\.[a-z0-9]+$/i) || [""])[0], m = meta231(key, { kind: "doc133", by: me28(), at: now62?.() || new Date().toISOString(), orig: file.name });
+    const nf = new File([file], m.title + ext, { type: file.type });
+    toast("Uploading " + m.title + "…");
+    try { await DSTORE.put("pf_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nf, m); toast("✓ " + m.title + " filed in HR files ▸ " + m.sub); await tick231(ym); } catch (e) { toast(e.message, "bad"); }
+    render();
+  }
+  ROUTES.push(["pfesi231", "PF & ESI files", "hr29"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "pfesi231") return !!AUTH.user && can231(); return _al.apply(this, arguments); }; }
+  VIEWS.pfesi231 = v => {
+    const U = BIZ.ui, t = todayISO(), [cy, cm] = t.split("-").map(Number), curFy = cm >= 4 ? cy : cy - 1, fy = +(U.pf231fy || curFy);
+    const M = months231(fy).filter(ym => ym <= t.slice(0, 7)), F = filed231(), G = found231();
+    let miss = 0, late = 0;
+    const cell = (ym, sl) => { const k = `${ym}|${sl}`, f = F[k], g = G[k], d = due231(ym);
+      if (f) return `<td><button type="button" class="btn sm ghost" data-pfo="${esc(f.id)}" title="${esc(f.meta?.orig || f.name)}">✅ ${esc(dmy(String(f.meta?.at || f.updated || "").slice(0, 10)) || "Filed")}</button></td>`;
+      if (ym === t.slice(0, 7)) return `<td class="small muted">salary month running</td>`;
+      miss++; const isLate = t > d; if (isLate) late++;
+      return `<td>${g ? `<button type="button" class="btn sm" data-pfg="${esc(k)}" data-id="${esc(g.id)}" title="${esc(g.meta?.title || g.name)}">📎 Found - file it</button>` : ""}<label class="btn sm ${isLate ? "" : "primary"}" style="cursor:pointer">⬆ Upload<input type="file" hidden data-pfu="${esc(k)}"></label>${isLate ? `<div class="small" style="color:var(--bad,#b42318)">⛔ Late (due ${dmy(d)})</div>` : `<div class="small muted">due ${dmy(d)}</div>`}</td>`; };
+    const rows = M.slice().reverse().map(ym => `<tr><td><b>${lab231(ym)}</b><div class="small muted">salary month</div></td>${SL231.map(([sl]) => cell(ym, sl)).join("")}</tr>`).join("");
+    const fys = []; for (let y = curFy; y >= 2019; y--) fys.push(y);
+    v.innerHTML = top62("HR", "🏛 PF & ESI files", `Monthly PF / ESI papers for ${fyOf231(M[0] || t.slice(0, 7))}. Each upload is named and filed by itself in <b>Documents ▸ HR files ▸ PF & ESI ▸ ${fyOf231(`${fy}-04`)}</b>. Due on the 15th of the next month.`,
+      `<select id="pf231y" class="btn">${fys.map(y => `<option value="${y}" ${y === fy ? "selected" : ""}>FY ${y}-${String((y + 1) % 100).padStart(2, "0")}</option>`).join("")}</select><button type="button" class="btn" id="pf231c">📅 Compliance calendar</button>`)
+      + `<div class="hero-strip" style="margin-bottom:12px"><div><span>Months</span><b>${M.length}</b></div><div><span>Papers filed</span><b>${Object.keys(F).filter(k => k.split("|")[0] >= `${fy}-04` && k.split("|")[0] <= `${fy + 1}-03`).length}</b></div><div><span>Still to upload</span><b>${miss}</b></div><div><span>Late</span><b style="${late ? "color:#ffb4a8" : ""}">${late}</b></div></div>`
+      + `<section class="panel"><div class="body" style="overflow:auto"><table class="t pf231"><thead><tr><th>Month</th>${SL231.map(x => `<th>${x[1]}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">No months yet in this year.</td></tr>`}</tbody></table></div></section>`;
+    $("#pf231y", v).onchange = e => { U.pf231fy = e.target.value; render(); };
+    $("#pf231c", v).onclick = () => go32("cmp84", {});
+    $$("[data-pfu]", v).forEach(i => i.onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) up231(i.dataset.pfu, f); });
+    $$("[data-pfo]", v).forEach(b => b.onclick = () => { const f = DSTORE.list.find(x => x.id === b.dataset.pfo); if (f) openFile62(f.id, f.name); });
+    $$("[data-pfg]", v).forEach(b => b.onclick = async () => { const k = b.dataset.pfg, f = DSTORE.list.find(x => x.id === b.dataset.id); if (!f) return;
+      if (!confirm(`File “${f.meta?.title || f.name}” as ${meta231(k).title}?\n(Only its name and folder change.)`)) return;
+      const m = meta231(k), ext = (f.name.match(/\.[a-z0-9]+$/i) || [""])[0];
+      try { await fileOps162([{ id: f.id, name: m.title + ext, meta: { group: m.group, sub: m.sub, title: m.title, folder: m.folder, renew: "no" } }], "Filed as " + m.title);
+        const x = DSTORE.list.find(y => y.id === f.id); if (x) { x.meta = { ...(x.meta || {}), pf231: k }; LS.set("dstore", DSTORE.list); } await tick231(k.split("|")[0]); } catch (e) { toast(e.message, "bad"); }
+      render(); });
+  };
+  /* menus + dashboard */
+  const add231 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add231("hr", "Transactions", ["🏛 PF & ESI files", "pfesi231", {}, "Monthly ECR + challan for PF and ESI - upload, named and filed by itself"]);
+  add231("accounts", "Reports", ["🏛 PF & ESI files", "pfesi231", {}, "Monthly PF / ESI papers - what is filed, what is missing"]);
+  add231("mgmt", "Reports", ["🏛 PF & ESI files", "pfesi231", {}, "Monthly PF / ESI papers - what is filed, what is missing"]);
+  const miss231 = () => { try { const t = todayISO(), F = filed231(); let n = 0; for (let i = 1; i <= 3; i++) { const d = new Date(t + "T00:00:00"); d.setDate(1); d.setMonth(d.getMonth() - i); const ym = d.toISOString().slice(0, 7); if (t > due231(ym)) SL231.forEach(([sl]) => { if (!F[`${ym}|${sl}`]) n++; }); } return n; } catch { return 0; } };
+  ["hr", "accounts"].forEach(m => DASHK111?.push?.([m, "PF / ESI papers missing", miss231, "pfesi231", {}, "warn"]));
+  HELP110?.unshift?.([/\b(pf|esi|esic|epf|ecr|trrn)\b|provident fund|challan/i, "HR ▸ PF & ESI files", "pfesi231", {}, "Monthly PF / ESI ECR and challans - upload, named and filed by itself."]);
+  /* new uploads in Documents that are PF / ESI papers go to the PF & ESI folder */
+  if (typeof DF133 !== "undefined" && !DF133.some(x => x[0] === "PF & ESI")) DF133.splice(DF133.findIndex(x => x[0] === "Salary / HR"), 0, ["PF & ESI", "🏛", /\becr\b|\btrrn\b|\besic\b|epfo|electronic challan|esi (contribution|challan|return)|pf (challan|contribution)/i]);
+} catch (e) { console.warn("p231", e); }
+document.head.insertAdjacentHTML("beforeend", `<style>table.pf231 td{vertical-align:top;white-space:nowrap}table.pf231 td .btn{margin:0 4px 4px 0}</style>`);
+
+/* =============== p232: Documents - every upload gets a proper place, a clean name and renewal details (no more "Uploaded here" heap).
+   (1) Upload / drop any file in Documents: it is read, then filed by itself into the right SECTION and FOLDER -
+       Vehicles ▸ TN10A2649 · HR files ▸ <employee> · HR files ▸ PF & ESI ▸ FY · Registrations & certificates · Legal & compliance ·
+       Loans & EMI · Accounts & bills ▸ Tax invoice ▸ FY 2026-27 … If you are inside a section, it stays in that section.
+   (2) Clean name: "02_RCM_NOC_ADDRESS_DECLARATION.pdf" → "RCM NOC Address Declaration" (+ vehicle / employee name when found).
+   (3) Renewable or not is decided by itself (insurance, PUC, FC, ISO, licence, fire NOC… = 🔄 renewable; GST, PAN, Udyam, deeds… = 📌 permanent)
+       and "Valid till" is read from the paper ("valid up to", "expiry date", "policy period … to …").
+   (4) Up to 5 files: a small check box shows section, folder, name, renewable, valid till - change anything, then Save. More files: filed straight away.
+   (5) 🔄 Renewals page: every renewable paper with its valid-till date, ⛔ expired / ⚠ due in 60 days, ⚙ set renewable + date, ⬆ upload the renewed copy
+       (old copy is kept as "(old)"). Dashboard: "Papers expiring in 60 days". Existing files are not moved or renamed by this. =============== */
+try {
+  const UP232 = /^(gst|pan|esi|esic|pf|epf|ecr|noc|iso|rc|puc|fc|tds|msme|nsic|uan|bis|iec|lei|cin|tan|coi|moa|aoa|nda|po|dc|gem|cpcb|tnpcb|eb|amc|emi|kyc|hr|it|rcm|rcr|ups|tn)$/i;
+  const clean232 = (s, ctx) => {
+    let t = String(s || "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_\.]+/g, " ").replace(/\s*-\s*/g, " - ").replace(/^\s*\d{1,3}\s*[-–)]?\s+(?=[A-Za-z])/, "").replace(/\s{2,}/g, " ").trim();
+    if (/[a-z]/.test(t) === false || t === t.toLowerCase()) t = t.split(" ").map(w => UP232.test(w) || /\d/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" ");
+    t = t.replace(/\b(Tn) ?(\d{2}) ?([a-z]{1,2}) ?(\d{3,4})\b/gi, (m, a, b, c, d) => `TN ${b} ${c.toUpperCase()} ${d}`);
+    if (ctx && !t.toLowerCase().includes(String(ctx).toLowerCase().replace(/\s/g, "").slice(0, 6)) && !t.toLowerCase().includes(String(ctx).toLowerCase())) t += " - " + ctx;
+    return t.slice(0, 140) || "Document";
+  };
+  const iso232 = s => { const M = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    let m = String(s).match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if (m) { let y = +m[3]; if (y < 100) y += 2000; if (+m[2] >= 1 && +m[2] <= 12 && +m[1] >= 1 && +m[1] <= 31 && y > 2000 && y < 2100) return `${y}-${String(+m[2]).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}`; }
+    m = String(s).match(/(\d{1,2})(?:st|nd|rd|th)?[\s\-]*([A-Za-z]{3})[a-z]*\.?[\s\-,]*(\d{2,4})/); if (m && M[m[2].toLowerCase()]) { let y = +m[3]; if (y < 100) y += 2000; if (y > 2000 && y < 2100) return `${y}-${String(M[m[2].toLowerCase()]).padStart(2, "0")}-${String(+m[1]).padStart(2, "0")}`; } return ""; };
+  const D232 = "(\\d{1,2}[\\/\\-.]\\d{1,2}[\\/\\-.]\\d{2,4}|\\d{1,2}(?:st|nd|rd|th)?[\\s\\-]*[A-Za-z]{3,9}\\.?[\\s\\-,]*\\d{2,4})";
+  const expiry232 = text => { const T = String(text || "").replace(/\s+/g, " "), out = [];
+    [new RegExp("(?:valid\\s*(?:up\\s*to|upto|till|until|through)|validity\\s*(?:up\\s*to|upto|till)?|expiry\\s*date|date\\s*of\\s*expiry|expires?\\s*(?:on)?|renewal\\s*(?:due\\s*)?date|next\\s*due(?:\\s*date)?)\\s*[:\\-]?\\s*(?:on\\s*)?" + D232, "gi"),
+     new RegExp("(?:policy\\s*period|period\\s*of\\s*insurance|period\\s*of\\s*validity|valid\\s*from)[^\\n]{0,60}?\\b(?:to|till|upto)\\s*(?:midnight\\s*(?:of)?\\s*)?" + D232, "gi")].forEach(re => { for (const m of T.matchAll(re)) { const d = iso232(m[1]); if (d) out.push(d); } });
+    return out.sort().pop() || ""; };
+  const fy232 = d => { const [y, m] = String(d || todayISO()).split("-").map(Number); const s = m >= 4 ? y : y - 1; return `FY ${s}-${String((s + 1) % 100).padStart(2, "0")}`; };
+  const renew232 = (title, folder) => { const s = title + " " + folder; if (/^(Vehicle insurance|PUC \/ pollution|FC \/ permit \/ tax)$/.test(folder)) return "yes"; return NOREN165.test(s) ? "no" : REN165.test(s) ? "yes" : "no"; };
+  const place232 = (type, links, preset, text) => {
+    const cur = BIZ.ui?.dg136 && BIZ.ui.dg136 !== "Uploaded here" ? BIZ.ui.dg136 : "";
+    const veh = links.vehNo ? String(links.vehNo).toUpperCase().replace(/^([A-Z]{2})(\d{2})([A-Z]{0,3})(\d{3,4})$/, "$1 $2 $3 $4").replace(/\s+/g, " ") : "";
+    let g = "", sub = "";
+    if (/^Vehicle|^PUC|^FC /.test(type) || (veh && /insurance|rc|permit|tax/i.test(type))) { g = "Vehicles"; sub = veh || "General"; }
+    else if (type === "PF & ESI") { g = "HR files"; const ym = (String(text || "").match(/\b(20\d{2})-(0[1-9]|1[0-2])\b/) || [])[0]; sub = "PF & ESI ▸ " + fy232(ym ? ym + "-01" : todayISO()); }
+    else if (/^(Salary \/ HR|Resume \/ CV)$/.test(type) || (links.empName && /^(Aadhaar|PAN|Bank \/ cheque|Certificate)$/.test(type))) { g = "HR files"; sub = links.empName || (type === "Resume / CV" ? "CVs" : "General"); }
+    else if (/^(GST|Certificate|PAN)$/.test(type)) { g = "Registrations & certificates"; sub = type === "Certificate" ? "Certificates" : type; }
+    else if (type === "Agreement / legal") { g = "Legal & compliance"; sub = "Agreements & licences"; }
+    else if (type === "Bond sheet") { g = "Legal & compliance"; sub = "Bond sheets"; }
+    else if (type === "Loan / EMI") { g = "Loans & EMI"; sub = "Loan papers"; }
+    else if (/^(Tax invoice|Purchase order|Quotation|Delivery challan)$/.test(type)) { g = "Accounts & bills"; sub = `${type} ▸ ${fy232()}`; }
+    else if (type === "Bank / cheque") { g = "Accounts & bills"; sub = "Bank"; }
+    else if (type === "Drawing") { g = "Drawings"; sub = "Drawings"; }
+    if (cur) { if (g !== cur) sub = sub || type; g = cur; }
+    if (preset?.group) g = preset.group; if (preset?.sub) sub = preset.sub;
+    return { group: g || "Uploaded here", sub: sub || (g ? type : "") , veh };
+  };
+  async function read232(f, preset, step) {
+    const text = await dfText133(f, step), type = preset?.folder || dfClass133(f.name, text, f.type), links = { ...dfLinks133(f.name, text), ...(preset || {}) };
+    const P = place232(type, links, preset, text), title = clean232(f.name, P.veh && P.group === "Vehicles" && P.sub === P.veh ? P.veh : links.empName && P.group === "HR files" && P.sub === links.empName ? links.empName : "");
+    const renew = preset?.renew || renew232(title, type), expiry = expiry232(text);
+    return { f, text, type, links, group: P.group, sub: P.sub, title, renew: expiry && renew === "no" && !NOREN165.test(title + " " + type) ? "yes" : renew, expiry };
+  }
+  async function save232(x) {
+    const id = "df_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const meta = { kind: "doc133", folder: x.type, title: x.title, group: x.group, ...(x.sub ? { sub: x.sub } : {}), renew: x.renew, ...(x.expiry ? { expiry: x.expiry } : {}), ...x.links, snip: x.text.replace(/\s+/g, " ").slice(0, 300), orig: x.f.name, by: me28(), at: now62() };
+    delete meta.folderPreset; await DSTORE.put(id, x.f, meta); return id;
+  }
+  const GROUPS232 = () => [...new Set(["Vehicles", "HR files", "Registrations & certificates", "Legal & compliance", "Loans & EMI", "Accounts & bills", "Rental shops", "Assets", "Maintenance", "Safety certificates", "Drawings", "Uploaded here", ...DSTORE.list.map(f => f.meta?.group).filter(Boolean)])];
+  const subsOf232 = g => [...new Set(DSTORE.list.filter(f => (f.meta?.group || "Uploaded here") === g && f.meta?.sub).map(f => f.meta.sub))].sort();
+  dfUpload133 = async function (files, preset) {
+    const L = [...files]; if (!L.length) return;
+    const bar = document.createElement("div"); bar.className = "note df133bar"; document.body.append(bar);
+    const R = [];
+    for (let i = 0; i < L.length; i++) { const f = L[i]; try { const step = t => bar.textContent = `${i + 1}/${L.length} · ${f.name} · ${t}`; step("reading…"); R.push(await read232(f, preset, step)); } catch (e) { toast(f.name + ": " + e.message, "bad"); } }
+    const go = async list => { let ok = 0; for (let i = 0; i < list.length; i++) { const x = list[i]; bar.textContent = `${i + 1}/${list.length} · saving ${x.title} → ${x.group}${x.sub ? " ▸ " + x.sub : ""}…`; try { await save232(x); ok++; } catch (e) { toast(x.f.name + ": " + e.message, "bad"); } }
+      bar.remove(); toast(`${ok} file${ok === 1 ? "" : "s"} filed with proper names`); render(); };
+    if (!R.length) { bar.remove(); return; }
+    if (R.length > 5) return go(R);
+    bar.remove();
+    const G = GROUPS232();
+    const D = panel28({ title: `File ${R.length} document${R.length > 1 ? "s" : ""}`, body: `<p class="small muted" style="margin-top:0">Read by itself - check the place, name and renewal, change anything, then Save.</p>${R.map((x, i) => `<div class="panel" style="padding:10px 12px;margin:0 0 10px"><div class="small muted" style="margin-bottom:6px">📄 ${esc(x.f.name)} · looks like <b>${esc(x.type)}</b></div><div class="fields">
+        <label class="f" style="grid-column:1/-1">Name<input data-u232="title" data-i="${i}" value="${esc(x.title)}"></label>
+        <label class="f">Section<select data-u232="group" data-i="${i}">${G.map(g => `<option ${g === x.group ? "selected" : ""}>${esc(g)}</option>`).join("")}</select></label>
+        <label class="f">Folder<input data-u232="sub" data-i="${i}" value="${esc(x.sub || "")}" list="dl232_${i}" placeholder="e.g. TN 10 A 2649 · employee name · FY 2026-27"><datalist id="dl232_${i}">${subsOf232(x.group).map(s => `<option value="${esc(s)}">`).join("")}</datalist></label>
+        <label class="f">Renewable?<select data-u232="renew" data-i="${i}"><option value="yes" ${x.renew === "yes" ? "selected" : ""}>🔄 Yes - has a valid-till date</option><option value="no" ${x.renew !== "yes" ? "selected" : ""}>📌 No - permanent</option></select></label>
+        <label class="f">Valid till<input type="date" data-u232="expiry" data-i="${i}" value="${esc(x.expiry || "")}"></label></div></div>`).join("")}`,
+      foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" type="button" id="u232s">💾 Save ${R.length > 1 ? "all" : ""}</button>` });
+    $$('[data-u232="group"]', D).forEach(s => s.onchange = () => { const i = +s.dataset.i, dl = $("#dl232_" + i, D); if (dl) dl.innerHTML = subsOf232(s.value).map(x => `<option value="${esc(x)}">`).join(""); });
+    $("#u232s", D).onclick = async () => { $$("[data-u232]", D).forEach(el => { R[+el.dataset.i][el.dataset.u232] = el.value.trim(); }); if (R.some(x => !x.title)) return toast("Give every file a name", "bad");
+      R.forEach(x => { if (x.renew !== "yes") x.expiry = ""; }); closeDrawer26(); const b2 = document.createElement("div"); b2.className = "note df133bar"; document.body.append(b2); bar.remove();
+      let ok = 0; for (const x of R) { b2.textContent = `Saving ${x.title}…`; try { await save232(x); ok++; } catch (e) { toast(x.f.name + ": " + e.message, "bad"); } } b2.remove(); toast(`${ok} file${ok === 1 ? "" : "s"} filed`); render(); };
+  };
+  /* sections on the All files screen */
+  if (typeof SEC144 !== "undefined") {
+    const addS = (s, at) => { if (!SEC144.some(x => x[1] === s[1])) SEC144.splice(at < 0 ? SEC144.length - 1 : at, 0, s); };
+    addS(["👥", "HR files", "Employee papers · PF & ESI monthly files · CVs", [["👥 HR files", "docs133", { dg136: "HR files" }], ["🏛 PF & ESI", "pfesi231", {}]]], -1);
+    addS(["🧾", "Accounts & bills", "Invoices, POs, quotations, challans, bank papers - year by year", [["🧾 Accounts & bills", "docs133", { dg136: "Accounts & bills" }]]], -1);
+    addS(["📐", "Drawings", "Drawings uploaded into the ERP", [["📐 Drawings", "docs133", { dg136: "Drawings" }]]], -1);
+    addS(["🔄", "Renewals", "Every renewable paper with its valid-till date - expired and due soon on top", [["🔄 Renewals", "ren232", {}]]], 0);
+  }
+  /* Renewals page */
+  const renL232 = () => DSTORE.list.filter(f => !f.meta?.del && f.meta?.renew !== "replaced" && (f.meta?.renew === "yes" || (f.meta?.expiry && f.meta?.renew !== "no")) && (!f.meta?.mgmt || (typeof mgmtOK120 === "function" && mgmtOK120())));
+  const soon232 = () => new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+  ROUTES.push(["ren232", "Renewals", "doc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "ren232") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  VIEWS.ren232 = v => {
+    const t = todayISO(), S = soon232(), q = (BIZ.ui.ren232q || "").toLowerCase();
+    const L = renL232().filter(f => !q || [f.meta?.title, f.name, f.meta?.group, f.meta?.sub, f.meta?.vehNo, f.meta?.empName].join(" ").toLowerCase().includes(q)).sort((a, b) => String(a.meta?.expiry || "9999").localeCompare(String(b.meta?.expiry || "9999")));
+    const st = f => { const e = f.meta?.expiry; return !e ? ["⚠ Valid-till not entered", "warn"] : e < t ? [`⛔ Expired ${dmy(e)}`, "bad"] : e <= S ? [`⚠ Due ${dmy(e)} · ${daysTo28(e)} days`, "warn"] : [`✓ Valid till ${dmy(e)}`, "ok"]; };
+    const nExp = L.filter(f => f.meta?.expiry && f.meta.expiry < t).length, nSoon = L.filter(f => f.meta?.expiry && f.meta.expiry >= t && f.meta.expiry <= S).length, nNo = L.filter(f => !f.meta?.expiry).length;
+    v.innerHTML = top62("Documents", "🔄 Renewals", "Every renewable paper - insurance, PUC, FC, ISO, licences, NOCs, calibration… Expired and due-soon come first. Upload the renewed copy here; the old one is kept as “(old)”.")
+      + `<div class="hero-strip" style="margin-bottom:12px"><div><span>Renewable papers</span><b>${L.length}</b></div><div><span>Expired</span><b style="${nExp ? "color:#ffb4a8" : ""}">${nExp}</b></div><div><span>Due in 60 days</span><b>${nSoon}</b></div><div><span>Date not entered</span><b>${nNo}</b></div></div>`
+      + `<section class="panel"><div class="body"><div class="row" style="margin-bottom:10px">${srch71(BIZ.ui, "ren232q", "Search paper, vehicle, section…")}</div><div style="overflow:auto"><table class="t"><thead><tr><th>Paper</th><th>Section ▸ folder</th><th>Status</th><th></th></tr></thead><tbody>${L.map(f => { const [s, c] = st(f); return `<tr><td><b>${esc(f.meta?.title || f.name)}</b><div class="small muted">${esc(f.name)}</div></td><td class="small">${esc(f.meta?.group || "Uploaded here")}${f.meta?.sub ? " ▸ " + esc(f.meta.sub) : ""}</td><td><span class="chip ${c}">${s}</span></td>
+        <td style="white-space:nowrap"><button type="button" class="btn sm ghost" data-r232o="${esc(f.id)}">👁 View</button><button type="button" class="btn sm ghost" data-r232s="${esc(f.id)}">⚙ Set</button><label class="btn sm" style="cursor:pointer">⬆ Renewed copy<input type="file" hidden data-r232u="${esc(f.id)}"></label></td></tr>`; }).join("") || `<tr><td colspan="4" class="muted">No renewable papers yet. Upload them in Documents - insurance, PUC, ISO, licences are marked renewable by themselves.</td></tr>`}</tbody></table></div></div></section>`;
+    try { wireSrch71(v, BIZ.ui, "ren232q"); } catch { }
+    $$("[data-r232o]", v).forEach(b => b.onclick = () => { const f = DSTORE.list.find(x => x.id === b.dataset.r232o); if (f) openFile62(f.id, f.name); });
+    $$("[data-r232s]", v).forEach(b => b.onclick = () => set232(DSTORE.list.find(x => x.id === b.dataset.r232s)));
+    $$("[data-r232u]", v).forEach(i => i.onchange = async e => { const nf = e.target.files[0]; e.target.value = ""; const old = DSTORE.list.find(x => x.id === i.dataset.r232u); if (!nf || !old) return;
+      toast("Reading the renewed copy…"); let text = ""; try { text = await dfText133(nf); } catch { }
+      let exp = expiry232(text); const ask = prompt(`New “valid till” date for ${old.meta?.title || old.name} (DD-MM-YYYY)`, exp ? dmy(exp) : ""); if (ask === null) return; exp = iso232(ask) || exp;
+      try { await save232({ f: nf, text, type: old.meta?.folder || "Certificate", links: { veh: old.meta?.veh, vehNo: old.meta?.vehNo, emp: old.meta?.emp, empName: old.meta?.empName }, group: old.meta?.group || "Uploaded here", sub: old.meta?.sub || "", title: old.meta?.title || clean232(old.name), renew: "yes", expiry: exp });
+        await fileOps162([{ id: old.id, meta: { renew: "replaced", title: (old.meta?.title || clean232(old.name)) + " (old)" } }], "Renewed copy saved - old one kept as (old)"); } catch (er) { toast(er.message, "bad"); } render(); });
+  };
+  function set232(f) { if (!f) return;
+    const D = panel28({ title: "Renewal - " + (f.meta?.title || f.name), body: `<div class="fields"><label class="f">Renewable?<select id="s232r"><option value="yes" ${f.meta?.renew !== "no" ? "selected" : ""}>🔄 Yes</option><option value="no" ${f.meta?.renew === "no" ? "selected" : ""}>📌 No - permanent</option></select></label><label class="f">Valid till<input type="date" id="s232e" value="${esc(f.meta?.expiry || "")}"></label></div>`,
+      foot: `<span style="flex:1"></span><button class="btn primary" type="button" id="s232s">Save</button>` });
+    $("#s232s", D).onclick = async () => { const renew = $("#s232r", D).value, expiry = renew === "yes" ? $("#s232e", D).value : ""; try { await fileOps162([{ id: f.id, meta: { renew, expiry } }], "Saved"); closeDrawer26(); render(); } catch (e) { toast(e.message, "bad"); } };
+  }
+  window.set232 = set232;
+  const add232 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  ["mgmt", "admin", "hr", "accounts", "purchase"].forEach(m => add232(m, "Reports", ["🔄 Renewals", "ren232", {}, "Insurance, PUC, FC, ISO, licences - expired and due soon"]));
+  ["mgmt", "admin"].forEach(m => DASHK111?.push?.([m, "Papers expiring in 60 days", () => { try { const t = todayISO(), S = soon232(); return renL232().filter(f => f.meta?.expiry && f.meta.expiry <= S).length; } catch { return 0; } }, "ren232", {}, "warn"]));
+  HELP110?.unshift?.([/renew|expir|valid till|validity|insurance due|puc due/i, "Documents ▸ Renewals", "ren232", {}, "Every renewable paper with its valid-till date."]);
+} catch (e) { console.warn("p232", e); }
+
 boot();
 
 </script>
