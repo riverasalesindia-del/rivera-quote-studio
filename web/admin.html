@@ -24587,6 +24587,61 @@ try {
   HELP110?.unshift?.([/renew|expir|valid till|validity|insurance due|puc due/i, "Documents ▸ Renewals", "ren232", {}, "Every renewable paper with its valid-till date."]);
 } catch (e) { console.warn("p232", e); }
 
+/* =============== p234: top menu drop-downs neat and clear. Each module menu (Management ▾, Sales ▾, HR ▾ …) now shows
+   TRANSACTIONS · MASTERS · REPORTS as side-by-side columns with a heading line (no more one long list spilling into a second column),
+   every item has its icon in the same place (items without one get a matching icon), names line up, long REPORTS lists split into two tidy
+   columns, the same item is never listed twice, and the menu never runs off the right edge of the screen. Phones: one clean column. =============== */
+try {
+  const EMO234 = /^\s*((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:️|‍|\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u;
+  const ICN234 = [[/daily update|work update/i, "🗓"], [/inter-?department|request/i, "🔁"], [/handover/i, "🤝"], [/courier/i, "📮"], [/audit|search|history/i, "🔍"], [/compliance|calendar|due date/i, "📅"], [/backup/i, "💾"],
+    [/approv/i, "✅"], [/lead|enquir|follow/i, "📞"], [/quot/i, "💬"], [/invoice|bill/i, "🧾"], [/order/i, "📦"], [/customer|client/i, "👥"], [/supplier|vendor/i, "🏭"], [/stock|store|item|inward|grn|receipt/i, "📦"],
+    [/purchase|indent|\bpo\b/i, "🛒"], [/payment|bank|cash/i, "💳"], [/payroll|salary|pf|esi/i, "💰"], [/employee|people|staff|interview|cv/i, "👤"], [/attendance|time|coil|punch/i, "⏱"], [/leave/i, "🌴"],
+    [/gate|visitor/i, "🚪"], [/vehicle|asset|dispatch/i, "🚚"], [/quality|test|calib|ncr/i, "🧪"], [/tender|gem|bid/i, "📑"], [/drawing|design/i, "📐"], [/certificate|renew/i, "🏅"], [/file|document|folder/i, "📁"],
+    [/dashboard|chart|report|analysis|mis|cockpit|scorecard|summary|register/i, "📊"], [/target|sales/i, "🎯"], [/user|access|password|vault/i, "🔐"], [/setting|automation|health/i, "⚙"]];
+  const tidy234 = P => {
+    if (!P || P.dataset.n234 || P.classList.contains("n51-pr")) return;
+    const kids = [...P.children]; if (!kids.some(k => k.classList.contains("n51-g"))) return;
+    const secs = []; let cur = null; const seen = new Set();
+    kids.forEach(k => {
+      if (k.classList.contains("n51-g")) { cur = { h: k.textContent.trim(), items: [] }; secs.push(cur); return; }
+      if (k.tagName !== "BUTTON") { (cur || (cur = { h: "", items: [] }, secs.push(cur), cur)).items.push(k); return; }
+      const badge = k.querySelector("i"), txt = [...k.childNodes].filter(n => n !== badge).map(n => n.textContent).join("").replace(/\s+/g, " ").trim();
+      const m = txt.match(EMO234), ic = m ? m[1] : (ICN234.find(([re]) => re.test(txt)) || [0, "📄"])[1], label = (m ? txt.slice(m[0].length) : txt).replace(/^[•·\-\s]+/, "").trim();
+      const key = label.toLowerCase(); if (seen.has(key)) { k.remove(); return; } seen.add(key);
+      [...k.childNodes].forEach(n => { if (n !== badge) n.remove(); });
+      k.insertAdjacentHTML("afterbegin", `<span class="n234-ic" aria-hidden="true">${ic}</span><span class="n234-t">${esc(label)}</span>`);
+      k.title = label; (cur || (cur = { h: "", items: [] }, secs.push(cur), cur)).items.push(k);
+    });
+    P.textContent = "";
+    secs.filter(s => s.items.length).forEach(s => {
+      const sec = document.createElement("section"); sec.className = "n234-s" + (s.items.length > 11 ? " n234-two" : "");
+      sec.innerHTML = `<h6 class="n234-h">${esc(s.h)} <small>${s.items.length}</small></h6><div class="n234-l"></div>`;
+      const L = sec.lastElementChild; s.items.forEach(b => L.appendChild(b)); P.appendChild(sec);
+    });
+    P.dataset.n234 = "1"; P.classList.add("n234p");
+  };
+  const fit234 = P => { if (!P || !P.offsetParent) return; P.style.left = ""; P.style.right = ""; const r = P.getBoundingClientRect(), W = innerWidth; if (r.right > W - 8) { const sh = Math.min(r.left - 8, r.right - (W - 8)); P.style.left = (P.offsetLeft - sh) + "px"; } };
+  const run234 = () => { try { $$("#nav51 .n51-d:not(.n51-u) > .n51-p").forEach(tidy234); } catch (e) { console.warn("p234", e); } };
+  const _r234 = render;
+  render = function () { const o = _r234.apply(this, arguments); run234(); return o; };
+  addEventListener("click", e => { const b = e.target.closest?.("#nav51 .n51-d > .n51-i"); if (b) { run234(); setTimeout(() => fit234(b.parentElement.querySelector(".n51-p")), 0); } }, true);
+  addEventListener("resize", () => $$("#nav51 .n51-d.open > .n51-p").forEach(fit234));
+  run234();
+} catch (e) { console.warn("p234", e); }
+document.head.insertAdjacentHTML("beforeend", `<style>
+.n51-p.n234p{columns:auto!important;min-width:0!important;max-width:calc(100vw - 16px);display:none;padding:10px 6px 8px;border-radius:10px}
+.n51-d.open>.n51-p.n234p{display:flex;gap:4px;align-items:flex-start}
+.n234-s{min-width:236px;padding:0 4px}.n234-s+.n234-s{border-left:1px solid #eef1f5;padding-left:8px}
+.n234-s.n234-two{min-width:470px}.n234-s.n234-two .n234-l{columns:2;column-gap:4px}
+.n234-h{margin:0 0 6px;padding:2px 12px 6px;font:700 .68rem var(--f-body,system-ui);letter-spacing:.08em;text-transform:uppercase;color:#E26A0C;border-bottom:2px solid #fde3cf}.n234-h small{color:#9aa6b5;font-weight:600;letter-spacing:0;margin-left:4px}
+.n234p button[data-n51]{display:flex;justify-content:flex-start;align-items:center;gap:10px;padding:7px 12px;border-radius:7px;break-inside:avoid;min-height:34px;font-size:.87rem;color:#1d2939}
+.n234p button[data-n51]:hover,.n234p button[data-n51]:focus-visible{background:#fff4ec;color:#02315B}
+.n234-ic{flex:0 0 22px;width:22px;text-align:center;font-size:1rem;line-height:1}
+.n234-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n234p button[data-n51] i{flex:none;margin-left:6px}
+@media (max-width:899px){.n51-d.open>.n51-p.n234p{flex-direction:column;max-height:calc(100vh - 90px);overflow:auto}.n234-s,.n234-s.n234-two{min-width:220px;border-left:0!important;padding-left:4px}.n234-s.n234-two .n234-l{columns:1}}
+</style>`);
+
 boot();
 
 </script>
