@@ -24228,6 +24228,26 @@ try {
   wireAssign62 = function (v) { _wa.apply(this, arguments); const b = $('[data-as190="w"]', v); if (b) b.onclick = () => window.wfNew185(); const n = $('[data-as190="n"]', v); if (n) n.onclick = () => $("#as62t", v)?.focus(); };
 } catch (e) { console.warn("p190", e); }
 
+/* =============== p197: New file workflow form is quicker to fill - type "What is the work" and press Enter → the cursor jumps to the next box
+   (Notes → Maker department → person → due date → Checker … → Reviewer … → File name). In Notes, Enter still starts a new line; Tab also moves on.
+   After picking a department the cursor stays on that step (its Person box) instead of being lost. The form opens with the cursor in "What is the work". =============== */
+try {
+  const box197 = () => { const t = $("#wf185t"); return t ? t.closest(".dr26") : null; };
+  const fields197 = D => $$("input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([disabled]), select:not([disabled]), textarea:not([disabled])", D).filter(x => x.offsetParent !== null || x === document.activeElement);
+  addEventListener("keydown", e => {
+    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    const D = box197(), t = e.target; if (!D || !D.contains(t)) return;
+    const tag = (t.tagName || "").toLowerCase(); if (tag !== "input" && tag !== "select") return;
+    const L = fields197(D), i = L.indexOf(t); if (i < 0) return;
+    e.preventDefault();
+    const nx = L[i + 1];
+    if (nx) { nx.focus(); try { nx.select?.(); } catch { } nx.scrollIntoView?.({ block: "nearest" }); }   /* last box: stays there - nothing is sent by Enter */
+  }, true);
+  let dept197 = "";
+  addEventListener("change", e => { const k = e.target?.dataset?.wfd; if (k && box197()) { dept197 = k; setTimeout(() => { const p = $(`[data-wfp="${dept197}"]`); if (p) p.focus(); dept197 = ""; }, 0); } }, true);
+  new MutationObserver(() => { const t = $("#wf185t"); if (!t || t.dataset.f197) return; t.dataset.f197 = "1"; if (!t.value && !box197()?.contains(document.activeElement)) t.focus(); }).observe(document.body, { childList: true });
+} catch (e) { console.warn("p197", e); }
+
 boot();
 
 </script>
