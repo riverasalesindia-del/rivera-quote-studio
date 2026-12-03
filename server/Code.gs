@@ -1379,7 +1379,7 @@ function own62(r, me) {
   if (r.kind === "cr") return x.forEmail === e || x.byEmail === e || r.by === e;
   if (r.kind === "ho") return x.emp === e || x.to === e;
   if (r.kind === "rm") return x.who === e || r.by === e;
-  if (r.kind === "lv") return x.who === e || r.by === e || lvApprovers71().indexOf(e) >= 0 || (x.handTo || []).indexOf(e) >= 0;
+  if (r.kind === "lv") return x.who === e || r.by === e || lvAppr184().indexOf(e) >= 0 || (x.handTo || []).indexOf(e) >= 0;
   if (r.kind === "vis" || r.kind === "appt") return x.host === e || r.by === e;
   return true;
 }
@@ -1392,7 +1392,7 @@ function vis62(r, me) {
   if (r.kind === "cr" && P.indexOf("courier.all") >= 0) return true;
   if (r.kind === "lv" && data62(r).fl115 && flvSees119(data62(r), me)) return true;
   if (r.kind === "ho" && P.indexOf("handover.approve") >= 0) return true;
-  if (r.kind === "ho" && (me.email === "agm@rivera.co.in" || me.email === "hr@rivera.co.in")) return true;
+  if (r.kind === "ho" && (me.email === mgmtLogin184() || me.email === "agm@rivera.co.in" || me.email === "hr@rivera.co.in")) return true;
   if ((r.kind === "vis" || r.kind === "appt") && P.indexOf("courier.all") >= 0) return true;
   if ((r.kind === "wk" || r.kind === "wd" || r.kind === "rm") && P.indexOf("work.dash") >= 0 && P.indexOf("work.team") >= 0) return true;
   return own62(r, me);
@@ -1402,9 +1402,9 @@ function mails62(kind, x, before, r, me, mails) {
   var nm = esc(me.name || me.email);
   if (kind === "lv") {
     var days = esc(x.from) + (x.to && x.to !== x.from ? " to " + esc(x.to) : "") + (x.half ? " (half day)" : "");
-    if (x.status === "applied" && x.lvDept && !x.deptOk && (!before || before.status !== "applied")) deptMails85(x.lvDept).filter(function (a) { return a !== me.email && a !== x.who; }).forEach(function (a) { mails.push([a, "Leave request (your team): " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12), "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>.</p><p>Reason: " + esc(x.reason || "-") + "</p><p>Approve first - then it goes to AGM and HR.</p>" + btn(link62("leave"), "Open leave approvals", "#E26A0C")]); });
-    if (x.status === "applied" && x.lvDept && x.deptOk && before && !before.deptOk) lvApprovers71().filter(function (a) { return a !== me.email; }).forEach(function (a) { mails.push([a, "Leave request: " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12) + " (approved by " + clean(x.deptOk.name || x.deptOk.by, 30) + ")", "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>. Department head <b>" + esc(x.deptOk.name || x.deptOk.by) + "</b> approved it.</p><p>Reason: " + esc(x.reason || "-") + "</p>" + btn(link62("leave"), "Approve / reject", "#E26A0C")]); });
-    if (x.status === "applied" && !(x.lvDept && !x.deptOk) && !(x.lvDept && before && !before.deptOk) && (!before || before.status !== "applied")) lvApprovers71().filter(function (a) { return a !== me.email; }).forEach(function (a) { mails.push([a, "Leave request: " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12), "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>.</p><p>Reason: " + esc(x.reason || "-") + "</p>" + btn(link62("leave"), "Approve / reject", "#1e8e3e")]); });
+    if (x.status === "applied" && x.lvDept && !x.deptOk && (!before || before.status !== "applied")) deptMails85(x.lvDept).filter(function (a) { return a !== me.email && a !== x.who; }).forEach(function (a) { mails.push([a, "Leave request (your team): " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12), "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>.</p><p>Reason: " + esc(x.reason || "-") + "</p><p>Approve first - then it goes to Management and HR.</p>" + btn(link62("leave"), "Open leave approvals", "#E26A0C")]); });
+    if (x.status === "applied" && x.lvDept && x.deptOk && before && !before.deptOk) lvAppr184().filter(function (a) { return a !== me.email; }).forEach(function (a) { mails.push([a, "Leave request: " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12) + " (approved by " + clean(x.deptOk.name || x.deptOk.by, 30) + ")", "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>. Department head <b>" + esc(x.deptOk.name || x.deptOk.by) + "</b> approved it.</p><p>Reason: " + esc(x.reason || "-") + "</p>" + btn(link62("leave"), "Approve / reject", "#E26A0C")]); });
+    if (x.status === "applied" && !(x.lvDept && !x.deptOk) && !(x.lvDept && before && !before.deptOk) && (!before || before.status !== "applied")) lvAppr184().filter(function (a) { return a !== me.email; }).forEach(function (a) { mails.push([a, "Leave request: " + clean(x.whoName || x.who, 40) + " · " + clean(x.from, 12), "<p><b>" + esc(x.whoName || x.who) + "</b> asks for <b>" + esc(x.type || "leave") + "</b> on <b>" + days + "</b>.</p><p>Reason: " + esc(x.reason || "-") + "</p>" + btn(link62("leave"), "Approve / reject", "#1e8e3e")]); });
     if (before && before.status !== x.status && (x.status === "approved" || x.status === "rejected") && /@/.test(x.who || "") && x.who !== me.email) mails.push([x.who, "Leave " + x.status + ": " + clean(x.from, 12), "<p>Your leave on <b>" + days + "</b> was <b style='color:" + (x.status === "approved" ? "#1e8e3e" : "#c0392b") + "'>" + x.status + "</b> by " + nm + ".</p>" + (x.status === "approved" ? "<p>Now hand over your work for those days to someone in another department.</p>" + btn(link62("leave"), "Hand over my work", "#02315B") : (x.note ? "<p>Note: " + esc(x.note) + "</p>" : ""))]);
   }
   if (kind === "rq") {
@@ -1440,8 +1440,8 @@ function mails62(kind, x, before, r, me, mails) {
     mails.push([x.forEmail, "Courier for you: " + clean(x.party, 80) + " (" + r.no + ")", "<p>A courier has come for you at the office.</p><p><b>" + esc(x.party) + "</b>" + (x.place ? ", " + esc(x.place) : "") + "<br>" + esc([x.company, x.docket, x.contents].filter(Boolean).join(" · ")) + "</p>" + btn(link62("courier"), "Acknowledge - I received it", "#1e8e3e")]);
   if (kind === "ho" && x.status !== (before && before.status)) {
     var who = esc(x.empName || x.emp);
-    if (x.status === "submitted") ["agm@rivera.co.in", "hr@rivera.co.in"].forEach(function (a) { mails.push([a, "Handover for review: " + clean(x.empName || x.emp, 60), "<p><b>" + who + "</b> has submitted a handover to <b>" + esc(x.toName || x.to) + "</b>. The checklist was cross-checked by the app. AGM and HR both need to approve - please verify and approve, or send it back.</p>" + btn(link62("handover"), "Review handover", "#5b2c83")]); });
-    if (x.status === "admin_ok") { var left = x.agmBy ? "hr@rivera.co.in" : "agm@rivera.co.in"; mails.push([left, "Handover waiting for your approval: " + clean(x.empName || x.emp, 60) + " → " + clean(x.toName || x.to, 60), "<p>The handover of <b>" + who + "</b> to <b>" + esc(x.toName || x.to) + "</b> was approved by " + (x.agmBy ? "AGM" : "HR") + ". Your approval completes it.</p>" + btn(link62("handover"), "Review and approve", "#1e8e3e")]); }
+    if (x.status === "submitted") [mgmtLogin184(), "hr@rivera.co.in"].forEach(function (a) { mails.push([a, "Handover for review: " + clean(x.empName || x.emp, 60), "<p><b>" + who + "</b> has submitted a handover to <b>" + esc(x.toName || x.to) + "</b>. The checklist was cross-checked by the app. Management and HR both need to approve - please verify and approve, or send it back.</p>" + btn(link62("handover"), "Review handover", "#5b2c83")]); });
+    if (x.status === "admin_ok") { var left = (x.agmBy || x.mgmtBy) ? "hr@rivera.co.in" : mgmtLogin184(); mails.push([left, "Handover waiting for your approval: " + clean(x.empName || x.emp, 60) + " → " + clean(x.toName || x.to, 60), "<p>The handover of <b>" + who + "</b> to <b>" + esc(x.toName || x.to) + "</b> was approved by " + ((x.agmBy || x.mgmtBy) ? "Management" : "HR") + ". Your approval completes it.</p>" + btn(link62("handover"), "Review and approve", "#1e8e3e")]); }
     if (x.status === "returned" && /@/.test(x.emp || "")) mails.push([x.emp, "Handover sent back - please complete", "<p>Your handover was sent back:</p><p><i>" + esc(x.note || "") + "</i></p>" + btn(link62("handover"), "Open handover", "#E26A0C")]);
     if (x.status === "approved") [x.emp, x.to].forEach(function (t) { if (/@/.test(t || "")) mails.push([t, "Handover approved: " + clean(x.empName || x.emp, 60) + " → " + clean(x.toName || x.to, 60), "<p>The handover is approved. Open work has moved to <b>" + esc(x.toName || x.to) + "</b>.</p>" + btn(link62("handover"), "Open", "#02315B")]); });
   }
@@ -1450,6 +1450,9 @@ function mails62(kind, x, before, r, me, mails) {
 function staff62() { try { return JSON.parse(props().getProperty("STAFF62") || "[]"); } catch (e) { return []; } }
 function crNotify62() { var L = String(props().getProperty("COURIER_NOTIFY") || "agm@rivera.co.in,purchase@rivera.co.in").split(",").concat(["agm@rivera.co.in", "hr@rivera.co.in"]).map(function (s) { return s.trim().toLowerCase(); }).filter(function (s) { return /@/.test(s); }); return L.filter(function (e, i) { return L.indexOf(e) === i; }); }
 function deptMails85(d) { var M = { sales: "sales@rivera.co.in", purchase: "purchase@rivera.co.in", store: "inventory@rivera.co.in", accounts: "finance@rivera.co.in", hr: "hr@rivera.co.in", quality: "quality@rivera.co.in", prod: "production@rivera.co.in", ops: "operations@rivera.co.in", mgmt: "agm@rivera.co.in", admin: "agm@rivera.co.in", mkt: "crm@rivera.co.in" }; var out = []; try { var v = users().getDataRange().getValues(); for (var i = 1; i < v.length; i++) { var u = {}; UH.forEach(function (k, j) { u[k] = v[i][j]; }); if (u.status === "approved" && userPages(u).indexOf("dept." + d) >= 0) out.push(String(u.email).toLowerCase()); } } catch (e) { } if (!out.length && M[d]) out.push(M[d]); return out; }
+/* p184: leave + handover are approved by HR + Management (info@rivera.co.in login) - agm@ in LEAVE_APPROVERS is read as info@ */
+function mgmtLogin184() { return String(props().getProperty("MGMT_LOGIN") || "info@rivera.co.in").trim().toLowerCase(); }
+function lvAppr184() { var L = String(props().getProperty("LEAVE_APPROVERS") || "hr@rivera.co.in").split(",").concat(["hr@rivera.co.in", mgmtLogin184()]).map(function (s) { s = s.trim().toLowerCase(); return s === "agm@rivera.co.in" ? mgmtLogin184() : s; }).filter(function (s) { return /@/.test(s); }); return L.filter(function (e, i) { return L.indexOf(e) === i; }); }
 function lvApprovers71() { return String(props().getProperty("LEAVE_APPROVERS") || "agm@rivera.co.in,hr@rivera.co.in").split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(function (s) { return /@/.test(s); }); }
 function pubKey71(kind) { return hmac("pub71|" + kind).replace(/[^A-Za-z0-9]/g, "").slice(0, 20); }
 /* no-login forms: new employee (onb) and visitor (vis) — only with the key printed in the link / QR */
@@ -1654,7 +1657,7 @@ function work62Api(d, me) {
   if (d.op === "team") return { ok: true, team: team62(), md: md62(), courier: crNotify62(), staff: staff62() };
   if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att"), intv: pubKey71("intv"), flj: pubKey71("flj") }; }
   if (d.op === "intvInvite") { return intvInvite156(d, me); }
-  if (d.op === "lvappr") return { ok: true, list: lvApprovers71() };
+  if (d.op === "lvappr") return { ok: true, list: lvAppr184() };
   if (d.op === "regs") { if (!(me.role === "admin" || me.email === ADMIN || me.role === "finance")) throw "Only admin"; return regs71(); }
   /* Reminder / pending-approval list: the person taps "Send to email" — it goes to Management only, as an image + table */
   if (d.op === "shareImg") {
