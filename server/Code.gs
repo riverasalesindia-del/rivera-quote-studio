@@ -296,12 +296,13 @@ function installAutomation() {
   try { gemSweepInstall(); } catch (e) { }
   ScriptApp.newTrigger("dailyDigest").timeBased().atHour(8).nearMinute(30).everyDays(1).inTimezone("Asia/Kolkata").create();
   try { work62Install(); } catch (e) { }
+  try { meetInstall183(); } catch (e) { }
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
 }
 /* p167: Automation centre - every automatic job in one place: is its timer on, when did it last run, what did it do, any error */
-var AUTO167 = ["hourlyWatch", "dailyDigest", "gemSweepJob", "hrDates71", "regs71", "attDaily89", "workRemind62", "workEvening62"];
-var AUTORUN167 = { hourlyWatch: function () { return hourlyWatch(); }, attFill127: function () { return attFill127(); }, shipMail127: function () { return shipMail127(); }, woMail167: function () { return woMail167(true); }, dailyDigest: function () { return dailyDigest(); } };
+var AUTO167 = ["hourlyWatch", "dailyDigest", "gemSweepJob", "hrDates71", "regs71", "attDaily89", "workRemind62", "workEvening62", "meetJob183"];
+var AUTORUN167 = { meetJob183: function () { return meetJob183(); }, hourlyWatch: function () { return hourlyWatch(); }, attFill127: function () { return attFill127(); }, shipMail127: function () { return shipMail127(); }, woMail167: function () { return woMail167(true); }, dailyDigest: function () { return dailyDigest(); } };
 function autoStatus167() {
   var have = {}; try { ScriptApp.getProjectTriggers().forEach(function (t) { have[t.getHandlerFunction()] = (have[t.getHandlerFunction()] || 0) + 1; }); } catch (e) { }
   var sh = sheet("Log", ["time", "email", "action", "detail"]), last = sh.getLastRow(), rows = [];
@@ -1416,7 +1417,7 @@ function mails62(kind, x, before, r, me, mails) {
     [x.host].concat(lvApprovers71()).filter(function (e, i, a) { return /@/.test(e || "") && a.indexOf(e) === i; }).forEach(function (to) { mails.push([to, "Visitor at the gate: " + clean(x.name, 40) + (x.org ? " (" + clean(x.org, 40) + ")" : ""), vh]); });
   }
   if (kind === "wk") {
-    if (/@/.test(x.to || "") && x.to !== me.email && (!before || before.to !== x.to) && x.src !== "plan" && x.src !== "courier")
+    if (/@/.test(x.to || "") && x.to !== me.email && (!before || before.to !== x.to) && x.src !== "plan" && x.src !== "courier" && x.src !== "meet") /* p183: meeting work goes in one mail per person */
       mails.push([x.to, "New work for you: " + clean(x.title, 110) + (x.due ? " (by " + String(x.due).replace("T", " ").slice(0, 16) + ")" : ""), "<p><b>" + nm + "</b> gave you this work on <b>" + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, h:mm a") + "</b>:</p><p style='font-size:16px'><b>" + esc(x.title) + "</b></p>" + (x.details ? "<p>" + esc(x.details) + "</p>" : "") + (x.due ? "<p>Finish by <b>" + esc(String(x.due).replace("T", " ")) + "</b></p>" : "") + btn(SITE + "#plan", "Open my work", "#02315B")]);
     var md = md62();
     if (x.status === "done" && (!before || before.status !== "done") && /@/.test(x.from || "") && x.from !== me.email && x.from !== md && x.src !== "plan" && x.src !== "courier")
@@ -2086,4 +2087,188 @@ function apprPage145(p) {
     aprDecide164(rec, act, String(p.n || ""), who, who);
     return page(act === "ok" ? "Approved ✓" : "Rejected", "<p><b>" + esc(APR145T[rec.type] || "") + " " + esc(rec.refNo || "") + "</b> " + rec.status + ".</p><p>" + esc(rec.reqName || "") + " gets this at once by email and in Rivera ERP.</p>", act === "ok" ? "#1a7f37" : "#b42318");
   } catch (err) { return page("Error", esc(String(err)), "#b42318"); }
+}
+
+/* =============== p183: morning meeting → each person's work by mail + in My work ===============
+   Google Meet records and transcribes the meeting (set "Record / Transcribe automatically" once in the Calendar event).
+   Every 15 minutes this looks in Drive for the new "Notes by Gemini" (its "Suggested next steps") or, when Gemini notes do not
+   come within 45 minutes, the "Transcript" doc. It finds who must do what, makes a Work item (My work / Work Board) for each
+   person and sends each person ONE mail with their list. MD and Admin get the full list, with anything it could not match.
+   The meeting recording is shared (view) with everyone invited and they get a "Watch the recording" mail.
+   Script properties:  MEET_MATCH = words in the meeting title to pick up (default: morning|daily)
+                       MEET_LIVE  = 1 to send to everyone. Until then it is a PREVIEW: every mail goes only to Admin, no work is made, nothing is shared. */
+function meetCfg183() { var p = props(); return { match: new RegExp(p.getProperty("MEET_MATCH") || "morning|daily", "i"), live: p.getProperty("MEET_LIVE") === "1" }; }
+function meetInstall183() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "meetJob183") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("meetJob183").timeBased().everyMinutes(15).create();
+}
+/** Run once in the Apps Script editor (choose meetSetup183 ▸ Run ▸ allow) - gives the script Drive / Docs / Calendar access and starts the 15-minute timer. */
+function meetSetup183() { DriveApp.getRootFolder(); DocumentApp.getActiveDocument; CalendarApp.getDefaultCalendar(); meetInstall183(); Logger.log("Meeting automation is on (preview until Script property MEET_LIVE = 1)."); }
+function meetPeople183() {
+  var L = [], seen = {};
+  var add = function (name, email) { name = String(name || "").trim(); email = String(email || "").trim().toLowerCase(); var k = email + "|" + name.toLowerCase(); if (!name || !/@/.test(email) || seen[k]) return; seen[k] = 1; L.push({ name: name, email: email }); };
+  try { users().getDataRange().getValues().slice(1).forEach(function (r) { if (String(r[4]) === "approved") add(r[1], r[0]); }); } catch (e) { }
+  try { rows62("emp").forEach(function (x) { if (!/left|inactive|resign|relieved/i.test(String(x.status || ""))) add(x.name, x.email); }); } catch (e) { }
+  return L;
+}
+function meetNorm183(s) { return String(s || "").toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim(); }
+/* a name heard in the meeting → one person (full name, else a first name only one person has) */
+function meetWho183(name, P) {
+  var n = meetNorm183(name); if (!n) return null;
+  var full = P.filter(function (p) { return meetNorm183(p.name) === n; }); if (full.length) return full[0];
+  var first = n.split(" ")[0]; if (first.length < 3) return null;
+  var hit = P.filter(function (p) { return meetNorm183(p.name).split(" ")[0] === first; }), em = {};
+  hit.forEach(function (p) { em[p.email] = 1; });
+  return Object.keys(em).length === 1 ? hit[0] : null;
+}
+/* "by Friday", "tomorrow", "by 5th Dec", "in 3 days"…; default the next working day, 6 pm */
+function meetDue183(text, day) {
+  var t = String(text || "").toLowerCase(), base = new Date(day + "T12:00:00+05:30");
+  var at = function (n) { return Utilities.formatDate(new Date(base.getTime() + n * 864e5), "Asia/Kolkata", "yyyy-MM-dd"); };
+  var dow = Number(Utilities.formatDate(base, "Asia/Kolkata", "u")) % 7; /* 0 = Sunday */
+  var WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], m, out = null;
+  if (/\bday after tomorrow\b/.test(t)) out = at(2);
+  else if (/\b(today|end of (the )?day|eod|this evening|by evening|before lunch|immediately|right away|urgent(ly)?)\b/.test(t)) out = at(0);
+  else if (/\b(tomorrow|tmrw|tmw)\b/.test(t)) out = at(1);
+  else if ((m = t.match(/\bin (\d{1,2}) days?\b/))) out = at(Number(m[1]));
+  else if ((m = t.match(/\b(?:by|on|before|till|until)\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)?\b/))) {
+    var y = Number(day.slice(0, 4)), mo = m[2] ? MON3[m[2]] : Number(day.slice(5, 7)), dd = Number(m[1]);
+    if (dd >= 1 && dd <= 31) { var s = y + "-" + String(mo).padStart(2, "0") + "-" + String(dd).padStart(2, "0"); if (s < day) { if (m[2]) y++; else { mo++; if (mo > 12) { mo = 1; y++; } } s = y + "-" + String(mo).padStart(2, "0") + "-" + String(dd).padStart(2, "0"); } out = s; }
+  }
+  if (!out) for (var i = 0; i < 7; i++) if (new RegExp("\\b" + WD[i] + "\\b").test(t)) { out = at((i - dow + 7) % 7 || 7); break; }
+  if (!out && /\b(this week|end of (the )?week|weekend|by saturday)\b/.test(t)) out = at((6 - dow + 7) % 7 || 7);
+  if (!out && /\bnext week\b/.test(t)) out = at((1 - dow + 7) % 7 || 7);
+  if (!out) { var n = 1; if ((dow + 1) % 7 === 0) n = 2; out = at(n); }
+  return out + "T18:00";
+}
+/* Notes by Gemini ▸ "Suggested next steps": "[Ravi Kumar] Quotation: Ravi will send…", "Ravi Kumar will send…", "Ravi Kumar: send…" */
+function meetFromNotes183(text) {
+  var lines = String(text || "").split(/\n/), on = false, items = [], m;
+  for (var i = 0; i < lines.length; i++) {
+    var l = lines[i].trim(); if (!l) continue;
+    if (/^(suggested next steps|next steps|action items|action points)\b/i.test(l)) { on = true; continue; }
+    if (!on) continue;
+    if (/^(summary|details|you should review|please provide feedback|meeting records|attachments|transcript)\b/i.test(l) || /gemini can make mistakes|notes by gemini/i.test(l)) break;
+    l = l.replace(/^[\-\*•●○■☐☑☒✓✔]+\s*/, "").replace(/^\[\s?[xX]?\s?\]\s+/, "");
+    var who = "", task = l;
+    if ((m = l.match(/^\[([^\]]{2,80})\]\s*(.+)$/))) { who = m[1]; task = m[2]; }
+    else if ((m = l.match(/^([A-Z][A-Za-z.']+(?:\s+[A-Z][A-Za-z.']*){0,3})\s*[:–-]\s+(.+)$/))) { who = m[1]; task = m[2]; }
+    else if ((m = l.match(/^([A-Z][A-Za-z.']+(?:\s+[A-Z][A-Za-z.']*){0,3}?)\s+(?:will|to|should|needs? to|has to|must|is to|agreed to|plans? to|is going to)\s+/))) who = m[1];
+    items.push({ names: who ? who.split(/\s*(?:,|&|\band\b|\/)\s*/) : [], task: task.slice(0, 300) });
+  }
+  return items;
+}
+/* plain transcript (no Gemini): "I will…" → the speaker; "Ravi, please / Ravi will / Ravi should…" → Ravi. Marked as picked automatically. */
+function meetFromTranscript183(text, P) {
+  var items = [], firsts = {};
+  P.forEach(function (p) { var f = meetNorm183(p.name).split(" ")[0]; if (f && f.length >= 3) firsts[f] = 1; });
+  var ACT = /\b(send|call|prepare|submit|complete|finish|check|follow ?up|arrange|collect|visit|update|share|make|get|book|order|dispatch|pay|clear|close|fix|repair|test|quote|quotation|invoice|report|mail|confirm|speak|talk|plan|start|deliver|bring|purchase|buy|approve|inspect|load|ship)\b/i;
+  var SELF = /\b(i will|i'll|i shall|i am going to|i'm going to|i can do|let me|i'll take care|i will take care)\b/i;
+  var ASK = /\b(you|please|will|should|need to|needs to|have to|has to|must|take care|follow up|can you|kindly)\b/i;
+  String(text || "").split(/\n/).forEach(function (line) {
+    var m = line.match(/^\s*([^:\n]{2,60}):\s+(.+)$/); if (!m) return;
+    var spk = m[1].trim(), spkF = meetNorm183(spk).split(" ")[0];
+    m[2].replace(/([.?!])\s+/g, "$1\n").split("\n").forEach(function (s) {
+      s = s.trim(); if (s.length < 12 || s.length > 400 || !ACT.test(s)) return;
+      var who = [], low = " " + meetNorm183(s) + " ";
+      if (SELF.test(s)) who.push(spk);
+      Object.keys(firsts).forEach(function (f) { if (f !== spkF && low.indexOf(" " + f + " ") >= 0 && ASK.test(s)) who.push(f); });
+      if (who.length) items.push({ names: who, task: s.slice(0, 300) });
+    });
+  });
+  return items;
+}
+/* everyone invited to the meeting that day (the Calendar event's guests + creator), from the script owner's calendar */
+function meetGuests183(name, day) {
+  var out = [];
+  try {
+    var a = new Date(day + "T00:00:00+05:30"), b = new Date(a.getTime() + 864e5), want = meetNorm183(name);
+    CalendarApp.getDefaultCalendar().getEvents(a, b).forEach(function (ev) {
+      var t = meetNorm183(ev.getTitle()); if (!t || (t !== want && t.indexOf(want) < 0 && want.indexOf(t) < 0)) return;
+      ev.getGuestList(true).forEach(function (g) { out.push(String(g.getEmail() || "").toLowerCase()); });
+      (ev.getCreators() || []).forEach(function (c) { out.push(String(c || "").toLowerCase()); });
+    });
+  } catch (e) { log("automation", "meet183-calendar", String(e)); }
+  return out.filter(function (x, i, A) { return /@/.test(x) && A.indexOf(x) === i; });
+}
+/* the meeting video: give every guest view access and send them the link (preview: only Admin gets the mail, nothing is shared) */
+function meetRec183(rec, key, day, cfg, extra) {
+  var name = key.split("|")[0], to = meetGuests183(name, day), url = rec.getUrl(), shared = 0, err = "";
+  (extra || []).concat([md62()]).forEach(function (e) { e = String(e || "").toLowerCase(); if (/@/.test(e) && to.indexOf(e) < 0) to.push(e); });
+  if (cfg.live && to.length) { try { rec.addViewers(to); shared = to.length; } catch (e) { err = String(e); log("automation", "meet183-share", err); } }
+  var dd = Utilities.formatDate(new Date(day + "T12:00:00+05:30"), "Asia/Kolkata", "dd MMM yyyy");
+  var html = "<p>The recording of <b>" + esc(rec.getName()) + "</b> (" + dd + ") is ready.</p><p>" + btn(url, "Watch the recording", "#E26A0C") + btn(SITE + "#plan", "Open my work", "#02315B") + "</p>" +
+    (err ? "<p style='color:#8a5a00'>If the video does not open, ask the meeting organiser to share it - Meet normally shares it with everyone invited.</p>" : "");
+  if (cfg.live) to.forEach(function (e) { try { mail(e, APP + " — Meeting recording · " + dd, html); } catch (er) { } });
+  else { try { mail(ADMIN, APP + " — [PREVIEW] Meeting recording · " + dd, html + "<p style='background:#fff4e5;padding:8px 10px;border-radius:6px'><b>Preview mode:</b> nothing was shared. With MEET_LIVE = 1 these " + to.length + " people get view access and this mail: " + esc(to.join(", ")) + "</p>"); } catch (er) { } }
+  log("automation", "meet183-recording", rec.getName() + " · " + to.length + " people" + (cfg.live ? " · shared " + shared : " (preview)") + (err ? " · share error" : ""));
+  return to.length;
+}
+function meetSend183(f, items, day, cfg, PEOPLE, guess, rec) {
+  var url = f.getUrl(), title = f.getName(), per = {}, loose = [], STOP = /^(the|we|us|everyone|everybody|team|all|group|someone|they|you|i|management)$/i, md = md62();
+  items.forEach(function (it) {
+    var hit = false;
+    it.names.forEach(function (nm) {
+      nm = String(nm || "").trim(); if (!nm || STOP.test(nm)) return; hit = true;
+      var p = meetWho183(nm, PEOPLE); if (!p) { loose.push({ who: nm, task: it.task }); return; }
+      var o = per[p.email] = per[p.email] || { p: p, list: [] };
+      if (!o.list.some(function (x) { return x.task === it.task; })) o.list.push({ task: it.task, due: meetDue183(it.task, day) });
+    });
+    if (!hit) loose.push({ who: "", task: it.task });
+  });
+  var recs = [], sys = { email: "automation@rivera", name: "Morning meeting (auto)", role: "admin", status: "approved" };
+  Object.keys(per).forEach(function (e) { per[e].list.forEach(function (x) { recs.push({ kind: "wk", title: x.task.slice(0, 200), details: "From the meeting: " + title + "\n" + url, from: md, fromName: "Morning meeting", to: e, toName: per[e].p.name, due: x.due, pri: "normal", status: "new", pct: 0, src: "meet", meet183: f.getId(), created: new Date().toISOString() }); }); });
+  if (cfg.live && recs.length) for (var i = 0; i < recs.length; i += 25) recPut({ recs: recs.slice(i, i + 25) }, sys);
+  var dd = function (d) { return Utilities.formatDate(new Date(String(d).slice(0, 10) + "T12:00:00+05:30"), "Asia/Kolkata", "dd MMM"); };
+  var note = guess ? "<p style='color:#8a5a00'>Gemini notes were not found, so these lines were picked from the meeting transcript automatically. If something is wrong, tell Admin.</p>" : "";
+  Object.keys(per).forEach(function (e) {
+    var o = per[e], html = "<p>Hello " + esc(o.p.name) + ",</p><p>Your work from <b>" + esc(title) + "</b>:</p><ol>" + o.list.map(function (x) { return "<li style='margin:5px 0'><b>" + esc(x.task) + "</b> <span style='color:#5d6878'>· by " + dd(x.due) + "</span></li>"; }).join("") + "</ol>" + note + "<p>" + btn(SITE + "#plan", "Open my work", "#02315B") + btn(url, "Meeting notes", "#E26A0C") + (rec ? btn(rec.getUrl(), "Meeting recording", "#1a7f37") : "") + "</p>";
+    try { mail(cfg.live ? e : ADMIN, APP + " — " + (cfg.live ? "" : "[PREVIEW: would go to " + o.p.name + " <" + e + ">] ") + "Your work from the meeting · " + dd(day), html); } catch (er) { log("automation", "meet183-mail-error", e + " " + String(er)); }
+  });
+  var rows = []; Object.keys(per).forEach(function (e) { per[e].list.forEach(function (x) { rows.push(rowHtml([esc(per[e].p.name), esc(x.task), dd(x.due)])); }); });
+  var sum = "<p><b>" + esc(title) + "</b></p>" + (rows.length ? tableHtml("Work given in the meeting", ["Person", "Work", "By"], rows) : "<p>No work items were found in this meeting.</p>") +
+    tableHtml("Not matched to a person - please give these by hand", ["Name heard", "Work"], loose.map(function (x) { return rowHtml([esc(x.who || "(no name)"), esc(x.task)]); })) + note +
+    (cfg.live ? "" : "<p style='background:#fff4e5;padding:8px 10px;border-radius:6px'><b>Preview mode:</b> nobody else got a mail and no work was created. When this looks right, add the Script property <b>MEET_LIVE = 1</b> in Apps Script.</p>") + "<p>" + btn(url, "Meeting notes", "#E26A0C") + btn(SITE + "#work", "Work Board", "#02315B") + "</p>";
+  (cfg.live ? [md, ADMIN] : [ADMIN]).filter(function (x, i, a) { return /@/.test(x || "") && a.indexOf(x) === i; }).forEach(function (to) { try { mail(to, APP + " — " + (cfg.live ? "" : "[PREVIEW] ") + "Meeting work list · " + dd(day) + " · " + rows.length + " items", sum); } catch (er) { } });
+  log("automation", "meet183", title + " · " + Object.keys(per).length + " people · " + rows.length + " items · " + loose.length + " unmatched" + (cfg.live ? "" : " (preview)"));
+  return { people: Object.keys(per).length, items: rows.length, unmatched: loose.length, emails: Object.keys(per) };
+}
+/* "Morning Meeting (2026-12-02 09:30 GMT+05:30) - Transcript" / "Morning Meeting - 2026/12/02 09:30 GMT+05:30 - Notes by Gemini" / "… - Recording" → "morning meeting|2026-12-02" */
+function meetKey183(t, made) { var d = String(t).match(/(\d{4})[\/-](\d{2})[\/-](\d{2})/); return String(t).replace(/\s*-\s*(transcript|notes by gemini|recording)\s*$/i, "").replace(/[\s\-–(]*\d{4}[\/-]\d{2}[\/-]\d{2}.*$/, "").trim().toLowerCase() + "|" + (d ? d[1] + "-" + d[2] + "-" + d[3] : Utilities.formatDate(made, "Asia/Kolkata", "yyyy-MM-dd")); }
+function meetJob183() {
+  var cfg = meetCfg183(), P = props(), done = {}, now = Date.now(), groups = {}, out = [];
+  try { done = JSON.parse(P.getProperty("MEET183_DONE") || "{}"); } catch (e) { }
+  try {
+    var q = "trashed = false and modifiedDate > '" + Utilities.formatDate(new Date(now - 2 * 864e5), "UTC", "yyyy-MM-dd'T'HH:mm:ss") + "' and ((mimeType = 'application/vnd.google-apps.document' and (title contains 'Transcript' or title contains 'Notes by Gemini')) or (mimeType contains 'video/' and title contains 'Recording'))";
+    var it = DriveApp.searchFiles(q), n = 0;
+    while (it.hasNext() && n < 80) {
+      var f = it.next(); n++; var id = f.getId(), t = f.getName(); if (done[id] || !cfg.match.test(t)) continue;
+      var made = f.getDateCreated(); if (now - made.getTime() < 10 * 6e4) continue; /* still being written */
+      var key = meetKey183(t, made);
+      var g = groups[key] = groups[key] || { gem: null, tr: null, rec: null, ids: [] };
+      if (/notes by gemini/i.test(t)) { g.gem = f; g.ids.push(id); } else if (/transcript/i.test(t)) { g.tr = f; g.ids.push(id); } else if (/recording/i.test(t)) g.rec = f;
+    }
+    var PEOPLE = null;
+    Object.keys(groups).forEach(function (key) {
+      var g = groups[key], day = key.split("|")[1], got = [];
+      if (done["k:" + key]) g.ids.forEach(function (id) { done[id] = now; });
+      else {
+        var f = g.gem || (g.tr && now - g.tr.getDateCreated().getTime() > 45 * 6e4 ? g.tr : null); /* wait a little for Gemini notes */
+        if (f) try {
+          PEOPLE = PEOPLE || meetPeople183();
+          var txt = DocumentApp.openById(f.getId()).getBody().getText();
+          var items = g.gem ? meetFromNotes183(txt) : meetFromTranscript183(txt, PEOPLE);
+          var res = meetSend183(f, items, day, cfg, PEOPLE, !g.gem, g.rec); out.push(res); got = res.emails || [];
+          g.ids.forEach(function (id) { done[id] = now; }); done["k:" + key] = now;
+        } catch (e) { log("automation", "meet183-error", f.getName() + " " + String(e)); }
+      }
+      /* the video: share it once the work list has gone out, or after 3 hours if there are no notes at all */
+      if (g.rec && !done["r:" + key] && (done["k:" + key] || now - g.rec.getDateCreated().getTime() > 3 * 36e5)) {
+        try { meetRec183(g.rec, key, day, cfg, got); done[g.rec.getId()] = now; done["r:" + key] = now; } catch (e) { log("automation", "meet183-error", g.rec.getName() + " " + String(e)); }
+      }
+    });
+  } catch (e) { log("automation", "meet183-error", String(e)); }
+  var keep = {}; Object.keys(done).forEach(function (k) { if (now - done[k] < 5 * 864e5) keep[k] = done[k]; });
+  try { P.setProperty("MEET183_DONE", JSON.stringify(keep)); } catch (e) { }
+  return { ok: true, meetings: out.length, out: out };
 }
