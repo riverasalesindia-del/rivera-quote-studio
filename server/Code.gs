@@ -1563,6 +1563,8 @@ function regs71() {
 /* 8:30 — AGM and HR: birthdays and wedding anniversaries today */
 function hrDates71() {
   try { certExpiry124(); } catch (e124) { log("automation", "cert-expiry", String(e124)); }
+  try { docExpiry233(); } catch (e233) { log("automation", "doc-expiry-error", String(e233)); }   /* p233 */
+  try { pfEsiDue233(); } catch (e233b) { log("automation", "pf-esi-due-error", String(e233b)); }   /* p233 */
   var md = Utilities.formatDate(new Date(), "Asia/Kolkata", "MM-dd"), E = rows62("emp").filter(function (e) { return e.status !== "left"; });
   var b = E.filter(function (e) { return String(e.dob || "").slice(5, 10) === md; }), a = E.filter(function (e) { return e.marital === "Married" && String(e.marDate || "").slice(5, 10) === md; });
   if (!b.length && !a.length) return;
@@ -2536,4 +2538,36 @@ function coilPush189(d) {
     else { recPut({ recs: [{ kind: "ct189", day: day, station: st, opEmail: W.email, op: W.name, emp: W.emp, bio: W.bio, stage: clean(ev.stage || st, 40), wo: clean(ev.wo || "", 40), start: iso, end: iso, mins: 0, qty: Math.max(1, Math.min(999, Number(ev.qty) || 1)), rej: Math.max(0, Number(ev.rej) || 0), status: "done", src: "device" }] }, sys); saved++; }
   });
   return { ok: true, saved: saved };
+}
+
+/* p233: mail reminders for the web pages p231 (PF & ESI files) and p232 (Renewals). They run inside hrDates71 (the 8:30 am daily job that already
+   runs every day), so no new timer is needed. Change who gets them with Script properties RENEW_TO / PFESI_TO (comma separated). */
+function docExpiry233() {
+  var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), t0 = new Date(today).getTime(), dow = new Date(today).getDay();
+  var L = fileList().filter(function (f) { var m = f.meta || {}; return !m.del && m.renew === "yes" && m.expiry; }).map(function (f) { f.days = Math.round((new Date(f.meta.expiry).getTime() - t0) / 864e5); return f; });
+  /* mail on 60 / 30 / 15 / 7 / 3 / 1 / 0 days before, and every Monday for expired papers - no daily flood */
+  var hit = L.filter(function (f) { return [60, 30, 15, 7, 3, 1, 0].indexOf(f.days) >= 0 || (f.days < 0 && dow === 1); });
+  if (!hit.length) return 0;
+  hit.sort(function (a, b) { return a.days - b.days; });
+  var row = function (f) { var m = f.meta; return "<tr><td style='padding:5px 10px;border-bottom:1px solid #eee'><b>" + esc(m.title || f.name) + "</b><br><small style='color:#6b7686'>" + esc((m.group || "Documents") + (m.sub ? " ▸ " + m.sub : "")) + "</small></td><td style='padding:5px 10px;border-bottom:1px solid #eee;color:" + (f.days < 0 ? "#b42318" : f.days <= 7 ? "#b06000" : "#1d2939") + "'><b>" + (f.days < 0 ? "Expired " + (-f.days) + " days ago" : f.days === 0 ? "Expires TODAY" : "in " + f.days + " days") + "</b><br><small>" + esc(m.expiry) + "</small></td></tr>"; };
+  var html = "<p>These papers need renewal. Renew them, then open <b>Documents ▸ 🔄 Renewals</b> and press <b>⬆ Renewed copy</b> - the old one is kept as (old).</p><table style='border-collapse:collapse'>" + hit.map(row).join("") + "</table><p>" + btn(link62("ren232"), "Open Renewals") + "</p>";
+  var to = String(props().getProperty("RENEW_TO") || (MGMT184 + ",crm@rivera.co.in,hr@rivera.co.in"));
+  noAgm184(to).forEach(function (a) { a = String(a).trim(); if (/@/.test(a)) try { mail(a, "Papers to renew: " + hit.length + " (" + clean(hit[0].meta.title || hit[0].name, 50) + (hit.length > 1 ? " +" + (hit.length - 1) : "") + ")", html); } catch (e) { } });
+  log("automation", "doc-expiry", hit.length + " papers");
+  return hit.length;
+}
+function pfEsiDue233() {
+  var now = new Date(), day = Number(Utilities.formatDate(now, "Asia/Kolkata", "d")), ym = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM");
+  if ([10, 13, 15, 16, 18, 20, 25].indexOf(day) < 0) return 0;   /* before the 15th due date, on it, then a few times after */
+  var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) - 1; if (m < 1) { m = 12; y--; }
+  var wm = y + "-" + (m < 10 ? "0" : "") + m, MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], lab = MN[m - 1] + " " + y;
+  var have = {}; fileList().forEach(function (f) { var k = f.meta && f.meta.pf231; if (k && !f.meta.del) have[k] = 1; });
+  var SL = [["pfecr", "PF ECR"], ["pfch", "PF challan / TRRN"], ["esiret", "ESI contribution"], ["esich", "ESI challan"]], miss = SL.filter(function (s) { return !have[wm + "|" + s[0]]; });
+  if (!miss.length) return 0;
+  var late = day > 15;
+  var html = "<p>" + (late ? "<b style='color:#b42318'>LATE</b> - the" : "The") + " PF / ESI papers for the <b>" + lab + "</b> salary are " + (late ? "not uploaded yet (due on the 15th)." : "due on <b>15th</b> this month.") + " Still to upload:</p><ul>" + miss.map(function (s) { return "<li><b>" + s[1] + "</b></li>"; }).join("") + "</ul><p>Pay / file on the EPFO and ESIC portals, then upload each paper in <b>HR ▸ 🏛 PF & ESI files</b> - it is named and filed by itself, and the Compliance calendar is ticked.</p><p>" + btn(link62("pfesi231"), "Open PF & ESI files") + "</p>";
+  var to = String(props().getProperty("PFESI_TO") || "hr@rivera.co.in,finance@rivera.co.in" + (late ? "," + MGMT184 : ""));
+  noAgm184(to).forEach(function (a) { a = String(a).trim(); if (/@/.test(a)) try { mail(a, (late ? "LATE: " : "") + "PF / ESI for " + lab + " - " + miss.length + " paper" + (miss.length > 1 ? "s" : "") + " to upload", html); } catch (e) { } });
+  log("automation", "pf-esi-due", lab + " · " + miss.length + " missing");
+  return miss.length;
 }
