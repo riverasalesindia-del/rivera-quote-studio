@@ -18435,7 +18435,7 @@ try {
    Sales ▸ Company certificates (renewable / permanent, renewal alerts, used by quotations) · Management ▸ Rental shops + rent receipts ·
    Sales ▸ Inbox (shared WhatsApp / email inbox, assign, quick replies, broadcast) · Sales ▸ Find clients (research + outreach + meetings) ·
    Enquiry next steps (follow-up → quotation → order → invoice → payment) on the enquiry itself =============== */
-const SV124 = 167;
+const SV124 = 168;
 /* ---------- server version: the app tells Admin when Code.gs still needs deploying ---------- */
 try {
   const _ac = AUTH.call;
@@ -22727,7 +22727,930 @@ try {
   window.addEventListener("beforeunload", () => { try { ctrFlush168(); } catch { } });
 } catch (e) { console.warn("p168", e); }
 
-/* ===================== p169 (was p156/p78/p89/p128): Tender search — "On this page" summary strip (Tender247-style: total value, EMD, closing in 3 days, strong matches, already tracked;
+/* =============== p169:
+   (1) Company certificates = ONE page with every certificate: the certificate records AND every certificate file in All files
+       (ISO, NSIC, MSME / Udyam, IEC, GST, safety …), each marked 🔄 Renewable (with valid-till colour) or 📌 Permanent, 👁 View / ⬇ Download
+   (2) Courier register: 📍 Track on every docket - any courier (DTDC, Blue Dart, Professional, Speed Post, ST, Trackon, Delhivery, DHL, FedEx,
+       Safexpress … unknown ones go to the all-courier tracker), "📍 Track all in transit" in one tap, and Ask Rivera finds a docket
+   (3) Ask Rivera answers from live data for the person's own department: coils today, couriers, certificates, work orders =============== */
+/* ---------- (1) certificates ---------- */
+const certFiles169 = () => { try { return DSTORE.list.filter(f => !f.meta?.mgmt && f.meta?.group !== "Employees" && (["Registrations & certificates", "Safety certificates"].includes(f.meta?.group) || /certificate|\biso\b|nsic|msme|udyam|\biec\b|registration|licen[cs]e/i.test((f.meta?.title || f.name) + " " + (f.meta?.folder || ""))) && !/aadh?aar|pan card|passbook|marksheet|transfer cert|experience|\bration/i.test((f.meta?.title || f.name) + " " + (f.meta?.folder || ""))); } catch { return []; } };
+const certFileSoon169 = () => certFiles169().filter(f => { try { return ren165(f) && f.meta?.expiry && f.meta.expiry <= new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10); } catch { return false; } });
+try {
+  const _cc = VIEWS.ccert124;
+  VIEWS.ccert124 = function (v) {
+    _cc.apply(this, arguments);
+    try {
+      const linked = new Set(); ccAll124().forEach(c => { c.fileId && linked.add(c.fileId); (c.history || []).forEach(h => h.fileId && linked.add(h.fileId)); });
+      const files = certFiles169().filter(f => !linked.has(f.id)); if (!files.length) return;
+      const tmp = document.createElement("div"); VIEWS.cert164(tmp);
+      $(".topbar", tmp)?.remove(); $$("[data-c164]", tmp).forEach(c => { if (linked.has(c.dataset.c164)) c.remove(); });
+      const sec = document.createElement("section"); sec.className = "panel"; sec.style.marginTop = "12px";
+      sec.innerHTML = `<header><h2>📂 Certificate files (${files.length})</h2><span class="small muted">From All files ▸ Registrations & certificates - 👁 view, ⬇ download${isAdmin28() || isMD141() ? ", ⚙ mark renewable / valid till" : ""}</span></header>`;
+      const body = document.createElement("div"); body.className = "body"; while (tmp.firstChild) body.append(tmp.firstChild); sec.append(body); v.append(sec);
+      const soon = certFileSoon169(); if (soon.length) sec.insertAdjacentHTML("afterbegin", `<div class="note warn" style="margin:10px"><b>⚠ ${soon.length} certificate file${soon.length > 1 ? "s" : ""} expire within 30 days or already expired:</b> ${soon.map(f => `${esc(f.meta?.title || f.name)} (${dmy(f.meta.expiry)})`).join(" · ")}</div>`);
+      const h1 = $(".topbar h1", v); if (h1) h1.textContent = "🏅 Company certificates";
+    } catch (e) { console.warn("p169 cert view", e); }
+  };
+  DASHK111.push(["sales", "Certificate files to renew", () => certFileSoon169().length, "ccert124", {}, "bad"], ["mgmt", "Certificate files to renew", () => certFileSoon169().length, "ccert124", {}, "bad"]);
+} catch (e) { console.warn("p169 cert", e); }
+
+/* ---------- (2) courier tracking ---------- */
+const trk169 = (co, d) => { try { return (typeof dnTrk132 === "function" ? dnTrk132(co, d) : trk127(co, d)) || trk127(co, d); } catch { return d ? `https://www.17track.net/en/track?nums=${encodeURIComponent(d)}` : ""; } };
+try {
+  const _cv = VIEWS.courier;
+  VIEWS.courier = function (v) {
+    _cv.apply(this, arguments);
+    try {
+      $$("[data-cr]", v).forEach(tr => { const c = BIZ.rows[tr.dataset.cr]; if (!c?.docket) return; const td = tr.children[3]; const u = trk169(c.company, c.docket); u && td?.insertAdjacentHTML("beforeend", ` <a class="btn sm ghost" href="${esc(u)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Track ${esc(c.company || "")} ${esc(c.docket)}">📍 Track</a>`); });
+      const live = all28("cr").filter(c => c.docket && !/by hand/i.test(c.company || "") && (c.dir === "out" ? !["Delivered", "Returned"].includes(c.status) : c.status === "Pending") && String(c.date || "") >= new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
+      if (live.length) $(".topbar .row", v)?.insertAdjacentHTML("beforeend", `<a class="btn" href="https://www.17track.net/en/track?nums=${encodeURIComponent(live.slice(0, 40).map(c => String(c.docket).replace(/\s+/g, "")).join(","))}" target="_blank" rel="noopener" title="Every courier from the last 30 days that is not delivered / acknowledged">📍 Track all in transit (${live.length})</a>`);
+    } catch (e) { console.warn("p169 courier", e); }
+  };
+  const _cp = crPanel62;
+  crPanel62 = function (src) {
+    const D = _cp.apply(this, arguments);
+    const put = () => { try { const c = src?.id ? BIZ.rows[src.id] || src : null, dr = D?.nodeType ? D : $("#dr26"); if (c?.docket && dr && !$(".trk169", dr)) { const u = trk169(c.company, c.docket); u && $(".dr26-b", dr)?.insertAdjacentHTML("afterbegin", `<div class="trk169 note" style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><span>🚚 <b>${esc(c.company || "Courier")}</b> · ${esc(c.docket)}</span><span style="flex:1"></span><a class="btn sm primary" href="${esc(u)}" target="_blank" rel="noopener">📍 Track now</a></div>`); } } catch { } };
+    put(); setTimeout(put, 300); return D;
+  };
+} catch (e) { console.warn("p169 courier0", e); }
+
+/* ---------- (3) Ask Rivera: live answers for the person's own department ---------- */
+try {
+  const ok = r => { try { return typeof okRoute32 === "function" ? okRoute32(r) : allowed21(r); } catch { return false; } };
+  const go = (route, ui) => () => { Object.assign(BIZ.ui, ui || {}); location.hash = route; render(); };
+  const ASK169 = [
+    [/\b(coils?|production|productivity|output)\b.*\b(today|now|morning|afternoon|operator|who)\b|\bhow many coils\b|\bcoil count\b/i, "prod168", () => {
+      const t = todayISO(), E = events168(t, t), tot = E.reduce((a, e) => a + e.qty, 0), m = E.filter(e => e.shift === "Morning").reduce((a, e) => a + e.qty, 0), af = E.filter(e => e.shift === "Afternoon").reduce((a, e) => a + e.qty, 0);
+      const by = {}; E.forEach(e => by[e.op] = (by[e.op] || 0) + e.qty); const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      return { html: `<b>Coils today: ${tot}</b><br>Morning ${m} · Afternoon ${af}${top.length ? "<hr>" + top.map(([o, n], i) => `${["🥇", "🥈", "🥉", "4.", "5."][i]} ${esc(o)} - <b>${n}</b>`).join("<br>") : "<br><span class='small'>No coils counted yet today.</span>"}`, acts: [{ l: "Open Coil productivity", go: go("prod168", { p168r: "today" }) }, { l: "Open Shop-floor counter", go: go("ctr168") }] };
+    }],
+    [/\b(couriers?|dockets?|awb|consignment|track(ing)?|parcels?)\b/i, "courier", s => {
+      const w = (s.match(/\b([A-Z]{0,4}\d{6,}[A-Z0-9]*)\b/i) || [])[1];
+      const words = s.toLowerCase().replace(/\b(couriers?|dockets?|awb|track(ing)?|where|is|are|my|the|parcels?|status|of|from|to|pending|show|all|list)\b/g, " ").trim().split(/\s+/).filter(x => x.length > 2);
+      const C = all28("cr").filter(c => w ? String(c.docket || "").replace(/\s+/g, "").toLowerCase().includes(w.toLowerCase()) : words.length ? words.some(x => String(c.party || "").toLowerCase().includes(x)) : c.status === "Pending").sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
+      const P = w ? all28("po").filter(p => String(p.ship?.docket || "").toLowerCase().includes(w.toLowerCase())).slice(0, 3) : [];
+      if (!C.length && !P.length) return { html: w ? `No courier with docket <b>${esc(w)}</b> in the ERP. Track it anyway:` : "No matching courier. Type the docket number, e.g. “track D12345678”.", acts: [...(w ? [{ l: "📍 Track " + w, go: () => window.open(trk169("", w), "_blank") }] : []), { l: "Open Courier register", go: go("courier", { cr62: "all" }) }] };
+      return { html: C.map(c => `${c.dir === "in" ? "📥" : "📤"} <b>${esc(c.party || "")}</b> · ${esc(c.company || "")} ${esc(c.docket || "")}<br><span class="small">${esc(dmy62?.(c.date) || c.date || "")} · ${esc(c.status || "")}${c.contents ? " · " + esc(c.contents) : ""}</span>`).concat(P.map(p => `🛒 PO <b>${esc(p.no)}</b> · ${esc(p.supplier || "")} · ${esc(p.ship.company || "")} ${esc(p.ship.docket)}`)).join("<hr>"),
+        acts: [...C.filter(c => c.docket).slice(0, 3).map(c => ({ l: "📍 Track " + c.docket, go: () => window.open(trk169(c.company, c.docket), "_blank") })), ...P.map(p => ({ l: "📍 Track " + p.ship.docket, go: () => window.open(trk169(p.ship.company, p.ship.docket), "_blank") })), { l: "Open Courier register", go: go("courier", { cr62: "all" }) }] };
+    }],
+    [/\b(certificates?|iso|nsic|udyam|msme|iec|licen[cs]e)\b/i, "ccert124", s => {
+      const q = s.toLowerCase().replace(/\b(certificates?|show|open|send|copy|of|the|our|me|to|all|list|expir\w*|renew\w*)\b/g, " ").replace(/\s+/g, " ").trim();
+      const R = ccAll124().filter(c => !q || has71([c.name, c.certNo, c.issuer], q)), F = certFiles169().filter(f => !q || has71([f.meta?.title, f.name, f.meta?.folder], q)), soon = [...ccSoon124().map(c => c.name), ...certFileSoon169().map(f => f.meta?.title || f.name)];
+      return { html: `${soon.length ? `<b style="color:#b42318">⚠ To renew: ${soon.map(esc).join(", ")}</b><hr>` : ""}${R.length + F.length ? `Found <b>${R.length + F.length}</b> certificate${R.length + F.length > 1 ? "s" : ""}:` : "No certificate matches - open the page to see all."}`,
+        acts: [...R.slice(0, 4).filter(c => c.fileId).map(c => ({ l: "👁 " + c.name, go: () => openFile62(c.fileId, c.fileName) })), ...F.slice(0, 4).map(f => ({ l: "👁 " + (f.meta?.title || f.name), go: () => openFile62(f.id, f.name) })), { l: "Open Company certificates", go: go("ccert124") }] };
+    }],
+    [/\bwork ?orders?\b|\bcustomer po\b|\bpurchase orders? from customer/i, "wo165", () => {
+      const L = woRows165(), fy = fy165(todayISO()), thisFy = L.filter(r => (r.fy || fy165(r.date)) === fy), open = L.filter(r => /open|progress|part/i.test(r.status || ""));
+      return { html: `<b>${L.length}</b> work orders in the repository · <b>${thisFy.length}</b> this F.Y ${esc(fy)} · <b>${open.length}</b> open${open.length ? "<hr>" + open.slice(0, 5).map(r => `${esc(r.no || "")} · ${esc(r.customer || "")}`).join("<br>") : ""}`, acts: [{ l: "Open Work order repository", go: go("wo165") }] };
+    }]
+  ];
+  const _a169 = askRivera110;
+  askRivera110 = function (q) {
+    const s = String(q || "").trim(), hr = /salary|experience|offer|appointment|employee|internship|bonafide|relieving|joining|leave|not work|error|problem/i.test(s);
+    const hit = s && !hr && ASK169.find(([re, r]) => re.test(s) && ok(r));
+    if (hit) { try { return hit[2](s); } catch (e) { console.warn("p169 ask", e); } }
+    return _a169.apply(this, arguments);
+  };
+  /* suggestion chips for the person's own work when the assistant opens */
+  new MutationObserver(() => {
+    const P = $("#ar110"); if (!P || P.dataset.s169) return; const tips = P.querySelector(".ar110a .acts"); if (!tips) return; P.dataset.s169 = 1;
+    const chips = [["prod168", "How many coils today?"], ["courier", "Couriers pending"], ["ccert124", "Certificates to renew"], ["wo165", "Open work orders"]].filter(([r]) => ok(r));
+    chips.forEach(([, t]) => tips.insertAdjacentHTML("afterbegin", `<button type="button" data-s169="${esc(t)}">${esc(t)}</button>`));
+    $$("[data-s169]", P).forEach(b => b.onclick = () => { const I = $("form input", P); if (I) { I.value = b.dataset.s169; $("form", P).requestSubmit(); } });
+  }).observe(document.body, { childList: true, subtree: true });
+} catch (e) { console.warn("p169 ask0", e); }
+
+/* =============== p170: order flow gaps
+   (1) Enquiry ▸ "Make sales order" uses the latest quotation (items, rates, GST, advance %) instead of a blank one-line order
+   (2) the enquiry becomes Won by itself when its sales order is confirmed or its quotation is marked won (no one has to change the stage) =============== */
+try {
+  const _lp170 = leadPanel28;
+  leadPanel28 = function (src) {
+    const out = _lp170.apply(this, arguments);
+    try {
+      const l = src?.id && BIZ.rows[src.id], D = $("#dr26"), b = D && $("#ns124o", D); if (!l || !b) return out;
+      const Q = (STATE.quotes || []).filter(q => q.leadId === l.id || norm31(q.customer) === norm31(l.company)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const SO = all28("so").filter(s => s.leadId === l.id || (norm31(s.customer) === norm31(l.company) && String(s.date) >= String(l.at).slice(0, 10)));
+      if (!SO.length && Q.length) { const so = soFromQuote31(Q[0]); if (so) { b.querySelector("small") && (b.querySelector("small").textContent = `From quotation ${Q[0].no || ""}`); b.onclick = () => soPanel31({ ...so, leadId: l.id, email: so.email || l.email || "", phone: so.phone || l.phone || "" }); } }
+    } catch (e) { console.warn("p170 lead", e); }
+    return out;
+  };
+} catch (e) { console.warn("p170 lead0", e); }
+async function won170() {
+  try {
+    if (!BIZ.loaded || !(isAdmin28() || (typeof isMyDept85 === "function" && isMyDept85("sales")))) return;
+    const k = "rqs.won170"; if (Date.now() - (+localStorage.getItem(k) || 0) < 10 * 60e3) return; localStorage.setItem(k, String(Date.now()));
+    const L = all28("lead").filter(l => !["won", "lost"].includes(l.stage)); if (!L.length) return;
+    const SO = all28("so").filter(s => ["confirmed", "part", "delivered", "invoiced", "closed"].includes(s.status)), QW = (STATE.quotes || []).filter(q => q.status === "won");
+    const recs = [];
+    for (const l of L) {
+      const so = SO.find(s => s.leadId === l.id), q = QW.find(x => x.leadId === l.id); if (!so && !q) continue;
+      const R = JSON.parse(JSON.stringify(l)); R.stage = "won"; logAdd28(R, "Won", so ? `Sales order ${so.no} confirmed` : `Quotation ${q.no || ""} won`); recs.push(R);
+    }
+    for (let i = 0; i < recs.length; i += 25) await bizPut28(recs.slice(i, i + 25));
+    if (recs.length) toast(`${recs.length} enquir${recs.length === 1 ? "y" : "ies"} marked Won from their orders`);
+  } catch (e) { console.warn("p170 won", e); }
+}
+try { const _bs170 = bizSync28; bizSync28 = async function () { const r = await _bs170.apply(this, arguments); setTimeout(won170, 2500); return r; }; } catch (e) { console.warn("p170 sync", e); }
+
+/* =============== p171: Purchase ▸ 🏆 Supplier scorecard (automatic) + 📞 PO chase list
+   Scores come from what really happened - no one types them:
+   on-time delivery (PO "need by" vs first receipt note / GRN), quality (rejected qty in receipt notes + purchase returns), price (rate vs the lowest other
+   supplier for the same item in 12 months). Weights as the vendor evaluation: quality 30, delivery 25, price 20.
+   Chase list: every open PO that is late or due in 2 days and not fully received - WhatsApp / email the supplier, track the courier. =============== */
+const sc171 = (v, steps) => { for (const [lim, s] of steps) if (v <= lim) return s; return 1; };
+function supScore171(months) {
+  const since = new Date(Date.now() - (months || 12) * 30 * 864e5).toISOString().slice(0, 10);
+  const POs = all28("po").filter(p => p.supplier && !["draft", "cancelled", "indent", "pending"].includes(p.status) && String(p.date || "") >= since);
+  const RN = all28("rn"), MV = all28("move").filter(m => m.type === "grn"), RET = all28("pret"), minRate = {};
+  POs.forEach(p => (p.lines || []).forEach(l => { const k = l.item || String(l.desc || "").toLowerCase().trim(), r = Number(l.rate) || 0; if (!k || !r) return; (minRate[k] ||= {})[p.supplier] = Math.min(minRate[k][p.supplier] ?? Infinity, r); }));
+  const S = {};
+  for (const p of POs) {
+    const s = (S[p.supplier] ||= { name: p.supplier, pos: 0, value: 0, dueN: 0, onTime: 0, lateDays: 0, acc: 0, rej: 0, qcFail: 0, pIdx: [], open: 0 });
+    s.pos++; s.value += poTotal28(p); if (["approved", "sent", "part"].includes(p.status)) s.open++;
+    const rns = RN.filter(r => r.po === p.id || (r.poNo && r.poNo === p.no)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const first = rns[0]?.date || MV.filter(m => m.po === p.id || m.ref === p.no).map(m => String(m.date || "")).filter(Boolean).sort()[0];
+    if (p.needBy && first) { s.dueN++; if (String(first) <= String(p.needBy)) s.onTime++; else s.lateDays += Math.round((new Date(first) - new Date(p.needBy)) / 864e5); }
+    if (rns.length) rns.forEach(r => { (r.lines || []).forEach(l => { const q = Number(l.qty) || 0, rj = Number(l.rej) || 0; s.acc += Math.max(0, q - rj); s.rej += rj; }); if (r.status === "rej") s.qcFail++; });
+    else (p.lines || []).forEach(l => { s.acc += Number(l.recd) || 0; });
+    RET.filter(r => r.po === p.id).forEach(r => (r.lines || []).forEach(l => { const q = Number(l.qty) || 0; s.rej += q; s.acc = Math.max(0, s.acc - q); }));
+    (p.lines || []).forEach(l => { const k = l.item || String(l.desc || "").toLowerCase().trim(), r = Number(l.rate) || 0; if (!k || !r) return; const others = Object.entries(minRate[k] || {}).filter(([n]) => n !== p.supplier).map(([, x]) => x); if (others.length) s.pIdx.push(r / Math.min(...others)); });
+  }
+  return Object.values(S).map(s => {
+    const ot = s.dueN ? s.onTime / s.dueN * 100 : null, rj = s.acc + s.rej ? s.rej / (s.acc + s.rej) * 100 : null, pi = s.pIdx.length ? s.pIdx.reduce((a, b) => a + b, 0) / s.pIdx.length : null;
+    const dS = ot == null ? null : ot >= 95 ? 5 : ot >= 85 ? 4 : ot >= 70 ? 3 : ot >= 50 ? 2 : 1, qS = rj == null ? null : sc171(rj, [[0.5, 5], [2, 4], [5, 3], [10, 2]]) - (s.qcFail ? 1 : 0), pS = pi == null ? null : sc171(pi, [[1.0, 5], [1.05, 4], [1.1, 3], [1.2, 2]]);
+    const parts = [[qS, 30], [dS, 25], [pS, 20]].filter(([x]) => x != null), w = parts.reduce((a, [, w]) => a + w, 0), pct = w ? Math.round(parts.reduce((a, [x, w]) => a + Math.max(1, x) * w, 0) / w * 20) : null;
+    return { ...s, ot, rj, pi, dS, qS: qS == null ? null : Math.max(1, qS), pS, pct, grade: pct == null ? "-" : pct >= 85 ? "A" : pct >= 70 ? "B" : pct >= 50 ? "C" : "D" };
+  }).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.value - a.value);
+}
+const supContact171 = name => { const n = String(name || "").toLowerCase().trim(); const s = all28("sup").find(x => String(x.name || "").toLowerCase().trim() === n) || all28("dc").find(d => d.reg116 === "vend" && String(d.name || "").toLowerCase().trim() === n) || {}; return { phone: String(s.phone || s.mobile || s.contactPhone || "").replace(/\D/g, "").slice(-10), email: s.email || s.mail || "" }; };
+function chase171() {
+  const t = todayISO(), soon = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+  return all28("po").filter(p => ["approved", "sent", "part"].includes(p.status) && p.needBy && p.needBy <= soon && (p.lines || []).some(l => (Number(l.recd) || 0) < (Number(l.qty) || 0)))
+    .map(p => { const c = supContact171(p.supplier), ph = String(p.supplierPhone || "").replace(/\D/g, "").slice(-10); return { p, late: Math.round((new Date(t) - new Date(p.needBy)) / 864e5), c: { phone: ph.length === 10 ? ph : c.phone, email: p.supplierEmail || c.email } }; }).sort((a, b) => b.late - a.late);
+}
+try {
+  ROUTES.push(["sup171", "Supplier scorecard", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "sup171") { try { return isAdmin28() || isMD141() || _al.call(this, "purchase"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.sup171 = v => {
+    bizSync28();
+    const U = BIZ.ui, mo = Number(U.s171m) || 12, L = supScore171(mo), C = chase171(), q = (U.s171q || "").toLowerCase(), LL = L.filter(s => !q || s.name.toLowerCase().includes(q));
+    const msg = x => `Dear Sir, our PO ${x.p.no} dated ${dmy(x.p.date)} was due on ${dmy(x.p.needBy)}. ${x.late > 0 ? `It is ${x.late} day${x.late > 1 ? "s" : ""} late. ` : ""}Kindly share the dispatch details (docket / LR no) today. - ${SETTINGS.company?.name || "Rivera"} Purchase`;
+    const chip = (s, txt) => s == null ? '<span class="muted small">no data</span>' : `<span class="chip ${s >= 4 ? "ok" : s >= 3 ? "warn" : "bad"}">${txt}</span>`;
+    v.innerHTML = top62("Purchase", "🏆 Supplier scorecard", "Every supplier scored by itself from real POs and goods receipts: on-time delivery, quality (rejections, QC), price vs other suppliers. Late POs to chase are on top.",
+      `<button class="btn" type="button" id="s171x">⬇ Excel</button>`)
+      + `<section class="panel"><header><h2>📞 Chase list - ${C.length} PO${C.length === 1 ? "" : "s"} late or due in 2 days</h2></header><div class="body" style="overflow:auto">${C.length ? `<table class="t"><thead><tr><th>PO</th><th>Supplier</th><th>Need by</th><th>Status</th><th>Dispatch</th><th></th></tr></thead><tbody>${C.map(x => { const s = x.p.ship || {}, tk = s.docket ? trk169(s.company, s.docket) : ""; return `<tr><td><b>${esc(x.p.no)}</b><div class="small muted">${esc(dmy(x.p.date))}</div></td><td>${esc(x.p.supplier)}</td><td><span class="chip ${x.late > 0 ? "bad" : "warn"}">${x.late > 0 ? x.late + " day" + (x.late > 1 ? "s" : "") + " late" : x.late === 0 ? "due today" : "due " + dmy(x.p.needBy)}</span></td><td class="small">${esc(x.p.status)}</td><td class="small">${s.docket ? `${esc(s.company || "")} ${esc(s.docket)}` : '<span class="muted">not dispatched</span>'}</td><td style="white-space:nowrap">${x.c.phone ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/91${x.c.phone}?text=${encodeURIComponent(msg(x))}">💬 WhatsApp</a>` : ""}${x.c.email ? ` <a class="btn sm" href="mailto:${esc(x.c.email)}?subject=${encodeURIComponent("Dispatch status - PO " + x.p.no)}&body=${encodeURIComponent(msg(x))}">✉ Email</a>` : ""}${tk ? ` <a class="btn sm" target="_blank" rel="noopener" href="${esc(tk)}">📍 Track</a>` : ""} <button class="btn sm ghost" type="button" data-s171p="${x.p.id}">Open</button></td></tr>`; }).join("")}</tbody></table>` : '<p class="muted">✓ No late POs. Everything due is received.</p>'}</div></section>
+      <section class="panel"><header style="flex-wrap:wrap;gap:8px"><h2>Supplier scores (${LL.length})</h2><span style="flex:1"></span><select id="s171m">${[3, 6, 12, 24].map(m => `<option value="${m}" ${m === mo ? "selected" : ""}>Last ${m} months</option>`).join("")}</select><input type="search" id="s171q" placeholder="Search supplier…" value="${esc(U.s171q || "")}" data-live="1" style="max-width:220px"></header>
+      <div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Grade</th><th>Supplier</th><th class="n">POs</th><th class="n">Value</th><th>On time</th><th>Quality</th><th>Price</th><th class="n">Score</th></tr></thead><tbody>
+      ${LL.map(s => `<tr><td><span class="chip ${s.grade === "A" ? "ok" : s.grade === "B" ? "" : s.grade === "C" ? "warn" : s.grade === "D" ? "bad" : ""}" style="font-size:1rem;font-weight:800">${s.grade}</span></td><td><b>${esc(s.name)}</b>${s.open ? `<div class="small muted">${s.open} open PO${s.open > 1 ? "s" : ""}</div>` : ""}</td><td class="n">${s.pos}</td><td class="n mono">${inr28(Math.round(s.value))}</td>
+        <td>${chip(s.dS, s.ot == null ? "" : `${Math.round(s.ot)}%${s.lateDays ? ` · ${s.lateDays} d late` : ""}`)}<div class="small muted">${s.dueN ? `${s.onTime}/${s.dueN} on time` : "needs need-by date + GRN"}</div></td>
+        <td>${chip(s.qS, s.rj == null ? "" : `${s.rj.toFixed(1)}% rejected`)}${s.qcFail ? `<div class="small" style="color:#d93025">${s.qcFail} lot${s.qcFail > 1 ? "s" : ""} fully rejected</div>` : ""}</td>
+        <td>${chip(s.pS, s.pi == null ? "" : s.pi <= 1.001 ? "lowest" : `+${Math.round((s.pi - 1) * 100)}% vs lowest`)}</td>
+        <td class="n"><b>${s.pct ?? "-"}</b>${s.pct != null ? "/100" : ""}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No POs in this period.</td></tr>'}</tbody></table>
+      <p class="small muted">A ≥ 85 · B ≥ 70 · C ≥ 50 · D below 50. On time = first goods receipt on or before the PO "need by" date. Price compares the same item with the lowest rate from any other supplier in the period.</p></div></section>`;
+    $("#s171m", v).onchange = e => { U.s171m = e.target.value; render(); };
+    $("#s171q", v).oninput = e => { U.s171q = e.target.value; clearTimeout(W62.s171t); W62.s171t = setTimeout(() => { render(); const i = $("#s171q"); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 250); };
+    $$("[data-s171p]", v).forEach(b => b.onclick = () => poPanel28(BIZ.rows[b.dataset.s171p]));
+    $("#s171x", v).onclick = () => xlsx71(`supplier-scorecard-${todayISO()}.xlsx`, [["Grade", "Supplier", "POs", "Value", "On time %", "On time", "Days late (total)", "Rejected % (GRN + returns)", "Lots fully rejected", "Price vs lowest", "Score /100"], ...L.map(s => [s.grade, s.name, s.pos, Math.round(s.value), s.ot == null ? "" : Math.round(s.ot), s.dueN ? `${s.onTime}/${s.dueN}` : "", s.lateDays, s.rj == null ? "" : Number(s.rj.toFixed(2)), s.qcFail, s.pi == null ? "" : Number(s.pi.toFixed(3)), s.pct ?? ""])], "Scorecard");
+  };
+  const add171 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add171("purchase", "Reports", ["🏆 Supplier scorecard", "sup171", {}, "Automatic grades: on time, quality, price + late POs to chase"]);
+  add171("mgmt", "Reports", ["🏆 Supplier scorecard", "sup171", {}, "Automatic supplier grades and late POs"]);
+  DASHK111?.push?.(["purchase", "POs late - chase", () => chase171().filter(x => x.late > 0).length, "sup171", {}, "bad"]);
+  HELP110?.push?.([/supplier (score|rating|grade|performance)|vendor (score|rating|grade|performance)|late po|chase|follow.?up po/i, "Purchase ▸ Supplier scorecard", "sup171", {}, "Automatic supplier grades and the list of late POs to chase."]);
+} catch (e) { console.warn("p171", e); }
+
+/* =============== p172: HR ▸ ⏱ Attendance analysis - month by month from the fingerprint punches
+   Per employee: present / half / absent / leave days, late days + late minutes, early going, missed punches (no check-out),
+   hours worked, overtime (after shift end, Sundays fully). One tap puts the OT hours into the payroll draft (no more typing).
+   Missed-punch list with WhatsApp to the employee to get it corrected. Shift timings are set on the HR PC (saved on that device). =============== */
+const SH172D = { start: "09:00", grace: "09:15", end: "17:30", otMin: 30 };
+const sh172 = () => { try { return { ...SH172D, ...JSON.parse(localStorage.getItem("rqs.shift172") || "{}") }; } catch { return { ...SH172D }; } };
+const m172 = t => { const [h, m] = String(t || "").split(":").map(Number); return (h || 0) * 60 + (m || 0); };
+function att172(mm) {
+  const S = sh172(), st = m172(S.start), gr = m172(S.grace), en = m172(S.end), otMin = Number.isFinite(+S.otMin) ? Math.max(1, +S.otMin) : 30, E = emps89(), today = todayISO();
+  const P = all28("pd").filter(p => String(p.day || "").startsWith(mm) && p.day <= today), miss = [], by = new Map();
+  P.forEach(p => { const e = empOfPd89(p, E); if (e) (by.get(e) || by.set(e, []).get(e)).push(p); });
+  const rows = E.map(e => {
+    const sum = attSum29(attDays29(e.id, mm)), r = { e, P: sum.P, H: sum.H, A: sum.A, L: sum.L, late: 0, lateMin: 0, early: 0, earlyMin: 0, miss: 0, hrs: 0, days: 0, ot: 0 };
+    (by.get(e) || []).forEach(p => {
+      if (!p.in) return; const a = m172(p.in), sun = new Date(p.day + "T12:00:00").getDay() === 0;
+      if (!sun && a > gr) { r.late++; r.lateMin += a - st; }
+      if (!p.out || p.out === p.in) { if (p.day < today) { r.miss++; miss.push({ e, p }); } return; }
+      const b = m172(p.out), h = Math.max(0, (b - a) / 60); r.hrs += h; r.days++;
+      if (sun) r.ot += Math.floor(h * 2) / 2;
+      else { if (b < en) { r.early++; r.earlyMin += en - b; } if (b - en >= otMin) r.ot += Math.floor((b - en) / 30) / 2; }
+    });
+    r.avg = r.days ? r.hrs / r.days : 0; return r;
+  });
+  return { rows, miss: miss.sort((a, b) => String(b.p.day).localeCompare(String(a.p.day))), S };
+}
+try {
+  ROUTES.push(["att172", "Attendance analysis", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "att172") { try { return isAdmin28() || isMD141() || _al.call(this, "hr"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.att172 = v => {
+    bizSync28();
+    const U = BIZ.ui, mm = U.a172m || todayISO().slice(0, 7), { rows, miss, S } = att172(mm), q = (U.a172q || "").toLowerCase(), R = rows.filter(r => !q || `${r.e.name} ${r.e.dept || ""} ${r.e.code || ""}`.toLowerCase().includes(q));
+    const sal = all28("sal").find(s => s.month === mm), locked = sal && ["approved", "paid"].includes(sal.status), otTot = rows.reduce((a, r) => a + r.ot, 0);
+    const hm = n => n >= 60 ? `${Math.floor(n / 60)} h ${n % 60} m` : `${n} m`, tot = k => rows.reduce((a, r) => a + r[k], 0);
+    const kpi = (l, n, tone) => `<div class="panel" style="padding:12px 14px;min-width:130px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.5rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div></div>`;
+    v.innerHTML = top62("HR", "⏱ Attendance analysis", `From the fingerprint machine: late coming, early going, missed punches, hours and overtime for every employee. Office ${esc(S.start)}–${esc(S.end)}, late after ${esc(S.grace)}.`,
+      `<input type="month" id="a172m" value="${esc(mm)}"><button class="btn" type="button" id="a172s">⚙ Shift timings</button><button class="btn" type="button" id="a172x">⬇ Excel</button>${otTot ? `<button class="btn primary" type="button" id="a172p" ${locked ? "disabled title='Payroll for this month is already approved'" : ""}>➜ Put ${otTot} OT hours into payroll</button>` : ""}`)
+      + `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("Late arrivals", tot("late"), tot("late") ? "#b35c00" : "")}${kpi("Early going", tot("early"), tot("early") ? "#b35c00" : "")}${kpi("Missed punches", tot("miss"), tot("miss") ? "#d93025" : "")}${kpi("Absent days", tot("A"), tot("A") ? "#d93025" : "")}${kpi("Overtime hours", otTot)}${kpi("Hours worked", Math.round(tot("hrs")))}</div>
+      <div id="a172set"></div>
+      ${miss.length ? `<section class="panel"><header><h2>🚪 Missed punches - ${miss.length} (counted Absent until corrected)</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Date</th><th>Employee</th><th>Only punch</th><th></th></tr></thead><tbody>${miss.slice(0, 60).map(x => { const ph = String(x.e.phone || x.e.mobile || "").replace(/\D/g, "").slice(-10), t = `Hi ${x.e.name}, on ${dmy(x.p.day)} the fingerprint machine has only one punch (${String(x.p.in).slice(0, 5)}). Please tell HR your check-out time today so your attendance is corrected. - HR`; return `<tr><td>${dmy(x.p.day)}</td><td><b>${esc(x.e.name)}</b> <span class="small muted">${esc(x.e.dept || "")}</span></td><td class="mono">${esc(String(x.p.in).slice(0, 5))}</td><td style="white-space:nowrap">${ph.length === 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/91${ph}?text=${encodeURIComponent(t)}">💬 Ask</a> ` : ""}<button class="btn sm ghost" type="button" data-a172g="1">Correct in Attendance</button></td></tr>`; }).join("")}</tbody></table>${miss.length > 60 ? `<p class="small muted">First 60 shown - Excel has all.</p>` : ""}</div></section>` : ""}
+      <section class="panel"><header style="flex-wrap:wrap;gap:8px"><h2>Employees (${R.length})</h2><span style="flex:1"></span><input type="search" id="a172q" placeholder="Search name / department…" value="${esc(U.a172q || "")}" style="max-width:240px"></header>
+      <div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Employee</th><th class="n">Present</th><th class="n">Half</th><th class="n">Absent</th><th class="n">Leave</th><th>Late</th><th>Early going</th><th class="n">Missed punch</th><th class="n">Avg hrs/day</th><th class="n">OT hrs</th></tr></thead><tbody>
+      ${R.sort((a, b) => b.late - a.late || b.A - a.A || a.e.name.localeCompare(b.e.name)).map(r => `<tr><td><b>${esc(r.e.name)}</b><div class="small muted">${esc([r.e.code, r.e.dept || r.e.designation].filter(Boolean).join(" · "))}</div></td><td class="n">${r.P}</td><td class="n">${r.H || ""}</td><td class="n" ${r.A ? 'style="color:#d93025;font-weight:700"' : ""}>${r.A || ""}</td><td class="n">${r.L || ""}</td>
+        <td>${r.late ? `<span class="chip ${r.late >= 4 ? "bad" : "warn"}">${r.late} day${r.late > 1 ? "s" : ""}</span> <span class="small muted">${hm(r.lateMin)}</span>` : '<span class="small muted">-</span>'}</td>
+        <td>${r.early ? `<span class="chip warn">${r.early} day${r.early > 1 ? "s" : ""}</span> <span class="small muted">${hm(r.earlyMin)}</span>` : '<span class="small muted">-</span>'}</td>
+        <td class="n" ${r.miss ? 'style="color:#d93025;font-weight:700"' : ""}>${r.miss || ""}</td><td class="n">${r.days ? r.avg.toFixed(1) : ""}</td><td class="n"><b>${r.ot || ""}</b></td></tr>`).join("") || '<tr><td colspan="10" class="muted">No employees.</td></tr>'}</tbody></table>
+      <p class="small muted">Late = check-in after ${esc(S.grace)} (minutes counted from ${esc(S.start)}). Early going = check-out before ${esc(S.end)}. OT = time after ${esc(S.end)} when it is ${esc(S.otMin)} minutes or more, in half hours; on Sundays all hours worked are OT. Present / Absent come from the attendance grid.</p></div></section>`;
+    $("#a172m", v).onchange = e => { U.a172m = e.target.value || todayISO().slice(0, 7); render(); };
+    $("#a172q", v).oninput = e => { U.a172q = e.target.value; clearTimeout(W62.a172t); W62.a172t = setTimeout(() => { render(); const i = $("#a172q"); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 250); };
+    $$("[data-a172g]", v).forEach(b => b.onclick = () => go32("hr", { hr: "att" }));
+    $("#a172s", v).onclick = () => { const box = $("#a172set", v); if (box.innerHTML) { box.innerHTML = ""; return; }
+      box.innerHTML = `<section class="panel"><div class="body"><div class="fields"><label class="f">Office starts<input type="time" id="a172a" value="${esc(S.start)}"></label><label class="f">Late after<input type="time" id="a172b" value="${esc(S.grace)}"></label><label class="f">Office ends<input type="time" id="a172c" value="${esc(S.end)}"></label><label class="f">Count OT when at least (minutes)<input type="number" min="0" step="5" id="a172d" value="${esc(S.otMin)}"></label></div><button class="btn primary" type="button" id="a172v">Save timings</button> <span class="small muted">Saved on this device.</span></div></section>`;
+      $("#a172v", v).onclick = () => { localStorage.setItem("rqs.shift172", JSON.stringify({ start: $("#a172a", v).value || SH172D.start, grace: $("#a172b", v).value || SH172D.grace, end: $("#a172c", v).value || SH172D.end, otMin: Number($("#a172d", v).value) || 0 })); toast("Shift timings saved"); render(); }; };
+    $("#a172x", v).onclick = () => xlsx71(`attendance-analysis-${mm}.xlsx`, [["Employee", "Code", "Department", "Present", "Half day", "Absent", "Leave", "Late days", "Late minutes", "Early going days", "Early minutes", "Missed punches", "Days with in+out", "Hours worked", "Avg hours/day", "OT hours"], ...rows.map(r => [r.e.name, r.e.code || "", r.e.dept || "", r.P, r.H, r.A, r.L, r.late, r.lateMin, r.early, r.earlyMin, r.miss, r.days, Number(r.hrs.toFixed(1)), Number(r.avg.toFixed(2)), r.ot]), [], ["Missed punches"], ["Date", "Employee", "Only punch"], ...miss.map(x => [x.p.day, x.e.name, String(x.p.in).slice(0, 5)])], "Attendance");
+    $("#a172p", v) && ($("#a172p", v).onclick = async e => {
+      if (!confirm(`Put the overtime hours from the fingerprint machine into the ${mm} payroll draft? OT typed by hand for these employees will be replaced.`)) return;
+      const ex = JSON.parse(JSON.stringify(sal?.extra || {})); rows.forEach(r => { if (r.ot || ex[r.e.id]?.otHrs) (ex[r.e.id] ||= {}).otHrs = r.ot; });
+      const rec = { ...(sal?.id ? sal : { kind: "sal", month: mm, status: "draft" }), extra: ex }; delete BIZ.rows["tmp-sal-" + mm];
+      if (await save28(e.target, rec, `OT hours put into ${mm} payroll (draft) - check in Payroll`)) render();
+    });
+  };
+  const add172 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add172("hr", "Reports", ["⏱ Attendance analysis", "att172", {}, "Late, early going, missed punch, hours, OT → payroll"]);
+  add172("mgmt", "Reports", ["⏱ Attendance analysis", "att172", {}, "Late coming, missed punches, overtime by employee"]);
+  DASHK111?.push?.(["hr", "Missed punches this month", () => att172(todayISO().slice(0, 7)).miss.length, "att172", {}, "bad"]);
+  HELP110?.unshift?.([/over ?time|\bot\b hours|late (coming|report|analysis)|early (going|leaving)|missed punch|no check.?out|working hours/i, "HR ▸ Attendance analysis", "att172", {}, "Monthly late coming, early going, missed punches, hours and OT per employee. ➜ Put OT hours into payroll fills the payroll draft."]);
+} catch (e) { console.warn("p172", e); }
+
+/* =============== p173: Accounts ▸ 💰 Cash-flow forecast - next 13 weeks, built by itself from the ERP
+   Money in  = unpaid sale invoices on their due date (overdue ones only if you tick "count overdue").
+   Money out = unpaid supplier bills on their due date (overdue ones in week 1), approved POs not yet billed (need-by + 30 days),
+               salary on the 7th (last payroll), regular expenses (average of the last 3 months).
+   Opening = bank + cash balance from Bank accounts, or type it. Shows the week cash goes below zero, and the biggest items. =============== */
+function cf173(o) {
+  const t = todayISO(), d0 = new Date(t); d0.setUTCDate(d0.getUTCDate() - ((d0.getUTCDay() + 6) % 7));
+  const W = Array.from({ length: 13 }, (_, i) => { const a = new Date(d0); a.setUTCDate(a.getUTCDate() + i * 7); const s = a.toISOString().slice(0, 10); return { s, e: addDays(s, 6), inv: 0, bill: 0, po: 0, sal: 0, exp: 0 }; });
+  const wk = d => { if (!d || d < W[0].s) return 0; const i = W.findIndex(w => d <= w.e); return i; }, items = [];
+  let odIn = 0, odOut = 0;
+  all28("inv").filter(i => i.status !== "cancelled" && (Number(i.balance) || 0) > 0).forEach(i => { const due = i.due || addDays(i.date, i.terms || 30), a = Number(i.balance) || 0; if (due < t) { odIn += a; if (!o.od) return; } const k = due < t ? 0 : wk(due); if (k < 0) return; W[k].inv += a; items.push({ dir: 1, d: due < t ? t : due, a, who: i.customer, what: "Invoice " + i.no + (due < t ? ` (overdue since ${dmy(due)})` : ""), r: i }); });
+  all28("bill").forEach(b => { const a = billDue45(b); if (a <= 0) return; const due = b.due || addDays(b.date, b.terms || 30); if (due < t) odOut += a; const k = due < t ? 0 : wk(due); if (k < 0) return; W[k].bill += a; items.push({ dir: -1, d: due < t ? t : due, a, who: b.supplier, what: "Bill " + (b.billNo || b.no || "") + (due < t ? ` (overdue since ${dmy(due)})` : ""), r: b }); });
+  all28("po").filter(p => ["approved", "sent", "part"].includes(p.status)).forEach(p => { const a = poTotal28(p) - sum29(all28("bill").filter(b => b.po === p.id), b => Number(b.total) || 0); if (a <= 0) return; const d = addDays(p.needBy && p.needBy > t ? p.needBy : t, 30), k = wk(d); if (k < 0) return; W[k].po += a; items.push({ dir: -1, d, a, who: p.supplier, what: "PO " + p.no + " (not billed yet)", r: p }); });
+  const S = all28("sal").filter(s => Number(s.net) > 0).sort((a, b) => String(b.month).localeCompare(String(a.month)))[0], sal = S ? Number(S.net) : emps89().reduce((a, e) => a + (Number(e.basic) || 0) + (Number(e.hra) || 0) + (Number(e.allow) || 0), 0);
+  if (sal > 0) W.forEach((w, i) => { for (let d = w.s; d <= w.e; d = addDays(d, 1)) if (d.slice(8) === "07" && d >= t) { w.sal += sal; items.push({ dir: -1, d, a: sal, who: "Employees", what: `Salary ${S ? "(as " + S.month + " payroll)" : "(from salary structure)"}` }); } });
+  const m3 = [1, 2, 3].map(n => { const x = new Date(t.slice(0, 7) + "-01"); x.setUTCMonth(x.getUTCMonth() - n); return x.toISOString().slice(0, 7); });
+  const expM = sum29(all28("exp").filter(x => m3.some(m => String(x.date || "").startsWith(m))), x => expAmt117(x)) / 3, expW = Math.round(expM / 4.33);
+  W.forEach(w => { w.exp = expW; });
+  let open = Number(o.open) || 0, src = "typed";
+  if (o.open === "" || o.open == null) { try { const B = bankBal117(); open = Object.values(B).reduce((a, x) => a + (Number(x.bal) || 0), 0); src = BANKS117().length ? "bank" : "none"; } catch { open = 0; src = "none"; } }
+  let bal = open; W.forEach(w => { w.in = w.inv; w.out = w.bill + w.po + w.sal + w.exp; w.net = w.in - w.out; bal += w.net; w.close = bal; });
+  return { W, open, src, odIn, odOut, sal, expM, items: items.sort((a, b) => b.a - a.a), neg: W.find(w => w.close < 0) };
+}
+try {
+  ROUTES.push(["cf173", "Cash-flow forecast", "acc29"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "cf173") { try { return isAdmin28() || isMD141() || _al.call(this, "accounts"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.cf173 = v => {
+    bizSync28();
+    const U = BIZ.ui, od = U.cf173od === true, open = localStorage.getItem("rqs.cf173open") ?? "", F = cf173({ od, open }), W = F.W, in30 = addDays(todayISO(), 30);
+    const L = (n => n < 0 ? "−" + inr28(-n) : inr28(n)), lk = n => n >= 1e7 ? (n / 1e7).toFixed(1) + " Cr" : n >= 1e5 ? (n / 1e5).toFixed(1) + " L" : Math.round(n / 1e3) + " K";
+    const mx = Math.max(1, ...W.map(w => Math.abs(w.close)), ...W.map(w => Math.max(w.in, w.out))), H = 170, X = i => 40 + i * 56, Y = n => 100 - n / mx * 80;
+    const svg = `<svg viewBox="0 0 780 ${H + 30}" style="width:100%;max-width:900px;height:auto;font:11px system-ui"><line x1="34" x2="770" y1="100" y2="100" stroke="#999" stroke-width="1"/>
+      ${W.map((w, i) => `<rect x="${X(i) + 4}" y="${Y(w.in)}" width="18" height="${100 - Y(w.in)}" fill="#1e8e3e" opacity=".75"><title>Week of ${dmy(w.s)} in ${L(w.in)}</title></rect><rect x="${X(i) + 24}" y="100" width="18" height="${100 - Y(w.out)}" fill="#d93025" opacity=".7"><title>Week of ${dmy(w.s)} out ${L(w.out)}</title></rect><text x="${X(i) + 23}" y="${H + 22}" text-anchor="middle" fill="currentColor">${w.s.slice(8)}/${w.s.slice(5, 7)}</text>`).join("")}
+      <polyline fill="none" stroke="#02315B" stroke-width="2.5" points="${W.map((w, i) => `${X(i) + 23},${Math.max(4, Math.min(H + 6, Y(w.close)))}`).join(" ")}"/>
+      ${W.map((w, i) => `<circle cx="${X(i) + 23}" cy="${Math.max(4, Math.min(H + 6, Y(w.close)))}" r="3.5" fill="${w.close < 0 ? "#d93025" : "#02315B"}"><title>Balance end of week ${L(w.close)}</title></circle>`).join("")}</svg>`;
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:150px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.35rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const row = (lab, k, neg) => `<tr><td>${lab}</td>${W.map(w => `<td class="n mono">${w[k] ? (neg ? "−" : "") + lk(w[k]) : ""}</td>`).join("")}</tr>`;
+    const next = F.items.filter(x => x.d <= in30);
+    v.innerHTML = top62("Accounts", "💰 Cash-flow forecast", "Next 13 weeks, worked out by itself from unpaid invoices, supplier bills, open POs, salary and regular expenses. Nothing to type except the opening balance if bank accounts are not set.",
+      `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="cf173od" ${od ? "checked" : ""}> Count overdue invoices as coming in this week</label><button class="btn" type="button" id="cf173x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        ${kpi("Opening balance", L(F.open), F.open < 0 ? "#d93025" : "", F.src === "bank" ? `Bank + cash from Bank accounts · <a href="#" id="cf173o">type instead</a>` : F.src === "typed" ? `Typed · <a href="#" id="cf173o">change</a>` : `<a href="#" id="cf173o">Type today's bank balance</a>`)}
+        ${kpi("Coming in - 30 days", L(sum29(next.filter(x => x.dir > 0), "a")), "#1e8e3e")}
+        ${kpi("Going out - 30 days", L(sum29(next.filter(x => x.dir < 0), "a")), "#d93025")}
+        ${kpi("Customers overdue", L(F.odIn), F.odIn ? "#b35c00" : "", od ? "counted in week 1" : "not counted - tick above to count")}
+        ${kpi(F.neg ? "⚠ Cash goes below zero" : "Lowest balance", F.neg ? "week of " + dmy(F.neg.s) : L(Math.min(...W.map(w => w.close))), F.neg ? "#d93025" : "#1e8e3e", F.neg ? `${L(F.neg.close)} - collect or delay payments before then` : "stays above zero for 13 weeks")}</div>
+      <section class="panel"><header><h2>Week by week</h2><span class="small muted">🟩 in · 🟥 out · line = bank balance at week end</span></header><div class="body" style="overflow:auto">${svg}
+      <table class="t" style="font-size:.8rem"><thead><tr><th>Week of</th>${W.map(w => `<th class="n">${w.s.slice(8)}/${w.s.slice(5, 7)}</th>`).join("")}</tr></thead><tbody>
+      ${row("➕ Customers pay", "inv")}${row("➖ Supplier bills", "bill", 1)}${row("➖ POs to be billed", "po", 1)}${row("➖ Salary", "sal", 1)}${row("➖ Regular expenses", "exp", 1)}
+      <tr><td><b>Net</b></td>${W.map(w => `<td class="n mono" style="color:${w.net < 0 ? "#d93025" : "#1e8e3e"}">${w.net < 0 ? "−" : ""}${lk(Math.abs(w.net))}</td>`).join("")}</tr>
+      <tr><td><b>Balance</b></td>${W.map(w => `<td class="n mono" style="font-weight:700;color:${w.close < 0 ? "#d93025" : ""}">${w.close < 0 ? "−" : ""}${lk(Math.abs(w.close))}</td>`).join("")}</tr></tbody></table>
+      <p class="small muted">Salary ${inr28(F.sal)} on the 7th · regular expenses ${inr28(F.expM)} a month (average of the last 3 months) · unpaid supplier bills already overdue (${inr28(F.odOut)}) are put in this week.</p></div></section>
+      <section class="panel"><header><h2>Biggest items - next 30 days (${next.length})</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Date</th><th>Party</th><th>What</th><th class="n">In</th><th class="n">Out</th></tr></thead><tbody>
+      ${next.slice(0, 40).map((x, i) => `<tr ${x.r?.id ? `class="r26" data-cf173="${esc(x.r.id)}" tabindex="0"` : ""}><td>${dmy(x.d)}</td><td><b>${esc(x.who || "")}</b></td><td class="small">${esc(x.what)}</td><td class="n mono" style="color:#1e8e3e">${x.dir > 0 ? inr28(x.a) : ""}</td><td class="n mono" style="color:#d93025">${x.dir < 0 ? inr28(x.a) : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nothing due in the next 30 days.</td></tr>'}</tbody></table></div></section>`;
+    $("#cf173od", v).onchange = e => { U.cf173od = e.target.checked; render(); };
+    $("#cf173o", v) && ($("#cf173o", v).onclick = e => { e.preventDefault(); const x = prompt("Today's total bank + cash balance (₹). Leave empty to use Bank accounts.", open); if (x === null) return; const n = String(x).replace(/[₹,\s]/g, ""); if (n === "") localStorage.removeItem("rqs.cf173open"); else if (!isNaN(+n)) localStorage.setItem("rqs.cf173open", String(+n)); render(); });
+    $$("[data-cf173]", v).forEach(r => r.onclick = () => { const x = BIZ.rows[r.dataset.cf173]; if (!x) return; ({ inv: invPanel29, bill: billPanel29, po: poPanel28 })[x.kind]?.(x); });
+    $("#cf173x", v).onclick = () => xlsx71(`cash-flow-forecast-${todayISO()}.xlsx`, [["Week of", "Customers pay", "Supplier bills", "POs to be billed", "Salary", "Regular expenses", "Net", "Balance at week end"], ["Opening", "", "", "", "", "", "", Math.round(F.open)], ...W.map(w => [w.s, Math.round(w.inv), Math.round(w.bill), Math.round(w.po), Math.round(w.sal), Math.round(w.exp), Math.round(w.net), Math.round(w.close)]), [], ["Date", "Party", "What", "In", "Out"], ...F.items.map(x => [x.d, x.who || "", x.what, x.dir > 0 ? Math.round(x.a) : "", x.dir < 0 ? Math.round(x.a) : ""])], "Cash flow");
+  };
+  const add173 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add173("accounts", "Reports", ["💰 Cash-flow forecast", "cf173", {}, "Next 13 weeks: money in, money out, balance"]);
+  add173("mgmt", "Reports", ["💰 Cash-flow forecast", "cf173", {}, "Will we have enough cash? Next 13 weeks"]);
+  HELP110?.unshift?.([/cash ?flow|forecast|enough (cash|money)|bank balance next|fund (plan|position)/i, "Accounts ▸ Cash-flow forecast", "cf173", {}, "Next 13 weeks of money in and out from invoices, bills, POs, salary and expenses, and the week cash would go below zero."]);
+} catch (e) { console.warn("p173", e); }
+
+/* =============== p174: Store ▸ 📦 Stock health - ABC analysis, slow / non-moving (dead) stock, physical stock count on screen
+   ABC   = items by the value used in the last 12 months: A = top 70 % of value, B = next 20 %, C = last 10 % (count A often, buy C in bulk).
+   Ageing = days since the item last went out: ≤ 90 active, 91-180 slow, > 180 non-moving - with the money locked in each.
+   Count = type what is on the shelf for each item (phone or PC); variance qty and value; Save posts the adjustments to stock.
+           The typed counts are kept on that device until saved, so the count can be done rack by rack. =============== */
+function stk174() {
+  const t = todayISO(), y1 = addDays(t, -365), M = all28("move"), by = new Map();
+  M.forEach(m => { if (!m.item) return; const d = String(m.date || m.at || "").slice(0, 10), x = by.get(m.item) || by.set(m.item, { q: 0, use: 0, lastOut: "", lastIn: "", first: "", rate: 0, rd: "" }).get(m.item), q = Number(m.qty) || 0;
+    x.q += q; if (!x.first || d < x.first) x.first = d;
+    if (q < 0 && !["adjust", "opening"].includes(m.type)) { if (d > x.lastOut) x.lastOut = d; if (d >= y1) x.use += -q; }
+    if (q > 0 && d > x.lastIn) x.lastIn = d;
+    if (Number(m.rate) > 0 && d >= x.rd) { x.rate = Number(m.rate); x.rd = d; } });
+  const L = all28("item").map(it => { const x = by.get(it.id) || { q: 0, use: 0, lastOut: "", lastIn: "", first: "", rate: 0 }, rate = x.rate || Number(it.rate) || 0, since = x.lastOut || x.lastIn || x.first, age = since ? Math.round((new Date(t) - new Date(since)) / 864e5) : null;
+    return { it, q: Math.round(x.q * 1000) / 1000, rate, val: Math.max(0, x.q) * rate, use: x.use, useVal: x.use * rate, lastOut: x.lastOut, age, band: x.q <= 0 ? "" : age == null || age > 180 ? "non" : age > 90 ? "slow" : "ok" }; });
+  const tot = L.reduce((a, r) => a + r.useVal, 0); let cum = 0;
+  [...L].filter(r => r.useVal > 0).sort((a, b) => b.useVal - a.useVal).forEach(r => { cum += r.useVal; r.abc = cum <= tot * 0.7 || cum - r.useVal === 0 ? "A" : cum <= tot * 0.9 ? "B" : "C"; });
+  return L;
+}
+const cnt174 = () => { try { return JSON.parse(localStorage.getItem("rqs.cnt174") || "{}"); } catch { return {}; } };
+try {
+  ROUTES.push(["stk174", "Stock health", "box28"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "stk174") { try { return isAdmin28() || isMD141() || _al.call(this, "purchase") || _al.call(this, "stock88"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.stk174 = v => {
+    bizSync28();
+    const U = BIZ.ui, tab = U.s174 || "age", L = stk174(), q = (U.s174q || "").toLowerCase(), cat = U.s174c || "", cats = [...new Set(L.map(r => r.it.category).filter(Boolean))].sort();
+    const F = L.filter(r => (!cat || r.it.category === cat) && (!q || `${r.it.name} ${r.it.spec || ""} ${r.it.location || ""} ${r.it.no || ""}`.toLowerCase().includes(q)));
+    const nm = r => `<b>${esc(r.it.name)}</b>${r.it.spec ? ` <span class="small muted">${esc(r.it.spec)}</span>` : ""}${r.it.location ? `<div class="small muted">📍 ${esc(r.it.location)}</div>` : ""}`;
+    const val = k => L.filter(r => r.band === k).reduce((a, r) => a + r.val, 0), stockV = L.reduce((a, r) => a + r.val, 0);
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:150px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.35rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const T = (k, l) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-s174t="${k}">${l}</button>`;
+    const C = cnt174(), counted = F.filter(r => C[r.it.id] !== undefined && C[r.it.id] !== ""), varAll = L.filter(r => C[r.it.id] !== undefined && C[r.it.id] !== "" && Number(C[r.it.id]) !== r.q);
+    let body = "";
+    if (tab === "age") {
+      const R = F.filter(r => r.q > 0).sort((a, b) => (b.age ?? 1e9) - (a.age ?? 1e9) || b.val - a.val);
+      body = `<table class="t"><thead><tr><th>Item</th><th>Status</th><th class="n">In stock</th><th class="n">Value</th><th>Last went out</th><th class="n">Used in 12 months</th></tr></thead><tbody>${R.map(r => `<tr class="r26" data-s174i="${r.it.id}" tabindex="0"><td>${nm(r)}</td><td><span class="chip ${r.band === "non" ? "bad" : r.band === "slow" ? "warn" : "ok"}">${r.band === "non" ? "Non-moving" : r.band === "slow" ? "Slow" : "Active"}</span>${r.age != null ? ` <span class="small muted">${r.age} days</span>` : ""}</td><td class="n">${r.q} ${esc(r.it.unit || "")}</td><td class="n mono">${inr28(r.val)}</td><td>${r.lastOut ? dmy(r.lastOut) : '<span class="muted">never</span>'}</td><td class="n">${r.use ? Math.round(r.use * 100) / 100 + " " + esc(r.it.unit || "") : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No stock.</td></tr>'}</tbody></table>
+        <p class="small muted">Days are counted from the last issue / delivery (or the last receipt if it never went out). Use non-moving stock first in jobs, return it to the supplier, or sell it as scrap.</p>`;
+    } else if (tab === "abc") {
+      const R = F.filter(r => r.abc).sort((a, b) => b.useVal - a.useVal), n = k => L.filter(r => r.abc === k).length, v2 = k => L.filter(r => r.abc === k).reduce((a, r) => a + r.useVal, 0), tv = Math.max(1, v2("A") + v2("B") + v2("C"));
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:10px">${["A", "B", "C"].map(k => `<div class="panel" style="padding:10px 14px;flex:1;min-width:180px"><b style="font-size:1.2rem">${k}</b> · ${n(k)} items · ${Math.round(v2(k) / tv * 100)}% of value<div class="small muted">${k === "A" ? "Watch closely, count every month, order just in time" : k === "B" ? "Normal control, count every quarter" : "Low value - buy in bulk, count twice a year"}</div></div>`).join("")}</div>
+        <table class="t"><thead><tr><th>Class</th><th>Item</th><th class="n">Used in 12 months</th><th class="n">Value used</th><th class="n">In stock</th><th class="n">Min</th></tr></thead><tbody>${R.map(r => `<tr class="r26" data-s174i="${r.it.id}" tabindex="0"><td><span class="chip ${r.abc === "A" ? "bad" : r.abc === "B" ? "warn" : ""}" style="font-weight:800">${r.abc}</span></td><td>${nm(r)}</td><td class="n">${Math.round(r.use * 100) / 100} ${esc(r.it.unit || "")}</td><td class="n mono">${inr28(r.useVal)}</td><td class="n">${r.q}</td><td class="n">${esc(r.it.min || "")}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No issues in the last 12 months.</td></tr>'}</tbody></table>
+        <p class="small muted">Value used = quantity issued / delivered in the last 12 months × latest rate. Stock count adjustments are not counted as use.</p>`;
+    } else {
+      const R = F.sort((a, b) => String(a.it.location || "~").localeCompare(String(b.it.location || "~")) || a.it.name.localeCompare(b.it.name));
+      body = `<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><span class="small">Counted <b>${counted.length}</b> of ${F.length} shown · <b style="color:${varAll.length ? "#d93025" : ""}">${varAll.length}</b> with a difference (${inr28(varAll.reduce((a, r) => a + Math.abs(Number(C[r.it.id]) - r.q) * r.rate, 0))})</span><span style="flex:1"></span>
+        <label class="f" style="margin:0">Count date<input type="date" id="s174d" value="${esc(U.s174d || todayISO())}"></label><button class="btn" type="button" id="s174z">Clear typed counts</button><button class="btn primary" type="button" id="s174p">✓ Post differences to stock</button></div>
+        <table class="t"><thead><tr><th>Item</th><th class="n">System</th><th style="width:130px">Counted</th><th class="n">Difference</th><th class="n">Value</th></tr></thead><tbody>${R.map(r => { const c = C[r.it.id], has = c !== undefined && c !== "", d = has ? Math.round((Number(c) - r.q) * 1000) / 1000 : null; return `<tr><td>${nm(r)}</td><td class="n">${r.q} ${esc(r.it.unit || "")}</td><td><input type="number" step="any" inputmode="decimal" data-s174c="${r.it.id}" value="${has ? esc(c) : ""}" style="width:110px"></td><td class="n" data-s174v="${r.it.id}" style="font-weight:700;color:${d ? (d < 0 ? "#d93025" : "#1e8e3e") : ""}">${d == null ? "" : d === 0 ? "✓" : (d > 0 ? "+" : "") + d}</td><td class="n mono">${d ? inr28(Math.abs(d) * r.rate) : ""}</td></tr>`; }).join("") || '<tr><td colspan="5" class="muted">No items.</td></tr>'}</tbody></table>
+        <p class="small muted">Sorted by rack / bin. Leave an item empty if it is not counted - only typed items are adjusted. Typed counts stay on this device until posted.</p>`;
+    }
+    v.innerHTML = top62("Store", "📦 Stock health", "Which stock is dead, which items matter most, and a physical count on screen - all worked out from the stock movements.", `<button class="btn" type="button" id="s174x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("Stock value", inr28(stockV))}${kpi("Non-moving > 180 days", inr28(val("non")), val("non") ? "#d93025" : "", `${L.filter(r => r.band === "non").length} items`)}${kpi("Slow 91-180 days", inr28(val("slow")), val("slow") ? "#b35c00" : "", `${L.filter(r => r.band === "slow").length} items`)}${kpi("Below minimum", L.filter(r => Number(r.it.min) && r.q < Number(r.it.min)).length, "", "items to reorder")}</div>
+      <section class="panel"><header style="flex-wrap:wrap;gap:8px">${T("age", "⏳ Slow & dead stock")}${T("abc", "🅰 ABC analysis")}${T("count", "🧮 Physical count")}<span style="flex:1"></span><select id="s174cat"><option value="">All categories</option>${cats.map(c => `<option ${c === cat ? "selected" : ""}>${esc(c)}</option>`).join("")}</select><input type="search" id="s174q" placeholder="Search item / rack…" value="${esc(U.s174q || "")}" style="max-width:220px"></header><div class="body" style="overflow:auto">${body}</div></section>`;
+    $$("[data-s174t]", v).forEach(b => b.onclick = () => { U.s174 = b.dataset.s174t; render(); });
+    $("#s174cat", v).onchange = e => { U.s174c = e.target.value; render(); };
+    $("#s174q", v).oninput = e => { U.s174q = e.target.value; clearTimeout(W62.s174t); W62.s174t = setTimeout(() => { render(); const i = $("#s174q"); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 300); };
+    $$("[data-s174i]", v).forEach(r => r.onclick = () => itemPanel28(BIZ.rows[r.dataset.s174i]));
+    $$("[data-s174c]", v).forEach(i => i.oninput = () => { const c = cnt174(), id = i.dataset.s174c, r = L.find(x => x.it.id === id); if (i.value === "") delete c[id]; else c[id] = i.value; localStorage.setItem("rqs.cnt174", JSON.stringify(c)); const cell = $(`[data-s174v="${id}"]`, v); if (cell && r) { const d = i.value === "" ? null : Math.round((Number(i.value) - r.q) * 1000) / 1000; cell.textContent = d == null ? "" : d === 0 ? "✓" : (d > 0 ? "+" : "") + d; cell.style.color = d ? (d < 0 ? "#d93025" : "#1e8e3e") : ""; } });
+    $("#s174d", v) && ($("#s174d", v).onchange = e => { U.s174d = e.target.value; });
+    $("#s174z", v) && ($("#s174z", v).onclick = () => { if (!confirm("Clear all typed counts on this device?")) return; localStorage.removeItem("rqs.cnt174"); render(); });
+    $("#s174p", v) && ($("#s174p", v).onclick = async e => {
+      const C2 = cnt174(), varNow = L.filter(r => C2[r.it.id] !== undefined && C2[r.it.id] !== "" && Number(C2[r.it.id]) !== r.q);
+      const d = U.s174d || todayISO(), recs = varNow.map(r => { const c = Number(C2[r.it.id]); return { kind: "move", item: r.it.id, qty: Math.round((c - r.q) * 1000) / 1000, rate: r.rate, type: "adjust", date: d, ref: "Physical count " + dmy(d), note: `Counted ${c}, system ${r.q}` }; });
+      if (!recs.length) return toast("No differences to post - type the counted quantities first", "bad");
+      if (!confirm(`Post ${recs.length} stock adjustments from the physical count of ${dmy(d)}? Value of differences ${inr28(recs.reduce((a, x) => a + Math.abs(x.qty) * x.rate, 0))}.`)) return;
+      const b = e.target; b.disabled = true; b.textContent = "Saving…";
+      try { for (let i = 0; i < recs.length; i += 50) await bizPut28(recs.slice(i, i + 50)); const c = cnt174(); varNow.forEach(r => delete c[r.it.id]); L.forEach(r => { if (c[r.it.id] !== undefined && Number(c[r.it.id]) === r.q) delete c[r.it.id]; }); localStorage.setItem("rqs.cnt174", JSON.stringify(c)); toast(`${recs.length} stock adjustments posted`); render(); }
+      catch (er) { toast(er.message, "bad"); b.disabled = false; b.textContent = "Try again"; }
+    });
+    $("#s174x", v).onclick = () => xlsx71(`stock-health-${todayISO()}.xlsx`, [["Item", "Spec", "Category", "Rack / bin", "Unit", "In stock", "Rate", "Value", "Status", "Days since last out", "Last went out", "Used 12 months", "Value used 12 months", "ABC", "Counted", "Difference"], ...L.map(r => { const c = C[r.it.id], has = c !== undefined && c !== ""; return [r.it.name, r.it.spec || "", r.it.category || "", r.it.location || "", r.it.unit || "", r.q, r.rate, Math.round(r.val), r.band === "non" ? "Non-moving" : r.band === "slow" ? "Slow" : r.band ? "Active" : "", r.age ?? "", r.lastOut || "", Math.round(r.use * 100) / 100, Math.round(r.useVal), r.abc || "", has ? Number(c) : "", has ? Math.round((Number(c) - r.q) * 1000) / 1000 : ""]; })], "Stock health");
+  };
+  const add174 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add174("store", "Reports", ["📦 Stock health", "stk174", { s174: "age" }, "Slow & dead stock, ABC analysis, money locked"]);
+  add174("store", "Transactions", ["🧮 Physical stock count", "stk174", { s174: "count" }, "Count on phone, see differences, post to stock"]);
+  add174("mgmt", "Reports", ["📦 Stock health", "stk174", { s174: "age" }, "Dead stock value and ABC analysis"]);
+  DASHK111?.push?.(["store", "Non-moving stock items (180+ days)", () => stk174().filter(r => r.band === "non").length, "stk174", { s174: "age" }, "warn"]);
+  HELP110?.unshift?.([/dead stock|non.?moving|slow.?moving|abc analysis|stock (count|taking|verification|ageing)|physical (count|stock)/i, "Store ▸ Stock health", "stk174", { s174: "age" }, "Slow and non-moving stock with value, ABC analysis, and a physical stock count that posts the differences to stock."]);
+} catch (e) { console.warn("p174", e); }
+
+/* =============== p175: Quality ▸ 📊 Quality dashboard + ⚠ NCR / CAPA register
+   Dashboard reads every test report (old coil grid and the TR format): first-pass yield month by month, which test fails most (Pareto),
+   failures by customer and product, and failed reports that have no NCR yet (one tap raises it, filled in).
+   NCR / CAPA: non-conformance from a test failure, customer complaint, incoming material, in-process or audit → containment, root cause
+   (5 why), corrective and preventive action, owner, due date, verification, closed. Overdue actions show on the dashboard.
+   Stored as "dc" records (reg116: "ncr175"); Code.gs p175 lets Quality / Production logins read and save them. =============== */
+const NCRSRC175 = ["Test failure", "Customer complaint", "Incoming material", "In-process", "Internal audit", "Other"];
+const NCRST175 = ["Open", "Action in progress", "Verification", "Closed"];
+function qrep175() {
+  return all28("qtr").filter(r => !r.del).map(r => {
+    const tests = {}; let coils = 0, failCoils = 0;
+    if (r.f148 && r.t) {
+      const T = r.t, n = +r.qty || 0, bad = new Set(); coils = n;
+      for (let i = 0; i < n; i++) { const d = parseFloat(T.dcr?.v?.[i]), ir = parseFloat(T.ir?.v?.[i]);
+        if (T.dcr?.on && !isNaN(d) && ((T.dcr.min !== "" && d < +T.dcr.min) || (T.dcr.max !== "" && d > +T.dcr.max))) { bad.add(i); tests["DC resistance"] = (tests["DC resistance"] || 0) + 1; }
+        if (T.ir?.on && !isNaN(ir) && T.ir.min !== "" && ir < +T.ir.min) { bad.add(i); tests["Insulation resistance"] = (tests["Insulation resistance"] || 0) + 1; } }
+      if (T.hv?.on && /fail/i.test(T.hv.res)) tests["AC high voltage"] = (tests["AC high voltage"] || 0) + 1;
+      if (T.surge?.on && /fail/i.test(T.surge.res)) tests["Surge comparison"] = (tests["Surge comparison"] || 0) + 1;
+      failCoils = Math.min(n, Math.max(bad.size, Object.keys(tests).length ? 1 : 0));
+    } else {
+      const C = r.coils || []; coils = C.length;
+      C.forEach(k => { let f = k.res === "Fail"; try { QTESTS62.forEach(q => { if (qJudge62(q[4], k[q[0]]) === "Fail") { tests[q[1]] = (tests[q[1]] || 0) + 1; f = true; } }); } catch { } if (f) failCoils++; });
+    }
+    return { r, id: r.id, no: r.trNo || r.no || "", date: String(r.date || "").slice(0, 10), customer: r.customer || "", product: r.product || "", coils, failCoils, tests, fail: failCoils > 0 || /fail/i.test(r.result || "") };
+  });
+}
+const ncrs175 = () => all28("dc").filter(x => x.reg116 === "ncr175" && !x.del).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+const ncrNo175 = d => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7), s = m >= 4 ? y : y - 1, fy = `${String(s).slice(2)}-${String(s + 1).slice(2)}`; const n = Math.max(0, ...ncrs175().filter(x => String(x.ncrNo || "").includes(`/${fy}/`)).map(x => +String(x.ncrNo).split("/").pop() || 0)) + 1; return `NCR/${fy}/${String(n).padStart(3, "0")}`; };
+const ncrLate175 = x => x.status !== "Closed" && x.due && x.due < todayISO();
+function ncrPanel175(src, preset) {
+  const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "dc", reg116: "ncr175", date: todayISO(), source: "Test failure", severity: "Major", status: "Open", due: addDays(todayISO(), 15), ...(preset || {}) };
+  if (!r.ncrNo) r.ncrNo = ncrNo175(r.date);
+  const people = [...new Set(all28("emp").filter(e => e.status !== "left").map(e => e.name).filter(Boolean))].sort();
+  const D = panel28({ title: src ? `${r.ncrNo} · ${r.status}` : "New NCR", chips: `<span class="chip ${r.status === "Closed" ? "ok" : ncrLate175(r) ? "bad" : "warn"}">${esc(r.status)}</span>${r.severity ? `<span class="chip ${r.severity === "Critical" ? "bad" : ""}">${esc(r.severity)}</span>` : ""}`,
+    body: `<h3 class="h60">1 · What went wrong</h3><div class="fields">${[["ncrNo", "NCR no", "text"], ["date", "Date", "date"], ["source", "Source", "select", NCRSRC175], ["severity", "Severity", "select", ["Minor", "Major", "Critical"]], ["ref", "Reference (test report / job / PO / complaint)", "text"], ["customer", "Customer / supplier", "text"], ["product", "Product / item", "text"], ["qty", "Qty affected", "number"], ["desc", "Problem found *", "textarea"]].map(f => field28(f, r)).join("")}</div>
+      <h3 class="h60">2 · Containment (what we did at once)</h3><div class="fields">${[["containment", "Correction / containment", "textarea"], ["disp", "Disposition", "select", ["", "Rework", "Repair", "Use as is (concession)", "Scrap", "Return to supplier"]], ["cost", "Cost of the problem ₹", "number"]].map(f => field28(f, r)).join("")}</div>
+      <h3 class="h60">3 · Root cause</h3><div class="fields">${[["why", "5 why - why did it happen? (one reason per line)", "textarea"], ["rootCause", "Root cause *", "textarea"], ["cat", "Cause type", "select", ["", "Man", "Machine", "Method", "Material", "Measurement", "Environment"]]].map(f => field28(f, r)).join("")}</div>
+      <h3 class="h60">4 · Action</h3><div class="fields">${[["action", "Corrective action (stop it happening again)", "textarea"], ["preventive", "Preventive action (other products / lines)", "textarea"], ["owner", "Action owner", "list", people], ["due", "Target date", "date"], ["status", "Status", "select", NCRST175]].map(f => field28(f, r)).join("")}</div>
+      <h3 class="h60">5 · Verification & close</h3><div class="fields">${[["verify", "How the action was checked", "textarea"], ["effective", "Effective?", "select", ["", "Yes", "No - reopen"]], ["closedOn", "Closed on", "date"], ["closedBy", "Closed by", "list", people]].map(f => field28(f, r)).join("")}</div>`,
+    foot: `${src ? `<button class="btn ghost" type="button" id="nc175d">🗑 Remove</button>` : ""}<span style="flex:1"></span>${r.refId && BIZ.rows[r.refId] ? `<button class="btn" type="button" id="nc175r">Open test report</button>` : ""}<button class="btn primary" id="nc175s" type="button">Save</button>` });
+  $("#nc175s", D).onclick = async e => {
+    readForm28(D, r); if (!r.desc) return toast("Write the problem found", "bad");
+    if (r.status === "Closed") { if (!r.rootCause || !r.action) return toast("Root cause and corrective action are needed before closing", "bad"); r.closedOn ||= todayISO(); }
+    if (r.effective === "No - reopen") { r.status = "Action in progress"; r.closedOn = ""; r.effective = ""; }
+    r.title = `NCR ${r.ncrNo}: ${String(r.desc).slice(0, 60)}`; logAdd28(r, src ? "Updated" : "Raised", r.status);
+    if (await save28(e.target, r, src ? "NCR saved" : `${r.ncrNo} raised`)) { closeDrawer26(); render(); }
+  };
+  $("#nc175r", D) && ($("#nc175r", D).onclick = () => { const t = BIZ.rows[r.refId]; closeDrawer26(); try { t.f148 && typeof trPanel148 === "function" ? trPanel148(t) : trPanel62(t); } catch { trPanel62(t); } });
+  src && ($("#nc175d", D).onclick = async e => { if (!confirm(`Remove ${r.ncrNo}?`)) return; if (await save28(e.target, { ...r, del: "1" }, "Removed")) { closeDrawer26(); render(); } });
+}
+try {
+  ROUTES.push(["qa175", "Quality dashboard & NCR", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "qa175") { try { return isAdmin28() || isMD141() || _al.call(this, "quality"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.qa175 = v => {
+    bizSync28();
+    const U = BIZ.ui, tab = U.qa175 || "dash", t = todayISO(), y1 = addDays(t, -365), Q = qrep175(), Q12 = Q.filter(x => x.date >= y1), N = ncrs175();
+    const coils = Q12.reduce((a, x) => a + x.coils, 0), fc = Q12.reduce((a, x) => a + x.failCoils, 0), fpy = coils ? (coils - fc) / coils * 100 : null;
+    const open = N.filter(x => x.status !== "Closed"), late = N.filter(ncrLate175), haveRef = new Set(N.map(x => x.refId).filter(Boolean)), noNcr = Q.filter(x => x.fail && !haveRef.has(x.id)).sort((a, b) => b.date.localeCompare(a.date));
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:140px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.4rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const T = (k, l) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-qa175t="${k}">${l}</button>`;
+    let body = "";
+    if (tab === "dash") {
+      const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(t.slice(0, 7) + "-01"); d.setUTCMonth(d.getUTCMonth() - 11 + i); return d.toISOString().slice(0, 7); });
+      const M = months.map(m => { const L = Q.filter(x => x.date.startsWith(m)), c = L.reduce((a, x) => a + x.coils, 0), f = L.reduce((a, x) => a + x.failCoils, 0); return { m, c, f, y: c ? (c - f) / c * 100 : null }; });
+      const svg = `<svg viewBox="0 0 720 190" style="width:100%;max-width:820px;height:auto;font:11px system-ui">${[100, 95, 90].map(p => `<line x1="40" x2="712" y1="${160 - (p - 85) * 9}" y2="${160 - (p - 85) * 9}" stroke="#ccc" stroke-dasharray="3 3"/><text x="34" y="${164 - (p - 85) * 9}" text-anchor="end" fill="currentColor">${p}%</text>`).join("")}
+        ${M.map((x, i) => { const X = 50 + i * 56; return `${x.y != null ? `<rect x="${X}" y="${160 - Math.max(0, x.y - 85) * 9}" width="34" height="${Math.max(2, Math.max(0, x.y - 85) * 9)}" fill="${x.y >= 98 ? "#1e8e3e" : x.y >= 95 ? "#f29900" : "#d93025"}" opacity=".85"><title>${x.m}: ${x.y.toFixed(1)}% (${x.c - x.f}/${x.c} coils passed first time)</title></rect><text x="${X + 17}" y="${155 - Math.max(0, x.y - 85) * 9}" text-anchor="middle" fill="currentColor" font-size="10">${Math.round(x.y)}</text>` : ""}<text x="${X + 17}" y="178" text-anchor="middle" fill="currentColor">${x.m.slice(5)}/${x.m.slice(2, 4)}</text>`; }).join("")}</svg>`;
+      const par = {}; Q12.forEach(x => Object.entries(x.tests).forEach(([k, n]) => par[k] = (par[k] || 0) + n)); const P = Object.entries(par).sort((a, b) => b[1] - a[1]), pm = Math.max(1, ...P.map(p => p[1])), ptot = P.reduce((a, p) => a + p[1], 0);
+      const grp = k => { const G = {}; Q12.forEach(x => { const g = (G[x[k] || "-"] ||= { n: 0, c: 0, f: 0 }); g.n++; g.c += x.coils; g.f += x.failCoils; }); return Object.entries(G).filter(([, g]) => g.f).sort((a, b) => b[1].f - a[1].f).slice(0, 10); };
+      const gt = (lab, L) => `<table class="t"><thead><tr><th>${lab}</th><th class="n">Reports</th><th class="n">Coils</th><th class="n">Failed</th><th class="n">Yield</th></tr></thead><tbody>${L.map(([n, g]) => `<tr><td>${esc(n)}</td><td class="n">${g.n}</td><td class="n">${g.c}</td><td class="n" style="color:#d93025;font-weight:700">${g.f}</td><td class="n">${g.c ? ((g.c - g.f) / g.c * 100).toFixed(1) + "%" : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">No failures in 12 months.</td></tr>'}</tbody></table>`;
+      body = `<section class="panel"><header><h2>First-pass yield by month</h2><span class="small muted">coils that passed every test the first time</span></header><div class="body" style="overflow:auto">${svg}</div></section>
+        ${noNcr.length ? `<section class="panel"><header><h2>⚠ Failed test reports without an NCR (${noNcr.length})</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Report</th><th>Date</th><th>Customer</th><th>Product</th><th>Failed</th><th></th></tr></thead><tbody>${noNcr.slice(0, 30).map(x => `<tr><td><b>${esc(x.no)}</b></td><td>${dmy(x.date)}</td><td>${esc(x.customer)}</td><td>${esc(x.product)}</td><td class="small">${x.failCoils}/${x.coils} coils · ${esc(Object.keys(x.tests).join(", ") || "result Fail")}</td><td><button class="btn sm primary" type="button" data-qa175n="${x.id}">Raise NCR</button></td></tr>`).join("")}</tbody></table></div></section>` : ""}
+        <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-start"><section class="panel" style="flex:1;min-width:300px"><header><h2>Which test fails most (12 months)</h2></header><div class="body">${P.length ? P.map(([k, n]) => `<div style="margin:6px 0"><div class="row small" style="justify-content:space-between"><span>${esc(k)}</span><b>${n} · ${Math.round(n / ptot * 100)}%</b></div><div style="height:10px;background:var(--line,#eee);border-radius:5px"><div style="height:10px;width:${n / pm * 100}%;background:#d93025;border-radius:5px"></div></div></div>`).join("") : '<p class="muted">No test failures in 12 months. ✓</p>'}</div></section>
+        <section class="panel" style="flex:1;min-width:300px"><header><h2>Failures by customer</h2></header><div class="body" style="overflow:auto">${gt("Customer", grp("customer"))}</div></section>
+        <section class="panel" style="flex:1;min-width:300px"><header><h2>Failures by product</h2></header><div class="body" style="overflow:auto">${gt("Product", grp("product"))}</div></section></div>`;
+    } else {
+      const st = U.qa175s || "open", q = (U.qa175q || "").toLowerCase(), L = N.filter(x => (st === "all" || (st === "open" ? x.status !== "Closed" : st === "late" ? ncrLate175(x) : x.status === "Closed")) && (!q || JSON.stringify(x).toLowerCase().includes(q)));
+      body = `<section class="panel"><header style="flex-wrap:wrap;gap:8px">${[["open", `Open (${open.length})`], ["late", `Overdue (${late.length})`], ["closed", "Closed"], ["all", "All"]].map(([k, l]) => `<button class="btn sm ${st === k ? "primary" : ""}" type="button" data-qa175s="${k}">${l}</button>`).join("")}<span style="flex:1"></span><input type="search" id="qa175q" placeholder="Search NCR…" value="${esc(U.qa175q || "")}" style="max-width:220px"><button class="btn primary" type="button" id="qa175new">${icon("plus")}New NCR</button></header>
+        <div class="body" style="overflow:auto"><table class="t"><thead><tr><th>NCR</th><th>Date</th><th>Source</th><th>Problem</th><th>Owner</th><th>Target</th><th>Status</th></tr></thead><tbody>${L.map(x => `<tr class="r26" data-qa175o="${x.id}" tabindex="0"><td><b>${esc(x.ncrNo || "")}</b>${x.severity === "Critical" ? ' <span class="chip bad">Critical</span>' : ""}</td><td>${dmy(x.date)}</td><td class="small">${esc(x.source || "")}${x.ref ? `<div class="muted">${esc(x.ref)}</div>` : ""}</td><td class="small" style="max-width:340px">${esc(String(x.desc || "").slice(0, 140))}${x.customer ? `<div class="muted">${esc(x.customer)}</div>` : ""}</td><td>${esc(x.owner || "")}</td><td>${x.due ? `<span class="${ncrLate175(x) ? "chip bad" : ""}">${dmy(x.due)}</span>` : ""}</td><td><span class="chip ${x.status === "Closed" ? "ok" : x.status === "Verification" ? "navy" : "warn"}">${esc(x.status || "Open")}</span></td></tr>`).join("") || '<tr><td colspan="7" class="muted">No NCRs here.</td></tr>'}</tbody></table></div></section>`;
+    }
+    v.innerHTML = top62("Quality", "📊 Quality dashboard & NCR", "First-pass yield and failures from every test report, and the NCR / CAPA register - problem, root cause, action, owner, verification.", `<button class="btn" type="button" id="qa175x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("First-pass yield (12 months)", fpy == null ? "-" : fpy.toFixed(1) + "%", fpy == null ? "" : fpy >= 98 ? "#1e8e3e" : fpy >= 95 ? "#b35c00" : "#d93025", `${coils - fc}/${coils} coils`)}${kpi("Test reports (12 months)", Q12.length, "", `${Q12.filter(x => x.fail).length} with a failure`)}${kpi("Open NCRs", open.length, open.length ? "#b35c00" : "")}${kpi("Actions overdue", late.length, late.length ? "#d93025" : "", late.length ? "past target date" : "none")}${kpi("Failed reports without NCR", noNcr.length, noNcr.length ? "#d93025" : "")}</div>
+      <div class="row" style="gap:8px;margin-bottom:10px">${T("dash", "📊 Dashboard")}${T("ncr", "⚠ NCR / CAPA register")}</div>${body}`;
+    $$("[data-qa175t]", v).forEach(b => b.onclick = () => { U.qa175 = b.dataset.qa175t; render(); });
+    $$("[data-qa175s]", v).forEach(b => b.onclick = () => { U.qa175s = b.dataset.qa175s; render(); });
+    $("#qa175q", v) && ($("#qa175q", v).oninput = e => { U.qa175q = e.target.value; clearTimeout(W62.qa175t); W62.qa175t = setTimeout(() => { render(); const i = $("#qa175q"); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 250); });
+    $("#qa175new", v) && ($("#qa175new", v).onclick = () => ncrPanel175(null));
+    $$("[data-qa175o]", v).forEach(r => r.onclick = () => ncrPanel175(BIZ.rows[r.dataset.qa175o]));
+    $$("[data-qa175n]", v).forEach(b => b.onclick = () => { const x = Q.find(y => y.id === b.dataset.qa175n); if (!x) return; ncrPanel175(null, { source: "Test failure", ref: x.no, refId: x.id, customer: x.customer, product: x.product, qty: x.failCoils, date: todayISO(), desc: `Test report ${x.no} dated ${dmy(x.date)}: ${x.failCoils} of ${x.coils} coils failed${Object.keys(x.tests).length ? " - " + Object.entries(x.tests).map(([k, n]) => `${k} (${n})`).join(", ") : ""}.` }); });
+    $("#qa175x", v).onclick = () => xlsx71(`quality-${todayISO()}.xlsx`, [["NCR", "Date", "Source", "Severity", "Reference", "Customer / supplier", "Product", "Qty", "Problem", "Containment", "Disposition", "Cost", "Root cause", "Cause type", "Corrective action", "Preventive action", "Owner", "Target", "Status", "Verified", "Effective", "Closed on"], ...N.map(x => [x.ncrNo, x.date, x.source, x.severity, x.ref, x.customer, x.product, x.qty, x.desc, x.containment, x.disp, x.cost, x.rootCause, x.cat, x.action, x.preventive, x.owner, x.due, x.status, x.verify, x.effective, x.closedOn].map(c => c ?? "")), [], ["Test report", "Date", "Customer", "Product", "Coils", "Failed coils", "Failed tests"], ...Q.map(x => [x.no, x.date, x.customer, x.product, x.coils, x.failCoils, Object.entries(x.tests).map(([k, n]) => `${k} ${n}`).join("; ")])], "Quality");
+  };
+  const add175 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add175("quality", "Reports", ["📊 Quality dashboard", "qa175", { qa175: "dash" }, "First-pass yield, failures by test / customer / product"]);
+  add175("quality", "Transactions", ["⚠ NCR / CAPA", "qa175", { qa175: "ncr" }, "Non-conformance, root cause, corrective action"]);
+  add175("mgmt", "Reports", ["📊 Quality dashboard", "qa175", { qa175: "dash" }, "First-pass yield and open NCRs"]);
+  DASHK111?.push?.(["quality", "NCR actions overdue", () => ncrs175().filter(ncrLate175).length, "qa175", { qa175: "ncr", qa175s: "late" }, "bad"]);
+  DASHK111?.push?.(["quality", "Failed tests without NCR", () => { const h = new Set(ncrs175().map(x => x.refId).filter(Boolean)); return qrep175().filter(x => x.fail && !h.has(x.id)).length; }, "qa175", { qa175: "dash" }, "warn"]);
+  HELP110?.unshift?.([/\bncr\b|capa|non.?conform|corrective|root cause|first.?pass|yield|rejection rate|quality (dashboard|kpi|report)/i, "Quality ▸ Quality dashboard & NCR", "qa175", { qa175: "dash" }, "First-pass yield and failures from every test report, and the NCR / CAPA register."]);
+} catch (e) { console.warn("p175", e); }
+
+/* =============== p176: Production ▸ 🏭 Order progress & late risk
+   One line per open coil process log (IWO): % done, coils per day (last 14 days), coils left, predicted finish date,
+   due date (from the sales order "promised delivery", or type it here) → On track / At risk / Late / No progress.
+   WIP by stage: coils finished at one step and waiting for the next - the biggest pile is the bottleneck. =============== */
+const rowHas176 = x => Object.entries(x || {}).some(([k, v]) => !["date", "shift"].includes(k) && v !== "" && v != null);
+const wdAdd176 = (d, n) => { let x = d, left = Math.ceil(n); while (left > 0) { x = addDays(x, 1); if (new Date(x).getUTCDay() !== 0) left--; } return x; };
+function op176() {
+  const t = todayISO(), d14 = addDays(t, -14), SO = all28("so");
+  return plAll165().filter(r => (r.status || "open") === "open").map(r => {
+    const S = r.steps || [], qty = Number(r.qty) || 0, done = s => (r.done || {})[s] ?? plDone165(r, s), last = S[S.length - 1];
+    const rate = s => (r.rows?.[s] || []).filter(x => rowHas176(x) && x.date >= d14 && x.date <= t).length / 12;
+    const fin = last ? done(last) : 0, left = Math.max(0, qty - fin), pct = qty && S.length ? Math.round(S.reduce((a, s) => a + Math.min(qty, done(s)), 0) / (qty * S.length) * 100) : 0;
+    let rt = last ? rate(last) : 0; if (!rt) { const pos = S.map(rate).filter(x => x > 0); rt = pos.length ? Math.min(...pos) : 0; }
+    const so = SO.find(o => r.iwo && (o.poNo === r.iwo || o.no === r.iwo || o.iwo === r.iwo)) || null, due = r.due176 || so?.deliveryDate || "";
+    const eta = !qty ? "" : !left ? t : rt ? wdAdd176(t, left / rt) : "";
+    const risk = qty && !left ? "done" : !rt ? "none" : !due ? "nodue" : due < t ? "late" : eta > due ? "risk" : "ok";
+    const lastAct = Object.values(r.rows || {}).flat().filter(rowHas176).map(x => x.date).filter(Boolean).sort().pop() || "";
+    return { r, S, qty, fin, left, pct, rt, due, dueSrc: r.due176 ? "typed" : so ? "SO " + (so.no || "") : "", eta, risk, lastAct, done };
+  }).sort((a, b) => ({ late: 0, risk: 1, none: 2, nodue: 3, ok: 4, done: 5 }[a.risk] - { late: 0, risk: 1, none: 2, nodue: 3, ok: 4, done: 5 }[b.risk]) || String(a.due || "9").localeCompare(String(b.due || "9")));
+}
+try {
+  ROUTES.push(["op176", "Order progress & late risk", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "op176") { try { return isAdmin28() || isMD141() || _al.call(this, "pl165"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.op176 = v => {
+    bizSync28();
+    const L = op176(), q = (BIZ.ui.op176q || "").toLowerCase(), R = L.filter(x => !q || `${x.r.customer} ${x.r.iwo} ${x.r.product} ${x.r.no}`.toLowerCase().includes(q));
+    const RK = { late: ["bad", "Late"], risk: ["bad", "At risk"], none: ["warn", "No progress in 14 days"], nodue: ["", "No due date"], ok: ["ok", "On track"], done: ["ok", "All coils done"] };
+    const wip = {}; L.forEach(x => x.S.forEach((s, i) => { if (i < x.S.length - 1) { const w = Math.max(0, x.done(s) - x.done(x.S[i + 1])); if (w) { (wip[s] ||= { n: 0, o: [] }).n += w; wip[s].o.push(`${x.r.iwo || x.r.no} (${w})`); } } }));
+    const W = Object.entries(wip).sort((a, b) => b[1].n - a[1].n), wm = Math.max(1, ...W.map(w => w[1].n));
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:140px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.4rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const cnt = k => L.filter(x => x.risk === k).length;
+    v.innerHTML = top62("Production", "🏭 Order progress & late risk", "Every open process log (IWO): how far it is, coils per day, when it will finish at this speed, and whether that is before the promised date.", `<button class="btn" type="button" id="op176x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("Open orders", L.length)}${kpi("Late", cnt("late"), cnt("late") ? "#d93025" : "", "past the due date")}${kpi("At risk", cnt("risk"), cnt("risk") ? "#d93025" : "", "will finish after the due date")}${kpi("No progress 14 days", cnt("none"), cnt("none") ? "#b35c00" : "")}${kpi("Coils still to make", L.reduce((a, x) => a + x.left, 0))}</div>
+      <section class="panel"><header style="flex-wrap:wrap;gap:8px"><h2>Orders</h2><span style="flex:1"></span><input type="search" id="op176q" placeholder="Search customer / IWO…" value="${esc(BIZ.ui.op176q || "")}" style="max-width:240px"></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Customer · IWO</th><th>Progress</th><th class="n">Coils left</th><th class="n">Coils / day</th><th>Will finish</th><th>Due</th><th>Status</th></tr></thead><tbody>
+      ${R.map(x => `<tr><td class="r26" data-op176o="${x.r.id}" style="cursor:pointer"><b>${esc(x.r.customer || "")}</b><div class="small muted">IWO ${esc(x.r.iwo || "")} · ${esc(x.r.product || "")}${x.qty ? " · " + x.qty + " coils" : ""}</div></td>
+        <td style="min-width:170px"><div style="height:8px;border-radius:5px;background:#eef1f5;overflow:hidden"><i style="display:block;height:100%;width:${x.pct}%;background:linear-gradient(90deg,#ffb27a,#E8711A)"></i></div><div class="small muted">${x.pct}% · ${x.S.map(s => `${STEP165[s]?.ic || ""}${x.done(s)}`).join(" ")}</div></td>
+        <td class="n"><b>${x.qty ? x.left : "-"}</b></td><td class="n">${x.rt ? x.rt.toFixed(1) : "-"}</td><td>${x.eta ? dmy(x.eta) : '<span class="muted">-</span>'}</td>
+        <td><input type="date" data-op176d="${x.r.id}" value="${esc(x.due)}" style="width:140px">${x.dueSrc ? `<div class="small muted">${esc(x.dueSrc)}</div>` : ""}</td>
+        <td><span class="chip ${RK[x.risk][0]}">${RK[x.risk][1]}</span>${x.risk === "risk" && x.due && x.rt ? `<div class="small muted">need ${(x.left / Math.max(1, (() => { let n = 0, d = todayISO(); while (d < x.due) { d = addDays(d, 1); if (new Date(d).getUTCDay() !== 0) n++; } return n; })())).toFixed(1)}/day</div>` : ""}${x.lastAct ? `<div class="small muted">last coil ${dmy(x.lastAct)}</div>` : ""}</td></tr>`).join("") || '<tr><td colspan="7" class="muted">No open process logs. Start one in Production ▸ Coil process logs.</td></tr>'}</tbody></table>
+      <p class="small muted">Coils / day = coils finished at the last step in the last 14 days ÷ 12 working days (or the slowest step if the last step has not started). Finish date skips Sundays. Due date comes from the sales order "Promised delivery" when the IWO matches - type a date here to set or change it.</p></div></section>
+      <section class="panel"><header><h2>Coils waiting between steps (WIP)</h2><span class="small muted">the biggest pile is where the line is slow</span></header><div class="body">${W.length ? W.map(([s, w]) => `<div style="margin:6px 0"><div class="row small" style="justify-content:space-between"><span>${STEP165[s]?.ic || ""} done at <b>${esc(STEP165[s]?.t || s)}</b>, waiting for the next step</span><b>${w.n} coils</b></div><div style="height:10px;background:var(--line,#eee);border-radius:5px"><div style="height:10px;width:${w.n / wm * 100}%;background:#E8711A;border-radius:5px"></div></div><div class="small muted">${esc(w.o.slice(0, 8).join(" · "))}</div></div>`).join("") : '<p class="muted">No coils waiting between steps.</p>'}</div></section>`;
+    $("#op176q", v).oninput = e => { BIZ.ui.op176q = e.target.value; clearTimeout(W62.op176t); W62.op176t = setTimeout(() => { render(); const i = $("#op176q"); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 250); };
+    $$("[data-op176o]", v).forEach(t => t.onclick = () => plPanel165(BIZ.rows[t.dataset.op176o]));
+    $$("[data-op176d]", v).forEach(i => i.onchange = async () => { const r = JSON.parse(JSON.stringify(BIZ.rows[i.dataset.op176d] || {})); if (!r.id) return; r.due176 = i.value; try { await bizPut28(r); toast(i.value ? "Due date saved" : "Due date cleared"); render(); } catch (er) { toast(er.message, "bad"); } });
+    $("#op176x", v).onclick = () => xlsx71(`order-progress-${todayISO()}.xlsx`, [["Customer", "IWO", "Product", "Coils", "Progress %", ...[...new Set(L.flatMap(x => x.S))].map(s => STEP165[s]?.t || s), "Coils left", "Coils / day", "Will finish", "Due", "Status", "Last coil"], ...L.map(x => { const st = [...new Set(L.flatMap(y => y.S))]; return [x.r.customer || "", x.r.iwo || "", x.r.product || "", x.qty, x.pct, ...st.map(s => x.S.includes(s) ? x.done(s) : ""), x.left, x.rt ? Number(x.rt.toFixed(2)) : "", x.eta, x.due, RK[x.risk][1], x.lastAct]; })], "Order progress");
+  };
+  const add176 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add176("prod", "Reports", ["🏭 Order progress & late risk", "op176", {}, "% done, coils/day, finish date vs promised date, WIP by step"]);
+  add176("ops", "Reports", ["🏭 Order progress & late risk", "op176", {}, "Which orders will be late, and where the line is slow"]);
+  add176("mgmt", "Reports", ["🏭 Order progress & late risk", "op176", {}, "Orders late or at risk in the factory"]);
+  DASHK111?.push?.(["prod", "Orders late or at risk", () => op176().filter(x => x.risk === "late" || x.risk === "risk").length, "op176", {}, "bad"]);
+  HELP110?.unshift?.([/order (progress|status)|late risk|will (it|we) finish|finish date|bottleneck|\bwip\b|work in progress|delay(ed)? order/i, "Production ▸ Order progress & late risk", "op176", {}, "Every open order: % done, coils per day, predicted finish vs promised date, and coils waiting between steps."]);
+} catch (e) { console.warn("p176", e); }
+
+/* =============== p177: Sales ▸ 🎯 Sales targets + 🔁 Repeat customers
+   Targets: Admin / MD sets a monthly order-booking target for the company and each salesperson (saved once, used every month).
+            Booked = confirmed sales orders (not draft / cancelled) by order date and owner. Shows this month, this FY, pace vs today,
+            what is needed per remaining working day, and 12 months booked vs target.
+   Repeat customers: from the Work order repository (sales orders + past work orders): customers who ordered 2+ times → usual gap
+            between orders → next order expected → "Due now" / "Dormant" list with WhatsApp / email / new enquiry.
+            One-time customers with no order for 6+ months are listed to win back. =============== */
+const tgtCfg177 = () => all28("sig").find(c => c.type === "cfg-tgt177") || { kind: "sig", type: "cfg-tgt177", name: "Sales targets", co: 0, by: {} };
+const soBooked177 = () => all28("so").filter(s => !["draft", "cancelled", "exception"].includes(s.status)).map(s => ({ s, d: String(s.poDate || s.date || "").slice(0, 10), v: soTotal31(s), o: s.owner || "" }));
+function rep177() {
+  const t = todayISO(), G = {};
+  woRows165().filter(r => r.customer && !/cancel/i.test(r.status || "") && r.date).forEach(r => { const k = norm31(r.customer); if (!k) return; const g = (G[k] ||= { name: r.customer, d: [], v: 0, n: 0 }); g.d.push(String(r.date).slice(0, 10)); g.v += Number(r.value) || 0; g.n++; });
+  return Object.values(G).map(g => {
+    const D = [...new Set(g.d)].sort(), last = D[D.length - 1], gaps = D.slice(1).map((d, i) => (new Date(d) - new Date(D[i])) / 864e5).filter(x => x > 7);
+    const gap = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null, since = Math.round((new Date(t) - new Date(last)) / 864e5), next = gap ? addDays(last, gap) : "";
+    const st = gap ? (since > Math.max(2 * gap, 365) ? "dormant" : next <= t ? "due" : next <= addDays(t, 30) ? "soon" : "ok") : since > 180 ? "winback" : "new";
+    return { ...g, D, last, gap, since, next, st, orders: D.length };
+  });
+}
+/* review fix: open a "New ..." panel (no Delete / Plan visits on an unsaved record) and fill its fields; a select only takes a value it has */
+const fillDr177 = vals => { const D = $("#dr26"); if (!D) return; Object.entries(vals).forEach(([k, val]) => { const el = $(`[data-k="${k}"]`, D); if (!el || val == null || val === "") return; if (el.tagName === "SELECT" && ![...el.options].some(o => o.value === String(val))) return; el.value = String(val); }); };
+const contact177 = name => { const k = norm31(name), so = all28("so").filter(s => norm31(s.customer) === k).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0], ld = all28("lead").find(l => norm31(l.company) === k); return { phone: String(so?.phone || ld?.phone || ld?.mobile || "").replace(/\D/g, "").slice(-10), email: so?.email || ld?.email || "", person: so?.contact || ld?.contact || ld?.name || "" }; };
+try {
+  ROUTES.push(["sal177", "Sales targets & repeat customers", "chart"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "sal177") { try { return isAdmin28() || isMD141() || _al.call(this, "crm") || _al.call(this, "sales"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.sal177 = v => {
+    bizSync28();
+    const U = BIZ.ui, tab = U.sal177 || "tgt", t = todayISO(), mm = t.slice(0, 7), boss = isAdmin28() || isMD141();
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:150px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.35rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const T = (k, l) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-sal177t="${k}">${l}</button>`;
+    const lk = n => n >= 1e7 ? "₹" + (n / 1e7).toFixed(2) + " Cr" : n >= 1e5 ? "₹" + (n / 1e5).toFixed(1) + " L" : inr28(n);
+    let body = "";
+    if (tab === "tgt") {
+      const C = tgtCfg177(), B = soBooked177(), owners = [...new Set([...B.map(x => x.o).filter(Boolean), ...Object.keys(C.by || {})])];
+      const wd = (a, b) => { let n = 0, d = a; while (d <= b) { if (new Date(d).getUTCDay() !== 0) n++; d = addDays(d, 1); } return n; };
+      const m0 = mm + "-01", mEnd = addDays(new Date(Date.UTC(+mm.slice(0, 4), +mm.slice(5, 7), 1)).toISOString().slice(0, 10), -1), wdAll = wd(m0, mEnd), wdGone = wd(m0, t), wdLeft = Math.max(0, wdAll - wdGone);
+      const fyS = (+t.slice(5, 7) >= 4 ? t.slice(0, 4) : String(+t.slice(0, 4) - 1)) + "-04-01", fyM = Math.round((new Date(mm + "-01") - new Date(fyS)) / (30.44 * 864e5)) + 1;
+      const row = (lab, tg, f) => { const mB = B.filter(x => x.d.startsWith(mm) && f(x)).reduce((a, x) => a + x.v, 0), fB = B.filter(x => x.d >= fyS && f(x)).reduce((a, x) => a + x.v, 0), pace = tg ? tg * wdGone / Math.max(1, wdAll) : 0, pct = tg ? mB / tg * 100 : null;
+        return `<tr><td><b>${esc(lab)}</b></td><td class="n mono">${tg ? lk(tg) : '<span class="muted">-</span>'}</td><td class="n mono"><b>${lk(mB)}</b></td><td style="min-width:150px">${pct == null ? "" : `<div style="height:8px;border-radius:5px;background:#eef1f5;overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, pct)}%;background:${pct >= 100 ? "#1e8e3e" : mB >= pace ? "#2f6fb0" : "#E8711A"}"></i></div><div class="small muted">${Math.round(pct)}% · ${mB >= pace ? "ahead of pace" : "behind pace by " + lk(pace - mB)}</div>`}</td><td class="n mono">${tg && mB < tg ? (wdLeft ? lk((tg - mB) / wdLeft) + "/day" : "month over") : tg ? "✓" : ""}</td><td class="n mono">${lk(fB)}${tg ? `<div class="small muted">of ${lk(tg * fyM)}</div>` : ""}</td>${boss && lab !== "Company" ? `<td><input type="number" min="0" step="10000" data-sal177g="${esc(f.k)}" value="${esc(tg || "")}" placeholder="₹ / month" style="width:120px"></td>` : boss ? `<td><input type="number" min="0" step="10000" data-sal177g="@co" value="${esc(tg || "")}" placeholder="₹ / month" style="width:120px"></td>` : ""}</tr>`; };
+      const fAll = Object.assign(() => true, { k: "@co" }), fO = o => Object.assign(x => x.o === o, { k: o });
+      const months = Array.from({ length: 12 }, (_, i) => { const d = new Date(mm + "-01"); d.setUTCMonth(d.getUTCMonth() - 11 + i); return d.toISOString().slice(0, 7); }), MB = months.map(m => B.filter(x => x.d.startsWith(m)).reduce((a, x) => a + x.v, 0)), mx = Math.max(1, C.co || 0, ...MB);
+      const svg = `<svg viewBox="0 0 720 180" style="width:100%;max-width:820px;height:auto;font:11px system-ui">${C.co ? `<line x1="30" x2="712" y1="${150 - C.co / mx * 130}" y2="${150 - C.co / mx * 130}" stroke="#d93025" stroke-dasharray="5 4"/><text x="712" y="${145 - C.co / mx * 130}" text-anchor="end" fill="#d93025">target ${lk(C.co)}</text>` : ""}${MB.map((b, i) => `<rect x="${40 + i * 56}" y="${150 - b / mx * 130}" width="34" height="${b / mx * 130}" fill="${C.co && b >= C.co ? "#1e8e3e" : "#2f6fb0"}" opacity=".85"><title>${months[i]}: ${lk(b)}</title></rect><text x="${57 + i * 56}" y="168" text-anchor="middle" fill="currentColor">${months[i].slice(5)}/${months[i].slice(2, 4)}</text>`).join("")}</svg>`;
+      body = `<section class="panel"><header><h2>This month - ${esc(mm)}</h2><span class="small muted">${wdGone} of ${wdAll} working days gone</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Who</th><th class="n">Target / month</th><th class="n">Booked</th><th>Progress</th><th class="n">Needed</th><th class="n">This FY</th>${boss ? "<th>Set target</th>" : ""}</tr></thead><tbody>${row("Company", C.co || 0, fAll)}${owners.map(o => row(who28(o), (C.by || {})[o] || 0, fO(o))).join("")}</tbody></table>
+        <p class="small muted">Booked = confirmed sales orders by PO / order date (drafts, cancelled and orders waiting approval are left out). ${boss ? "Type a target and press Tab - it saves for every month until you change it." : "Targets are set by Admin / MD."}</p></div></section>
+        <section class="panel"><header><h2>Booked by month (12 months)</h2></header><div class="body" style="overflow:auto">${svg}</div></section>`;
+    } else {
+      const L = rep177(), f = U.sal177f || "due", q = (U.sal177q || "").toLowerCase(), F = L.filter(x => (f === "all" || (f === "due" ? ["due", "soon"].includes(x.st) : x.st === f)) && (!q || x.name.toLowerCase().includes(q))).sort((a, b) => b.v - a.v);
+      const SK = { due: ["bad", "Due now"], soon: ["warn", "Due in 30 days"], dormant: ["bad", "Dormant"], winback: ["warn", "Win back"], ok: ["ok", "Not due"], new: ["", "Recent first order"] }, c = k => L.filter(x => x.st === k).length;
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("Due now / in 30 days", c("due") + c("soon"), c("due") ? "#d93025" : "", "repeat customers past their usual gap")}${kpi("Dormant", c("dormant"), c("dormant") ? "#b35c00" : "", "no order for 2× their gap or a year")}${kpi("Win back", c("winback"), "", "one order, nothing for 6+ months")}${kpi("Customers", L.length, "", `${L.filter(x => x.orders > 1).length} ordered more than once`)}</div>
+        <section class="panel"><header style="flex-wrap:wrap;gap:8px">${[["due", "Due"], ["dormant", "Dormant"], ["winback", "Win back"], ["ok", "Not due"], ["all", "All"]].map(([k, l]) => `<button class="btn sm ${f === k ? "primary" : ""}" type="button" data-sal177f="${k}">${l}</button>`).join("")}<span style="flex:1"></span><input type="search" id="sal177q" placeholder="Search customer…" value="${esc(U.sal177q || "")}" style="max-width:220px"></header>
+        <div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Customer</th><th class="n">Orders</th><th class="n">Total value</th><th>Last order</th><th>Usual gap</th><th>Next expected</th><th>Status</th><th></th></tr></thead><tbody>
+        ${F.slice(0, 200).map(x => { const ct = contact177(x.name), msg = `Dear ${ct.person || "Sir"}, greetings from ${SETTINGS.company?.name || "Rivera"}. It has been a while since your last order with us (${dmy(x.last)}). Do you have any coil / rewinding requirement coming up? We will be glad to quote. - Rivera Sales`; return `<tr><td><b>${esc(x.name)}</b>${ct.person ? `<div class="small muted">${esc(ct.person)}</div>` : ""}</td><td class="n">${x.orders}</td><td class="n mono">${lk(x.v)}</td><td>${dmy(x.last)}<div class="small muted">${x.since} days ago</div></td><td>${x.gap ? x.gap + " days" : '<span class="muted">-</span>'}</td><td>${x.next ? dmy(x.next) : '<span class="muted">-</span>'}</td><td><span class="chip ${SK[x.st][0]}">${SK[x.st][1]}</span></td><td style="white-space:nowrap">${ct.phone.length === 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/91${ct.phone}?text=${encodeURIComponent(msg)}">💬</a> ` : ""}${ct.email ? `<a class="btn sm" href="mailto:${esc(ct.email)}?subject=${encodeURIComponent("Any new requirement? - " + (SETTINGS.company?.name || "Rivera"))}&body=${encodeURIComponent(msg)}">✉</a> ` : ""}<button class="btn sm ghost" type="button" data-sal177l="${esc(x.name)}">+ Enquiry</button></td></tr>`; }).join("") || '<tr><td colspan="8" class="muted">Nobody in this list.</td></tr>'}</tbody></table>
+        <p class="small muted">From the Work order repository (sales orders + past work orders). Usual gap = average days between orders (orders within a week count as one). 💬 / ✉ open a ready message - nothing is sent until you press send.</p></div></section>`;
+    }
+    v.innerHTML = top62("Sales", "🎯 Sales targets & repeat customers", "Order booking against target for the company and each salesperson, and the customers who should be ordering again by now.", `<button class="btn" type="button" id="sal177x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:8px;margin-bottom:10px">${T("tgt", "🎯 Targets")}${T("rep", "🔁 Repeat customers")}</div>${body}`;
+    $$("[data-sal177t]", v).forEach(b => b.onclick = () => { U.sal177 = b.dataset.sal177t; render(); });
+    $$("[data-sal177f]", v).forEach(b => b.onclick = () => { U.sal177f = b.dataset.sal177f; render(); });
+    $("#sal177q", v) && ($("#sal177q", v).oninput = e => { U.sal177q = e.target.value; clearTimeout(W62.sal177t); W62.sal177t = setTimeout(() => { render(); const i = $("#sal177q"); i && (i.focus(), i.setSelectionRange(i.value.length, i.value.length)); }, 250); });
+    $$("[data-sal177g]", v).forEach(i => i.onchange = async () => { const C = JSON.parse(JSON.stringify(tgtCfg177())), n = Number(i.value) || 0; if (i.dataset.sal177g === "@co") C.co = n; else { C.by ||= {}; if (n) C.by[i.dataset.sal177g] = n; else delete C.by[i.dataset.sal177g]; } if (await save28(null, C, "Target saved")) render(); });
+    $$("[data-sal177l]", v).forEach(b => b.onclick = () => { try { const c = contact177(b.dataset.sal177l); leadPanel28(null); fillDr177({ company: b.dataset.sal177l, contact: c.person, phone: c.phone, email: c.email, source: "Repeat customer", need: "Repeat order - follow up" }); } catch { go32("crm", {}); } });
+    $("#sal177x", v).onclick = () => { const B = soBooked177(), R = rep177(); xlsx71(`sales-targets-repeat-${todayISO()}.xlsx`, [["Month", "Booked", "Company target"], ...[...new Set(B.map(x => x.d.slice(0, 7)))].sort().map(m => [m, Math.round(B.filter(x => x.d.startsWith(m)).reduce((a, x) => a + x.v, 0)), tgtCfg177().co || ""]), [], ["Customer", "Orders", "Total value", "Last order", "Days since", "Usual gap (days)", "Next expected", "Status"], ...R.sort((a, b) => b.v - a.v).map(x => [x.name, x.orders, Math.round(x.v), x.last, x.since, x.gap ?? "", x.next, x.st])], "Sales"); };
+  };
+  const add177 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add177("sales", "Reports", ["🎯 Sales targets", "sal177", { sal177: "tgt" }, "Booked vs target - company and each salesperson, pace"]);
+  add177("sales", "Reports", ["🔁 Repeat customers", "sal177", { sal177: "rep" }, "Customers due to order again, dormant, win back"]);
+  add177("mgmt", "Reports", ["🎯 Sales targets", "sal177", { sal177: "tgt" }, "Order booking vs target this month and FY"]);
+  DASHK111?.push?.(["sales", "Repeat customers due to order", () => rep177().filter(x => x.st === "due").length, "sal177", { sal177: "rep", sal177f: "due" }, "warn"]);
+  HELP110?.unshift?.([/sales target|booking target|achievement|repeat customer|dormant|win.?back|repeat order|old customer|lost customer/i, "Sales ▸ Sales targets & repeat customers", "sal177", { sal177: "tgt" }, "Booked vs target for the company and each salesperson, and customers who should be ordering again."]);
+} catch (e) { console.warn("p177", e); }
+
+/* =============== p178: Dispatch & Service ▸ 🚚 Dispatch, POD & on-time + 🛠 Service follow-up
+   Dispatch: every delivery note of the last 90 days with proof of delivery (received date + received by, typed in the row),
+            on-time % (delivery note date vs promised date on the sales order), e-way bill missing on notes over ₹50,000,
+            today's dispatch sheet to print, and on-time % by customer.
+   Service: open calls by age, machines that broke down 2+ times in 12 months, warranty ending in 60 days (offer AMC),
+            AMC ending in 45 days (renewal message), and customer feedback (1-5) on calls closed in the last 30 days.
+   Only adds fields to existing records (dn.podDate / podBy, svc.fb178 / fbNote178); nothing is removed. =============== */
+const dnVal178 = d => (d.lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number(l.rate) || 0) * (1 + (Number(l.gst ?? 18) || 0) / 100), 0);
+const ph178 = s => String(s || "").replace(/\D/g, "").slice(-10);
+try {
+  ROUTES.push(["dsp178", "Dispatch & service follow-up", "truck"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "dsp178") { try { return isAdmin28() || isMD141() || _al.call(this, "service") || _al.call(this, "purchase") || _al.call(this, "jobs"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  VIEWS.dsp178 = v => {
+    bizSync28();
+    const U = BIZ.ui, tab = U.dsp178 || "dsp", t = todayISO(), from = addDays(t, -90), co = SETTINGS.company?.name || "Rivera";
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:150px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.35rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const T = (k, l) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-dsp178t="${k}">${l}</button>`;
+    const wa = (p, m) => p.length === 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/91${p}?text=${encodeURIComponent(m)}">💬</a>` : "";
+    let body = "";
+    if (tab === "dsp") {
+      const D = all28("dn").filter(d => String(d.date || "") >= from).map(d => { const so = BIZ.rows[d.so] || {}, due = so.deliveryDate || "", val = dnVal178(d); return { d, so, due, val, late: due ? d.date > due : null, noEway: !d.eway && val > 50000, noPod: !d.podDate }; }).sort((a, b) => String(b.d.date).localeCompare(String(a.d.date)));
+      const withDue = D.filter(x => x.late !== null), onT = withDue.filter(x => !x.late).length, pct = withDue.length ? Math.round(onT / withDue.length * 100) : null;
+      const f = U.dsp178f || "pod", F = D.filter(x => f === "all" || (f === "pod" ? x.noPod : f === "eway" ? x.noEway : f === "late" ? x.late : x.d.date === t));
+      const byC = {}; withDue.forEach(x => { const g = (byC[x.d.customer || "?"] ||= { n: 0, on: 0, days: 0 }); g.n++; if (!x.late) g.on++; else g.days += Math.round((new Date(x.d.date) - new Date(x.due)) / 864e5); });
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("On-time delivery (90 days)", pct == null ? "—" : pct + "%", pct == null ? "" : pct >= 90 ? "#1e8e3e" : pct >= 75 ? "#b35c00" : "#d93025", `${onT} of ${withDue.length} notes by the promised date`)}${kpi("Proof of delivery pending", D.filter(x => x.noPod).length, D.some(x => x.noPod) ? "#b35c00" : "", "received date not entered")}${kpi("E-way bill missing", D.filter(x => x.noEway).length, D.some(x => x.noEway) ? "#d93025" : "", "notes over ₹50,000")}${kpi("Dispatched today", D.filter(x => x.d.date === t).length, "", inr28(D.filter(x => x.d.date === t).reduce((a, x) => a + x.val, 0)))}</div>
+        <section class="panel"><header style="flex-wrap:wrap;gap:8px">${[["pod", "POD pending"], ["eway", "No e-way bill"], ["late", "Late"], ["today", "Today"], ["all", "All 90 days"]].map(([k, l]) => `<button class="btn sm ${f === k ? "primary" : ""}" type="button" data-dsp178f="${k}">${l}</button>`).join("")}<span style="flex:1"></span>${f === "today" ? `<button class="btn sm" type="button" id="dsp178pr">🖨 Today's dispatch sheet</button>` : ""}</header>
+        <div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Delivery note</th><th>Customer</th><th>Date</th><th>Promised</th><th>Vehicle / transporter</th><th>E-way bill</th><th class="n">Value</th><th>Received on</th><th>Received by</th><th></th></tr></thead><tbody>
+        ${F.slice(0, 200).map(x => `<tr><td class="mono" style="font-size:.75rem"><a href="#" data-dsp178dn="${x.d.id}">${esc(x.d.no || "")}</a><div class="muted">${esc(x.d.soNo || "")}</div></td><td><b>${esc(x.d.customer || "")}</b></td><td>${dmy(x.d.date)}</td><td>${x.due ? `${dmy(x.due)}${x.late ? ` <span class="chip bad">late ${Math.round((new Date(x.d.date) - new Date(x.due)) / 864e5)}d</span>` : ' <span class="chip ok">on time</span>'}` : '<span class="muted">—</span>'}</td><td class="small">${esc(x.d.vehicle || "")}${x.d.transporter ? `<div class="muted">${esc(x.d.transporter)}</div>` : ""}</td><td>${x.d.eway ? esc(x.d.eway) : x.noEway ? '<span class="chip bad">missing</span>' : '<span class="muted">—</span>'}</td><td class="n mono">${inr28(x.val)}</td><td><input type="date" data-dsp178pd="${x.d.id}" value="${esc(x.d.podDate || "")}" max="${t}"></td><td><input type="text" data-dsp178pb="${x.d.id}" value="${esc(x.d.podBy || "")}" placeholder="name / LR ack" style="width:130px"></td><td><button class="btn sm" type="button" data-dsp178ps="${x.d.id}">Save</button></td></tr>`).join("") || '<tr><td colspan="10" class="muted">Nothing in this list.</td></tr>'}</tbody></table>
+        <p class="small muted">On time = delivery note date on or before the delivery date on the sales order. Notes without a promised date are left out of the %.</p></div></section>
+        <section class="panel"><header><h2>On-time delivery by customer (90 days)</h2></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Customer</th><th class="n">Delivery notes</th><th class="n">On time</th><th class="n">On-time %</th><th class="n">Avg days late (late ones)</th></tr></thead><tbody>${Object.entries(byC).sort((a, b) => a[1].on / a[1].n - b[1].on / b[1].n).map(([c, g]) => `<tr><td><b>${esc(c)}</b></td><td class="n">${g.n}</td><td class="n">${g.on}</td><td class="n"><span class="chip ${g.on / g.n >= .9 ? "ok" : g.on / g.n >= .75 ? "warn" : "bad"}">${Math.round(g.on / g.n * 100)}%</span></td><td class="n">${g.n > g.on ? (g.days / (g.n - g.on)).toFixed(1) : "—"}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">No delivery notes with a promised date yet.</td></tr>'}</tbody></table></div></section>`;
+    } else {
+      const S = all28("svc"), A = all28("asset"), M = all28("amc"), y1 = addDays(t, -365), age = s => Math.round((new Date(t) - new Date(s.opened || t)) / 864e5);
+      const open = S.filter(s => s.status !== "closed").sort((a, b) => age(b) - age(a));
+      const rep = {}; S.filter(s => /breakdown|warranty/i.test(s.type || "") && String(s.opened || "") >= y1).forEach(s => { const k = s.asset || norm31(`${s.customer}|${s.equipment}`); (rep[k] ||= { name: s.asset && BIZ.rows[s.asset] ? `${BIZ.rows[s.asset].type || ""} ${BIZ.rows[s.asset].rating || ""} #${BIZ.rows[s.asset].serial || ""}` : s.equipment || "?", customer: s.customer, L: [] }).L.push(["Call", s.no, s.opened, s.complaint]); });
+      all28("job").filter(j => String(j.received || "") >= y1 && (j.serial || j.asset)).forEach(j => { const a = A.find(x => x.id === j.asset || (j.serial && x.serial === j.serial)); if (a && rep[a.id]) rep[a.id].L.push(["Repair", j.no, j.received, j.work]); });
+      const R = Object.values(rep).filter(g => g.L.length >= 2).sort((a, b) => b.L.length - a.L.length);
+      const W = A.filter(a => a.warranty && a.warranty >= t && a.warranty <= addDays(t, 60) && !M.some(m => m.status === "active" && norm31(m.customer) === norm31(a.customer))).sort((a, b) => a.warranty.localeCompare(b.warranty));
+      const RN = M.filter(m => m.status === "active" && m.end && m.end <= addDays(t, 45)).sort((a, b) => a.end.localeCompare(b.end));
+      const FB = S.filter(s => s.status === "closed" && String(s.closed || "") >= addDays(t, -30)).sort((a, b) => String(b.closed).localeCompare(String(a.closed)));
+      const rated = S.filter(s => Number(s.fb178) > 0), avg = rated.length ? (rated.reduce((a, s) => a + Number(s.fb178), 0) / rated.length).toFixed(1) : "—";
+      const sec = (h, sub, head, rows, empty) => `<section class="panel"><header><h2>${h}</h2><span class="small muted">${sub}</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr>${head.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${head.length}" class="muted">${empty}</td></tr>`}</tbody></table></div></section>`;
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("Open calls over 7 days", open.filter(s => age(s) > 7).length, open.some(s => age(s) > 7) ? "#d93025" : "", `${open.length} open in all`)}${kpi("Repeat breakdowns", R.length, R.length ? "#b35c00" : "", "machines, 2+ in 12 months")}${kpi("Warranty ending (60 days)", W.length, "", "no AMC yet - offer one")}${kpi("AMC renewals (45 days)", RN.length, RN.length ? "#b35c00" : "", inr28(sum29(RN, "value")))}${kpi("Customer rating", avg, "", `${rated.length} calls rated`)}</div>
+        ${sec("Open calls by age", "oldest first", ["Call", "Customer", "Type", "Complaint", "Engineer", "Status", "Age"], open.slice(0, 100).map(s => `<tr><td class="mono" style="font-size:.75rem"><a href="#" data-dsp178sv="${s.id}">${esc(s.no || "")}</a></td><td><b>${esc(s.customer || "")}</b></td><td class="small">${esc(s.type || "")}</td><td class="small">${esc(String(s.complaint || "").slice(0, 70))}</td><td>${esc(s.tech || "—")}</td><td><span class="chip">${esc((SVC_ST.find(x => x[0] === s.status) || [])[1] || s.status)}</span></td><td><span class="chip ${age(s) > 7 ? "bad" : age(s) > 2 ? "warn" : ""}">${age(s)} days</span></td></tr>`), "No open calls.")}
+        ${sec("Repeat breakdowns", "same machine, 2 or more breakdown calls / repairs in 12 months - check the root cause or offer a rewind / AMC", ["Customer", "Machine", "Times", "History"], R.slice(0, 60).map(g => `<tr><td><b>${esc(g.customer || "")}</b></td><td>${esc(g.name)}</td><td class="n"><span class="chip bad">${g.L.length}</span></td><td class="small">${g.L.sort((a, b) => String(b[2]).localeCompare(String(a[2]))).map(h => `${h[0]} ${esc(h[1] || "")} · ${dmy(h[2])} · ${esc(String(h[3] || "").slice(0, 40))}`).join("<br>")}</td></tr>`), "No repeat breakdowns in the last 12 months.")}
+        ${sec("Warranty ending - offer an AMC", "customer has no active AMC", ["Customer", "Machine", "Serial", "Warranty till", ""], W.map(a => { const ph = ph178(all28("svc").find(s => s.asset === a.id)?.phone); return `<tr><td><b>${esc(a.customer)}</b></td><td>${esc(`${a.type || ""} ${a.make || ""} ${a.rating || ""}`)}</td><td class="mono small">${esc(a.serial || "")}</td><td>${dueChip28(a.warranty)}</td><td>${wa(ph, `Dear Sir, the warranty of your ${a.type || "machine"} ${a.rating || ""} (Sr. ${a.serial || "-"}) supplied / rewound by ${co} ends on ${dmy(a.warranty)}. We offer an Annual Maintenance Contract with planned preventive visits. Shall we send the proposal? - ${co} Service`)}<button class="btn sm ghost" type="button" data-dsp178amc="${a.id}">+ AMC</button></td></tr>`; }), "No warranties ending in the next 60 days.")}
+        ${sec("AMC renewals due", "ending in 45 days or already ended", ["AMC", "Customer", "Equipment", "Ends", "Visits done", "Value", ""], RN.map(m => { const ph = ph178(m.contact), dn = S.filter(s => s.amc === m.id && s.status === "closed").length; return `<tr><td class="mono" style="font-size:.75rem"><a href="#" data-dsp178m="${m.id}">${esc(m.no || "")}</a></td><td><b>${esc(m.customer)}</b></td><td class="small">${esc(m.equipment || "")}</td><td>${dueChip28(m.end)}</td><td class="n">${dn} / ${m.visits || 0}</td><td class="n mono">${inr28(m.value)}</td><td>${wa(ph, `Dear Sir, your AMC ${m.no || ""} with ${co} ends on ${dmy(m.end)}. ${dn} of ${m.visits || 0} preventive visits were completed. Kindly confirm renewal for the next year so the visits continue without a break. - ${co} Service`)}</td></tr>`; }), "No AMC renewals due.")}
+        ${sec("Customer feedback - calls closed in 30 days", "ask the customer and type the rating (5 = very happy)", ["Call", "Customer", "Closed", "Engineer", "Rating", "Remark", "", ""], FB.map(s => `<tr><td class="mono" style="font-size:.75rem"><a href="#" data-dsp178sv="${s.id}">${esc(s.no || "")}</a></td><td><b>${esc(s.customer || "")}</b></td><td>${dmy(s.closed)}</td><td>${esc(s.tech || "")}</td><td><select data-dsp178fr="${s.id}"><option value="">—</option>${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${Number(s.fb178) === n ? "selected" : ""}>${"★".repeat(n)}</option>`).join("")}</select></td><td><input type="text" data-dsp178fn="${s.id}" value="${esc(s.fbNote178 || "")}" style="width:160px"></td><td><button class="btn sm" type="button" data-dsp178fs="${s.id}">Save</button></td><td>${wa(ph178(s.phone), `Dear ${s.contact || "Sir"}, thank you for choosing ${co}. Our engineer ${s.tech || ""} attended your call ${s.no || ""}. How happy are you with the service, on a scale of 1 to 5? - ${co} Service`)}</td></tr>`), "No calls closed in the last 30 days.")}`;
+    }
+    v.innerHTML = top62("Dispatch & Service", "🚚 Dispatch & service follow-up", "Proof of delivery, on-time delivery and e-way bill checks; open-call ageing, repeat breakdowns, warranty / AMC renewals and customer feedback.", `<button class="btn" type="button" id="dsp178x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:8px;margin-bottom:10px">${T("dsp", "🚚 Dispatch & POD")}${T("svc", "🛠 Service follow-up")}</div>${body}`;
+    $$("[data-dsp178t]", v).forEach(b => b.onclick = () => { U.dsp178 = b.dataset.dsp178t; render(); });
+    $$("[data-dsp178f]", v).forEach(b => b.onclick = () => { U.dsp178f = b.dataset.dsp178f; render(); });
+    $$("[data-dsp178dn]", v).forEach(a => a.onclick = e => { e.preventDefault(); dnPanel31(BIZ.rows[a.dataset.dsp178dn]); });
+    $$("[data-dsp178sv]", v).forEach(a => a.onclick = e => { e.preventDefault(); svcPanel29(BIZ.rows[a.dataset.dsp178sv]); });
+    $$("[data-dsp178m]", v).forEach(a => a.onclick = e => { e.preventDefault(); amcPanel29(BIZ.rows[a.dataset.dsp178m]); });
+    $$("[data-dsp178amc]", v).forEach(b => b.onclick = () => { const a = BIZ.rows[b.dataset.dsp178amc] || {}; amcPanel29(); fillDr177({ customer: a.customer, start: addDays(a.warranty || todayISO(), 1), equipment: `${a.type || ""} ${a.make || ""} ${a.rating || ""} ${a.serial ? "#" + a.serial : ""}`.trim() }); });
+    $$("[data-dsp178ps]", v).forEach(b => b.onclick = async () => { const id = b.dataset.dsp178ps, d = BIZ.rows[id]; if (!d) return; const pd = $(`[data-dsp178pd="${id}"]`, v).value, pb = $(`[data-dsp178pb="${id}"]`, v).value.trim(); if (!pd) return toast("Enter the date the customer received it", "bad"); const r = { ...d, podDate: pd, podBy: pb }; try { logAdd28(r, "Proof of delivery", `${dmy(pd)} ${pb}`); } catch { } if (await save28(b, r, "Proof of delivery saved")) render(); });
+    $$("[data-dsp178fs]", v).forEach(b => b.onclick = async () => { const id = b.dataset.dsp178fs, s = BIZ.rows[id]; if (!s) return; const n = Number($(`[data-dsp178fr="${id}"]`, v).value) || 0; if (!n) return toast("Pick a rating", "bad"); const r = { ...s, fb178: n, fbNote178: $(`[data-dsp178fn="${id}"]`, v).value.trim() }; try { logAdd28(r, "Customer feedback", `${n}/5 ${r.fbNote178}`); } catch { } if (await save28(b, r, "Feedback saved")) render(); });
+    $("#dsp178pr", v) && ($("#dsp178pr", v).onclick = () => { const L = all28("dn").filter(d => d.date === t); printHtml28("Dispatch sheet " + dmy(t), `<h1>DISPATCH SHEET - ${dmy(t)}</h1><table><thead><tr><th>#</th><th>Delivery note</th><th>Customer</th><th>Items</th><th>Vehicle / LR</th><th>Transporter</th><th>E-way bill</th><th>Loaded by</th></tr></thead><tbody>${L.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.no || "")}</td><td>${esc(d.customer || "")}</td><td>${(d.lines || []).map(l => `${esc(l.desc || "")} × ${l.qty} ${esc(l.unit || "")}`).join("<br>")}</td><td>${esc(d.vehicle || "")}</td><td>${esc(d.transporter || "")}</td><td>${esc(d.eway || "")}</td><td></td></tr>`).join("")}</tbody></table><div class="sig"><span>Stores</span><span>Security / gate</span></div>`); });
+    $("#dsp178x", v).onclick = () => { const D = all28("dn").filter(d => String(d.date || "") >= from); xlsx71(`dispatch-service-${t}.xlsx`, [["Delivery note", "Customer", "Order", "Date", "Promised", "On time", "Vehicle", "Transporter", "E-way bill", "Value", "Received on", "Received by"], ...D.map(d => { const due = BIZ.rows[d.so]?.deliveryDate || ""; return [d.no, d.customer, d.soNo, d.date, due, due ? (d.date <= due ? "Yes" : "No") : "", d.vehicle, d.transporter, d.eway, Math.round(dnVal178(d)), d.podDate || "", d.podBy || ""]; }), [], ["Service call", "Customer", "Type", "Opened", "Closed", "Engineer", "Status", "Rating", "Remark"], ...all28("svc").map(s => [s.no, s.customer, s.type, s.opened, s.closed || "", s.tech, s.status, s.fb178 || "", s.fbNote178 || ""])], "Dispatch & service"); };
+  };
+  const add178 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add178("service", "Reports", ["🛠 Service follow-up", "dsp178", { dsp178: "svc" }, "Call ageing, repeat breakdowns, AMC renewals, feedback"]);
+  add178("service", "Reports", ["🚚 Dispatch & POD", "dsp178", { dsp178: "dsp" }, "Proof of delivery, on-time %, e-way bill check"]);
+  add178("sales", "Reports", ["🚚 Dispatch & POD", "dsp178", { dsp178: "dsp" }, "Proof of delivery, on-time %, e-way bill check"]);
+  add178("mgmt", "Reports", ["🚚 Dispatch & service", "dsp178", { dsp178: "dsp" }, "On-time delivery and service follow-up"]);
+  DASHK111?.push?.(["ops", "Deliveries without proof of delivery", () => all28("dn").filter(d => !d.podDate && String(d.date || "") >= addDays(todayISO(), -90)).length, "dsp178", { dsp178: "dsp", dsp178f: "pod" }, "warn"]);
+  DASHK111?.push?.(["service", "Service calls open over 7 days", () => all28("svc").filter(s => s.status !== "closed" && s.opened && s.opened < addDays(todayISO(), -7)).length, "dsp178", { dsp178: "svc" }, "bad"]);
+  HELP110?.unshift?.([/proof of delivery|\bpod\b|on.?time deliver|e.?way bill missing|dispatch sheet|repeat breakdown|warranty end|amc renew|customer feedback|service rating/i, "Dispatch & Service ▸ Dispatch & service follow-up", "dsp178", { dsp178: "dsp" }, "Proof of delivery, on-time %, e-way bill check, open-call ageing, repeat breakdowns, warranty / AMC renewals and customer feedback."]);
+} catch (e) { console.warn("p178", e); }
+
+/* =============== p179: Management ▸ 🧭 MD cockpit
+   Pulse: this month-to-date vs the same days last month and last year (orders booked, invoiced, collected, supplier bills, expenses),
+          plus "Needs attention" - every red / amber count from all departments in one list (only the ones that are not zero), worst first.
+   Scorecard: one line per department with a green / amber / red light (on-time delivery, overdue receivables, DSO, open NCRs,
+          late POs, stock below minimum, old service calls, attendance today, booking vs target, win rate).
+   MIS: 12 months - booked, invoiced, collected, supplier bills, supplier payments, expenses, net cash - with Excel, print and a
+          WhatsApp summary (opens WhatsApp with the text; nothing is sent until you press send).
+   Read-only screen: it saves nothing. =============== */
+const mdOk179 = () => { try { return isAdmin28() || isMD141() || (typeof isMyDept85 === "function" && isMyDept85("mgmt")); } catch { return false; } };
+function mdFig179(a, b) { /* totals between two ISO dates (inclusive) */
+  const inR = d => { d = String(d || "").slice(0, 10); return d >= a && d <= b; }, S = (L, f) => L.reduce((s, x) => s + (Number(f(x)) || 0), 0), sf = f => { try { return f(); } catch { return 0; } };
+  return {
+    booked: sf(() => S(soBooked177().filter(x => inR(x.d)), x => x.v)),
+    invoiced: sf(() => S(all28("inv").filter(i => i.status !== "cancelled" && inR(i.date)), i => i.taxable)),
+    collected: sf(() => S(all28("rcpt").filter(p => inR(p.date)), p => p.amount)),
+    bills: sf(() => S(all28("bill").filter(x => inR(x.date)), x => x.total)),
+    paid: sf(() => S(all28("spay").filter(x => inR(x.date)), x => x.amount)),
+    exp: sf(() => S(all28("exp").filter(x => inR(x.date)), x => expAmt117(x)))
+  };
+}
+try {
+  ROUTES.push(["md179", "MD cockpit", "dash29"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "md179") return mdOk179(); return _al.apply(this, arguments); }; }
+  VIEWS.md179 = v => {
+    bizSync28();
+    if (!mdOk179()) { v.innerHTML = top62("Management", "🧭 MD cockpit", "") + '<div class="empty"><b>Management only</b>This screen is for Admin, MD and Management.</div>'; return; }
+    const U = BIZ.ui, tab = U.md179 || "pulse", t = todayISO(), sf = f => { try { return f(); } catch { return null; } };
+    const lk = n => { n = Number(n) || 0; const s = n < 0 ? "-" : ""; n = Math.abs(n); return s + (n >= 1e7 ? "₹" + (n / 1e7).toFixed(2) + " Cr" : n >= 1e5 ? "₹" + (n / 1e5).toFixed(1) + " L" : inr28(n)); };
+    const shift = (iso, mo) => { const d = new Date(iso + "T00:00:00Z"), day = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + mo); const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); d.setUTCDate(Math.min(day, last)); return d.toISOString().slice(0, 10); };
+    const T = (k, l) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-md179t="${k}">${l}</button>`;
+    const m0 = t.slice(0, 8) + "01", cur = mdFig179(m0, t), lm = mdFig179(shift(m0, -1), shift(t, -1)), ly = mdFig179(shift(m0, -12), shift(t, -12));
+    const arrow = (a, b, good = 1) => { if (!b) return a ? '<span class="small muted">new</span>' : '<span class="small muted">—</span>'; const p = Math.round((a - b) / Math.abs(b) * 100), up = p >= 0, ok = good ? up : !up; return `<span class="small" style="color:${p === 0 ? "#5b6b80" : ok ? "#1e8e3e" : "#d93025"};font-weight:700">${up ? "▲" : "▼"} ${Math.abs(p)}%</span>`; };
+    let body = "";
+    if (tab === "pulse") {
+      const K = [["Orders booked", "booked", 1], ["Invoiced (before GST)", "invoiced", 1], ["Collected", "collected", 1], ["Supplier bills", "bills", 0], ["Expenses", "exp", 0]];
+      const cards = K.map(([l, k, g]) => `<div class="panel" style="padding:12px 14px;min-width:170px;flex:1"><div class="small muted">${l} · this month</div><div style="font-size:1.35rem;font-weight:800">${lk(cur[k])}</div><div class="small">vs last month ${lk(lm[k])} ${arrow(cur[k], lm[k], g)}</div><div class="small">vs last year ${lk(ly[k])} ${arrow(cur[k], ly[k], g)}</div></div>`).join("");
+      const seen = new Set(), F = [];
+      (typeof DASHK111 !== "undefined" ? DASHK111 : []).forEach(k => { if (!["bad", "warn"].includes(k[5])) return; const key = k[1] + "|" + k[3] + "|" + JSON.stringify(k[4] || {}); if (seen.has(key)) return; seen.add(key); const n = sf(k[2]); if (n > 0) F.push({ mod: (MODS32.find(m => m.id === k[0]) || {}).name || k[0], label: k[1], n, route: k[3], p: k[4] || {}, tone: k[5] }); });
+      F.sort((a, b) => (a.tone === b.tone ? b.n - a.n : a.tone === "bad" ? -1 : 1));
+      const net = cur.collected - cur.paid - cur.exp;
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${cards}<div class="panel" style="padding:12px 14px;min-width:170px;flex:1"><div class="small muted">Net cash this month</div><div style="font-size:1.35rem;font-weight:800;color:${net >= 0 ? "#1e8e3e" : "#d93025"}">${lk(net)}</div><div class="small muted">collected − supplier payments − expenses</div></div></div>
+        <p class="small muted" style="margin:-4px 0 10px">Fair comparison: 1 to ${+t.slice(8)} of this month vs the same days of last month and of the same month last year.</p>
+        <section class="panel"><header><h2>Needs attention</h2><span class="small muted">${F.length} items from all departments - red first</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Department</th><th>What</th><th class="n">Count</th><th></th></tr></thead><tbody>${F.map((x, i) => `<tr><td class="small">${esc(x.mod)}</td><td><b>${esc(x.label)}</b></td><td class="n"><span class="chip ${x.tone}">${x.n}</span></td><td><button class="btn sm" type="button" data-md179go="${i}">Open</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nothing needs attention right now. 👍</td></tr>'}</tbody></table></div></section>`;
+      v._md179F = F;
+    } else if (tab === "score") {
+      const ninety = addDays(t, -90), R = [];
+      const add = (dept, kpi, val, show, rule, route, p, note) => { const st = val == null ? "" : rule(val); R.push({ dept, kpi, show: val == null ? "—" : show, st, route, p, note }); };
+      const gte = (g, a) => x => x >= g ? "ok" : x >= a ? "warn" : "bad", lte = (g, a) => x => x <= g ? "ok" : x <= a ? "warn" : "bad";
+      sf(() => { const C = tgtCfg177(), mb = soBooked177().filter(x => x.d.startsWith(t.slice(0, 7))).reduce((a, x) => a + x.v, 0), days = new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7), 0)).getUTCDate(), pace = C.co ? mb / (C.co * (+t.slice(8)) / days) * 100 : null; add("Sales", "Booking vs target pace", pace, pace == null ? "" : Math.round(pace) + "%", gte(100, 80), "sal177", { sal177: "tgt" }, C.co ? `${lk(mb)} of ${lk(C.co)}` : "no target set"); });
+      sf(() => { const L = all28("lead").filter(l => ["won", "lost"].includes(l.stage) && String(l.closed || l.updated || l.at || "").slice(0, 10) >= ninety), w = L.filter(l => l.stage === "won").length; add("Sales", "Enquiry win rate (90 days)", L.length ? w / L.length * 100 : null, L.length ? Math.round(w / L.length * 100) + "%" : "", gte(30, 20), "crm", { crm: "rep" }, `${w} won of ${L.length}`); });
+      sf(() => { const inv = all28("inv").filter(i => i.status !== "cancelled"), rec = inv.reduce((a, i) => a + Math.max(0, Number(i.balance) || 0), 0), od = inv.filter(i => i.due && i.due < t).reduce((a, i) => a + Math.max(0, Number(i.balance) || 0), 0), s90 = inv.filter(i => String(i.date || "") >= ninety).reduce((a, i) => a + (Number(i.total) || 0), 0); add("Accounts", "Overdue share of receivables", rec ? od / rec * 100 : 0, rec ? Math.round(od / rec * 100) + "%" : "0%", lte(20, 40), "accounts", { acc: "recv" }, `${lk(od)} overdue of ${lk(rec)}`); add("Accounts", "Days sales outstanding", s90 ? rec / (s90 / 90) : null, s90 ? Math.round(rec / (s90 / 90)) + " days" : "", lte(45, 75), "accounts", { acc: "recv" }, "receivable ÷ average daily sales (90 days)"); });
+      sf(() => { const D = all28("dn").filter(d => String(d.date || "") >= ninety).map(d => ({ d, due: BIZ.rows[d.so]?.deliveryDate })).filter(x => x.due), on = D.filter(x => x.d.date <= x.due).length; add("Dispatch", "On-time delivery (90 days)", D.length ? on / D.length * 100 : null, D.length ? Math.round(on / D.length * 100) + "%" : "", gte(90, 75), "dsp178", { dsp178: "dsp" }, `${on} of ${D.length} notes`); });
+      sf(() => { const L = all28("so").filter(o => ["confirmed", "part"].includes(o.status) && o.deliveryDate && o.deliveryDate < t); add("Production", "Orders past delivery date", L.length, String(L.length), lte(0, 3), "op176", {}, lk(L.reduce((a, o) => a + soTotal31(o), 0)) + " value"); });
+      sf(() => { const L = ncrs175().filter(x => x.status !== "Closed"), late = L.filter(ncrLate175).length; add("Quality", "Open NCRs (late)", late, `${L.length} open · ${late} late`, lte(0, 2), "qa175", {}, "late = past the CAPA due date"); });
+      sf(() => { const L = all28("po").filter(p => ["approved", "sent", "part"].includes(p.status) && p.needBy && p.needBy < t); add("Purchase", "POs past need-by date", L.length, String(L.length), lte(2, 6), "sup171", {}, "supplier deliveries overdue"); });
+      sf(() => { const n = all28("item").filter(it => Number(it.min) > 0 && stockOf28(it.id) < Number(it.min)).length; add("Store", "Items below minimum", n, String(n), lte(3, 10), "stk174", {}, ""); });
+      sf(() => { const L = all28("svc").filter(s => s.status !== "closed" && s.opened && s.opened < addDays(t, -7)); add("Service", "Calls open over 7 days", L.length, String(L.length), lte(0, 3), "dsp178", { dsp178: "svc" }, ""); });
+      sf(() => { const r = all28("svc").filter(s => Number(s.fb178) > 0), a = r.length ? r.reduce((x, s) => x + Number(s.fb178), 0) / r.length : null; add("Service", "Customer rating", a, a == null ? "" : a.toFixed(1) + " / 5", gte(4.2, 3.5), "dsp178", { dsp178: "svc" }, `${r.length} calls rated`); });
+      sf(() => { const V = dayView89(t); if (!V || !V.any) return add("HR", "Attendance today", null, "", () => "", "att172", {}, "no punches yet today"); const p = (V.total - V.absent.length) / V.total * 100; add("HR", "Attendance today", p, Math.round(p) + "%", gte(92, 85), "att172", {}, `${V.absent.length} of ${V.total} absent`); });
+      const C = { ok: ["#1e8e3e", "Good"], warn: ["#b35c00", "Watch"], bad: ["#d93025", "Act now"], "": ["#9aa7b6", "No data"] };
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${["bad", "warn", "ok"].map(s => `<div class="panel" style="padding:12px 14px;min-width:150px;flex:1"><div class="small muted">${C[s][1]}</div><div style="font-size:1.35rem;font-weight:800;color:${C[s][0]}">${R.filter(x => x.st === s).length}</div></div>`).join("")}</div>
+        <section class="panel"><header><h2>Department scorecard</h2><span class="small muted">green / amber / red by fixed limits shown on hover</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th></th><th>Department</th><th>Measure</th><th class="n">Now</th><th>Detail</th><th></th></tr></thead><tbody>${R.map((x, i) => `<tr><td><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${C[x.st][0]}" title="${C[x.st][1]}"></span></td><td class="small">${esc(x.dept)}</td><td><b>${esc(x.kpi)}</b></td><td class="n mono">${esc(x.show)}</td><td class="small muted">${esc(x.note || "")}</td><td><button class="btn sm" type="button" data-md179sc="${i}">Open</button></td></tr>`).join("")}</tbody></table>
+        <p class="small muted">Limits - booking pace ≥100% green / ≥80% amber · win rate ≥30% / ≥20% · overdue share ≤20% / ≤40% · DSO ≤45 / ≤75 days · on-time ≥90% / ≥75% · orders late 0 / ≤3 · NCRs late 0 / ≤2 · POs late ≤2 / ≤6 · items below minimum ≤3 / ≤10 · calls over 7 days 0 / ≤3 · rating ≥4.2 / ≥3.5 · attendance ≥92% / ≥85%.</p></div></section>`;
+      v._md179R = R;
+    } else {
+      const months = Array.from({ length: 12 }, (_, i) => shift(m0, i - 11).slice(0, 7)), rows = months.map(m => { const end = m === t.slice(0, 7) ? t : new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10), f = mdFig179(m + "-01", end); return { m, ...f, net: f.collected - f.paid - f.exp }; });
+      const tot = k => rows.reduce((a, r) => a + r[k], 0), cols = [["booked", "Orders booked"], ["invoiced", "Invoiced (before GST)"], ["collected", "Collected"], ["bills", "Supplier bills"], ["paid", "Supplier payments"], ["exp", "Expenses"], ["net", "Net cash"]];
+      const mx = Math.max(1, ...rows.map(r => Math.max(r.invoiced, r.collected)));
+      body = `<section class="panel"><header><h2>Monthly MIS - 12 months</h2><span style="flex:1"></span><button class="btn sm" type="button" id="md179p">🖨 Print</button></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Month</th>${cols.map(c => `<th class="n">${c[1]}</th>`).join("")}<th style="min-width:140px">Invoiced / collected</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.m)}</b>${r.m === t.slice(0, 7) ? ' <span class="chip">so far</span>' : ""}</td>${cols.map(c => `<td class="n mono" ${c[0] === "net" ? `style="color:${r.net >= 0 ? "#1e8e3e" : "#d93025"}"` : ""}>${lk(r[c[0]])}</td>`).join("")}<td><div style="height:6px;background:#eef1f5;border-radius:4px;margin:2px 0"><i style="display:block;height:100%;width:${r.invoiced / mx * 100}%;background:#E8711A;border-radius:4px"></i></div><div style="height:6px;background:#eef1f5;border-radius:4px"><i style="display:block;height:100%;width:${r.collected / mx * 100}%;background:#1e8e3e;border-radius:4px"></i></div></td></tr>`).join("")}<tr><td><b>12 months</b></td>${cols.map(c => `<td class="n mono"><b>${lk(tot(c[0]))}</b></td>`).join("")}<td></td></tr></tbody></table>
+        <p class="small muted">Net cash = collected − supplier payments − expenses (salary and loans are not in this view). Bar: orange invoiced, green collected.</p></div></section>`;
+      v._md179M = { rows, cols };
+    }
+    v.innerHTML = top62("Management", "🧭 MD cockpit", "The whole company in one place - how this month compares, what needs attention, how each department is doing, and the monthly MIS.", `<button class="btn" type="button" id="md179wa">💬 WhatsApp summary</button><button class="btn" type="button" id="md179x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:8px;margin-bottom:10px">${T("pulse", "📈 Pulse")}${T("score", "🚦 Scorecard")}${T("mis", "📊 Monthly MIS")}</div>${body}`;
+    $$("[data-md179t]", v).forEach(b => b.onclick = () => { U.md179 = b.dataset.md179t; render(); });
+    $$("[data-md179go]", v).forEach(b => b.onclick = () => { const x = v._md179F[+b.dataset.md179go]; go32(x.route, x.p); });
+    $$("[data-md179sc]", v).forEach(b => b.onclick = () => { const x = v._md179R[+b.dataset.md179sc]; go32(x.route, x.p); });
+    $("#md179p", v) && ($("#md179p", v).onclick = () => { const { rows, cols } = v._md179M; printHtml28("MIS " + t, `<h1>MONTHLY MIS - ${esc(SETTINGS.company?.name || "")}</h1><p>12 months to ${dmy(t)}</p><table><thead><tr><th>Month</th>${cols.map(c => `<th class="n">${c[1]}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr><td>${r.m}</td>${cols.map(c => `<td class="n">${inr28(Math.round(r[c[0]]))}</td>`).join("")}</tr>`).join("")}</tbody></table>`); });
+    $("#md179wa", v).onclick = () => { const F = sf(() => DASHK111.filter(k => k[5] === "bad").map(k => [k[1], sf(k[2])]).filter(x => x[1] > 0).slice(0, 6)) || []; const msg = `*${SETTINGS.company?.name || "Rivera"} - ${dmy(t)}*\nThis month so far (vs last month):\n• Orders booked ${lk(cur.booked)} (${lk(lm.booked)})\n• Invoiced ${lk(cur.invoiced)} (${lk(lm.invoiced)})\n• Collected ${lk(cur.collected)} (${lk(lm.collected)})\n• Supplier bills ${lk(cur.bills)} · Expenses ${lk(cur.exp)}\n• Net cash ${lk(cur.collected - cur.paid - cur.exp)}${F.length ? "\nNeeds action:\n" + F.map(x => `• ${x[0]}: ${x[1]}`).join("\n") : ""}`; window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank", "noopener"); };
+    $("#md179x", v).onclick = () => { const months = Array.from({ length: 12 }, (_, i) => shift(m0, i - 11).slice(0, 7)); xlsx71(`md-cockpit-${t}.xlsx`, [["Month", "Orders booked", "Invoiced (before GST)", "Collected", "Supplier bills", "Supplier payments", "Expenses", "Net cash"], ...months.map(m => { const end = m === t.slice(0, 7) ? t : new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).toISOString().slice(0, 10), f = mdFig179(m + "-01", end); return [m, Math.round(f.booked), Math.round(f.invoiced), Math.round(f.collected), Math.round(f.bills), Math.round(f.paid), Math.round(f.exp), Math.round(f.collected - f.paid - f.exp)]; })], "MIS"); };
+  };
+  const add179 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add179("mgmt", "Reports", ["🧭 MD cockpit", "md179", { md179: "pulse" }, "This month vs last, what needs attention, department scorecard"]);
+  add179("mgmt", "Reports", ["📊 Monthly MIS", "md179", { md179: "mis" }, "12 months - booked, invoiced, collected, bills, expenses, net cash"]);
+  add179("admin", "Reports", ["🧭 MD cockpit", "md179", { md179: "pulse" }, "Whole company at a glance"]);
+  HELP110?.unshift?.([/md cockpit|md dashboard|management dashboard|\bmis\b|scorecard|red flag|needs attention|company summary|month vs last/i, "Management ▸ MD cockpit", "md179", { md179: "pulse" }, "This month vs last month and last year, everything that needs attention, department scorecard and the 12-month MIS."]);
+} catch (e) { console.warn("p179", e); }
+
+/* =============== p180: Tenders ▸ 💰 Tender money & follow-through
+   EMD back: EMD paid on bids that were not awarded / not attended, or whose bid validity is over, or awarded with ePBG
+            submitted - still not refunded. Days waiting, refund request letter (print), "Mark refunded" with date.
+   ePBG: every submitted ePBG with its validity - release due in 30 days or already past - "Mark released".
+   Awarded → order: awarded tenders with no sales order yet - one tap makes the draft sales order (existing soFromTender31).
+   Funnel: 12 months - bids added, submitted, won, won value, win rate.
+   Only changes emdStatus / emdRefundOn / pbgStatus / pbgReleasedOn on the tender when you press the button. =============== */
+const tnd180 = () => (STATE.data?.tenders || []);
+const emdBack180 = t => { const T = todayISO(); if (t.emdMode !== "required" || t.emdStatus !== "paid") return null; const res = t.resultDate || t.closing || ""; let why = ""; if (["not_awarded", "not_attended"].includes(t.status)) why = (TENDER_ST[t.status] || [t.status])[0]; else if (t.status === "awarded" && t.pbgStatus === "submitted") why = "Awarded - ePBG submitted"; else if (t.status !== "awarded" && t.closing && addDays(t.closing, Number(t.bidValidity) || 90) < T) why = "Bid validity over"; if (!why) return null; return { t, why, since: res, days: res ? Math.max(0, Math.round((new Date(T) - new Date(res)) / 864e5)) : null }; };
+try {
+  ROUTES.push(["tnd180", "Tender money & follow-through", "gem"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "tnd180") { try { return isAdmin28() || isMD141() || _al.call(this, "tenders"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+  const putT180 = async (t, msg) => { try { await DB.put("tenders", t); const i = STATE.data.tenders.findIndex(x => x.id === t.id); if (i >= 0) STATE.data.tenders[i] = t; toast(msg); render(); } catch (e) { toast(e.message || "Could not save", "bad"); } };
+  VIEWS.tnd180 = v => {
+    try { bizSync28(); } catch { }
+    const U = BIZ.ui, tab = U.tnd180 || "emd", t0 = todayISO(), TS = tnd180(), co = SETTINGS.company?.name || "Rivera";
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:150px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.35rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const T = (k, l) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-tnd180t="${k}">${l}</button>`;
+    const sec = (h, sub, head, rows, empty) => `<section class="panel"><header><h2>${h}</h2><span class="small muted">${sub}</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr>${head.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${head.length}" class="muted">${empty}</td></tr>`}</tbody></table></div></section>`;
+    const emdLocked = TS.filter(t => t.emdMode === "required" && t.emdStatus === "paid"), pbgLocked = TS.filter(t => t.pbgStatus === "submitted");
+    const E = TS.map(emdBack180).filter(Boolean).sort((a, b) => (b.days || 0) - (a.days || 0));
+    const P = pbgLocked.slice().sort((a, b) => String(a.pbgValidity || "9").localeCompare(String(b.pbgValidity || "9")));
+    const AW = TS.filter(t => t.status === "awarded" && !soOfTender31(t)).sort((a, b) => String(b.closing || "").localeCompare(String(a.closing || "")));
+    let body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("EMD with buyers", compactINR(emdLocked.reduce((a, t) => a + num(t.emdAmount), 0)), "", `${emdLocked.length} bids`)}${kpi("EMD to claim back", compactINR(E.reduce((a, x) => a + num(x.t.emdAmount), 0)), E.length ? "#d93025" : "", `${E.length} bids · ${E.filter(x => (x.days || 0) > 30).length} over 30 days`)}${kpi("ePBG given", compactINR(pbgLocked.reduce((a, t) => a + num(t.pbgAmount), 0)), "", `${P.filter(t => t.pbgValidity && t.pbgValidity <= addDays(t0, 30)).length} due for release in 30 days`)}${kpi("Awarded, no sales order", AW.length, AW.length ? "#b35c00" : "", compactINR(AW.reduce((a, t) => a + num(t.ourPrice || t.value), 0)))}</div>`;
+    if (tab === "emd") {
+      body += sec("EMD to claim back", "result is out or bid validity is over - EMD still with the buyer", ["Bid", "Buyer", "EMD", "Instrument / ref", "Why", "Waiting", "Refunded on", ""], E.map(x => `<tr><td class="mono" style="font-size:.75rem">${esc(x.t.bid || "")}<div class="muted">${esc(x.t.portal || "")}</div></td><td><b>${esc(x.t.org || "")}</b></td><td class="n mono">${inr28(num(x.t.emdAmount))}</td><td class="small">${esc(EMD_PAY?.[x.t.emdPay]?.split(" (")[0] || x.t.emdPay || "")}${x.t.emdRef ? `<div class="muted">${esc(x.t.emdRef)}</div>` : ""}</td><td class="small">${esc(x.why)}</td><td>${x.days == null ? "—" : `<span class="chip ${x.days > 60 ? "bad" : x.days > 30 ? "warn" : ""}">${x.days} days</span>`}</td><td><input type="date" data-tnd180rd="${esc(x.t.id)}" value="${t0}" max="${t0}"></td><td style="white-space:nowrap"><button class="btn sm" type="button" data-tnd180lt="${esc(x.t.id)}">🖨 Letter</button> <button class="btn sm primary" type="button" data-tnd180rf="${esc(x.t.id)}">Refunded</button></td></tr>`), "No EMD waiting to be refunded. 👍")
+        + sec("ePBG given", "release due = validity within 30 days or already past", ["Bid", "Buyer", "ePBG", "BG no / bank", "Valid till", ""], P.map(t => `<tr><td class="mono" style="font-size:.75rem">${esc(t.bid || "")}</td><td><b>${esc(t.org || "")}</b></td><td class="n mono">${inr28(num(t.pbgAmount))}</td><td class="small">${esc(t.pbgRef || "")}<div class="muted">${esc(t.pbgIssuer || "")}</div></td><td>${t.pbgValidity ? `${dmy(t.pbgValidity)} ${t.pbgValidity < t0 ? '<span class="chip bad">past - ask release</span>' : t.pbgValidity <= addDays(t0, 30) ? '<span class="chip warn">due soon</span>' : ""}` : '<span class="muted">not entered</span>'}</td><td><button class="btn sm" type="button" data-tnd180pr="${esc(t.id)}">Released</button></td></tr>`), "No ePBG submitted.");
+    } else if (tab === "aw") {
+      body += sec("Awarded - no sales order yet", "make the order so production, dispatch and invoicing can start", ["Bid", "Buyer", "Items", "Our price", "Contract / closing", ""], AW.map(t => `<tr><td class="mono" style="font-size:.75rem">${esc(t.bid || "")}<div class="muted">${esc(t.portal || "")}</div></td><td><b>${esc(t.org || "")}</b></td><td class="small">${esc(String(t.items || "").slice(0, 90))}</td><td class="n mono">${inr28(num(t.ourPrice || t.value))}</td><td>${esc(t.contract || "")}<div class="small muted">${t.contractDate ? dmy(t.contractDate) : t.closing ? dmy(t.closing) : ""}</div></td><td><button class="btn sm primary" type="button" data-tnd180so="${esc(t.id)}">Make sales order</button></td></tr>`), "Every awarded tender has a sales order. 👍");
+    } else {
+      const shift = (iso, mo) => { const d = new Date(iso.slice(0, 7) + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + mo); return d.toISOString().slice(0, 7); }, months = Array.from({ length: 12 }, (_, i) => shift(t0, i - 11));
+      const SUB = ["submitted", "technical", "ra", "awarded", "not_awarded"], dAdd = t => String(t.published || t.created || t.at || t.closing || "").slice(0, 7), dSub = t => String(t.closing || "").slice(0, 7), dWon = t => String(t.contractDate || t.resultDate || t.closing || "").slice(0, 7);
+      const R = months.map(m => { const sub = TS.filter(t => SUB.includes(t.status) && dSub(t) === m), dec = sub.filter(t => ["awarded", "not_awarded"].includes(t.status)), won = TS.filter(t => t.status === "awarded" && dWon(t) === m); return { m, add: TS.filter(t => dAdd(t) === m).length, sub: sub.length, dec: dec.length, won: won.length, val: won.reduce((a, t) => a + num(t.ourPrice || t.value), 0), na: TS.filter(t => t.status === "not_attended" && dSub(t) === m).length }; });
+      const tot = k => R.reduce((a, r) => a + r[k], 0), mx = Math.max(1, ...R.map(r => r.sub));
+      body += `<section class="panel"><header><h2>Tender funnel - 12 months</h2><span class="small muted">submitted / won by closing or contract month</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Month</th><th class="n">Bids added</th><th class="n">Not attended</th><th class="n">Submitted</th><th class="n">Won</th><th class="n">Won value</th><th class="n">Win rate</th><th style="min-width:140px"></th></tr></thead><tbody>${R.map(r => `<tr><td><b>${r.m}</b></td><td class="n">${r.add}</td><td class="n">${r.na || ""}</td><td class="n">${r.sub}</td><td class="n">${r.won}</td><td class="n mono">${r.val ? compactINR(r.val) : ""}</td><td class="n">${r.dec ? Math.round(r.won / r.dec * 100) + "%" : "—"}</td><td><div style="height:8px;background:#eef1f5;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${r.sub / mx * 100}%;background:#2f6fb0"></i></div></td></tr>`).join("")}<tr><td><b>12 months</b></td><td class="n"><b>${tot("add")}</b></td><td class="n"><b>${tot("na")}</b></td><td class="n"><b>${tot("sub")}</b></td><td class="n"><b>${tot("won")}</b></td><td class="n mono"><b>${compactINR(tot("val"))}</b></td><td class="n"><b>${tot("dec") ? Math.round(tot("won") / tot("dec") * 100) + "%" : "—"}</b></td><td></td></tr></tbody></table>
+        <p class="small muted">Win rate = won ÷ bids with a result (awarded + not awarded). "Not attended" = bids we tracked but did not submit - a high number means effort is going into bids we drop.</p></div></section>`;
+    }
+    v.innerHTML = top62("Tenders", "💰 Tender money & follow-through", "Get EMD back, release ePBGs on time, turn every awarded tender into a sales order, and see the month-by-month funnel.", `<button class="btn" type="button" id="tnd180x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:8px;margin-bottom:10px">${T("emd", "💰 EMD & ePBG")}${T("aw", "🏆 Awarded → order")}${T("fun", "📈 Funnel")}</div>${body}`;
+    const byId = id => TS.find(x => x.id === id);
+    $$("[data-tnd180t]", v).forEach(b => b.onclick = () => { U.tnd180 = b.dataset.tnd180t; render(); });
+    $$("[data-tnd180rf]", v).forEach(b => b.onclick = () => { const t = byId(b.dataset.tnd180rf); if (!t) return; const d = $(`[data-tnd180rd="${t.id}"]`, v)?.value || t0; if (!confirm(`Mark EMD ₹${num(t.emdAmount).toLocaleString("en-IN")} of ${t.bid} as refunded on ${dmy(d)}?`)) return; putT180({ ...JSON.parse(JSON.stringify(t)), emdStatus: "refunded", emdRefundOn: d }, "EMD marked refunded"); });
+    $$("[data-tnd180pr]", v).forEach(b => b.onclick = () => { const t = byId(b.dataset.tnd180pr); if (!t) return; if (!confirm(`Mark ePBG of ${t.bid} as released?`)) return; putT180({ ...JSON.parse(JSON.stringify(t)), pbgStatus: "released", pbgReleasedOn: t0 }, "ePBG marked released"); });
+    $$("[data-tnd180so]", v).forEach(b => b.onclick = () => { const t = byId(b.dataset.tnd180so); if (t) goSo31(soFromTender31(t)); });
+    $$("[data-tnd180lt]", v).forEach(b => b.onclick = () => { const t = byId(b.dataset.tnd180lt); if (!t) return; printHtml28("EMD refund request " + (t.bid || ""), `<p style="text-align:right">Date: ${dmy(t0)}</p><p>To<br><b>${esc(t.org || "The Purchase Officer")}</b></p><p><b>Sub: Request for refund of Earnest Money Deposit</b><br>Ref: Bid / tender no. ${esc(t.bid || "")}${t.portal ? " (" + esc(t.portal) + ")" : ""}${t.closing ? ", closed on " + dmy(t.closing) : ""}</p><p>Dear Sir / Madam,</p><p>We had participated in the above tender and submitted EMD of <b>₹${num(t.emdAmount).toLocaleString("en-IN")}</b>${t.emdRef ? " vide " + esc(EMD_PAY?.[t.emdPay]?.split(" (")[0] || "") + " no. <b>" + esc(t.emdRef) + "</b>" : ""}${t.emdPaidOn ? " dated " + dmy(t.emdPaidOn) : ""}.</p><p>${t.status === "awarded" ? "The performance bank guarantee for the contract has been submitted. " : "The tender has been finalised. "}We request you to kindly release / refund the EMD to our account at the earliest.</p><p>Thanking you,</p><p>For <b>${esc(co)}</b><br><br><br>Authorised signatory</p>`); });
+    $("#tnd180x", v).onclick = () => xlsx71(`tender-money-${t0}.xlsx`, [["EMD to claim back"], ["Bid", "Portal", "Buyer", "EMD ₹", "Instrument", "Ref", "Why", "Result / closing", "Days waiting"], ...E.map(x => [x.t.bid, x.t.portal, x.t.org, num(x.t.emdAmount), x.t.emdPay, x.t.emdRef, x.why, x.since, x.days ?? ""]), [], ["ePBG given"], ["Bid", "Buyer", "ePBG ₹", "BG no", "Bank", "Valid till"], ...P.map(t => [t.bid, t.org, num(t.pbgAmount), t.pbgRef, t.pbgIssuer, t.pbgValidity]), [], ["Awarded - no sales order"], ["Bid", "Buyer", "Items", "Our price ₹", "Contract"], ...AW.map(t => [t.bid, t.org, t.items, num(t.ourPrice || t.value), t.contract])], "Tenders");
+  };
+  const add180 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add180("tenders", "Transactions", ["💰 EMD & ePBG to get back", "tnd180", { tnd180: "emd" }, "Refund letters, release dates, mark refunded"]);
+  add180("tenders", "Transactions", ["🏆 Awarded → sales order", "tnd180", { tnd180: "aw" }, "Won tenders without an order"]);
+  add180("tenders", "Reports", ["📈 Tender funnel", "tnd180", { tnd180: "fun" }, "12 months - submitted, won, win rate"]);
+  add180("accounts", "Reports", ["💰 Tender EMD & ePBG", "tnd180", { tnd180: "emd" }, "Money with buyers - refunds due"]);
+  DASHK111?.push?.(["tenders", "EMD to claim back", () => tnd180().map(emdBack180).filter(Boolean).length, "tnd180", { tnd180: "emd" }, "bad"], ["tenders", "Awarded, no sales order", () => tnd180().filter(t => t.status === "awarded" && !soOfTender31(t)).length, "tnd180", { tnd180: "aw" }, "warn"]);
+  HELP110?.unshift?.([/emd refund|emd back|claim emd|pbg release|epbg|awarded.*order|tender funnel|tender win rate|not attended/i, "Tenders ▸ Tender money & follow-through", "tnd180", { tnd180: "emd" }, "EMD to claim back with refund letter, ePBG release, awarded tenders without a sales order, and the 12-month tender funnel."]);
+} catch (e) { console.warn("p180", e); }
+
+/* =============== p181: Admin ▸ 🧹 Data health & ERP usage
+   Data health: the gaps that stop automation working - orders with no delivery date / GSTIN / customer PO, invoices with no due date,
+          POs with no need-by date, stock items with no minimum level / unit / HSN, active employees with no bank / IFSC / PAN / UAN,
+          open enquiries with no next follow-up, open service calls with no engineer, the same stock item entered twice, and one customer
+          written in different spellings. Each line opens the record to fix it. A score (% of checked records that are complete) on top.
+   Usage: who changed how many records in 7 / 30 days, last activity, what they work on; people with nothing in 7 days are flagged.
+          (Counts use "last changed by", so a record edited by two people counts for the last one.)
+   Read-only screen: it saves nothing. =============== */
+const open181 = r => { try { if (!r) return; if (OPEN29[r.kind]) return OPEN29[r.kind](r); if (r.kind === "so") return soPanel31(r); if (r.kind === "dn") return dnPanel31(r); const k = KIND29[r.kind]; if (k) go32(k[1], {}); } catch (e) { toast(e.message || String(e), "bad"); } };
+function dq181() {
+  const t = todayISO(), C = [], add = (grp, label, all, bad, show, route, p) => C.push({ grp, label, all: all.length, bad, show, route, p });
+  const so = all28("so").filter(o => ["confirmed", "part", "exception"].includes(o.status));
+  add("Sales", "Open orders with no delivery date", so, so.filter(o => !o.deliveryDate), o => `${o.no || "draft"} · ${o.customer || ""}`, "purchase", { pur: "so" });
+  add("Sales", "Open orders with no customer GSTIN", so, so.filter(o => !String(o.gstin || "").trim()), o => `${o.no || "draft"} · ${o.customer || ""}`, "purchase", { pur: "so" });
+  add("Sales", "Open orders with no customer PO no", so, so.filter(o => !String(o.poNo || "").trim()), o => `${o.no || "draft"} · ${o.customer || ""}`, "purchase", { pur: "so" });
+  const ld = all28("lead").filter(l => !["won", "lost"].includes(l.stage));
+  add("Sales", "Open enquiries with no next follow-up date", ld, ld.filter(l => !l.next), l => `${l.company || l.name || ""} · ${l.need || ""}`, "crm", {});
+  const inv = all28("inv").filter(i => i.status !== "cancelled" && Number(i.balance) > 0);
+  add("Accounts", "Unpaid invoices with no due date", inv, inv.filter(i => !i.due), i => `${i.no || ""} · ${i.customer || ""}`, "accounts", { acc: "inv" });
+  const po = all28("po").filter(p => ["approved", "sent", "part"].includes(p.status));
+  add("Purchase", "Open POs with no need-by date", po, po.filter(p => !p.needBy), p => `${p.no || ""} · ${p.supplier || ""}`, "purchase", { pur: "po" });
+  const used = new Set(all28("move").filter(m => String(m.date || m.at || "").slice(0, 10) >= addDays(t, -90)).map(m => m.item)), it = all28("item").filter(i => used.has(i.id));
+  add("Store", "Items used in 90 days with no minimum level", it, it.filter(i => !(Number(i.min) > 0)), i => i.name || "", "stock88", {});
+  add("Store", "Items used in 90 days with no unit", it, it.filter(i => !String(i.unit || "").trim()), i => i.name || "", "stock88", {});
+  add("Store", "Items used in 90 days with no HSN", it, it.filter(i => !String(i.hsn || "").trim()), i => i.name || "", "stock88", {});
+  const em = all28("emp").filter(e => e.status !== "left");
+  add("HR", "Employees with no bank account / IFSC", em, em.filter(e => !String(e.bank || "").trim() || !String(e.ifsc || "").trim()), e => `${e.name || ""} · ${e.dept || ""}`, "hr", { hr: "emp" });
+  add("HR", "Employees with no PAN", em, em.filter(e => !String(e.pan || "").trim()), e => `${e.name || ""} · ${e.dept || ""}`, "hr", { hr: "emp" });
+  add("HR", "PF employees with no UAN", em.filter(e => e.pf !== "no"), em.filter(e => e.pf !== "no" && !String(e.uan || "").trim()), e => `${e.name || ""} · ${e.dept || ""}`, "hr", { hr: "emp" });
+  const sv = all28("svc").filter(s => s.status !== "closed");
+  add("Service", "Open service calls with no engineer", sv, sv.filter(s => !String(s.tech || "").trim()), s => `${s.no || ""} · ${s.customer || ""}`, "service", { svc: "calls" });
+  const byN = {}; all28("item").forEach(i => { const k = norm31(i.name || ""); if (k) (byN[k + "|" + norm31(i.spec || "")] ||= []).push(i); }); /* same name AND same spec (FG Tape 1" vs 2" are different items) */
+  const dupI = Object.values(byN).filter(g => g.length > 1);
+  const sp = {}; [...all28("so"), ...all28("inv"), ...all28("lead").map(l => ({ ...l, customer: l.company }))].forEach(r => { const raw = String(r.customer || "").trim(), k = norm31(raw); if (!k) return; ((sp[k] ||= {})[raw] = ((sp[k] || {})[raw] || 0) + 1); });
+  const dupC = Object.values(sp).filter(g => Object.keys(g).length > 1);
+  return { C, dupI, dupC };
+}
+try {
+  ROUTES.push(["adm181", "Data health & ERP usage", "health"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "adm181") { try { return isAdmin28() || isMD141(); } catch { return false; } } return _al.apply(this, arguments); }; }
+  VIEWS.adm181 = v => {
+    bizSync28();
+    if (!(isAdmin28() || isMD141())) { v.innerHTML = top62("Admin", "🧹 Data health & ERP usage", "") + '<div class="empty"><b>Admin only</b></div>'; return; }
+    const U = BIZ.ui, tab = U.adm181 || "dq", t = todayISO();
+    const kpi = (l, n, tone, sub) => `<div class="panel" style="padding:12px 14px;min-width:150px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.35rem;font-weight:800;${tone ? "color:" + tone : ""}">${n}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    const T = (k, l) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-adm181t="${k}">${l}</button>`;
+    let body = "";
+    if (tab === "dq") {
+      const { C, dupI, dupC } = dq181(), tot = C.reduce((a, c) => a + c.all, 0), bad = C.reduce((a, c) => a + c.bad.length, 0), score = tot ? Math.round((1 - bad / tot) * 100) : 100, open = U.adm181o;
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("Data health score", score + "%", score >= 90 ? "#1e8e3e" : score >= 75 ? "#b35c00" : "#d93025", `${tot - bad} of ${tot} checked fields filled`)}${kpi("Gaps to fill", bad, bad ? "#b35c00" : "", `${C.filter(c => c.bad.length).length} checks with gaps`)}${kpi("Duplicate stock items", dupI.length, dupI.length ? "#d93025" : "", "same name entered twice")}${kpi("Customers with 2+ spellings", dupC.length, dupC.length ? "#b35c00" : "", "breaks repeat / receivable reports")}</div>
+        <section class="panel"><header><h2>Checks</h2><span class="small muted">tap a line to see the records</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Area</th><th>Check</th><th class="n">Missing</th><th class="n">Checked</th><th style="min-width:120px">Complete</th><th></th></tr></thead><tbody>
+        ${C.map((c, i) => { const p = c.all ? Math.round((1 - c.bad.length / c.all) * 100) : 100; return `<tr><td class="small">${esc(c.grp)}</td><td><b>${esc(c.label)}</b></td><td class="n">${c.bad.length ? `<span class="chip ${p < 75 ? "bad" : "warn"}">${c.bad.length}</span>` : '<span class="chip ok">0</span>'}</td><td class="n">${c.all}</td><td><div style="height:8px;background:#eef1f5;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${p}%;background:${p >= 90 ? "#1e8e3e" : p >= 75 ? "#E8711A" : "#d93025"}"></i></div><span class="small muted">${p}%</span></td><td>${c.bad.length ? `<button class="btn sm" type="button" data-adm181o="${i}">${open === i ? "Hide" : "Show"}</button>` : ""}</td></tr>${open === i ? `<tr><td></td><td colspan="5"><div class="row" style="gap:6px;flex-wrap:wrap">${c.bad.slice(0, 60).map(r => `<button class="btn sm ghost" type="button" data-adm181r="${esc(r.id)}">${esc(String(c.show(r)).slice(0, 70))}</button>`).join("")}${c.bad.length > 60 ? `<span class="small muted">+ ${c.bad.length - 60} more</span>` : ""}<button class="btn sm" type="button" data-adm181g="${i}">Open the list ›</button></div></td></tr>` : ""}`; }).join("")}</tbody></table></div></section>
+        <section class="panel"><header><h2>Same stock item entered twice</h2><span class="small muted">stock gets split between the two - keep one, move the stock, stop using the other</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Item</th><th>Entries (stock)</th></tr></thead><tbody>${dupI.slice(0, 80).map(g => `<tr><td><b>${esc(g[0].name || "")}</b>${g[0].spec ? ` <span class="small muted">${esc(g[0].spec)}</span>` : ""}</td><td>${g.map(i => `<button class="btn sm ghost" type="button" data-adm181r="${esc(i.id)}">${esc(String(i.code || i.no || i.id).slice(0, 18))} · ${stockOf28(i.id)} ${esc(i.unit || "")}</button>`).join(" ")}</td></tr>`).join("") || '<tr><td colspan="2" class="muted">No duplicates. 👍</td></tr>'}</tbody></table></div></section>
+        <section class="panel"><header><h2>One customer, different spellings</h2><span class="small muted">from orders, invoices and enquiries - use one spelling everywhere</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Spellings used (times)</th></tr></thead><tbody>${dupC.slice(0, 100).map(g => `<tr><td>${Object.entries(g).sort((a, b) => b[1] - a[1]).map(([n, c], j) => `<span class="chip ${j ? "" : "ok"}">${esc(n)} · ${c}</span>`).join(" ")}</td></tr>`).join("") || '<tr><td class="muted">All customers are spelt one way. 👍</td></tr>'}</tbody></table><p class="small muted">Green = the spelling used most - change the others to match it.</p></div></section>`;
+      v._adm181 = C;
+    } else {
+      const R = Object.values(BIZ.rows).filter(r => r && r.by && r.at && r.kind), P = {};
+      R.forEach(r => { const d = String(r.at).slice(0, 10), g = (P[r.by] ||= { by: r.by, d7: 0, d30: 0, last: "", K: {}, D: {} }); g.D[d] = (g.D[d] || 0) + 1; if (d >= addDays(t, -7)) g.d7++; if (d >= addDays(t, -30)) { g.d30++; g.K[r.kind] = (g.K[r.kind] || 0) + 1; } if (String(r.at) > g.last) g.last = String(r.at); });
+      /* review fix: an Excel import changes hundreds of records in one day - count active days, and mark import days (200+ records by one person) */
+      Object.values(P).forEach(g => { const ds = Object.keys(g.D); g.a7 = ds.filter(d => d >= addDays(t, -7)).length; g.a30 = ds.filter(d => d >= addDays(t, -30)).length; g.bulk = ds.filter(d => d >= addDays(t, -30) && g.D[d] >= 200).sort(); });
+      const L = Object.values(P).filter(g => !["automation", "device", "public"].includes(g.by)).sort((a, b) => b.a30 - a.a30 || b.d30 - a.d30), idle = L.filter(g => !g.d7);
+      const days = Array.from({ length: 14 }, (_, i) => addDays(t, i - 13)), perDay = days.map(d => R.filter(r => String(r.at).slice(0, 10) === d).length), mx = Math.max(1, ...perDay);
+      body = `<div class="row" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">${kpi("People active in 7 days", L.length - idle.length, "", `of ${L.length} who ever entered data`)}${kpi("Nothing in 7 days", idle.length, idle.length ? "#b35c00" : "", "may need help or a reminder")}${kpi("Records changed (7 days)", L.reduce((a, g) => a + g.d7, 0), "", "")}${kpi("Records changed (30 days)", L.reduce((a, g) => a + g.d30, 0), "", "")}</div>
+        <section class="panel"><header><h2>Last 14 days</h2></header><div class="body"><div style="display:flex;align-items:flex-end;gap:6px;height:110px">${perDay.map((n, i) => `<div style="flex:1;text-align:center"><div title="${dmy(days[i])}: ${n}" style="height:${Math.round(n / mx * 90)}px;background:${new Date(days[i]).getDay() === 0 ? "#c5ccd6" : "#2f6fb0"};border-radius:4px 4px 0 0"></div><div class="small muted" style="font-size:.65rem">${days[i].slice(8)}</div></div>`).join("")}</div></div></section>
+        <section class="panel"><header><h2>By person</h2><span class="small muted">records last changed by them</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Person</th><th class="n">Days active (7 / 30)</th><th class="n">Records 7 days</th><th class="n">Records 30 days</th><th>Last activity</th><th>Mostly works on (30 days)</th></tr></thead><tbody>${L.map(g => `<tr><td><b>${esc(who28(g.by))}</b><div class="small muted">${esc(g.by)}</div></td><td class="n"><b>${g.a7}</b> / ${g.a30}</td><td class="n">${g.d7 ? g.d7 : '<span class="chip warn">0</span>'}</td><td class="n">${g.d30}${g.bulk.length ? `<div class="small muted">import on ${g.bulk.map(d => d.slice(8) + "/" + d.slice(5, 7)).join(", ")}</div>` : ""}</td><td class="small">${dmy(g.last.slice(0, 10))} ${esc(g.last.slice(11, 16))}</td><td class="small">${Object.entries(g.K).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${esc((KIND29[k] || [k])[0])} ${n}`).join(" · ")}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No data yet.</td></tr>'}</tbody></table><p class="small muted">Days active = days on which the person changed at least one record - the best sign of daily use. A day with 200+ records is marked as an import (Excel / bulk), so big record counts on those days are not typing. Only records loaded on this device are counted (the ERP loads all records you can see). Quotations and tenders are kept separately and are not in these counts.</p></div></section>`;
+    }
+    v.innerHTML = top62("Admin", "🧹 Data health & ERP usage", "Automation only works when the data is complete. Find the gaps and duplicates, and see who is using the ERP.", `<button class="btn" type="button" id="adm181x">⬇ Excel</button>`)
+      + `<div class="row" style="gap:8px;margin-bottom:10px">${T("dq", "🧹 Data health")}${T("use", "👥 ERP usage")}</div>${body}`;
+    $$("[data-adm181t]", v).forEach(b => b.onclick = () => { U.adm181 = b.dataset.adm181t; render(); });
+    $$("[data-adm181o]", v).forEach(b => b.onclick = () => { const i = +b.dataset.adm181o; U.adm181o = U.adm181o === i ? null : i; render(); });
+    $$("[data-adm181r]", v).forEach(b => b.onclick = () => open181(BIZ.rows[b.dataset.adm181r]));
+    $$("[data-adm181g]", v).forEach(b => b.onclick = () => { const c = v._adm181[+b.dataset.adm181g]; go32(c.route, c.p); });
+    $("#adm181x", v).onclick = () => { const { C, dupI, dupC } = dq181(); xlsx71(`data-health-${t}.xlsx`, [["Area", "Check", "Record", "Missing", "Checked"], ...C.flatMap(c => c.bad.length ? c.bad.map(r => [c.grp, c.label, c.show(r), "", ""]) : [[c.grp, c.label, "", 0, c.all]]), [], ["Duplicate stock items"], ...dupI.map(g => [g[0].name, g.length + " entries"]), [], ["Customer spellings"], ...dupC.map(g => [Object.keys(g).join(" | ")])], "Data health"); };
+  };
+  const add181 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  add181("admin", "Reports", ["🧹 Data health", "adm181", { adm181: "dq" }, "Missing GSTIN, dates, minimum levels, bank details, duplicates"]);
+  add181("admin", "Reports", ["👥 ERP usage", "adm181", { adm181: "use" }, "Who entered how much, who has not used it this week"]);
+  DASHK111?.push?.(["admin", "Data gaps to fill", () => { try { return dq181().C.reduce((a, c) => a + c.bad.length, 0); } catch { return 0; } }, "adm181", { adm181: "dq" }, "warn"]);
+  HELP110?.unshift?.([/data health|data quality|missing (gstin|data|details)|duplicate (item|customer)|spelling|who is using|erp usage|inactive user|adoption/i, "Admin ▸ Data health & ERP usage", "adm181", { adm181: "dq" }, "Gaps and duplicates that stop automation working, and who is using the ERP."]);
+} catch (e) { console.warn("p181", e); }
+
+/* ===================== p185 (was p169) (earlier p156/p78/p89/p128): Tender search — "On this page" summary strip (Tender247-style: total value, EMD, closing in 3 days, strong matches, already tracked;
    tap "closing in 3 days" to sort by closing) + press "/" on any tender page to jump straight to its search box (speed). Client-side only — no server change ===================== */
 function tdbSum89(B, S) {
   if ($(".s89", B)) return;
@@ -22773,7 +23696,7 @@ button.s89-hot{cursor:pointer;border-color:var(--copper,#E26A0C);background:rgba
 @media (max-width:560px){.s89-i{min-width:calc(50% - 4px)}}
 </style>`);
 
-/* ===================== p170 (was p157/p79/p90/p129): Tender search — your search words are highlighted in every row (buyer, item, city…) so the right tender is seen at a glance,
+/* ===================== p186 (was p170) (earlier p157/p79/p90/p129): Tender search — your search words are highlighted in every row (buyer, item, city…) so the right tender is seen at a glance,
    and the next page is fetched quietly in the background, so "Next ›" opens instantly (Tender247-style speed). Client-side only — no server change ===================== */
 {
   const esc90 = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -22813,7 +23736,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 mark.m90{background:#fff3c4;color:inherit;padding:0 1px;border-radius:3px;box-shadow:0 0 0 1px #f3d36b inset}
 </style>`);
 
-/* ===================== p171 (was p158/p80/p91/p130): Tender search speed — a small copy button next to every bid / tender no. (one tap copies it to paste on GeM / CPPP),
+/* ===================== p187 (was p171) (earlier p158/p80/p91/p130): Tender search speed — a small copy button next to every bid / tender no. (one tap copies it to paste on GeM / CPPP),
    and ← / → keys open the Previous / Next page of results (when no box is being typed in). Client-side only — no server change ===================== */
 {
   const copy91 = t => {
@@ -22851,7 +23774,7 @@ button.c91{margin-left:6px;padding:0 5px;border:1px solid var(--line,#e5e7eb);bo
 button.c91:hover{color:var(--copper,#E26A0C);border-color:var(--copper,#E26A0C)}
 </style>`);
 
-/* ===================== p172 (was p159/p92/p131): Tender pages speed — "‹ ›" page buttons also at the TOP of the results (next to "page x of y"), so the next 50 tenders
+/* ===================== p188 (was p172) (earlier p159/p92/p131): Tender pages speed — "‹ ›" page buttons also at the TOP of the results (next to "page x of y"), so the next 50 tenders
    open without scrolling to the bottom (Tender search and Results & L1 prices), and a round "↑ Top" button on long tender lists. Client-side only — no server change ===================== */
 {
   function pg92(B) {
@@ -22883,7 +23806,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.top92,.pg92{display:none}}
 </style>`);
 
-/* ===================== p173 (was p160/p132): Tender search — tap the "Closing", "Value" or "Match" column heading to sort by it (tap again to go back to the default order, ▲ / ▼ shows the sort),
+/* ===================== p189 (was p173) (earlier p160/p132): Tender search — tap the "Closing", "Value" or "Match" column heading to sort by it (tap again to go back to the default order, ▲ / ▼ shows the sort),
    and tap the counts on top ("In database", "Live now", "Closed (archive)", "Tenders with results") to show exactly those tenders (Tender247-style, fewer clicks). Client-side only — no server change ===================== */
 {
   const COL106 = { "closing": ["closing", "▲", "Sort by closing date (soonest first)"], "value": ["value", "▼", "Sort by value (highest first)"], "match": ["fit", "▼", "Sort by Rivera match (best first)"] };
@@ -22930,7 +23853,7 @@ th.s106 .s106-a{font-style:normal;margin-left:4px;font-size:.75em;color:var(--mu
 .hero-strip>.h106.on{box-shadow:inset 0 -3px 0 var(--copper,#E26A0C)}
 </style>`);
 
-/* ===================== p174 (was p161/p133): Tender search — "Not for us" (Tender247-style hide): a small ✕ on every untracked row hides that tender from your list,
+/* ===================== p190 (was p174) (earlier p161/p133): Tender search — "Not for us" (Tender247-style hide): a small ✕ on every untracked row hides that tender from your list,
    so only tenders worth a look stay on screen. A bar on top says how many are hidden on this page, with "Show hidden" and "Bring all back".
    Saved on this device for this login only (nothing is deleted from the database, no server change) ===================== */
 {
@@ -22989,7 +23912,7 @@ tr.h131 button.x131:hover{color:var(--copper,#E26A0C);border-color:var(--copper,
 .b131{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);font-size:.88rem;background:var(--soft,#f4f6f9)}
 </style>`);
 
-/* ===================== p175 (was p162/p134): Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
+/* ===================== p191 (was p175) (earlier p162/p134): Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
    (type in "Buyer contains" or tap a buyer's name in a row), a small card on top shows that buyer's history from the database —
    tenders, live now, total and average value, first – last, usual items, how many Rivera tracked / won, and the competitors seen there.
    Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
@@ -23029,7 +23952,7 @@ function buyerCard134(B, S) {
 document.head.insertAdjacentHTML("beforeend", `<style>
 .by134-l{padding:10px 16px}.by134 .chip.navy{text-decoration:none;cursor:pointer}
 </style>`);
-/* ===================== p176 (was p163): Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
+/* ===================== p192 (was p176) (earlier p163): Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
    bidder (tap a competitor anywhere), a small card on top shows bids seen, times L1, awarded, average price, how often they met / beat Rivera,
    Rivera's average price gap against them with a plain pricing hint, their usual items and buyers (tap a buyer → that buyer's tenders).
    Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
@@ -23064,7 +23987,7 @@ function compCard142(B, S) {
   VIEWS.tdb = v => {
     _tdb142(v);
     const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
-    try { compCard142(B, S); } catch (e) { console.warn("p176", e); }
+    try { compCard142(B, S); } catch (e) { console.warn("p192", e); }
   };
 }
 document.head.insertAdjacentHTML("beforeend", `<style>
@@ -23073,7 +23996,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 
 
 
-/* ===================== p177 (was p164): Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
+/* ===================== p193 (was p177) (earlier p164): Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
    to follow that buyer. A "My buyers" strip on top of Tender search shows every followed buyer with how many of its tenders are live now — one tap shows only
    that buyer's live tenders. Rows from followed buyers get a copper mark on the left so they stand out. Saved on this device for this login (no server change) ===================== */
 {
@@ -23132,7 +24055,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   VIEWS.tdb = v => {
     _tdb164(v);
     const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
-    try { strip164(B, S); rows164(B, S); card164(B, S); } catch (e) { console.warn("p177", e); }
+    try { strip164(B, S); rows164(B, S); card164(B, S); } catch (e) { console.warn("p193", e); }
   };
 }
 document.head.insertAdjacentHTML("beforeend", `<style>
@@ -23147,7 +24070,7 @@ table.t tr.fr164>td:first-child{box-shadow:inset 3px 0 0 var(--copper,#E26A0C)}
 @media print{.mb164,button.f164{display:none}}
 </style>`);
 
-/* ===================== p178: Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
+/* ===================== p194 (was p178): Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
    right under the quick "Closing" buttons. One tap fills "Value from / to" (tap the lit button again to clear) — no typing of zeros on the phone.
    Uses the existing value filter, so no server change ===================== */
 {
@@ -23173,7 +24096,7 @@ table.t tr.fr164>td:first-child{box-shadow:inset 3px 0 0 var(--copper,#E26A0C)}
   VIEWS.tdb = v => {
     _tdb178(v);
     const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
-    try { vb178(B, S); } catch (e) { console.warn("p178", e); }
+    try { vb178(B, S); } catch (e) { console.warn("p194", e); }
   };
 }
 document.head.insertAdjacentHTML("beforeend", `<style>
