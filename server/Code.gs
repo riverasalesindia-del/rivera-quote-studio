@@ -973,6 +973,7 @@ function api(d) {
   if (a === "pubSubmit" || a === "pubFile" || a === "pubList") return pub71(d);
   if (a === "floorJoin") return floorJoin161(d);
   if (a === "attPush") return att89(d);
+  if (a === "coilPush") return coilPush189(d); /* p189: IoT / machine counter - device key, no login */
   if (a === "filePut" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return filePut(d, "dropbox-seed", true); }
   if (a === "fileList" && d.seed) { if (!seedOk(d.seed)) throw "Seed key expired"; return { ok: true, files: fileList() }; }
   /* ---- signed-in actions ---- */
@@ -988,6 +989,7 @@ function api(d) {
   if (a === "fileUp") { if (me.role === "viewer") throw "Not allowed"; d.kind = /^[a-z0-9]{2,12}$/.test(String(d.kind || "")) ? String(d.kind) : "att"; if (String(d.b64 || "").length > 32e6) throw "File is bigger than 24 MB"; var fu = filePut(d, me.email, false); if (fu.exists) throw "A file with this id already exists"; log(me.email, "file-up", String(d.name || d.id).slice(0, 120)); return fu; } /* p163: anyone signed in can attach a file (any format, also password-protected) - never overwrites */
   if (a === "mgmtSend") return mgmtSend162(me, d);
   if (a === "docMail184") return docMail184(me, d);
+  if (a === "coil189") return coil189(me, d);
   if (a === "dmStop184") return dmStop184(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -1675,7 +1677,7 @@ function workEvening62() {
 }
 function work62Api(d, me) {
   if (d.op === "team") return { ok: true, team: team62(), md: md62(), courier: crNotify62(), staff: staff62() };
-  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att"), intv: pubKey71("intv"), flj: pubKey71("flj") }; }
+  if (d.op === "pubkeys") { if (!(me.role === "admin" || me.email === ADMIN || userPages(me).some(function (p) { return /^(hrx|courier\.all)/.test(p); }))) throw "Only admin, HR or security"; return { ok: true, onb: pubKey71("onb"), vis: pubKey71("vis"), cr: pubKey71("cr"), att: pubKey71("att"), intv: pubKey71("intv"), flj: pubKey71("flj"), coil: pubKey71("coil") }; }
   if (d.op === "intvInvite") { return intvInvite156(d, me); }
   if (d.op === "lvappr") return { ok: true, list: lvApprovers71() };
   if (d.op === "regs") { if (!(me.role === "admin" || me.email === ADMIN || me.role === "finance")) throw "Only admin"; return regs71(); }
@@ -2485,4 +2487,53 @@ function track187() {
   if (sum.some(function (s) { return s[1]; })) { mail(MGMT184, "Today's tracking summary - " + dmyS(today), "<p>Automatic PO and sales tracking for today:</p><table style='border-collapse:collapse;font-size:14px'>" + sum.map(function (s) { return "<tr><td style='padding:4px 12px;border-bottom:1px solid #eee'>" + s[0] + "</td><td style='padding:4px 12px;border-bottom:1px solid #eee;text-align:right'><b" + (s[1] ? " style='color:#b3261e'" : "") + ">" + s[1] + "</b></td></tr>"; }).join("") + "</table><p style='color:#666'>Each team got its own list.</p>" + btn(link62("pot187"), "Open PO tracking", "#02315B")); sent++; }
   P.setProperty("TRACK187_LAST", JSON.stringify({ at: new Date().toISOString(), mails: sent }));
   return { ok: true, mails: sent, late: o.late.length, fu: fuN };
+}
+
+/* =============== p189: Floor - coil time tracking. Floor staff sign in on the same floor link as Leave (p161 login) and press
+     START when they begin a coil and STOP when it is finished → one "ct189" record per coil: who, stage, work order, coil no,
+     start, end, minutes, qty, rejects. Supervisors see time per coil per person (Production ▸ Coil time).
+   IoT-ready: a machine counter / ESP32 / PLC gateway can post to the same web app without a login:
+     { a: "coilPush", k: <device key>, station: "Winding-1", events: [{ ts: "2026-12-03 10:15:00", type: "start"|"stop"|"count", op: "<bio id or name>", stage, wo, qty }] }
+   The device key is shown to the admin in Production ▸ Coil time ▸ Machine / IoT. =============== */
+REC_KINDS.ct189 = "CT";
+REC_NO.ct189 = "RCM/CT/";
+function ctSys189(n) { return { email: "floor@rivera.app", name: n || "Floor coil timer", role: "admin", status: "approved" }; }
+function ctWho189(me) {
+  var em = String(me.email || "").toLowerCase(), e = rows62("emp").filter(function (x) { return String(x.email || "").toLowerCase() === em && x.status !== "left"; })[0];
+  return { email: em, name: (e && e.name) || me.name || em, emp: e ? e.id : "", bio: e ? String(e.bioId || "") : "", dept: e ? e.dept || "" : "" };
+}
+function coil189(me, d) {
+  if (!me || !me.email) throw "Sign in first";
+  var W = ctWho189(me), now = new Date(), nowIso = now.toISOString(), day = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
+  var all = rows62("ct189"), mine = all.filter(function (x) { return x.opEmail === W.email; }), open = mine.filter(function (x) { return x.status === "running"; })[0];
+  var op = String(d.op || "list");
+  if (op === "start") {
+    if (open) throw "Stop the coil that is running first (" + (open.coilNo || open.stage || "") + ")";
+    var stage = clean(d.stage || "", 40); if (!stage) throw "Choose the stage";
+    open = recPut({ recs: [{ kind: "ct189", day: day, opEmail: W.email, op: W.name, emp: W.emp, bio: W.bio, stage: stage, wo: clean(d.wo || "", 40), customer: clean(d.customer || "", 80), coilNo: clean(d.coilNo || "", 40), start: nowIso, status: "running", src: "app" }] }, ctSys189(W.name)).recs[0];
+    log(W.email, "coil-start", stage + " " + (d.wo || ""));
+  } else if (op === "stop") {
+    if (!open) throw "No coil is running";
+    open.end = nowIso; open.mins = Math.max(0, Math.round((now.getTime() - Date.parse(open.start)) / 6e4)); open.qty = Math.max(0, Math.min(999, Number(d.qty) || 1)); open.rej = Math.max(0, Math.min(999, Number(d.rej) || 0)); open.note = clean(d.note || "", 200); open.status = "done";
+    recPut({ recs: [open] }, ctSys189(W.name)); log(W.email, "coil-stop", open.stage + " " + open.mins + " min"); open = null;
+  } else if (op === "cancel") {
+    if (!open) throw "No coil is running"; open.status = "cancelled"; open.end = nowIso; recPut({ recs: [open] }, ctSys189(W.name)); open = null;
+  }
+  all = rows62("ct189"); mine = all.filter(function (x) { return x.opEmail === W.email; });
+  var wo = rows62("job").filter(function (j) { return ["dispatched", "invoiced", "closed", "cancelled"].indexOf(j.stage) < 0; }).slice(-60).map(function (j) { return [j.no, String(j.customer || "").slice(0, 40)]; });
+  return { ok: true, who: W, open: mine.filter(function (x) { return x.status === "running"; })[0] || null, today: mine.filter(function (x) { return x.day === day && x.status === "done"; }), wo: wo };
+}
+function coilPush189(d) {
+  if (!eq(String(d.k || ""), pubKey71("coil"))) throw "Device key is not valid - copy it again from Production ▸ Coil time ▸ Machine / IoT";
+  var st = clean(d.station || "Machine", 40), E = (d.events || []).slice(0, 500), emp = rows62("emp"), all = rows62("ct189"), saved = 0, sys = ctSys189("Machine " + st);
+  var who = function (op) { op = String(op || "").trim(); var e = emp.filter(function (x) { return op && (String(x.bioId || "") === op || String(x.name || "").toLowerCase() === op.toLowerCase()); })[0]; return e ? { name: e.name, emp: e.id, bio: String(e.bioId || ""), email: String(e.email || "").toLowerCase() } : { name: op || st, emp: "", bio: "", email: "" }; };
+  E.forEach(function (ev) {
+    var ts = String(ev.ts || "").replace(" ", "T"); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(ts)) return; if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(ts)) ts += (ts.length <= 16 ? ":00" : "") + "+05:30";
+    var at = new Date(ts); if (isNaN(at)) return; var iso = at.toISOString(), day = Utilities.formatDate(at, "Asia/Kolkata", "yyyy-MM-dd"), W = who(ev.op), type = String(ev.type || "count");
+    var run = all.filter(function (x) { return x.station === st && x.status === "running"; }).sort(function (a, b) { return String(b.start).localeCompare(String(a.start)); })[0];
+    if (type === "start") { if (run) return; run = recPut({ recs: [{ kind: "ct189", day: day, station: st, opEmail: W.email, op: W.name, emp: W.emp, bio: W.bio, stage: clean(ev.stage || st, 40), wo: clean(ev.wo || "", 40), start: iso, status: "running", src: "device" }] }, sys).recs[0]; all.push(run); saved++; }
+    else if (type === "stop") { if (!run) return; run.end = iso; run.mins = Math.max(0, Math.round((at.getTime() - Date.parse(run.start)) / 6e4)); run.qty = Math.max(1, Number(ev.qty) || 1); run.rej = Math.max(0, Number(ev.rej) || 0); run.status = "done"; recPut({ recs: [run] }, sys); saved++; }
+    else { recPut({ recs: [{ kind: "ct189", day: day, station: st, opEmail: W.email, op: W.name, emp: W.emp, bio: W.bio, stage: clean(ev.stage || st, 40), wo: clean(ev.wo || "", 40), start: iso, end: iso, mins: 0, qty: Math.max(1, Math.min(999, Number(ev.qty) || 1)), rej: Math.max(0, Number(ev.rej) || 0), status: "done", src: "device" }] }, sys); saved++; }
+  });
+  return { ok: true, saved: saved };
 }
