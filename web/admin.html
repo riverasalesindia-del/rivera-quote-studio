@@ -24882,6 +24882,463 @@ try {
   { const _d = VIEWS.docs71; if (_d) VIEWS.docs71 = function (v) { _d.apply(this, arguments); const r = $(".topbar .row", v); if (r && !$("#n246go", v)) r.insertAdjacentHTML("afterbegin", '<a class="btn" id="n246go" href="#nas246">📂 Synology files</a>'); }; }
 } catch (e) { console.warn("p246", e); }
 
+/* =============== p191: 🎯 Lead Gen - its own section. Find new customers free: OpenStreetMap search by area + business type →
+   prospects → read their website (only what is written there, with the source) → score → template / AI draft → a person
+   approves → send (daily cap, pause, do-not-contact list, "reply stop" line) → replies / bounces / opt-outs tracked daily →
+   good ones move to CRM Leads. Also linked from Sales, Marketing, Management, Dashboard and Ask Rivera.
+   Server: Code.gs lg191 (find / research / ai / send / replies / state / pause / cap). =============== */
+try {
+  const LGS191 = [["new", "New", "#5b6b80"], ["researched", "Researched", "#1a73e8"], ["drafted", "Draft ready", "#7b3fa0"], ["approved", "Approved", "#E8711A"], ["sent", "Sent", "#02315B"], ["replied", "Replied", "#1e8e3e"], ["interested", "Interested", "#0b8043"], ["notnow", "Not now", "#8a5a00"], ["bounced", "Bounced", "#b42318"], ["optout", "Do not contact", "#b42318"], ["closed", "Closed / not a fit", "#98a2b3"]];
+  const LGT191 = [["rewind", "Motor rewinding / electrical repair shops"], ["power", "Power plants"], ["mill", "Cement / steel / sugar / paper / textile mills"], ["industry", "Factories / industrial works (all)"], ["mine", "Mines & quarries"], ["railway", "Railway workshops / loco sheds"], ["custom", "Any business whose name has a word"]];
+  const LG191 = { st: null, last: null, busy: false };
+  const lgSt191 = s => LGS191.find(x => x[0] === s) || [s, s || "-", "#5b6b80"];
+  const lgChip191 = s => { const x = lgSt191(s); return `<span class="chip" style="background:${x[2]};color:#fff">${esc(x[1])}</span>`; };
+  const lgAll191 = () => all28("lg191").filter(x => !x.cfg);
+  const lgCfg191 = () => JSON.parse(JSON.stringify(all28("lg191").find(x => x.cfg) || { kind: "lg191", cfg: 1, name: "(settings)", dnc: [] }));
+  const lgPut191 = recs => (recs || []).forEach(r => { if (r && r.id) BIZ.rows[r.id] = r; });
+  const lgCall191 = async (op, extra) => { const r = await AUTH.call("lg191", { op, ...(extra || {}) }); lgPut191(r.recs); return r; };
+  const lgState191 = async () => { try { LG191.st = await AUTH.call("lg191", { op: "state" }); } catch (e) { LG191.st = { err: e.message || String(e) }; } return LG191.st; };
+  const lgDnc191 = () => (lgCfg191().dnc || []).map(x => String(x.v || x).toLowerCase());
+  const lgBlocked191 = e => { e = String(e || "").toLowerCase(); const L = lgDnc191(), d = e.split("@")[1]; return !!e && (L.includes(e) || (!!d && L.includes("@" + d))); };
+  const lgDue191 = p => p.recheck?.due && p.recheck.due <= todayISO() && ["sent", "replied", "interested", "notnow"].includes(p.status);
+  const lgCan191 = () => { try { const r = AUTH.user?.role; return isAdmin28() || isMD141() || ["admin", "management", "sales"].includes(r) || me28() === "riveratap1507@gmail.com"; } catch { return false; } };
+  const lgTpl191 = p => {
+    const c = lgCfg191(), short = String(p.webDesc || p.webTitle || "").slice(0, 140);
+    const work = { rewind: "motor rewinding and repair", power: "plant maintenance", mill: "plant maintenance", industry: "maintenance", mine: "equipment maintenance", railway: "traction motor maintenance" }[p.type] || "maintenance";
+    const obs = short ? `We came across ${p.name} ("${short}") and felt our coils could be useful for your ${work} work.` : `We came across ${p.name}${p.city ? " in " + p.city : ""} and felt our coils could be useful for your ${work} work.`;
+    const fill = s => String(s).replace(/\{company\}/g, p.name || "").replace(/\{city\}/g, p.city || "").replace(/\{observation\}/g, obs);
+    return { subject: fill(c.tplSubject || "Coils for motors & generators - Rivera, Erode"),
+      body: fill(c.tplBody || "Dear Sir / Madam,\n\nGreetings from Rivera Coil Manufacturing, Erode.\n\n{observation}\n\nWe manufacture coils for HT / LT motors, generators and alternators (formed / diamond coils, VPI insulation) and support rewinding shops and plants with quick delivery.\n\nWould it help if we sent our coil details and a sample quotation for your next rewinding or overhaul job?") };
+  };
+  const lgRow191 = (p, sel) => `<tr data-lgo="${esc(p.id)}" style="cursor:pointer">${sel ? `<td onclick="event.stopPropagation()"><input type="checkbox" data-lgc="${esc(p.id)}"></td>` : ""}<td><b>${esc(p.name)}</b><div class="small muted">${esc(p.no || "")} · ${esc(p.city || "")}${p.category ? " · " + esc(p.category) : ""}</div></td><td class="n"><b>${Number(p.score) || 0}</b></td><td class="small">${p.email ? "✉️ " + esc(p.email) : p.website ? '<span class="muted">website - not read yet</span>' : p.phone ? "📞 " + esc(p.phone) : '<span class="muted">-</span>'}</td><td>${lgChip191(p.status)}${lgDue191(p) ? ' <span class="chip warn">follow-up due</span>' : ""}</td></tr>`;
+  const lgTable191 = (L, sel, empty) => `<div style="overflow:auto"><table class="t"><thead><tr>${sel ? "<th></th>" : ""}<th>Business</th><th class="n">Fit</th><th>Contact</th><th>Status</th></tr></thead><tbody>${L.map(p => lgRow191(p, sel)).join("") || `<tr><td colspan="5" class="muted">${empty || "Nothing here."}</td></tr>`}</tbody></table></div>`;
+  const lgWire191 = v => $$("[data-lgo]", v).forEach(r => r.onclick = () => lgPanel191(BIZ.rows[r.dataset.lgo]));
+  const lgSel191 = v => $$("[data-lgc]:checked", v).map(c => c.dataset.lgc);
+  const lgResearchBtn191 = async (btn, ids) => { if (!ids.length) return toast("Tick the businesses first", "bad"); btn.disabled = true; let n = 0;
+    try { for (let i = 0; i < ids.length; i += 5) { btn.textContent = `Reading websites ${Math.min(i + 5, ids.length)}/${ids.length}…`; const r = await lgCall191("research", { ids: ids.slice(i, i + 5) }); n += (r.recs || []).length; } toast(`${n} checked - only e-mails written on their own site are kept`); }
+    catch (e) { toast(e.message || String(e), "bad"); } render(); };
+
+  /* ---- one prospect ---- */
+  function lgPanel191(src) {
+    if (!src) return; const p = JSON.parse(JSON.stringify(src)), can = lgCan191(), blocked = lgBlocked191(p.email);
+    const D = panel28({ title: `🎯 ${p.name}`, chips: `<span class="chip">${esc(p.no || "")}</span>${lgChip191(p.status)}<span class="chip">Fit ${Number(p.score) || 0}/100</span>`,
+      body: `<div class="small" style="line-height:1.7">${p.category ? `<div>Type: <b>${esc(p.category)}</b></div>` : ""}<div>Place: ${esc([p.address, p.city].filter(Boolean).join(", ") || "-")}</div>
+        ${p.phone ? `<div>Phone: <a href="tel:${esc(p.phone)}">${esc(p.phone)}</a></div>` : ""}${p.website ? `<div>Website: <a href="${esc(/^https?:/i.test(p.website) ? p.website : "http://" + p.website)}" target="_blank" rel="noopener">${esc(p.website)}</a></div>` : ""}
+        <div>Map listing: <a href="${esc(p.srcUrl || "#")}" target="_blank" rel="noopener">OpenStreetMap</a></div><div class="muted">Fit: ${esc(p.scoreWhy || "")}</div>
+        ${p.researchNote ? `<div class="chip warn" style="margin-top:4px">${esc(p.researchNote)}</div>` : ""}${blocked ? '<div class="chip bad" style="margin-top:4px">On the do-not-contact list - no mail will go</div>' : ""}</div>
+        <div class="fields" style="margin-top:8px"><label class="f">E-mail (only one they published or gave you)<input id="lg191e" type="email" value="${esc(p.email || "")}" placeholder="not found yet"></label><label class="f">Status<select id="lg191s">${LGS191.map(s => `<option value="${s[0]}" ${s[0] === p.status ? "selected" : ""}>${s[1]}</option>`).join("")}</select></label></div>
+        ${p.email ? `<p class="small muted" style="margin:2px 0">Source of e-mail: ${p.emailSrc ? `<a href="${esc(p.emailSrc)}" target="_blank" rel="noopener">${esc(p.emailSrc)}</a>` : esc(p.emailBy ? "added by " + p.emailBy : "-")}</p>` : ""}
+        <h3 style="margin:12px 0 4px">Draft mail</h3><label class="f">Subject<input id="lg191j" maxlength="150" value="${esc(p.subject || "")}"></label><label class="f">Message<textarea id="lg191b" rows="9">${esc(p.body || "")}</textarea></label>
+        <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="lg191t">✍️ Template draft</button><button type="button" class="btn sm" id="lg191a">🤖 AI draft (free Gemini key)</button><span class="small muted">Signature and "reply stop" line are added when sending.</span></div>
+        ${p.replyText ? `<h3 style="margin:12px 0 4px">Their reply</h3><blockquote class="small" style="margin:0;padding:8px;background:#f4f7fb;border-radius:8px">${esc(p.replyText)}</blockquote>` : ""}
+        <h3 style="margin:12px 0 4px">Next look</h3><div class="fields"><label class="f">Date<input type="date" id="lg191d" value="${esc(p.recheck?.due || "")}"></label><label class="f">Why (shown to the owner)<input id="lg191w" maxlength="160" value="${esc(p.recheck?.why || "")}" placeholder="e.g. Plant shutdown in March - ask again in Feb"></label></div>
+        <h3 style="margin:12px 0 4px">What we know - and where it came from</h3><div class="small">${(p.evidence || []).slice().reverse().map(e => `<div style="padding:4px 0;border-bottom:1px solid #eef2f7">${esc(e.text)}<div class="muted">${dmy(String(e.at || "").slice(0, 10))} · ${/^https?:/.test(e.src || "") ? `<a href="${esc(e.src)}" target="_blank" rel="noopener">source</a>` : esc(e.src || "")}</div></div>`).join("") || '<span class="muted">Nothing yet.</span>'}</div>
+        ${p.leadId ? `<p class="small">➡️ Moved to CRM lead <b>${esc(p.leadNo || "")}</b></p>` : ""}`,
+      foot: can ? `<button type="button" class="btn" id="lg191r">🌐 Read website</button>${p.leadId ? "" : '<button type="button" class="btn" id="lg191l">➕ To CRM lead</button>'}<button type="button" class="btn ghost" id="lg191x">🚫 Do not contact</button><span style="flex:1"></span><button type="button" class="btn" id="lg191v">Save</button>${!p.sentAt && !blocked ? '<button type="button" class="btn primary" id="lg191p">✓ Approve to send</button>' : ""}` : '<span class="small muted">View only</span>' });
+    const keep = () => { const e = $("#lg191e", D).value.trim().toLowerCase(); if (e !== (p.email || "")) { if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { toast("Check the e-mail", "bad"); return false; } p.email = e; p.emailSrc = ""; p.emailBy = AUTH.user?.name || me28(); if (e) logAdd28(p, "E-mail", `added by ${p.emailBy}`); p.evidence = [...(p.evidence || []), { at: new Date().toISOString(), src: "added by " + p.emailBy, text: e ? "E-mail typed in by " + p.emailBy + ": " + e : "E-mail removed" }]; }
+      p.subject = $("#lg191j", D).value.trim(); p.body = $("#lg191b", D).value.trim(); p.status = $("#lg191s", D).value;
+      const due = $("#lg191d", D).value, why = $("#lg191w", D).value.trim(); p.recheck = due ? { due, why: why || "Look again" } : null;
+      if (p.subject && p.body && ["new", "researched"].includes(p.status)) p.status = "drafted"; return true; };
+    const save = async (btn, msg) => { if (await save28(btn, p, msg)) { closeDrawer26(); render(); } };
+    $("#lg191t", D).onclick = () => { const t = lgTpl191(p); $("#lg191j", D).value = t.subject; $("#lg191b", D).value = t.body; };
+    $("#lg191a", D).onclick = async e => { e.target.disabled = true; e.target.textContent = "Writing…"; try { const r = await AUTH.call("lg191", { op: "ai", id: p.id }); $("#lg191j", D).value = r.subject; $("#lg191b", D).value = r.body; toast("AI draft ready - read it before approving"); } catch (er) { toast(er.message || String(er), "bad"); } e.target.disabled = false; e.target.textContent = "🤖 AI draft (free Gemini key)"; };
+    $("#lg191v", D) && ($("#lg191v", D).onclick = e => keep() && save(e.target, "Saved"));
+    $("#lg191p", D) && ($("#lg191p", D).onclick = e => { if (!keep()) return; if (!p.email) return toast("No e-mail - research the website or call them", "bad"); if (!p.subject || !p.body) return toast("Write or make the draft first", "bad"); if (lgBlocked191(p.email)) return toast("On the do-not-contact list", "bad");
+      p.status = "approved"; p.approvedBy = AUTH.user?.name || me28(); p.approvedAt = new Date().toISOString(); logAdd28(p, "Approved", "by " + p.approvedBy); save(e.target, "Approved - send it from Approve & send"); });
+    $("#lg191r", D) && ($("#lg191r", D).onclick = async e => { if (!keep()) return; e.target.disabled = true; e.target.textContent = "Reading…"; try { await save28(null, p, ""); const r = await lgCall191("research", { ids: [p.id] }); toast(r.recs?.[0]?.researchNote || "Website read"); lgPanel191(BIZ.rows[p.id]); } catch (er) { toast(er.message || String(er), "bad"); e.target.disabled = false; } });
+    $("#lg191x", D) && ($("#lg191x", D).onclick = async e => { if (!p.email) { p.status = "optout"; return save(e.target, "Marked do not contact"); } const c = lgCfg191(); c.dnc = [...(c.dnc || []).filter(x => (x.v || x) !== p.email), { v: p.email, why: "marked by " + (AUTH.user?.name || me28()), at: new Date().toISOString() }];
+      if (await save28(e.target, c, "")) { p.status = "optout"; save(e.target, "Added to do-not-contact"); } });
+    $("#lg191l", D) && ($("#lg191l", D).onclick = async e => { if (!keep()) return;
+      const L = { kind: "lead", stage: "new", owner: p.owner || me28(), source: "Lead finder (Lead Gen)", company: p.name, phone: p.phone || "", email: p.email || "", city: p.city || "", need: p.category || "", next: todayISO(), nextNote: p.replyText ? "They replied - call back" : "Call and introduce Rivera coils", lg191: p.id };
+      logAdd28(L, "Created", "From Lead Gen " + (p.no || "") + (p.scoreWhy ? " · " + p.scoreWhy : ""));
+      if (await save28(e.target, L, "CRM lead created")) { const nl = all28("lead").filter(x => x.lg191 === p.id).pop(); p.leadId = nl?.id || "1"; p.leadNo = nl?.no || ""; if (!["sent", "replied"].includes(p.status)) p.status = "interested"; await save28(null, p, ""); closeDrawer26(); nl ? leadPanel28(nl) : render(); } });
+  }
+
+  /* ---- the section ---- */
+  ROUTES.push(["lg191", "Lead Gen", "funnel28"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "lg191") { try { return lgCan191() || _al.call(this, "crm") || _al.call(this, "mkt71"); } catch { return false; } } return _al.apply(this, arguments); }; }
+  VIEWS.lg191 = v => {
+    const U = BIZ.ui, tab = U.lg191 || "find", A = lgAll191(), cnt = s => A.filter(x => x.status === s).length;
+    if (!LG191.st && !LG191.busy) { LG191.busy = true; lgState191().then(() => { LG191.busy = false; if (location.hash.includes("lg191")) render(); }); }
+    const TABS = [["find", "🔎 Find"], ["list", `🗂 Prospects (${A.length})`], ["approve", `✉️ Approve & send (${cnt("drafted") + cnt("approved")})`], ["replies", `📬 Replies & follow-ups (${cnt("replied") + A.filter(lgDue191).length})`], ["funnel", "📊 Funnel"], ["dnc", "🚫 Do not contact"], ["set", "⚙️ Settings"]];
+    const head = top62("Lead Gen", "🎯 Find new customers", "Free public map data → their own website → your draft → you approve → mail → replies tracked. Nothing about a business is guessed.")
+      + `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px">${TABS.map(([k, l]) => `<button type="button" class="btn ${tab === k ? "primary" : ""}" data-lgt="${k}">${l}</button>`).join("")}</div>`;
+    let body = "";
+    if (tab === "find") {
+      const pf = (() => { try { return JSON.parse(localStorage.getItem("rqs.lg191") || "{}"); } catch { return {}; } })(), R = LG191.last;
+      body = `<section class="panel"><div class="body"><div class="fields"><label class="f">Area - city, district or state *<input id="lg191A" value="${esc(pf.area || "Erode")}" placeholder="Erode / Coimbatore / Tamil Nadu"></label>
+        <label class="f">Type of business<select id="lg191T">${LGT191.map(([k, l]) => `<option value="${k}" ${k === (pf.type || "rewind") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="f">Word in the name (optional)<input id="lg191K" maxlength="40" value="${esc(pf.kw || "")}" placeholder="e.g. rewinding, motor, textile"></label></div>
+        <button type="button" class="btn primary" id="lg191F" style="margin-top:8px">🔎 Search the map</button>
+        <p class="small muted">Uses OpenStreetMap - free, public, not complete. Search a few times a day, not in a loop. Businesses already in Prospects or in CRM Leads are skipped.</p></div></section>`
+        + (R ? `<section class="panel"><header><h2>Result</h2><span class="chip">${R.found} on the map · ${R.added} new · ${R.dupProspect} already prospects · ${R.dupCrm} already CRM leads${R.noName ? ` · ${R.noName} without a name` : ""}</span></header><div class="body">
+          ${(R.recs || []).length ? `<button type="button" class="btn" id="lg191RA">🌐 Read websites of the ticked ones</button>` : ""}${lgTable191((R.recs || []).map(x => BIZ.rows[x.id] || x).sort((a, b) => (b.score || 0) - (a.score || 0)), true, "Nothing new this time - try another area or type.")}</div></section>` : "");
+    } else if (tab === "list") {
+      const f = U.lg191f || "all", q = String(U.lg191q || "").toLowerCase();
+      const L = A.filter(x => (f === "all" || (f === "due" ? lgDue191(x) : x.status === f)) && (!q || [x.name, x.city, x.category, x.email, x.no].join(" ").toLowerCase().includes(q))).sort((a, b) => (b.score || 0) - (a.score || 0));
+      body = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn sm ${f === "all" ? "primary" : ""}" data-lgf="all">All ${A.length}</button>${LGS191.filter(s => cnt(s[0])).map(s => `<button type="button" class="btn sm ${f === s[0] ? "primary" : ""}" data-lgf="${s[0]}">${s[1]} ${cnt(s[0])}</button>`).join("")}${A.some(lgDue191) ? `<button type="button" class="btn sm ${f === "due" ? "primary" : ""}" data-lgf="due">Follow-up due ${A.filter(lgDue191).length}</button>` : ""}</div>
+        <section class="panel"><div class="body"><div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><input id="lg191q" placeholder="Search name, city, e-mail…" value="${esc(U.lg191q || "")}" style="flex:1;min-width:180px"><button type="button" class="btn" id="lg191RA">🌐 Read websites of the ticked ones</button></div>${lgTable191(L.slice(0, 300), true, "No prospects yet - use 🔎 Find.")}</div></section>`;
+    } else if (tab === "approve") {
+      const S = LG191.st || {}, ready = A.filter(x => x.status === "approved" && !x.sentAt), dr = A.filter(x => x.status === "drafted");
+      body = `<div class="hero-strip"><div><span>Drafts to check</span><b>${dr.length}</b></div><div><span>Approved, ready</span><b>${ready.length}</b></div><div><span>Sent today</span><b>${S.sentToday ?? "-"} / ${S.cap ?? "-"}</b></div><div><span>Sending</span><b>${S.err ? "server not updated" : S.paused ? "⏸ paused" : "on"}</b></div></div>
+        <section class="panel"><header><h2>Drafts - open, read, approve</h2></header><div class="body">${lgTable191(dr, false, "No drafts waiting.")}</div></section>
+        <section class="panel"><header><h2>Approved - ready to send</h2></header><div class="body">${lgTable191(ready, true, "Nothing approved yet.")}
+          <button type="button" class="btn primary" id="lg191S" style="margin-top:8px" ${S.paused ? "disabled" : ""}>📤 Send the ticked mails</button><p class="small muted">Each mail goes once, only to an approved business with a published e-mail, never to the do-not-contact list, and not more than the daily limit. Test first with your own address.</p></div></section>`;
+    } else if (tab === "replies") {
+      const rep = A.filter(x => ["replied", "interested"].includes(x.status)), due = A.filter(lgDue191), wait = A.filter(x => x.status === "sent");
+      body = `<div class="row" style="margin-bottom:8px"><button type="button" class="btn" id="lg191C">🔄 Check replies now</button><span class="small muted" style="align-self:center;margin-left:8px">Also runs by itself every day at 12:00.</span></div>
+        <section class="panel"><header><h2>Replied - answer personally</h2></header><div class="body">${lgTable191(rep, false, "No replies yet.")}</div></section>
+        <section class="panel"><header><h2>Follow-up due</h2></header><div class="body">${due.map(p => `<div class="small" data-lgo="${esc(p.id)}" style="cursor:pointer;padding:4px 0">📌 <b>${esc(p.name)}</b> - ${esc(p.recheck.why)} <span class="muted">(${dmy(p.recheck.due)})</span></div>`).join("") || '<p class="small muted">Nothing due.</p>'}</div></section>
+        <section class="panel"><header><h2>Sent - waiting</h2></header><div class="body">${lgTable191(wait, false, "-")}</div></section>`;
+    } else if (tab === "funnel") {
+      const sent = A.filter(x => x.sentAt).length, repl = A.filter(x => x.replyAt).length, by = {};
+      A.forEach(x => { const k = (LGT191.find(t => t[0] === x.type) || [0, x.type || "-"])[1]; const g = by[k] ||= { n: 0, s: 0, r: 0, l: 0 }; g.n++; if (x.sentAt) g.s++; if (x.replyAt) g.r++; if (x.leadId) g.l++; });
+      body = `<div class="hero-strip"><div><span>Prospects</span><b>${A.length}</b></div><div><span>With e-mail</span><b>${A.filter(x => x.email).length}</b></div><div><span>Mails sent</span><b>${sent}</b></div><div><span>Replies</span><b>${repl}${sent ? ` (${Math.round(repl * 100 / sent)}%)` : ""}</b></div><div><span>Moved to CRM</span><b>${A.filter(x => x.leadId).length}</b></div></div>
+        <section class="panel"><header><h2>By status</h2></header><div class="body">${LGS191.map(s => `<div class="row" style="gap:8px;align-items:center;margin:3px 0"><span style="width:150px">${lgChip191(s[0])}</span><div style="flex:1;background:#eef2f7;border-radius:6px;height:14px"><div style="width:${A.length ? cnt(s[0]) * 100 / A.length : 0}%;background:${s[2]};height:14px;border-radius:6px"></div></div><b style="width:40px;text-align:right">${cnt(s[0])}</b></div>`).join("")}</div></section>
+        <section class="panel"><header><h2>By type of business</h2></header><div class="body"><table class="t"><thead><tr><th>Type</th><th class="n">Prospects</th><th class="n">Sent</th><th class="n">Replied</th><th class="n">To CRM</th></tr></thead><tbody>${Object.entries(by).map(([k, g]) => `<tr><td>${esc(k)}</td><td class="n">${g.n}</td><td class="n">${g.s}</td><td class="n">${g.r}</td><td class="n">${g.l}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">-</td></tr>'}</tbody></table></div></section>`;
+    } else if (tab === "dnc") {
+      const c = lgCfg191();
+      body = `<section class="panel"><div class="body"><p class="small">No mail ever goes to these. Bounced addresses and people who reply "stop" are added by themselves. Type <b>@domain.com</b> to block a whole company.</p>
+        <div class="row" style="gap:6px"><input id="lg191n" placeholder="name@company.com or @company.com" style="flex:1"><button type="button" class="btn" id="lg191N">Add</button></div>
+        <table class="t" style="margin-top:8px"><thead><tr><th>Address</th><th>Why</th><th>When</th><th></th></tr></thead><tbody>${(c.dnc || []).map((x, i) => `<tr><td>${esc(x.v || x)}</td><td class="small">${esc(x.why || "")}</td><td class="small">${dmy(String(x.at || "").slice(0, 10))}</td><td>${lgCan191() ? `<button type="button" class="btn sm ghost" data-lgdx="${i}">Remove</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Empty.</td></tr>'}</tbody></table></div></section>`;
+    } else if (tab === "set") {
+      const c = lgCfg191(), S = LG191.st || {}, boss = isAdmin28() || isMD141() || AUTH.user?.role === "management";
+      body = `<section class="panel"><header><h2>Mail template</h2></header><div class="body"><p class="small muted">{company}, {city} and {observation} (one true line from their website) are filled in.</p>
+        <label class="f">Subject<input id="lg191ts" value="${esc(c.tplSubject || "")}" placeholder="Coils for motors & generators - Rivera, Erode"></label><label class="f">Message<textarea id="lg191tb" rows="8" placeholder="(Rivera default)">${esc(c.tplBody || "")}</textarea></label>
+        <label class="f">Signature<textarea id="lg191sg" rows="3" placeholder="Your name&#10;Rivera Coil Manufacturing (India) Pvt Ltd, Erode">${esc(c.sign || "")}</textarea></label>
+        <label class="f">"Reply stop" line (always added)<input id="lg191sl" value="${esc(c.stopLine || "")}" placeholder='If this is not relevant to you, just reply "stop" and we will not write again.'></label>
+        <label class="f">What we offer (for AI drafts)<textarea id="lg191of" rows="2">${esc(c.offer || "")}</textarea></label>
+        <label class="f">Fit words (comma separated)<input id="lg191kw" value="${esc(c.kw || "")}" placeholder="motor, rewind, winding, transformer, generator, …"></label>
+        <button type="button" class="btn primary" id="lg191SV">Save settings</button></div></section>
+        <section class="panel"><header><h2>Sending</h2></header><div class="body">${S.err ? `<p class="chip bad">${esc(S.err)} - update Code.gs (p191)</p>` : `<p>Daily limit <b>${S.cap}</b> · sent today <b>${S.sentToday}</b> · ${S.paused ? "<b>⏸ paused</b>" : "on"} · AI drafts: ${S.ai ? "ready" : "add GEMINI_KEY in Script properties (free key from Google AI Studio)"}</p>`}
+          ${boss && !S.err ? `<div class="row" style="gap:6px;flex-wrap:wrap"><input type="number" id="lg191cp" min="1" max="100" value="${S.cap || 20}" style="width:90px"><button type="button" class="btn" id="lg191CP">Set daily limit</button><button type="button" class="btn ${S.paused ? "primary" : ""}" id="lg191PS">${S.paused ? "▶ Resume sending" : "⏸ Stop all sending"}</button></div>` : ""}
+          <p class="small muted">Mails go from the ERP's Gmail account. Start with 10–20 a day; a new or free mailbox that sends too much gets blocked.</p></div></section>`;
+    }
+    v.innerHTML = head + body;
+    $$("[data-lgt]", v).forEach(b => b.onclick = () => { U.lg191 = b.dataset.lgt; if (b.dataset.lgt === "approve" || b.dataset.lgt === "set") LG191.st = null; render(); });
+    $$("[data-lgf]", v).forEach(b => b.onclick = () => { U.lg191f = b.dataset.lgf; render(); });
+    lgWire191(v);
+    $("#lg191q", v) && ($("#lg191q", v).onchange = e => { U.lg191q = e.target.value; render(); });
+    $("#lg191RA", v) && ($("#lg191RA", v).onclick = e => lgResearchBtn191(e.target, lgSel191(v)));
+    $("#lg191F", v) && ($("#lg191F", v).onclick = async e => { const area = $("#lg191A", v).value.trim(), type = $("#lg191T", v).value, keyword = $("#lg191K", v).value.trim(); if (!area) return toast("Type the area", "bad");
+      try { localStorage.setItem("rqs.lg191", JSON.stringify({ area, type, kw: keyword })); } catch { } e.target.disabled = true; e.target.textContent = "Searching the map… (up to a minute)";
+      try { LG191.last = await lgCall191("find", { area, type, keyword }); toast(`${LG191.last.added} new businesses saved`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });
+    $("#lg191S", v) && ($("#lg191S", v).onclick = async e => { const ids = lgSel191(v); if (!ids.length) return toast("Tick the mails to send", "bad"); if (!confirm(`Send ${ids.length} mail(s) now? Each goes once and cannot be taken back.`)) return;
+      e.target.disabled = true; e.target.textContent = "Sending…"; try { const r = await lgCall191("send", { ids }); toast(`${r.sent} sent${r.skipped.length ? " · " + r.skipped.length + " skipped: " + r.skipped.slice(0, 3).join("; ") : ""}`, r.skipped.length ? "bad" : ""); } catch (er) { toast(er.message || String(er), "bad"); } LG191.st = null; render(); });
+    $("#lg191C", v) && ($("#lg191C", v).onclick = async e => { e.target.disabled = true; e.target.textContent = "Checking Gmail…"; try { const r = await AUTH.call("lg191", { op: "replies" }); await bizSync28?.(); toast(`${r.replied} replied · ${r.bounced} bounced · ${r.optout} asked to stop`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });
+    $("#lg191N", v) && ($("#lg191N", v).onclick = async e => { const x = $("#lg191n", v).value.trim().toLowerCase(); if (!/^([^@\s]+@[^@\s]+\.[^@\s]+|@[^@\s]+\.[^@\s]+)$/.test(x)) return toast("Type an e-mail or @domain", "bad"); const c = lgCfg191(); c.dnc = [...(c.dnc || []).filter(y => (y.v || y) !== x), { v: x, why: "added by " + (AUTH.user?.name || me28()), at: new Date().toISOString() }]; if (await save28(e.target, c, "Added")) render(); });
+    $$("[data-lgdx]", v).forEach(b => b.onclick = async () => { const c = lgCfg191(); c.dnc.splice(+b.dataset.lgdx, 1); if (await save28(b, c, "Removed")) render(); });
+    $("#lg191SV", v) && ($("#lg191SV", v).onclick = async e => { const c = lgCfg191(); [["tplSubject", "#lg191ts"], ["tplBody", "#lg191tb"], ["sign", "#lg191sg"], ["stopLine", "#lg191sl"], ["offer", "#lg191of"], ["kw", "#lg191kw"]].forEach(([k, s]) => c[k] = $(s, v).value.trim()); if (await save28(e.target, c, "Settings saved")) render(); });
+    $("#lg191CP", v) && ($("#lg191CP", v).onclick = async () => { try { LG191.st = await AUTH.call("lg191", { op: "cap", cap: $("#lg191cp", v).value }); toast("Daily limit saved"); } catch (er) { toast(er.message, "bad"); } render(); });
+    $("#lg191PS", v) && ($("#lg191PS", v).onclick = async () => { try { LG191.st = await AUTH.call("lg191", { op: "pause", on: !LG191.st.paused }); toast(LG191.st.paused ? "All Lead Gen sending stopped" : "Sending resumed"); } catch (er) { toast(er.message, "bad"); } render(); });
+  };
+
+  /* ---- its own section + links in other sections ---- */
+  const GRP191 = { Transactions: [["🔎 Find businesses", "lg191", { lg191: "find" }, "Free map search by area and type"], ["🗂 Prospects", "lg191", { lg191: "list" }, "Every business found, with fit score"], ["✉️ Approve & send", "lg191", { lg191: "approve" }, "Check drafts, approve, send"], ["📬 Replies & follow-ups", "lg191", { lg191: "replies" }, "Who replied, who to call"]],
+    Masters: [["🚫 Do-not-contact list", "lg191", { lg191: "dnc" }, "Never mailed again"], ["⚙️ Lead Gen settings", "lg191", { lg191: "set" }, "Template, limit, stop switch"]], Reports: [["📊 Lead Gen funnel", "lg191", { lg191: "funnel" }, "Found → sent → replied → CRM"]] };
+  if (!MODS32.some(m => m.id === "lg")) { const m = { id: "lg", name: "Lead Gen", icon: "funnel28", tone: "#0b8043", blurb: "Find new customers - free", groups: GRP191 }; const i = MODS32.findIndex(x => x.id === "sales"); MODS32.splice(i >= 0 ? i + 1 : MODS32.length, 0, m); Object.values(m.groups).flat().forEach(c => { try { CARDMOD64.set(c, "lg"); } catch { } }); }
+  const put191 = (mid, g, c, first) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[0] === c[0])) return; (M.groups[g] ||= [])[first ? "unshift" : "push"](c); try { CARDMOD64.set(c, mid); } catch { } };
+  put191("sales", "Transactions", ["🎯 Find new customers (Lead Gen)", "lg191", { lg191: "find" }, "Map search → website → mail → reply"], false);
+  put191("sales", "Reports", ["📊 Lead Gen funnel", "lg191", { lg191: "funnel" }, "Found → sent → replied → CRM"], false);
+  put191("mkt", "Transactions", ["🎯 Lead Gen - find businesses", "lg191", { lg191: "find" }, "Free map search, drafts, replies"], true);
+  put191("mkt", "Reports", ["📊 Lead Gen funnel", "lg191", { lg191: "funnel" }, "Found → sent → replied → CRM"], false);
+  put191("mgmt", "Reports", ["📊 Lead Gen funnel", "lg191", { lg191: "funnel" }, "New-customer search results"], false);
+  try { if (!LEAD_SRC.includes("Lead finder (Lead Gen)")) LEAD_SRC.push("Lead finder (Lead Gen)"); } catch { }
+  try { DASHK111.push(["sales", "Lead Gen drafts to approve", () => lgAll191().filter(x => x.status === "drafted").length, "lg191", { lg191: "approve" }, "warn"], ["sales", "Lead Gen replies to answer", () => lgAll191().filter(x => x.status === "replied").length, "lg191", { lg191: "replies" }, "warn"], ["mgmt", "Lead Gen replies", () => lgAll191().filter(x => x.status === "replied").length, "lg191", { lg191: "replies" }, "warn"]); } catch { }
+  try { HELP110.unshift([/lead gen|new customer|find (customer|business|lead)|prospect|cold mail|lead finder/i, "Lead Gen ▸ Find businesses", "lg191", { lg191: "find" }, "Search the free map by area and type, read their website, approve a draft, send, track replies."]); } catch { }
+  /* CRM lead opened from Lead Gen: show where it came from */
+  try { const _lp = leadPanel28; leadPanel28 = function (src) { const out = _lp.apply(this, arguments); try { const p = src?.lg191 && BIZ.rows[src.lg191]; if (p) { const b = document.querySelector(".dr26-a") || document.querySelector("#l28s")?.closest("div"); const a = document.createElement("button"); a.type = "button"; a.className = "btn"; a.textContent = "🎯 Lead Gen evidence"; a.onclick = () => lgPanel191(BIZ.rows[src.lg191]); b?.prepend(a); } } catch { } return out; }; } catch { }
+} catch (e) { console.warn("p191", e); }
+
+/* =============== p198: 📁 Documents look neat and professional - screen only, nothing in Synology or the data is moved or renamed.
+   (1) Clear folder names: Excel / PDF files no longer show as folders (they go to "General files"), short words written properly
+       (IT → Income tax, ESI → ESI (employee insurance), TDS, ICICI Bank, TVS XL, TN 10 A 2649…), ALL-CAPS folders in sentence case.
+   (2) Clear file names: "02_RCM_NOC_ADDRESS_DECLARATION" → "NOC address declaration", a date at the start of the name is shown as
+       dd-mm-yyyy in front. The original file name shows on hover.
+   (3) Big folders (more than 12 files) are split by financial year (FY 2025-26, FY 2024-25 …), newest first. New files from Synology
+       or uploads fall into the right place by themselves - nothing to sort by hand.
+   (4) Copy / Move / Rename of a folder also finds the files of the cleaned folder name. =============== */
+try {
+  const ACR198 = new Set("RCM RCR GST GSTR PAN TAN KYC ITR ESIC ESI PF EPF ISO MSME NOC EB TDS MD NEFT RTGS IOB TMB CUB SBI ICICI HDFC SIDBI MCA INC RXIL BR MOM QAP RC FC PUC TVS XL EV LEI CII FIEO EEPC NSIC ASC CA CC OD UPI AMC PO WO HT LT DC AC TN BOR LLP IEC DGFT GEM NCL MCL BHEL NTPC KSEB TNEB TANGEDCO PDF FY".split(" "));
+  const FIX198 = { "IT": "Income tax", "ESI": "ESI (employee insurance)", "TDS": "TDS", "21 ICICI": "ICICI Bank", "ICICI": "ICICI Bank", "EV BLUE": "EV - Blue", "EV COPPER": "EV - Copper",
+    "VEHICLE INSURANCE": "Insurance - all vehicles", "VEHICLE RC COPIES": "RC copies - all vehicles", "OLD SHOPS": "Old shops", "AGREEMENT": "Rental agreements", "BANK ISSUES": "Bank letters & issues",
+    "BUILD EXPENSES": "Building expenses", "MD PERSONAL EXPENSES": "MD personal expenses", "LEGAL ISSUES": "Legal matters", "REPORTS": "Reports", "KERALA": "Kerala", "MOM FEEDBACK TESTREPORT": "MoM, feedback & test reports",
+    "COMPANY PROFILE & QAP": "Company profile & QAP", "CALIBRATION CERTIFICATES (TESTING INSTRUMENTS)": "Calibration certificates (testing instruments)" };
+  const word198 = (w, first) => { const u = w.toUpperCase(), bare = u.replace(/[^A-Z0-9]/g, ""); if (ACR198.has(bare) || (bare.length === 1 && /[A-Z]/.test(bare) && !first)) return u; if (/\d/.test(w) && /[A-Z]/.test(u) && bare.length <= 6 && !/^\d+$/.test(bare)) return u; const l = w.toLowerCase(); return first ? l.charAt(0).toUpperCase() + l.slice(1) : l; };
+  const sent198 = s => { s = String(s || "").replace(/_/g, " ").replace(/\s{2,}/g, " ").trim(); if (!s) return s; if (s === s.toUpperCase()) return s.split(" ").map((w, i) => word198(w, i === 0)).join(" ");
+    return s.split(" ").map(w => { const b = w.toUpperCase().replace(/[^A-Z0-9]/g, ""); return ACR198.has(b) ? w.toUpperCase() : w; }).join(" ").replace(/^./, c => c.toUpperCase()); };
+  const isFile198 = s => /\.(pdf|xlsx?|xlsm|csv|docx?|jpe?g|png|zip|txt|pptx?|dwg|dxf)\b/i.test(String(s || ""));
+  const part198 = p => { const raw = String(p || "").replace(/ - shop$/i, "").trim(); const k = raw.toUpperCase().replace(/^\d+[.)_\s-]+/, "").trim(); if (FIX198[k]) return FIX198[k]; if (FIX198[raw.toUpperCase()]) return FIX198[raw.toUpperCase()]; return sent198(raw); };
+  const _s156 = sub156;
+  sub156 = function (f) {
+    const s = String(_s156.apply(this, arguments) || "");
+    if (s === "(no folder)" || s === "(files on top)") return "General files";
+    if (isFile198(s)) return "General files";
+    const out = s.split(" · ").map(x => x === "RCM" || x === "RCR" ? x : /^[A-Z]{2}[\s-]?\d{1,2}[\s-]?[A-Z]{0,3}[\s-]?\d{3,4}$/i.test(x.trim()) ? x.toUpperCase() : part198(x)).join(" · ");
+    return /^(RCM|RCR)$/.test(out) ? out + " · General files" : out;
+  };
+  /* file names */
+  const date198 = t => { const s = String(t || ""); let m = s.match(/(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])/); if (m) return `${m[1]}-${m[2]}-${m[3]}`; m = s.match(/\b(0[1-9]|[12]\d|3[01])[-_.](0[1-9]|1[0-2])[-_.](20\d{2})\b/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
+  const EXT198 = /\.(pdf|xlsx?|xlsm|csv|docx?|jpe?g|png|zip|txt|pptx?|dwg|dxf|heic|webp)$/i;
+  const title198 = f => {
+    const raw = String(f.meta?.title || f.name || "").replace(EXT198, ""), d = date198(raw);
+    let s = raw.replace(/^[\s✔]*/, ""), cut = false;
+    if (d && s.indexOf(d.replace(/-/g, "")) === 0 || /^20\d{2}-\d{2}-\d{2}/.test(s)) { s = s.replace(/^(20\d{2})[-_.]?(\d{2})[-_.]?(\d{2})[_\s-]*/, ""); cut = true; }
+    if (cut && /^\d{0,6}$/.test(s)) s = "Scan / photo";
+    s = s.replace(/^\d{1,3}[_)\s]+(?=\D)/, "").replace(/^\d{1,3}[.-](?=[A-Za-z])/, "").replace(/^(RCM|RCR)_/i, "").replace(/_+/g, " ").replace(/\s*-\s*$/, "").replace(/\s{2,}/g, " ").trim();
+    if (s && !/\d/.test(s) && s === s.toUpperCase()) s = sent198(s);
+    s = s || raw;
+    return { text: (cut ? dmy(d) + " · " : "") + s, date: d };
+  };
+  const fy198 = f => {
+    const src = [f.meta?.title, f.name, f.meta?.nas, f.meta?.sub].map(x => String(x || "")).join(" | ");
+    let d = title198(f).date || date198(f.meta?.nas) || ""; if (!d) { const m = src.match(/\b(20\d{2})[-_.](0[1-9]|1[0-2])\b/); if (m) d = `${m[1]}-${m[2]}-01`; }
+    if (d) { const y = +d.slice(0, 4), mo = +d.slice(5, 7), s = mo >= 4 ? y : y - 1; return `FY ${s}-${String(s + 1).slice(2)}`; }
+    let m = src.match(/F\.?\s*Y\.?\s*[._-]?\s*(20)?(\d{2})\s*-\s*(20)?(\d{2})/i); if (m) return `FY 20${m[2]}-${m[4]}`;
+    m = src.match(/\b(20\d{2})\s*-\s*(20\d{2})\b/); if (m && +m[2] === +m[1] + 1) return `FY ${m[1]}-${m[2].slice(2)}`;
+    return "No date in the name";
+  };
+  /* copy / move / rename of a cleaned folder */
+  const _pk = picked162;
+  picked162 = function (ids) {
+    const out = _pk.apply(this, arguments);
+    try { (ids || []).filter(k => k.startsWith("d:")).forEach(k => { const [g, s] = JSON.parse(k.slice(2)); allDocs162().filter(f => grpOf162(f) === g && sub156(f) === s).forEach(f => { if (!out.some(x => x.f.id === f.id)) out.push({ f, rel: s.split(" · ").pop() }); }); }); } catch (e) { console.warn("p198 pick", e); }
+    return out;
+  };
+  const _rn = rename162;
+  rename162 = async function () {
+    const ids = [...FM162.sel]; if (ids.length === 1 && ids[0].startsWith("d:")) {
+      const [g, s] = JSON.parse(ids[0].slice(2)), L = allDocs162().filter(f => grpOf162(f) === g && sub156(f) === s);
+      if (L.length && !L.some(f => subOf162(f) === s)) { const t = prompt("New folder name", s.split(" · ").pop()); if (!t || !t.trim()) return; FM162.sel.clear(); BIZ.ui.ds139 = ""; return fileOps162(L.map(f => ({ id: f.id, meta: { sub: t.trim().replace(/\//g, "-") } })), "Folder renamed ({n} files)"); }
+    }
+    return _rn.apply(this, arguments);
+  };
+  document.head.insertAdjacentHTML("beforeend", `<style>.fy198{grid-column:1/-1;margin:10px 0 2px;padding:4px 10px;border-left:4px solid #E26A0C;background:#fff7f0;border-radius:6px;font-weight:700;font-size:.85rem;color:#02315B}.fy198 small{font-weight:400;color:#5b6b80;margin-left:6px}</style>`);
+  const tidy198 = v => {
+    try {
+      const grid = $(".df133g", v); if (!grid) return; const all = dfAll133(), byId = new Map(all.map(f => [f.id, f]));
+      $$("[data-dfo]", grid).forEach(b => { const f = byId.get(b.dataset.dfo), t = b.querySelector("b"); if (!f || !t || t.dataset.t198) return; t.dataset.t198 = 1; t.textContent = title198(f).text; b.title = f.name || ""; });
+      /* folder tiles: General files last */
+      const tiles = $$(".tile139[data-ds139]", grid); if (tiles.length > 1) tiles.sort((a, b) => (a.dataset.ds139 === "General files") - (b.dataset.ds139 === "General files") || a.dataset.ds139.localeCompare(b.dataset.ds139, undefined, { numeric: true })).forEach(t => grid.appendChild(t));
+      /* big folder → by financial year */
+      const cards = $$(".fc139", grid);
+      if (BIZ.ui.ds139 && !BIZ.ui.df133q && cards.length > 12) {
+        const G = new Map(); cards.forEach(c => { const f = byId.get(c.querySelector("[data-dfo]")?.dataset.dfo); const k = f ? fy198(f) : "No date in the name"; (G.get(k) || G.set(k, []).get(k)).push([c, f ? title198(f).date || "" : ""]); });
+        if (G.size > 1) { const keys = [...G.keys()].sort((a, b) => (a === "No date in the name") - (b === "No date in the name") || b.localeCompare(a)), keepT = $$(".tile139:not([data-ds139])", grid); grid.innerHTML = ""; keepT.forEach(t => grid.appendChild(t)); /* p253: keep p160 same-name sub-folder tiles */
+          keys.forEach(k => { const L = G.get(k).sort((a, b) => b[1].localeCompare(a[1])); grid.insertAdjacentHTML("beforeend", `<div class="fy198">📅 ${esc(k)}<small>${L.length} file${L.length > 1 ? "s" : ""}</small></div>`); L.forEach(([c]) => grid.appendChild(c)); }); }
+      }
+    } catch (e) { console.warn("p198 view", e); }
+  };
+  const _v = VIEWS.docs133;
+  VIEWS.docs133 = function (v) {
+    const r = _v.apply(this, arguments);
+    if (r && typeof r.then === "function") return r.then(x => { tidy198(v); return x; });
+    tidy198(v); return r;
+  };
+} catch (e) { console.warn("p198", e); }
+
+/* =============== p199: ⚡ Speed - a change to something that already exists (status, edit, approve, follow-up, delete) shows at once.
+   The Google server needs 3-5 s for every save; that now happens in the background. A small "Saving…" pill shows until it is done.
+   If the server refuses (no permission, signed out, no network), the old value comes back and a red message says "Not saved".
+   New records still wait for the server, because the server gives them their number. Saves that are still going when the app is
+   closed are kept on the phone and sent the next time the app opens (only within 24 hours).
+   Off switch for one device: localStorage "rqs.p199off" = "1". =============== */
+try {
+  const OFF199 = () => { try { return localStorage.getItem("rqs.p199off") === "1"; } catch { return false; } };
+  const SKIP199 = new Set(["po"]);           /* the server may change the number of a PO (manual number) */
+  const P199 = { n: 0, ids: new Map(), chain: Promise.resolve() };
+  const OBK199 = () => "rqs.out199." + me28();
+  const obRead199 = () => { try { return JSON.parse(localStorage.getItem(OBK199()) || "[]"); } catch { return []; } };
+  const obWrite199 = L => { try { L.length ? localStorage.setItem(OBK199(), JSON.stringify(L)) : localStorage.removeItem(OBK199()); } catch { } };
+  document.head.insertAdjacentHTML("beforeend", `<style>#sv199{position:fixed;left:12px;bottom:12px;z-index:9999;background:#02315B;color:#fff;border-radius:20px;padding:6px 12px;font-size:.8rem;box-shadow:0 2px 8px rgba(0,0,0,.25);display:none}#sv199.ok{background:#1e8e3e}</style>`);
+  const pill199 = (txt, ok) => { let p = document.getElementById("sv199"); if (!p) { p = document.createElement("div"); p.id = "sv199"; document.body.appendChild(p); } p.className = ok ? "ok" : ""; p.textContent = txt; p.style.display = txt ? "block" : "none"; };
+  const show199 = () => { if (P199.n > 0) pill199(`⏳ Saving ${P199.n}…`); else { pill199("✓ Saved", true); setTimeout(() => { if (!P199.n) pill199(""); }, 1500); } };
+  const _call = AUTH.call;
+  const real199 = (a, b, ...x) => _call.call(AUTH, a, b, ...x);
+  /* send one queued job; jobs go one after another so the order of changes is kept */
+  const run199 = (job, olds) => {
+    P199.n++; job.ids.forEach(id => P199.ids.set(id, (P199.ids.get(id) || 0) + 1)); show199();
+    const ob = obRead199(); ob.push(job); obWrite199(ob);
+    P199.chain = P199.chain.then(async () => {
+      try {
+        const d = await real199(job.a, job.b, 45000);
+        if (job.a === "recPut") (d.recs || []).forEach(r => { BIZ.rows[r.id] = r; });
+        bizSave28();
+      } catch (e) {
+        if (olds) Object.entries(olds).forEach(([id, r]) => { if (r) BIZ.rows[id] = r; else delete BIZ.rows[id]; });
+        bizSave28(); toast("Not saved: " + (e.message || e), "bad"); try { render(); } catch { }
+      } finally {
+        P199.n--; job.ids.forEach(id => { const k = (P199.ids.get(id) || 1) - 1; k ? P199.ids.set(id, k) : P199.ids.delete(id); });
+        obWrite199(obRead199().filter(x => x.t !== job.t)); show199();
+      }
+    });
+  };
+  const fast199 = recs => !OFF199() && recs.length && recs.length <= 20 && recs.every(r => r && r.id && BIZ.rows[r.id] && !SKIP199.has(r.kind) && r.kind === BIZ.rows[r.id].kind);
+  AUTH.call = function (action, body, ...a) {
+    try {
+      if (action === "recPut" && body && !body._p199) {
+        const recs = [].concat(body.recs || (body.rec ? [body.rec] : []));
+        if (fast199(recs)) {
+          const now = new Date().toISOString(), olds = {}, out = recs.map(r => { const o = BIZ.rows[r.id]; olds[r.id] = o; const x = JSON.parse(JSON.stringify(r)); x.no = o.no; x.by = me28(); x.at = now; delete x._del; return x; });
+          out.forEach(x => { BIZ.rows[x.id] = x; });
+          run199({ t: Date.now() + Math.random(), a: "recPut", b: { ...body, recs, _p199: 1 }, ids: recs.map(r => r.id) }, olds);
+          return Promise.resolve({ ok: true, recs: out, p199: 1 });
+        }
+      }
+      if (action === "recDel" && body?.id && !OFF199() && BIZ.rows[body.id]) {
+        const olds = { [body.id]: BIZ.rows[body.id] };
+        run199({ t: Date.now() + Math.random(), a: "recDel", b: { ...body }, ids: [body.id] }, olds);
+        return Promise.resolve({ ok: true, p199: 1 });
+      }
+    } catch (e) { console.warn("p199 call", e); }
+    const p = _call.call(this, action, body, ...a);
+    /* a refresh that left the server before a background save finished must not bring the old value back */
+    if (action === "recList" && P199.ids.size) { const pend = new Set(P199.ids.keys()); return p.then(d => { if (d && Array.isArray(d.rows)) d.rows = d.rows.filter(r => !pend.has(r.id)); return d; }); }
+    return p;
+  };
+  /* closing the app while saving: warn, and send the rest next time */
+  addEventListener("beforeunload", e => { if (P199.n > 0) { e.preventDefault(); e.returnValue = "Still saving - wait a second"; } });
+  const replay199 = () => { try { if (!signed26() || !AUTH.api) return; const L = obRead199().filter(x => Date.now() - x.t < 864e5); obWrite199([]); L.forEach(j => run199({ ...j, t: Date.now() + Math.random() }, null)); if (L.length) toast(`Sending ${L.length} change(s) left from last time`); } catch (e) { console.warn("p199 replay", e); } };
+  setTimeout(replay199, 4000);
+} catch (e) { console.warn("p199", e); }
+
+/* =============== p200: 👥 Employees and roles - every person linked properly, gaps shown by themselves.
+   (1) Employee form gets "Reports to" (their head) and "ERP login used" (which login this person works on: sales@, production@ …).
+   (2) Employee directory shows a "People check" box for Admin / HR / Management: missing designation, phone, joining date,
+       fingerprint ID (attendance), head or login; department names in use (e.g. Floor 22 · Production 1) so they can be made the same;
+       logins nobody is linked to; logins that are still active but are not in the team list (e.g. gm@). Tap a name to fix it.
+   (3) Dashboard tile "Employee records to complete" for HR / Management. Nothing is changed by itself - a person fixes each record. =============== */
+try {
+  const can200 = () => { try { const D = typeof myDepts63 === "function" ? myDepts63() || [] : []; return isAdmin28() || isMD141() || AUTH.user?.role === "management" || D.includes("hr") || me28() === "hr@rivera.co.in"; } catch { return false; } };
+  const emps200 = () => all28("emp").filter(e => !e.del && (e.status || "active") === "active");
+  const logins200 = () => { try { return (TEAM16 || []).map(t => [t.email, t.name]); } catch { return []; } };
+  const gaps200 = e => { const g = []; if (!String(e.designation || "").trim()) g.push("designation"); if (!String(e.phone || "").trim()) g.push("phone"); if (!e.doj) g.push("joining date"); if (!String(e.bioId || "").trim()) g.push("fingerprint ID"); if (!e.reportsTo) g.push("reports to"); if (!e.login200) g.push("ERP login"); return g; };
+  /* (1) form fields */
+  const _ep = empPanel29;
+  empPanel29 = function (src) {
+    const out = _ep.apply(this, arguments);
+    try {
+      const D = $("#dr26"), f = $(".fields", D); if (!f || $('[data-k="reportsTo"]', f)) return out; const r = src || {};
+      const heads = emps200().filter(e => e.id !== r.id).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      f.insertAdjacentHTML("beforeend", field28(["reportsTo", "Reports to (head)", "select", [["", "-"], ...heads.map(e => [e.id, `${e.name}${e.designation ? " · " + e.designation : ""}`])]], r)
+        + field28(["login200", "ERP login used", "select", [["", "- none (floor staff / no login)"], ...logins200().map(([em, n]) => [em, `${n} · ${em}`])]], r));
+    } catch (e) { console.warn("p200 form", e); }
+    return out;
+  };
+  /* (2) People check */
+  let users200 = null;
+  const box200 = () => {
+    const E = emps200(), withGap = E.map(e => [e, gaps200(e)]).filter(x => x[1].length), depts = {}; E.forEach(e => { const d = String(e.dept || "-").trim() || "-"; depts[d] = (depts[d] || 0) + 1; });
+    const cnt = k => withGap.filter(x => x[1].includes(k)).length, linked = new Set(E.map(e => e.login200).filter(Boolean));
+    const L = logins200(), noOne = L.filter(([em]) => !linked.has(em)).map(x => x[0]);
+    const extra = users200 ? users200.filter(u => u.status === "approved" && u.email !== "crm@rivera.co.in" && u.email !== "riveratap1507@gmail.com" && !L.some(([em]) => em === u.email)).map(u => u.email) : [];
+    const old = users200 ? users200.filter(u => u.status === "approved" && /^(agm|gm)@/i.test(u.email)).map(u => u.email) : [];
+    return `<section class="panel" id="pc200"><header><h2>👥 People check</h2><span class="chip ${withGap.length ? "warn" : "ok"}">${withGap.length ? withGap.length + " of " + E.length + " to complete" : "All " + E.length + " complete"}</span></header><div class="body">
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${["designation", "phone", "joining date", "fingerprint ID", "reports to", "ERP login"].map(k => `<span class="chip ${cnt(k) ? "warn" : "ok"}">${cnt(k) ? cnt(k) + " without " : "✓ "}${k}</span>`).join("")}</div>
+      <p class="small" style="margin:4px 0"><b>Departments in use:</b> ${Object.entries(depts).sort((a, b) => b[1] - a[1]).map(([d, n]) => `${esc(d)} ${n}`).join(" · ")} <span class="muted">- use one name for one department (e.g. Floor or Production, not both).</span></p>
+      ${noOne.length ? `<p class="small" style="margin:4px 0"><b>Logins no employee is linked to:</b> ${noOne.map(esc).join(", ")}</p>` : ""}
+      ${old.length || extra.length ? `<p class="small" style="margin:4px 0;color:#b42318"><b>Still active - decide if they should stay:</b> ${[...new Set([...old, ...extra])].map(esc).join(", ")} <span class="muted">(Users &amp; access ▸ the login ▸ Block)</span></p>` : ""}
+      ${withGap.length ? `<details style="margin-top:6px"><summary class="small"><b>Show the ${withGap.length} people to complete</b></summary><table class="t" style="margin-top:6px"><thead><tr><th>Name</th><th>Department</th><th>Missing</th></tr></thead><tbody>${withGap.map(([e, g]) => `<tr data-pc200="${esc(e.id)}" style="cursor:pointer"><td><b>${esc(e.name || "")}</b><div class="small muted">${esc(e.designation || "")}</div></td><td>${esc(e.dept || "-")}</td><td class="small">${g.map(esc).join(", ")}</td></tr>`).join("")}</tbody></table></details>` : ""}
+    </div></section>`;
+  };
+  const _v = VIEWS.emp84;
+  VIEWS.emp84 = function (v) {
+    const r = _v.apply(this, arguments);
+    const put = () => { try { if (!can200() || $("#pc200", v)) return; const t = $(".topbar", v) || v.firstElementChild; if (!t) return; t.insertAdjacentHTML("afterend", box200()); $$("[data-pc200]", v).forEach(x => x.onclick = () => empPanel29(BIZ.rows[x.dataset.pc200])); } catch (e) { console.warn("p200 box", e); } };
+    if (r && typeof r.then === "function") r.then(put); else put();
+    if (can200() && users200 === null && isAdmin28()) { users200 = []; AUTH.call("users").then(d => { users200 = d.users || []; if (location.hash.includes("emp84")) { $("#pc200")?.remove(); render(); } }).catch(() => { }); }
+    return r;
+  };
+  /* (3) dashboard tile */
+  try { DASHK111.push(["hr", "Employee records to complete", () => emps200().filter(e => gaps200(e).length).length, "emp84", {}, "warn"], ["mgmt", "Employee records to complete", () => emps200().filter(e => gaps200(e).length).length, "emp84", {}, "warn"]); } catch { }
+  /* (4) Automation centre: jobs that stopped (found from what actually ran, not from the timer list) */
+  try { const _a = VIEWS.auto167; VIEWS.auto167 = function (v) { const r = _a.apply(this, arguments); try { const S = W62.auto167?.stale; if (!S || $("#st200", v)) return r; const note = S.length
+      ? `<div class="note" id="st200" style="border-color:#d93025;background:#fdecea"><b>⚠ ${S.length} job${S.length > 1 ? "s have" : " has"} stopped:</b> ${S.map(s => `${esc(s.name)} (last ${s.last ? esc(dmy(s.last.slice(0, 10))) : "never"})`).join(" · ")}<div class="small" style="margin-top:4px">Fix once: Apps Script editor, signed in with the account that owns the ERP ▸ run <b>installAutomation</b> ▸ then ⏰ Triggers: each job listed once. If the timer list above says "Off" but other jobs still run, the timers belong to that other account - switching on from here can make double mails.</div></div>`
+      : `<div class="note" id="st200" style="border-color:#1e8e3e;background:#ecf8ef">✓ Every daily and hourly job ran in its time.</div>`; const t = $(".note", v) || $(".panel", v); t && t.insertAdjacentHTML("beforebegin", note); } catch (e) { console.warn("p200 auto", e); } return r; }; } catch { }
+  try { HELP110.unshift([/employee (check|missing|details)|people check|reports to|who is (the )?head/i, "HR ▸ Employee directory ▸ People check", "emp84", {}, "See which employee records are missing designation, phone, fingerprint ID, head or login."]); } catch { }
+} catch (e) { console.warn("p200", e); }
+
+/* =============== p240: the browser's old typed-text suggestions (e.g. "1.Loan file index and documen…") no longer pop up over ERP boxes and
+   no longer take the Enter key. p108 set autocomplete="rivera-off", which Chrome still answers with old text kept per box name.
+   Now: autocomplete="off" + a box name the browser has never seen. Sign-in boxes keep their suggestions. Enter = next box stays as p230. =============== */
+try {
+  const off240 = root => { if (!root.querySelectorAll) return; root.querySelectorAll("input:not([type=password]):not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=date]), textarea").forEach(el => {
+    if (el.dataset.af240 || el.closest('.auth-card, .auth-wrap, #authBox, form[data-login], #aForm, form[autocomplete="on"]')) return;
+    if (/username|current-password|new-password|one-time-code/i.test(el.getAttribute("autocomplete") || "")) return;
+    el.dataset.af240 = 1; el.setAttribute("autocomplete", "off"); if (!el.name) el.name = "r" + Math.random().toString(36).slice(2, 9); }); };
+  new MutationObserver(M => M.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && off240(n)))).observe(document.documentElement, { childList: true, subtree: true });
+  try { off240(document); } catch { }
+} catch (e) { console.warn("p240", e); }
+
+/* =============== p252: 🌐 Synology - direct link + where every file is.
+   (1) Documents and 📂 Synology files get a "🌐 Open Synology (web)" button → https://rivera123.sg4.quickconnect.to/ (phone or any PC, Synology login).
+   (2) Every Documents file that came from Synology shows "📍 Synology" - one tap opens its folder in Synology File Station.
+       Inside a folder: "📍 Open this folder in Synology". Nothing is moved or changed. =============== */
+try {
+  const WEB252 = typeof NAS127 === "string" ? NAS127 : "https://rivera123.sg4.quickconnect.to/";
+  const dir252 = p => { const s = String(p || "").replace(/\\/g, "/"); const i = s.lastIndexOf("/"); return i > 0 ? s.slice(0, i) : s; };
+  const link252 = p => (typeof nasLink127 === "function" ? nasLink127(p) : WEB252);
+  const btn252 = `<a class="btn" id="web252" href="${WEB252}" target="_blank" rel="noopener" title="Synology in the browser - works on the phone too (Synology login)">🌐 Open Synology (web)</a>`;
+  document.head.insertAdjacentHTML("beforeend", `<style>.loc252{display:inline-block;margin-top:3px;font-size:.72rem;color:#1a73e8;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.loc252:hover{text-decoration:underline}</style>`);
+  const _d = VIEWS.docs133;
+  VIEWS.docs133 = function (v) { const r = _d.apply(this, arguments); const go = () => { try { dress252(v); } catch (e) { console.warn("p252 docs", e); } }; if (r && typeof r.then === "function") return r.then(go); go(); return r; };
+  function dress252(v) {
+    const tb = $(".topbar .row", v); if (tb && !$("#web252", v)) tb.insertAdjacentHTML("beforeend", btn252 + (VIEWS.nas246 && !$('a[href="#nas246"]', tb) ? '<a class="btn" href="#nas246">📂 Synology files</a>' : ""));
+    const all = dfAll133(), byId = new Map(all.map(f => [f.id, f])), dirs = [];
+    $$(".fc139", v).forEach(c => { if (c.dataset.l252) return; c.dataset.l252 = 1; const f = byId.get(c.querySelector("[data-dfo]")?.dataset.dfo), p = f?.meta?.nas; if (!p) return; dirs.push(dir252(p));
+      const box = c.querySelector("[data-dfo] small")?.parentElement || c; box.insertAdjacentHTML("beforeend", `<a class="loc252" href="${esc(link252(dir252(p)))}" target="_blank" rel="noopener" title="${esc(p)}">📍 Synology · ${esc(dir252(p).split("/").slice(-2).join(" / "))}</a>`);
+      const a = box.querySelector(".loc252"); a && a.addEventListener("click", e => e.stopPropagation()); });
+    if (BIZ.ui.ds139 && dirs.length && !$("#fold252", v)) { const top = dirs.reduce((a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return a.slice(0, i); }); const d = top.slice(0, top.lastIndexOf("/") + 1).replace(/\/$/, "") || top;
+      if (d && d.split("/").filter(Boolean).length >= 2) { const bc = $(".bc139", v); bc && bc.insertAdjacentHTML("beforeend", ` <a class="btn sm ghost" id="fold252" href="${esc(link252(d))}" target="_blank" rel="noopener" title="${esc(d)}">📍 Open this folder in Synology</a>`); } }
+  }
+  if (VIEWS.nas246) { const _n = VIEWS.nas246; VIEWS.nas246 = function (v) { const r = _n.apply(this, arguments); try { const t = $(".topbar .row", v) || $(".topbar", v); t && !$("#web252", v) && t.insertAdjacentHTML("beforeend", btn252); setTimeout(() => { const e = $("#n246pg .empty", v); if (e && !$("#web252b", v)) e.insertAdjacentHTML("beforeend", `<p style="margin-top:10px"><a class="btn primary" id="web252b" href="${WEB252}" target="_blank" rel="noopener">🌐 Open Synology in the browser</a></p><p class="small muted">On the phone or a PC without the Synology drive: this opens Synology File Station - add, rename, delete files there with your Synology login.</p>`); }, 400); } catch (e) { console.warn("p252 nas", e); } return r; }; }
+  try { HELP110.unshift([/quickconnect|synology (web|link|login)|open synology/i, "🌐 Open Synology (web)", "nas246", {}, "Direct Synology link (works on the phone): " + WEB252]); } catch { }
+} catch (e) { console.warn("p252", e); }
+
+/* =============== p253: 📑 Neat sections - no repeats, big folders split by topic.
+   (1) A Documents folder with more than 12 files is split into topics (Insurance, RC, Permit, FC, PUC, Tax / GST, Bills, Agreements,
+       Bank & loan, Letters, Certificates, PF & ESI, Drawings, Photos & scans, Excel…), newest first; the financial year stays as a small tag.
+   (2) The same paper uploaded twice in one folder (same name and size) shows once with "2 copies" - tap it to see both. Nothing is deleted.
+   (3) Menu names that looked the same are made clear: Sales "Order tracking" (stages) vs "Order tracking (customer PO)". =============== */
+try {
+  const TOP253 = [["🛡 Insurance", /insur|policy/i], ["🚗 RC / registration", /\br\.?c\b|registration cert|rc book|rc copy/i], ["🛣 Permit", /permit/i], ["🔧 Fitness (FC)", /fitness|\bf\.?c\b/i], ["🌫 Pollution (PUC)", /\bpuc\b|pollution|emission/i],
+    ["🏛 PF & ESI", /\bpf\b|\bepf|\besic?\b|\becr\b/i], ["🧾 Tax / GST / TDS", /\bgst|\btds\b|income tax|\bitr\b|tax|challan/i], ["💳 Bank & loan", /bank|loan|\bemi\b|sanction|statement|\bnoc\b|repayment/i],
+    ["📄 Bills & invoices", /invoice|\bbill\b|receipt|quotation|\bp\.?o\b|purchase order|delivery challan|\bdc\b/i], ["⚖ Agreements", /agreement|lease|rental|deed|\bmou\b|affidavit/i],
+    ["🏅 Certificates & licences", /certificate|licen[cs]e|\biso\b|udyam|msme|nsic|registration/i], ["✉ Letters & notices", /letter|notice|intimation|declaration|undertaking/i],
+    ["📐 Drawings", /drawing|\bdwg\b|\bdxf\b/i], ["🖼 Photos & scans", /scan \/ photo|photo|\bimg\b|\.(jpe?g|png|heic|webp)$/i], ["📊 Excel & data", /\.(xlsx?|xlsm|csv)$/i]];
+  const top253 = f => { const s = [f.meta?.title, f.name, f.meta?.folder].map(x => String(x || "")).join(" | "), n = String(f.name || ""); const t = TOP253.find(([, re]) => re.test(s)); if (t) return t[0]; if (/\.(jpe?g|png|heic|webp)$/i.test(n)) return "🖼 Photos & scans"; if (/\.(xlsx?|xlsm|csv)$/i.test(n)) return "📊 Excel & data"; return "📁 Other papers"; };
+  document.head.insertAdjacentHTML("beforeend", `<style>.tp253{grid-column:1/-1;margin:12px 0 2px;padding:5px 10px;border-left:4px solid #02315B;background:#f2f6fb;border-radius:6px;font-weight:700;font-size:.88rem;color:#02315B;cursor:pointer;user-select:none}.tp253 small{font-weight:400;color:#5b6b80;margin-left:6px}.tp253.shut+.tpb253{display:none}.tpb253{display:contents}.fyt253{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#fff1e6;color:#b35c00;font-size:.68rem;font-weight:600}.cp253{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#e8f0fe;color:#1a56c4;font-size:.68rem;font-weight:700;cursor:pointer}</style>`);
+  const _v = VIEWS.docs133;
+  VIEWS.docs133 = function (v) { const r = _v.apply(this, arguments); const go = () => { try { tidy253(v); } catch (e) { console.warn("p253 docs", e); } }; if (r && typeof r.then === "function") return r.then(go); go(); return r; };
+  function tidy253(v) {
+    const grid = $(".df133g", v); if (!grid || grid.dataset.t253 || !BIZ.ui.ds139 || BIZ.ui.df133q) return;
+    const all = dfAll133(), byId = new Map(all.map(f => [f.id, f])), fyOf = new Map(); let fy = "";
+    [...grid.children].forEach(el => { if (el.classList.contains("fy198")) fy = (el.firstChild?.textContent || el.textContent).replace(/^📅\s*/, "").trim(); else if (el.matches(".fc139")) fyOf.set(el, fy); });
+    const cards = $$(".fc139", grid); if (cards.length < 2) return;
+    /* (2) same paper twice in this folder */
+    const seen = new Map(); cards.forEach(c => { const f = byId.get(c.querySelector("[data-dfo]")?.dataset.dfo); if (!f) return; const k = String(f.meta?.title || f.name).toLowerCase().replace(/\.[a-z0-9]{1,5}$/, "").replace(/\s*\(\d+\)$/, "").replace(/[^a-z0-9]/g, "") + "|" + (f.size || ""); const o = seen.get(k); if (o) { o.push(c); c.style.display = "none"; c.dataset.dup253 = 1; } else seen.set(k, [c]); });
+    seen.forEach(L => { if (L.length < 2) return; const b = L[0].querySelector("[data-dfo] b"); b && b.insertAdjacentHTML("afterend", `<span class="cp253" title="The same file is here ${L.length} times - tap to show all">${L.length} copies</span>`); const s = L[0].querySelector(".cp253"); s && s.addEventListener("click", e => { e.stopPropagation(); L.slice(1).forEach(c => c.style.display = c.style.display === "none" ? "" : "none"); }); });
+    const p160 = [...grid.children].filter(el => el.matches(".tile139:not([data-ds139])")), hid = cards.filter(c => !c.dataset.dup253 && c.style.display === "none");
+    const shown = cards.filter(c => !c.dataset.dup253 && c.style.display !== "none");
+    shown.forEach(c => { const y = fyOf.get(c); const sm = c.querySelector("[data-dfo] small"); if (y && y !== "No date in the name" && sm && !c.querySelector(".fyt253")) sm.insertAdjacentHTML("beforeend", `<span class="fyt253">${esc(y)}</span>`); });
+    grid.dataset.t253 = 1;
+    if (shown.length <= 12) return;
+    /* (1) split by topic */
+    const G = new Map(); shown.forEach(c => { const f = byId.get(c.querySelector("[data-dfo]")?.dataset.dfo); const k = f ? top253(f) : "📁 Other papers"; (G.get(k) || G.set(k, []).get(k)).push(c); });
+    if (G.size < 2 || [...G.values()].filter(L => L.length >= 2).length < 2) return;
+    const dupes = $$(".fc139[data-dup253]", grid), order = [...TOP253.map(x => x[0]), "📁 Other papers"];
+    const key = c => { const t = c.querySelector("[data-dfo] b")?.textContent || ""; let m = t.match(/^(\d{2})-(\d{2})-(\d{4})/); if (m) return `${m[3]}${m[2]}${m[1]}`; m = t.match(/\b(20\d{2})[-_.]?(0[1-9]|1[0-2])?/); if (m) return m[1] + (m[2] || "00") + "00"; const y = (fyOf.get(c) || "").match(/20\d{2}/); return y ? y[0] + "0400" : "0"; };
+    grid.innerHTML = "";
+    if (p160.length) { grid.insertAdjacentHTML("beforeend", `<div class="tp253" style="cursor:default">📂 Sub-folders<small>${p160.length} · files with the same name together</small></div>`); p160.forEach(t => grid.appendChild(t)); }
+    [...G.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b)).forEach(k => { const L = G.get(k).sort((a, b) => key(b).localeCompare(key(a)));
+      grid.insertAdjacentHTML("beforeend", `<div class="tp253" role="button" tabindex="0">${esc(k)}<small>${L.length} file${L.length > 1 ? "s" : ""} · tap to close / open</small></div>`); const h = grid.lastElementChild; const box = document.createElement("div"); box.className = "tpb253"; L.forEach(c => box.appendChild(c)); grid.appendChild(box);
+      h.onclick = () => h.classList.toggle("shut"); h.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); h.classList.toggle("shut"); } }; });
+    dupes.forEach(c => grid.appendChild(c)); hid.forEach(c => grid.appendChild(c));
+  }
+  /* (3) menu names */
+  try { MODS32.forEach(M => Object.values(M.groups || {}).forEach(L => (L || []).forEach(c => { if (c[1] === "flow53" && /^Order tracking$/i.test(c[0])) c[0] = "Order flow (stages)"; }))); } catch { }
+} catch (e) { console.warn("p253", e); }
+
 boot();
 
 </script>
