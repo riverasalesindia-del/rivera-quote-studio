@@ -2690,7 +2690,7 @@ function wfMail185(x, before, r, me, mails) {
   var who = esc(me.name || me.email);
   if (x.stage === "done") {
     [x.createdBy].concat(WFST185.map(function (s) { return ((x.stages || {})[s[0]] || {}).email; })).filter(function (e, i, a) { return /@/.test(e || "") && a.indexOf(e) === i && e !== me.email; })
-      .forEach(function (to) { mails.push([to, "Finished: " + clean(x.title, 100) + " (" + r.no + ")", body("<b>" + who + "</b> reviewed and finished this file.")]); });
+      .forEach(function (to) { mails.push([to, "✅ Process completed: " + clean(x.title, 100) + " (" + r.no + ")", body("✅ <b>Process completed.</b> <b>" + who + "</b> reviewed and approved this file - Maker, Checker and Reviewer are all done.")]); /* p260 */ });
     return;
   }
   var st = (x.stages || {})[x.stage] || {}, nm = (WFST185.filter(function (s) { return s[0] === x.stage; })[0] || [0, ""])[1];
