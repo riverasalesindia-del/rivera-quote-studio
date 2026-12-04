@@ -2140,7 +2140,7 @@ function fileOps162(d, me) {
       if (m.mgmt && !adm) throw "Only Management can move this file";
       if (FOK162.indexOf(String(r.kind || "doc")) < 0 && !adm) throw "This file can't be moved";
       var nm = {}; Object.keys(m).forEach(function (k) { nm[k] = m[k]; });
-      var set = o.meta || {}; ["group", "sub", "title", "folder", "renew", "expiry"].forEach(function (k) { if (set[k] !== undefined) nm[k] = String(set[k] || "").slice(0, 300); });
+      var set = o.meta || {}; ["group", "sub", "title", "folder", "renew", "expiry", "nas", "nasMod", "nasSize", "nasSync"].forEach(function (k) { if (set[k] !== undefined) nm[k] = String(set[k] || "").slice(0, 300); });   /* p256: Synology sync keeps the Synology place / date / size */
       nm.movedBy = me.email; nm.movedAt = new Date().toISOString();
       var name = o.name ? String(o.name).slice(0, 200) : r.name;
       if (o.copy) {

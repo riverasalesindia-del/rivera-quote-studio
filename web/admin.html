@@ -25470,6 +25470,170 @@ try {
   try { HELP110.unshift([/maker|checker|reviewer|file workflow/i, "Management ▸ File workflow", "wf185", { wf185: "to" }, "Every department can be Maker, Checker or Reviewer. Pick a person → only they get it; whole department → all its logins see it."]); } catch { }
 } catch (e) { console.warn("p254", e); }
 
+/* =============== p256: 🔄 Synology ⇄ ERP sync (two-way) - from the office PC where 📂 Synology files (p246) is connected, Admin login.
+   ERP Documents files keep their Synology place in meta.nas. Each sync compares both sides:
+   • changed on Synology  → the ERP copy is updated (same file, same folder in the ERP)
+   • new on Synology (in a folder the ERP already knows, or in "ERP Documents") → added to ERP Documents
+   • added in the ERP     → copied to Synology "ERP Documents/<group>/<sub>/"
+   • renamed in the ERP   → renamed on Synology too
+   • deleted in the ERP   → moved on Synology to "ERP Documents/_Deleted in ERP/<date>/" (never really deleted)
+   • deleted on Synology  → only listed; you choose "Delete in ERP" or "Put back on Synology"
+   First a check shows the plan; "Apply" does it. Auto-sync every 15 minutes while the ERP is open on that PC (no deletes).
+   Needs Code.gs p256 (fileOps may save nas / nasMod / nasSize / nasSync). =============== */
+try {
+  const CAN256 = "showDirectoryPicker" in window && !window.RiveraAndroid;
+  const ERPDIR256 = "ERP Documents", DELDIR256 = "_Deleted in ERP", MAXF256 = 8e6, PER_RUN256 = 40;
+  const S256 = { busy: false, plan: null, last: (() => { try { return JSON.parse(localStorage.getItem("rqs.sync256") || "null"); } catch { return null; } })(), log: [] };
+  const isAdm256 = () => { try { return !!AUTH.isAdmin || isAdmin28(); } catch { return false; } };
+  const segs256 = p => String(p || "").replace(/\\/g, "/").replace(/^\/\/[^/]+/, "").split("/").map(s => s.trim()).filter(Boolean);
+  const clean256 = s => String(s || "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "Other";
+  const day256 = () => new Date().toISOString().slice(0, 10);
+  async function root256(ask) {
+    if (!CAN256) return null; const h = await IDB.get("nas246"); if (!h) return null;
+    try { let p = await h.queryPermission({ mode: "readwrite" }); if (p !== "granted" && ask) p = await h.requestPermission({ mode: "readwrite" }); return p === "granted" ? h : null; } catch { return null; }
+  }
+  /* where a meta.nas path sits under the connected folder: after the segment with the folder's own name, or from the first segment found in it */
+  const off256 = new Map();
+  async function rel256(root, nas) {
+    const s = segs256(nas); if (s.length < 1) return null;
+    const i = s.findIndex(x => x.toLowerCase() === root.name.toLowerCase()); if (i >= 0 && i < s.length - 1) return s.slice(i + 1);
+    for (let k = 0; k < Math.min(5, s.length - 1); k++) { const key = s.slice(0, k + 1).join("/"); if (off256.has(key)) { const v = off256.get(key); if (v === true) return s.slice(k); continue; }
+      try { await root.getDirectoryHandle(s[k]); off256.set(key, true); return s.slice(k); } catch { off256.set(key, false); } }
+    return null;
+  }
+  async function dir256(root, segs, create) { let d = root; for (const s of segs) d = await d.getDirectoryHandle(s, { create: !!create }); return d; }
+  async function list256(d) { const out = new Map(); for await (const [n, h] of d.entries()) { if (h.kind !== "file" || /^(~\$|\.|Thumbs\.db$|desktop\.ini$)/i.test(n)) continue; try { const f = await h.getFile(); out.set(n.toLowerCase(), { name: n, h, size: f.size, mod: f.lastModified }); } catch { } } return out; }
+  async function walk256(d, base, depth, acc) { acc.push(base); if (depth <= 0) return; for await (const [n, h] of d.entries()) if (h.kind === "directory" && !/^(#recycle|@eaDir|\.)/i.test(n) && n !== DELDIR256) await walk256(h, base.concat(n), depth - 1, acc); }
+  const erpFiles256 = () => DSTORE.list.filter(f => !f.meta?.del && !f.meta?.bf135 && (f.meta?.nas || f.kind === "doc133" || (f.kind === "doc" && f.meta?.folder)));
+  const nasStr256 = (root, rel) => "/" + root.name + "/" + rel.join("/");
+  async function ledger256() { return (await IDB.get("sync256led")) || {}; }
+
+  /* ---------- 1. look at both sides and make the plan ---------- */
+  async function plan256(root, step) {
+    step?.("Reading ERP Documents…"); await DSTORE.load(true); if (!DSTORE.list.length) throw new Error("ERP Documents list did not load - check the internet and try again");
+    const E = erpFiles256(), dirs = new Map(), P = { pullUpd: [], pullNew: [], push: [], rename: [], baseline: [], goneNas: [], lost: [], erpDel: [], same: 0, at: Date.now(), root: root.name };
+    const relOf = new Map(), want = async rel => { const k = rel.join("/").toLowerCase(); if (!dirs.has(k)) { let m = null; try { m = await list256(await dir256(root, rel)); } catch { } dirs.set(k, { rel, m }); } return dirs.get(k); };
+    let n = 0;
+    for (const f of E) {
+      if (++n % 50 === 0) step?.(`Checking Synology… ${n} / ${E.length}`);
+      if (!f.meta?.nas) { P.push.push({ f }); continue; }
+      const rel = await rel256(root, f.meta.nas); if (!rel) { P.lost.push({ f, why: "path not under the connected folder" }); continue; }
+      relOf.set(f.id, rel); const D = await want(rel.slice(0, -1)), x = D.m?.get(rel[rel.length - 1].toLowerCase());
+      if (!x) { (f.meta.nasMod ? P.goneNas : P.lost).push({ f, rel, why: D.m ? "file not in the folder" : "folder not found" }); continue; }
+      const nm = +f.meta.nasMod || 0;
+      if (!nm) { P.baseline.push({ f, x, rel }); continue; }
+      if (x.mod > nm + 2000 && (x.size !== +f.meta.nasSize || x.mod > nm + 60000)) { P.pullUpd.push({ f, x, rel }); continue; }
+      if (f.name && f.name !== x.name && f.name.toLowerCase() !== x.name.toLowerCase()) { P.rename.push({ f, x, rel }); continue; }
+      P.same++;
+    }
+    /* new files on Synology: in folders the ERP already uses + the "ERP Documents" tree */
+    step?.("Looking for new files on Synology…");
+    try { const acc = []; await walk256(await dir256(root, [ERPDIR256], true), [ERPDIR256], 3, acc); for (const r of acc) await want(r); } catch { }
+    const known = new Set([...relOf.values()].map(r => r.join("/").toLowerCase()));
+    for (const D of dirs.values()) { if (!D.m) continue; const sib = E.find(f => { const r = relOf.get(f.id); return r && r.slice(0, -1).join("/").toLowerCase() === D.rel.join("/").toLowerCase(); });
+      for (const x of D.m.values()) { const k = D.rel.concat(x.name).join("/").toLowerCase(); if (known.has(k)) continue; P.pullNew.push({ x, rel: D.rel.concat(x.name), sib, big: x.size > MAXF256 }); } }
+    /* deleted in the ERP since the last sync from this PC */
+    const L = await ledger256(), ids = new Set(DSTORE.list.map(f => f.id));
+    Object.entries(L).forEach(([id, rel]) => { if (!ids.has(id) && Array.isArray(rel)) P.erpDel.push({ id, rel }); });
+    if (P.erpDel.length > Math.max(5, Object.keys(L).length * .1)) P.erpDelHold = true;   /* too many at once - maybe the ERP list is incomplete: ask first */
+    { const gone = new Set(P.erpDel.map(g => g.rel.join("/").toLowerCase())); P.pullNew = P.pullNew.filter(x => !gone.has(x.rel.join("/").toLowerCase())); }   /* deleted in the ERP - not "new on Synology" */
+    return P;
+  }
+  const count256 = P => P ? P.pullUpd.length + P.pullNew.filter(x => !x.big).length + P.push.length + P.rename.length + P.erpDel.length : 0;
+
+  /* ---------- 2. do it ---------- */
+  async function setMeta256(list) { if (!list.length) return; for (let i = 0; i < list.length; i += 150) { const r = await AUTH.call("fileOps", { ops: list.slice(i, i + 150) }, 120000); (r.files || []).forEach(nf => { const k = DSTORE.list.findIndex(x => x.id === nf.id); if (k >= 0) DSTORE.list[k] = { ...DSTORE.list[k], ...nf }; }); } LS.set("dstore", DSTORE.list); }
+  async function upErp256(id, file, kind, meta) {
+    const b64 = await blobToB64(file); await AUTH.call("filePut", { id, name: file.name, type: file.type || "application/octet-stream", kind, meta, b64 }, 300000);
+    try { await FILES.put("srv:" + id, file); } catch { }
+    DSTORE.list = DSTORE.list.filter(f => f.id !== id).concat([{ id, name: file.name, type: file.type, size: file.size, kind, meta, updated: new Date().toISOString() }]); LS.set("dstore", DSTORE.list);
+  }
+  async function apply256(root, P, opt = {}, step) {
+    const now = new Date().toISOString(), led = await ledger256(), res = { done: 0, err: [] }; let budget = PER_RUN256;
+    const ok = (id, rel) => { led[id] = rel; res.done++; };
+    const fail = (what, e) => res.err.push(what + ": " + (e?.message || e));
+    /* baseline - only remember the Synology date / size, nothing moves */
+    if (P.baseline.length) { step?.(`Linking ${P.baseline.length} files…`); try { await setMeta256(P.baseline.map(b => ({ id: b.f.id, meta: { nasMod: String(b.x.mod), nasSize: String(b.x.size), nasSync: now } }))); P.baseline.forEach(b => { led[b.f.id] = b.rel; }); } catch (e) { fail("link", e); } }
+    for (const u of P.pullUpd) { if (budget-- <= 0) break; step?.(`Synology → ERP: ${u.x.name}`); try { const fl = await u.x.h.getFile(); if (fl.size > MAXF256) { fail(u.x.name, "bigger than 8 MB"); continue; } await upErp256(u.f.id, new File([fl], u.f.name || fl.name, { type: fl.type || u.f.type }), u.f.kind || "doc133", { ...u.f.meta, nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now }); ok(u.f.id, u.rel); } catch (e) { fail(u.x.name, e); } }
+    for (const nw of P.pullNew) { if (nw.big) continue; if (budget-- <= 0) break; step?.(`New from Synology: ${nw.x.name}`);
+      try { const fl = await nw.x.h.getFile(), s = nw.sib?.meta || {}, inErp = nw.rel[0] === ERPDIR256, id = "ns_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const meta = { kind: "doc133", folder: s.folder || "Document", group: inErp ? (nw.rel[1] && nw.rel.length > 2 ? nw.rel[1] : "Uploaded here") : (s.group || "From Synology"), ...(inErp ? (nw.rel.length > 3 ? { sub: nw.rel[2] } : {}) : (s.sub ? { sub: s.sub } : {})), title: fl.name.replace(/\.[^.]+$/, ""), orig: fl.name, nas: nasStr256(root, nw.rel), nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now, by: "synology-sync", at: now };
+        await upErp256(id, fl, "doc133", meta); ok(id, nw.rel); } catch (e) { fail(nw.x.name, e); } }
+    const metaOps = [];
+    for (const p of P.push) { if (budget-- <= 0) break; const f = p.f, m = f.meta || {}; step?.(`ERP → Synology: ${f.name}`);
+      try { const rel = [ERPDIR256, clean256(m.group || "Uploaded here")].concat(m.sub ? [clean256(m.sub)] : []), d = await dir256(root, rel, true), got = await DSTORE.get(f.id); if (!got?.blob) throw new Error("could not download from the ERP");
+        let name = clean256(f.name || m.orig || f.id); try { const ex = await (await d.getFileHandle(name)).getFile(); if (ex.size !== got.blob.size) { const mm = /^(.*?)(\.[^.]*)?$/.exec(name); name = `${mm[1]} (ERP)${mm[2] || ""}`; } } catch { }
+        const h = await d.getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(got.blob); await w.close(); const fl = await h.getFile();
+        metaOps.push({ id: f.id, meta: { nas: nasStr256(root, rel.concat(name)), nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now } }); ok(f.id, rel.concat(name)); } catch (e) { fail(f.name, e); } }
+    for (const r of P.rename) { step?.(`Rename on Synology: ${r.x.name} → ${r.f.name}`);
+      try { const d = await dir256(root, r.rel.slice(0, -1)), nn = clean256(r.f.name); let exists = false; try { await d.getFileHandle(nn); exists = true; } catch { } if (exists) throw new Error(`"${nn}" is already there`);
+        if (typeof r.x.h.move === "function") await r.x.h.move(nn); else { const fl = await r.x.h.getFile(), h = await d.getFileHandle(nn, { create: true }), w = await h.createWritable(); await w.write(fl); await w.close(); await d.removeEntry(r.x.name); }
+        const fl = await (await d.getFileHandle(nn)).getFile(), rel = r.rel.slice(0, -1).concat(nn); metaOps.push({ id: r.f.id, meta: { nas: nasStr256(root, rel), nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now } }); ok(r.f.id, rel); } catch (e) { fail(r.x.name, e); } }
+    if (!(P.erpDelHold && !opt.allowDel)) for (const g of P.erpDel) { step?.(`Deleted in ERP → Synology bin: ${g.rel[g.rel.length - 1]}`);
+      try { const d = await dir256(root, g.rel.slice(0, -1)), nm = g.rel[g.rel.length - 1], h = await d.getFileHandle(nm), fl = await h.getFile(), bin = await dir256(root, [ERPDIR256, DELDIR256, day256()], true), b = await bin.getFileHandle(nm, { create: true }), w = await b.createWritable(); await w.write(fl); await w.close(); await d.removeEntry(nm); delete led[g.id]; res.done++; }
+      catch (e) { if (e?.name === "NotFoundError") delete led[g.id]; else fail(g.rel.join("/"), e); } }
+    try { await setMeta256(metaOps); } catch (e) { fail("saving Synology places in the ERP", e); }
+    await IDB.set("sync256led", led);
+    S256.last = { at: Date.now(), done: res.done, err: res.err.length, by: me28() }; try { localStorage.setItem("rqs.sync256", JSON.stringify(S256.last)); } catch { }
+    res.more = count256(P) > PER_RUN256; return res;
+  }
+  /* manual choices for files deleted on Synology */
+  async function gone256(root, item, how) {
+    if (how === "del") { if (!confirm(`Delete "${item.f.name}" from the ERP too?`)) return false; await AUTH.call("fileDel", { id: item.f.id }); DSTORE.list = DSTORE.list.filter(x => x.id !== item.f.id); LS.set("dstore", DSTORE.list); const led = await ledger256(); delete led[item.f.id]; await IDB.set("sync256led", led); toast("Deleted in the ERP"); return true; }
+    const got = await DSTORE.get(item.f.id); if (!got?.blob) throw new Error("could not download from the ERP");
+    const d = await dir256(root, item.rel.slice(0, -1), true), h = await d.getFileHandle(item.rel[item.rel.length - 1], { create: true }), w = await h.createWritable(); await w.write(got.blob); await w.close(); const fl = await h.getFile();
+    await setMeta256([{ id: item.f.id, meta: { nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: new Date().toISOString() } }]); toast("Put back on Synology"); return true;
+  }
+  window.sync256 = { plan: plan256, apply: apply256, root: root256 };
+
+  /* ---------- 3. screen: panel under 📂 Synology files ---------- */
+  document.head.insertAdjacentHTML("beforeend", `<style>.s256{margin-top:14px}.s256 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}.s256 .tl{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}.s256 .tl b{display:block;font-size:1.35rem}.s256 .tl span{font-size:.78rem;color:var(--muted)}.s256 details{margin:6px 0}.s256 summary{cursor:pointer;font-weight:600}.s256 ul{margin:6px 0 6px 18px;padding:0;font-size:.84rem;max-height:240px;overflow:auto}.s256 li{margin:2px 0}.s256 .st{font-size:.85rem;color:var(--muted);min-height:1.2em}</style>`);
+  const L256 = (t, arr, fmt) => arr.length ? `<details><summary>${t} (${arr.length})</summary><ul>${arr.slice(0, 300).map(x => `<li>${fmt(x)}</li>`).join("")}${arr.length > 300 ? `<li class="muted">… ${arr.length - 300} more</li>` : ""}</ul></details>` : "";
+  function panel256(box) {
+    const P = S256.plan, last = S256.last, auto = localStorage.getItem("rqs.sync256auto") !== "0";
+    if (!isAdm256()) { box.innerHTML = `<section class="panel s256"><div class="body"><b>🔄 Synology ⇄ ERP sync</b><p class="small muted" style="margin:4px 0 0">Sync runs from the Admin (crm@) login on the office PC. ${last ? `Last sync ${new Date(last.at).toLocaleString("en-IN")} · ${last.done} changes.` : ""}</p></div></section>`; return; }
+    box.innerHTML = `<section class="panel s256"><header><h2>🔄 Synology ⇄ ERP sync</h2></header><div class="body">
+      <p class="small muted" style="margin-top:0">Changes on Synology come into ERP Documents, and changes in the ERP go to Synology. Deleted files are never lost: ERP deletes go to <b>${ERPDIR256}/${DELDIR256}</b> on Synology, Synology deletes wait for your choice below.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" id="s256c">🔍 Check (no changes)</button><button class="btn primary" type="button" id="s256a" ${P && count256(P) + P.baseline.length ? "" : "disabled"}>🔄 Sync now${P ? ` (${count256(P) + (P.baseline.length ? 1 : 0)})` : ""}</button>
+        <label class="row small" style="gap:6px"><input type="checkbox" id="s256auto" ${auto ? "checked" : ""}> Auto-sync every 15 min on this PC</label></div>
+      <div class="st" id="s256st">${S256.busy ? "Working…" : last ? `Last sync ${new Date(last.at).toLocaleString("en-IN")} · ${last.done} change${last.done === 1 ? "" : "s"}${last.err ? ` · ⚠ ${last.err} problem${last.err > 1 ? "s" : ""}` : ""}` : "Not synced yet from this PC."}</div>
+      ${P ? `<div class="tiles"><div class="tl"><b>${P.pullUpd.length}</b><span>changed on Synology → update ERP</span></div><div class="tl"><b>${P.pullNew.filter(x => !x.big).length}</b><span>new on Synology → add to ERP</span></div><div class="tl"><b>${P.push.length}</b><span>only in ERP → copy to Synology</span></div><div class="tl"><b>${P.rename.length}</b><span>renamed in ERP → rename on Synology</span></div><div class="tl"><b>${P.erpDel.length}</b><span>deleted in ERP → Synology bin</span></div><div class="tl"><b>${P.goneNas.length}</b><span>deleted on Synology - your choice</span></div><div class="tl"><b>${P.same + P.baseline.length}</b><span>same on both sides</span></div></div>
+        ${P.erpDelHold ? `<p class="note" style="color:#b42318">⚠ ${P.erpDel.length} files look deleted in the ERP - that is a lot. They are NOT moved by Sync now. <button class="btn sm" type="button" id="s256dok">Yes, move them to the Synology bin</button></p>` : ""}
+        ${count256(P) > PER_RUN256 ? `<p class="small muted">Big job - ${PER_RUN256} files are done per run; tap Sync now again (or auto-sync does the rest).</p>` : ""}
+        ${L256("Changed on Synology", P.pullUpd, x => esc(x.rel.join(" / ")))}${L256("New on Synology", P.pullNew, x => esc(x.rel.join(" / ")) + (x.big ? ' <span class="chip warn">over 8 MB - stays on Synology only</span>' : ""))}
+        ${L256("Only in the ERP", P.push, x => esc((x.f.meta?.group || "Uploaded here") + " / " + (x.f.meta?.sub ? x.f.meta.sub + " / " : "") + x.f.name))}${L256("Renamed in the ERP", P.rename, x => esc(x.x.name) + " → <b>" + esc(x.f.name) + "</b>")}
+        ${L256("Deleted in the ERP", P.erpDel, x => esc(x.rel.join(" / ")))}
+        ${L256("Deleted on Synology - choose", P.goneNas, (x, i) => `${esc(x.rel.join(" / "))} <button class="btn sm" type="button" data-s256b="${P.goneNas.indexOf(x)}">↩ Put back on Synology</button> <button class="btn sm ghost" type="button" data-s256d="${P.goneNas.indexOf(x)}">🗑 Delete in ERP</button>`)}
+        ${L256("Not found on this Synology folder (check the connected folder)", P.lost, x => esc(x.f.name + " · " + x.f.meta?.nas + " · " + x.why))}` : ""}
+      ${S256.res?.err?.length ? `<details open><summary style="color:#b42318">⚠ Problems in the last run (${S256.res.err.length})</summary><ul>${S256.res.err.slice(0, 50).map(e => `<li>${esc(e)}</li>`).join("")}</ul></details>` : ""}
+    </div></section>`;
+    const st = t => { const e = $("#s256st", box); if (e) e.textContent = t; };
+    const need = async () => { const r = await root256(true); if (!r) { toast("Connect the Synology folder first (above)", "bad"); } return r; };
+    $("#s256auto", box).onchange = e => { try { localStorage.setItem("rqs.sync256auto", e.target.checked ? "1" : "0"); } catch { } };
+    $("#s256c", box).onclick = async () => { if (S256.busy) return; const r = await need(); if (!r) return; S256.busy = true; try { S256.plan = await plan256(r, st); } catch (e) { toast(e.message || String(e), "bad"); } S256.busy = false; panel256(box); };
+    $("#s256a", box).onclick = () => run256(box, false);
+    const dok = $("#s256dok", box); if (dok) dok.onclick = () => run256(box, true);
+    $$("[data-s256b],[data-s256d]", box).forEach(b => b.onclick = async () => { const r = await need(); if (!r) return; const i = +(b.dataset.s256b ?? b.dataset.s256d), it = S256.plan.goneNas[i]; try { if (await gone256(r, it, b.dataset.s256d != null ? "del" : "back")) { S256.plan.goneNas.splice(i, 1); panel256(box); } } catch (e) { toast(e.message || String(e), "bad"); } });
+  }
+  async function run256(box, allowDel, quiet) {
+    if (S256.busy) return; const r = await root256(!quiet); if (!r) { if (!quiet) toast("Connect the Synology folder first", "bad"); return; }
+    S256.busy = true; const st = t => { const e = box && $("#s256st", box); if (e) e.textContent = t; };
+    try { const P = S256.plan && Date.now() - S256.plan.at < 5 * 60000 && !quiet ? S256.plan : await plan256(r, st); S256.res = await apply256(r, P, { allowDel }, st); S256.plan = null;
+      if (!quiet || S256.res.done) toast(`Synology sync: ${S256.res.done} change${S256.res.done === 1 ? "" : "s"}${S256.res.err.length ? ` · ⚠ ${S256.res.err.length} problem(s)` : ""}`, S256.res.err.length ? "bad" : "");
+      if (S256.res.more) S256.plan = await plan256(r, st); }
+    catch (e) { if (!quiet) toast(e.message || String(e), "bad"); else console.warn("p256 auto", e); }
+    S256.busy = false; if (box && document.body.contains(box)) panel256(box);
+  }
+  if (VIEWS.nas246) { const _v = VIEWS.nas246; VIEWS.nas246 = function (v) { const r = _v.apply(this, arguments); if (CAN256) { const b = document.createElement("div"); b.id = "s256box"; v.appendChild(b); panel256(b); } return r; }; }
+  /* Documents: a small line telling when Synology was last synced */
+  { const _d = VIEWS.docs133; if (_d) VIEWS.docs133 = function (v) { const r = _d.apply(this, arguments); const go = () => { const t = $(".topbar .row", v); if (t && !$("#s256d", v) && isAdm256() && CAN256) t.insertAdjacentHTML("beforeend", `<a class="btn" id="s256d" href="#nas246" title="${S256.last ? "Last sync " + new Date(S256.last.at).toLocaleString("en-IN") : "Not synced yet"}">🔄 Sync Synology</a>`); }; if (r && typeof r.then === "function") return r.then(go); go(); return r; }; }
+  /* auto-sync: every 15 min (first after 1 min) on a PC where the folder is connected and allowed - additive only, no deletes */
+  const tick256 = async () => { try { if (!CAN256 || !isAdm256() || S256.busy || document.hidden || localStorage.getItem("rqs.sync256auto") === "0") return; if (!(await root256(false))) return;
+    if (S256.last && Date.now() - S256.last.at < 14 * 60000) return; await run256($("#s256box"), false, true); } catch (e) { console.warn("p256 tick", e); } };
+  if (CAN256) { setTimeout(tick256, 60000); setInterval(tick256, 5 * 60000); }
+  try { HELP110?.unshift?.([/sync synology|synology sync|synology.*erp|erp.*synology/i, "📂 Synology files ▸ 🔄 Sync", "nas246", {}, "Two-way sync between Synology and ERP Documents (office PC, Admin)."]); } catch { }
+} catch (e) { console.warn("p256", e); }
+
 boot();
 
 </script>
