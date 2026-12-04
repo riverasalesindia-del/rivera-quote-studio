@@ -2558,6 +2558,54 @@ function fu184() {
 }
 
 
+/* =============== p255: morning meeting → the WHOLE notes / transcript to EVERYONE who was in it (not only each person's own work).
+   Google Meet records + transcribes by itself when "Record / Transcribe automatically" (and "Take notes with Gemini") is ticked once
+   in the Calendar event. When meetJob183 picks up the notes (or the transcript), this also:
+     · gives every guest of the meeting (+ MORNING_MEET_TO list, + MD) view access to the notes and the transcript docs,
+     · mails each of them the summary, the links (notes, transcript, recording) - one mail per person, once per meeting.
+   Same preview rule as p183: until Script property MEET_LIVE = 1 only Admin gets a [PREVIEW] mail and nothing is shared.
+   MEET_ALL_OFF = 1 stops only this part. =============== */
+function meetSummary255(txt, gem) {
+  var L = String(txt || "").split(/\n/), out = [], on = !gem;
+  for (var i = 0; i < L.length && out.join(" ").length < 2500; i++) {
+    var l = L[i].trim(); if (!l) continue;
+    if (gem) { if (/^summary\b/i.test(l)) { on = true; continue; } if (on && /^(details|suggested next steps|next steps|action items)\b/i.test(l)) break; }
+    if (on) out.push(l);
+  }
+  return out.slice(0, gem ? 40 : 25);
+}
+function meetAll255(f, day, cfg, extra, rec, guess) {
+  var P = props(); if (P.getProperty("MEET_ALL_OFF") === "1") return;
+  var flag = "MEET255_" + f.getId(); if (P.getProperty(flag)) return;
+  var key = meetKey183(f.getName(), f.getDateCreated()), name = key.split("|")[0], to = meetGuests183(name, day);
+  var add = function (e) { e = String(e || "").trim().toLowerCase(); if (/@/.test(e) && to.indexOf(e) < 0 && !/^(automation|device|public)@/.test(e)) to.push(e); };
+  String(P.getProperty("MORNING_MEET_TO") || "").split(/[,;\s]+/).forEach(add);
+  (extra || []).forEach(add); add(md62());
+  if (to.length < 2) meetPeople183().forEach(function (p) { add(p.email); }); /* guest list hidden / not found → everyone in the ERP */
+  var docs = [f], tr = null;
+  if (!guess) { try { var base = f.getName().replace(/\s*-\s*notes by gemini\s*$/i, "").replace(/'/g, "\\'"); var it = DriveApp.searchFiles("trashed = false and title contains '" + base.slice(0, 60) + "' and title contains 'Transcript'"); if (it.hasNext()) { tr = it.next(); docs.push(tr); } } catch (e) { } }
+  var txt = ""; try { txt = DocumentApp.openById(f.getId()).getBody().getText(); } catch (e) { }
+  var sum = meetSummary255(txt, !guess), shared = 0, err = "";
+  if (cfg.live) docs.concat(rec ? [rec] : []).forEach(function (d) { try { d.addViewers(to); shared++; } catch (e) { err = String(e); } });
+  var dd = Utilities.formatDate(new Date(day + "T12:00:00+05:30"), "Asia/Kolkata", "dd MMM yyyy");
+  var html = "<p>Meeting: <b>" + esc(name.replace(/\b\w/g, function (c) { return c.toUpperCase(); })) + "</b> · " + dd + "</p>" +
+    (sum.length ? "<div style='background:#f7f9fc;border-left:5px solid #02315B;padding:8px 12px;margin:8px 0'><b>" + (guess ? "From the transcript" : "Summary") + "</b>" + sum.map(function (l) { return "<p style='margin:4px 0;font-size:13px'>" + esc(l) + "</p>"; }).join("") + (guess ? "<p style='font-size:12px;color:#888'>(first lines - open the transcript for everything)</p>" : "") + "</div>" : "") +
+    "<p>" + btn(f.getUrl(), guess ? "Full transcript" : "Meeting notes", "#E26A0C") + (tr ? btn(tr.getUrl(), "Full transcript", "#02315B") : "") + (rec ? btn(rec.getUrl(), "Recording", "#1a7f37") : "") + btn(SITE + "#plan", "My work", "#02315B") + "</p>" +
+    "<p style='font-size:12px;color:#888'>Recorded and transcribed by Google Meet. Your own work from this meeting comes in a separate mail and is in My work.</p>";
+  var subj = "Meeting notes · " + dd + " · " + clean(name, 60);
+  if (cfg.live) to.forEach(function (e) { try { mail(e, subj, html); } catch (er) { log("automation", "meet255-mail-error", e + " " + String(er)); } });
+  else { try { mail(ADMIN, "[PREVIEW] " + subj, html + "<p style='background:#fff4e5;padding:8px 10px;border-radius:6px'><b>Preview mode:</b> nothing was shared or sent. With MEET_LIVE = 1 these " + to.length + " people get this mail and view access: " + esc(to.join(", ")) + "</p>"); } catch (er) { } }
+  P.setProperty(flag, String(Date.now()));
+  log("automation", "meet255", name + " · " + to.length + " people" + (cfg.live ? " · docs shared " + shared : " (preview)") + (err ? " · share error " + err.slice(0, 80) : ""));
+}
+var meetSend183old255 = meetSend183;
+meetSend183 = function (f, items, day, cfg, PEOPLE, guess, rec) {
+  var r = meetSend183old255.apply(this, arguments);
+  try { meetAll255(f, day, cfg, (r && r.emails) || [], rec, guess); } catch (e) { log("automation", "meet255-error", String(e)); }
+  return r;
+};
+
+
 /* =============== p185: Management file workflow - Maker → Checker → Reviewer, any number of named files.
    Every time the file moves (sent on, sent back, finished) the person whose turn it is gets a mail with the flow chart;
    the creator gets a mail when it is finished or sent back. =============== */
