@@ -24684,6 +24684,204 @@ try {
   };
 } catch (e) { console.warn("p245", e); }
 
+/* =============== p246: (1) No typing limit anywhere - every long text box (work, notes, remarks, titles…) loses its 80-2000 letter cap
+   (short code boxes like PIN, phone, GSTIN keep theirs) and every textarea grows as you type.
+   (2) File workflow ▸ "What is the work" is a box with no limit: Enter = next numbered work line (2., 3. …), Shift+Enter = plain new line, ＋ Add work.
+   (3) 📂 Synology files - see, open, add, rename, replace, edit (text), new folder and delete files of the Synology shared folder inside the ERP.
+       Works on the office PC / Windows app (Chrome or Edge) where the NAS drive is mapped: pick the folder once, the ERP remembers it.
+       Nothing goes to the Rivera server - files go straight between this PC and the NAS. "📂 Synology" button next to every "Add files"
+       picks files from the NAS too. =============== */
+try {
+  document.head.insertAdjacentHTML("beforeend", `<style>
+  .n246{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+  .n246-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px;border-bottom:1px solid var(--line)}
+  .n246-crumb{display:flex;gap:2px;flex-wrap:wrap;align-items:center;flex:1;min-width:200px;font-weight:600}
+  .n246-crumb button{background:none;border:0;padding:3px 6px;border-radius:6px;cursor:pointer;color:#02315B;font:inherit}
+  .n246-crumb button:hover{background:#eef2f6}
+  .n246 table{width:100%;border-collapse:collapse}.n246 td,.n246 th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:.88rem;vertical-align:middle}
+  .n246 th{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  .n246 tr.dir td.nm{font-weight:600}.n246 td.nm{cursor:pointer;word-break:break-all}.n246 td.nm:hover{color:#E8711A}
+  .n246 .acts{white-space:nowrap;text-align:right}.n246 .acts .btn{padding:3px 7px}
+  .n246.drag{outline:3px dashed #E8711A;outline-offset:-6px}
+  .n246-ov{position:fixed;inset:0;background:rgba(2,20,40,.55);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px}
+  .n246-box{background:var(--surface,#fff);border-radius:14px;width:min(1100px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+  .n246-hd{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}.n246-hd b{flex:1;word-break:break-all}
+  .n246-bd{overflow:auto;flex:1;min-height:200px}.n246-bd iframe,.n246-bd img,.n246-bd video{display:block;border:0;width:100%;height:78vh;object-fit:contain;background:#f4f6f8}
+  .n246-bd textarea{width:100%;height:70vh;border:0;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace;resize:none}
+  .n246-xl table{border-collapse:collapse;font-size:.82rem}.n246-xl td{border:1px solid #d6dbe1;padding:3px 6px;white-space:nowrap}
+  .wf246a{margin-top:6px}
+  </style>`);
+
+  /* ---------- (1) no typing limit + growing textareas ---------- */
+  const unlimit246 = root => { (root || document).querySelectorAll("input[maxlength],textarea[maxlength]").forEach(el => { const n = +el.getAttribute("maxlength"); if (n >= 80 && el.type !== "password") el.removeAttribute("maxlength"); }); };
+  let raf246 = 0; new MutationObserver(() => { if (raf246) return; raf246 = requestAnimationFrame(() => { raf246 = 0; unlimit246(); }); }).observe(document.body, { childList: true, subtree: true });
+  unlimit246();
+  const grow246 = t => { if (!t || t.tagName !== "TEXTAREA" || t.closest(".n246-bd") || t.style.height === "0px") return; const max = Math.round(innerHeight * .6); if (t.scrollHeight > t.clientHeight + 2) { t.style.height = Math.min(max, t.scrollHeight + 4) + "px"; t.style.overflowY = t.scrollHeight + 4 > max ? "auto" : "hidden"; } };
+  addEventListener("input", e => grow246(e.target), true);
+
+  /* ---------- (2) File workflow ▸ What is the work ---------- */
+  let wfLast246 = "";
+  const numNext246 = v => { const L = v.split("\n"); let n = 0; L.forEach(l => { const m = /^\s*(\d+)[.)]/.exec(l); if (m) n = Math.max(n, +m[1]); }); return (n || (L.filter(l => l.trim()).length)) + 1; };
+  const addLine246 = t => { let v = t.value.replace(/\s+$/, ""); if (v && !/^\s*\d+[.)]/.test(v)) v = "1. " + v; const n = v ? numNext246(v) : 1; t.value = v + (v ? "\n" : "") + n + ". "; t.focus(); t.setSelectionRange(t.value.length, t.value.length); wfLast246 = t.value; grow246(t); t.dispatchEvent(new Event("input", { bubbles: true })); };
+  const wfFix246 = () => {
+    const i = document.getElementById("wf185t"); if (!i || i.tagName !== "INPUT") return;
+    const ta = document.createElement("textarea"); ta.id = "wf185t"; ta.rows = 2; ta.placeholder = "e.g. 1. Loan file index and document check   (Enter = next work)";
+    ta.value = wfLast246 && wfLast246.replace(/[\r\n]/g, "") === i.value ? wfLast246 : i.value;
+    i.replaceWith(ta);
+    const lab = ta.closest("label"); if (lab && lab.firstChild?.nodeType === 3) lab.firstChild.textContent = "What is the work * ";
+    ta.insertAdjacentHTML("afterend", `<div class="row wf246a" style="gap:8px;align-items:center"><button type="button" class="btn sm" id="wf246a">＋ Add work</button><span class="small muted">No limit · Enter = next work · Shift+Enter = new line</span></div>`);
+    const a = document.getElementById("wf246a"); if (a) a.onclick = e => { e.preventDefault(); addLine246(ta); };
+    ta.addEventListener("input", () => { wfLast246 = ta.value; });
+    ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) { e.preventDefault(); addLine246(ta); } });
+    setTimeout(() => { grow246(ta); ta.style.height = Math.max(ta.offsetHeight, Math.min(innerHeight * .4, ta.scrollHeight + 4)) + "px"; }, 0);
+  };
+  new MutationObserver(wfFix246).observe(document.body, { childList: true });
+  { const _n = window.wfNew185; if (_n) window.wfNew185 = function () { wfLast246 = ""; return _n.apply(this, arguments); }; }
+
+  /* ---------- (3) Synology files ---------- */
+  const CAN246 = "showDirectoryPicker" in window && !window.RiveraAndroid;
+  const S246 = { root: null, saved: null, path: [], q: "", ok: false };
+  const kb246 = n => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(2) + " GB";
+  const ext246 = n => (/\.([a-z0-9]+)$/i.exec(n) || [])[1]?.toLowerCase() || "";
+  const TXT246 = ["txt", "csv", "md", "json", "log", "xml", "html", "htm", "ini", "tsv"], IMG246 = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"], VID246 = ["mp4", "webm", "mov", "m4v", "mp3", "wav", "ogg"], XL246 = ["xlsx", "xls", "xlsm", "ods"];
+  const ico246 = (n, d) => d ? "📁" : ext246(n) === "pdf" ? "📕" : IMG246.includes(ext246(n)) ? "🖼️" : XL246.includes(ext246(n)) || ext246(n) === "csv" ? "📊" : ["doc", "docx"].includes(ext246(n)) ? "📘" : VID246.includes(ext246(n)) ? "🎞️" : ["zip", "rar", "7z"].includes(ext246(n)) ? "🗜️" : "📄";
+  const MIME246 = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", bmp: "image/bmp", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", m4v: "video/mp4", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", txt: "text/plain", csv: "text/plain", md: "text/plain", json: "text/plain", log: "text/plain", xml: "text/plain", ini: "text/plain", tsv: "text/plain", html: "text/plain", htm: "text/plain" };
+  const okName246 = n => !!n && !/[\\/:*?"<>|]/.test(n) && n.trim() === n && n !== "." && n !== "..";
+  async function load246() { if (S246.root || !CAN246) return; try { const h = await IDB.get("nas246"); if (!h) return; S246.saved = h; if ((await h.queryPermission({ mode: "readwrite" })) === "granted") { S246.root = h; S246.ok = true; } } catch { } }
+  async function connect246(fresh) {
+    try {
+      let h = !fresh && S246.saved;
+      if (h) { if ((await h.requestPermission({ mode: "readwrite" })) !== "granted") return toast("Allow the folder to see Synology files", "bad"); }
+      else { h = await window.showDirectoryPicker({ mode: "readwrite", id: "rivera-nas246" }); }
+      S246.root = h; S246.saved = h; S246.path = []; S246.ok = true; await IDB.set("nas246", h); has246 = true; toast("Synology folder connected: " + h.name); return true;
+    } catch (e) { if (e?.name !== "AbortError") toast("Couldn't open the folder: " + (e.message || e), "bad"); return false; }
+  }
+  const cur246 = () => S246.path.length ? S246.path[S246.path.length - 1].h : S246.root;
+  async function list246(dir) {
+    const out = []; let n = 0;
+    for await (const [name, h] of dir.entries()) { if (++n > 2000) break; if (/^(#recycle|@eaDir|\.DS_Store|Thumbs\.db|desktop\.ini|~\$)/i.test(name)) continue; out.push({ name, h, dir: h.kind === "directory" }); }
+    out.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    await Promise.all(out.filter(x => !x.dir).slice(0, 600).map(async x => { try { const f = await x.h.getFile(); x.size = f.size; x.mod = f.lastModified; } catch { } }));
+    return out;
+  }
+  /* viewer: PDF, pictures, video / audio, text, Excel inside the ERP; Word and others download (open with Office) */
+  async function view246(x) {
+    const f = await x.h.getFile(), e = ext246(x.name), ov = document.createElement("div"); ov.className = "n246-ov";
+    const close = () => { ov.remove(); try { URL.revokeObjectURL(url); } catch { } }, mime = MIME246[e];
+    const url = URL.createObjectURL(mime ? new Blob([f], { type: mime }) : f);
+    let body = "";
+    if (e === "pdf") body = `<iframe src="${url}" title="${esc(x.name)}"></iframe>`;
+    else if (IMG246.includes(e)) body = `<img src="${url}" alt="${esc(x.name)}">`;
+    else if (VID246.includes(e)) body = `<video src="${url}" controls></video>`;
+    else if (TXT246.includes(e) && f.size < 3e6) body = `<textarea id="n246t" spellcheck="false">${esc(await f.text())}</textarea>`;
+    else if (XL246.includes(e) && f.size < 15e6) body = `<div class="n246-xl" id="n246x" style="padding:12px">Opening the sheet…</div>`;
+    else body = `<div class="empty" style="padding:40px;text-align:center"><div style="font-size:3rem">${ico246(x.name)}</div><p><b>${esc(x.name)}</b> · ${kb246(f.size)}</p><p class="muted">This kind of file opens in its own program (Word, AutoCAD…). Tap <b>Download / open</b>.</p></div>`;
+    ov.innerHTML = `<div class="n246-box" role="dialog" aria-modal="true"><div class="n246-hd"><span style="font-size:1.3rem">${ico246(x.name)}</span><b>${esc(x.name)}</b><span class="small muted">${kb246(f.size)}</span>${TXT246.includes(e) && f.size < 3e6 ? '<button class="btn sm primary" type="button" id="n246sv">💾 Save changes</button>' : ""}<button class="btn sm" type="button" id="n246dl">⬇ Download / open</button><button class="btn sm" type="button" id="n246x2" aria-label="Close">✕</button></div><div class="n246-bd">${body}</div></div>`;
+    document.body.appendChild(ov);
+    ov.onclick = ev => { if (ev.target === ov) close(); }; $("#n246x2", ov).onclick = close;
+    const k = ev => { if (ev.key === "Escape" && document.body.contains(ov)) { close(); removeEventListener("keydown", k); } }; addEventListener("keydown", k);
+    $("#n246dl", ov).onclick = () => saveFile(x.name, f);
+    const sv = $("#n246sv", ov); if (sv) sv.onclick = async () => { try { const w = await x.h.createWritable(); await w.write($("#n246t", ov).value); await w.close(); toast("Saved on Synology: " + x.name); } catch (er) { toast("Couldn't save: " + (er.message || er), "bad"); } };
+    if ($("#n246x", ov)) { try { await loadScript(LIBS.sheetjs); const X = window.XLSX, wb = X.read(await f.arrayBuffer(), { type: "array" }), tabs = wb.SheetNames;
+      const show = i => { $("#n246x", ov).innerHTML = (tabs.length > 1 ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">${tabs.map((t, j) => `<button type="button" class="btn sm ${i === j ? "primary" : ""}" data-n246s="${j}">${esc(t)}</button>`).join("")}</div>` : "") + X.utils.sheet_to_html(wb.Sheets[tabs[i]], { header: "", footer: "" }).replace(/^[\s\S]*?<table/i, "<table").replace(/<\/table>[\s\S]*$/i, "</table>"); $$("[data-n246s]", ov).forEach(b => b.onclick = () => show(+b.dataset.n246s)); };
+      show(0); } catch (er) { $("#n246x", ov).innerHTML = `<p class="muted">Couldn't open the sheet here (${esc(er.message || er)}). Tap Download / open.</p>`; } }
+  }
+  async function rename246(x, dir) {
+    const nn = prompt(`New name for "${x.name}"`, x.name); if (nn == null || nn === x.name) return false;
+    if (!okName246(nn)) { toast('A name can\'t have \\ / : * ? " < > |', "bad"); return false; }
+    try { await dir.getFileHandle(nn); toast(`"${nn}" is already there`, "bad"); return false; } catch { }
+    try { await dir.getDirectoryHandle(nn); toast(`"${nn}" is already there`, "bad"); return false; } catch { }
+    try {
+      if (typeof x.h.move === "function") { await x.h.move(nn); }
+      else if (!x.dir) { const f = await x.h.getFile(), nh = await dir.getFileHandle(nn, { create: true }), w = await nh.createWritable(); await w.write(f); await w.close(); await dir.removeEntry(x.name); }
+      else { toast("This browser can't rename folders - update Chrome / Edge", "bad"); return false; }
+      toast("Renamed to " + nn); return true;
+    } catch (er) { toast("Couldn't rename: " + (er.message || er), "bad"); return false; }
+  }
+  async function put246(dir, files) {
+    let n = 0;
+    for (const f of files) {
+      let name = f.name; try { await dir.getFileHandle(name); if (!confirm(`"${name}" is already in this folder.\nOK = replace it, Cancel = keep both`)) { const m = /^(.*?)(\.[^.]*)?$/.exec(name); let i = 2; for (; ; i++) { const t = `${m[1]} (${i})${m[2] || ""}`; try { await dir.getFileHandle(t); } catch { name = t; break; } } } } catch { }
+      try { const h = await dir.getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(f); await w.close(); n++; } catch (er) { toast(name + ": " + (er.message || er), "bad"); }
+    }
+    if (n) toast(`${n} file${n > 1 ? "s" : ""} added to Synology`); return n;
+  }
+  /* the browser box - used on the page and in the "pick from Synology" window */
+  async function draw246(box, opt = {}) {
+    if (!CAN246) { box.innerHTML = `<div class="empty" style="padding:24px"><b>📂 Synology files open on the office PC / Windows app</b><p class="muted">Use Chrome or Edge on a computer where the Synology drive is connected. On the phone, use the Synology Drive / DS file app.</p></div>`; return; }
+    await load246();
+    if (!S246.root) {
+      box.innerHTML = `<div class="empty" style="padding:28px;text-align:center"><div style="font-size:2.6rem">🗄️</div><p><b>Connect the Synology folder once</b></p><p class="muted small">Pick the shared folder on the NAS drive (e.g. <span class="mono">Z:\\</span> or <span class="mono">\\\\RIVERA-NAS\\SALES</span>, or the Synology Drive folder). The ERP remembers it on this computer.</p>
+        <div class="row" style="gap:8px;justify-content:center;flex-wrap:wrap">${S246.saved ? `<button class="btn primary" type="button" id="n246re">🔓 Open “${esc(S246.saved.name)}” again</button>` : ""}<button class="btn ${S246.saved ? "" : "primary"}" type="button" id="n246pk">📂 Choose Synology folder</button></div></div>`;
+      const go = async fresh => { if (await connect246(fresh)) draw246(box, opt); };
+      $("#n246pk", box).onclick = () => go(true); const r = $("#n246re", box); if (r) r.onclick = () => go(false); return;
+    }
+    const dir = cur246(); box.innerHTML = `<div class="n246-bar"><span class="small muted">Loading ${esc(dir.name)}…</span></div>`;
+    let L; try { L = await list246(dir); } catch (er) { S246.root = null; S246.ok = false; box.innerHTML = `<div class="empty" style="padding:24px"><b>Can't read the Synology folder</b><p class="muted">${esc(er.message || er)} - is the NAS on and the drive connected?</p><button class="btn primary" type="button" id="n246rt">↻ Try again</button></div>`; $("#n246rt", box).onclick = () => draw246(box, opt); return; }
+    const q = S246.q.trim().toLowerCase(), V = q ? L.filter(x => x.name.toLowerCase().includes(q)) : L, nd = L.filter(x => x.dir).length;
+    box.innerHTML = `<div class="n246${opt.pick ? " pick" : ""}" id="n246w"><div class="n246-bar"><div class="n246-crumb"><button type="button" data-n246c="-1">🗄️ ${esc(S246.root.name)}</button>${S246.path.map((p, i) => `<span class="muted">›</span><button type="button" data-n246c="${i}">${esc(p.name)}</button>`).join("")}</div>
+      <input type="search" id="n246q" placeholder="Search in this folder…" value="${esc(S246.q)}" style="max-width:220px">
+      ${opt.pick ? "" : `<label class="btn sm primary" style="cursor:pointer">⬆ Add files<input type="file" id="n246u" multiple hidden></label><button class="btn sm" type="button" id="n246nf">📁 New folder</button>`}
+      <button class="btn sm" type="button" id="n246rf" title="Refresh">↻</button>${opt.pick ? "" : '<button class="btn sm ghost" type="button" id="n246ch" title="Pick another Synology folder">⚙ Change</button>'}</div>
+      <div style="overflow:auto"><table><thead><tr>${opt.pick ? "<th></th>" : ""}<th>Name</th><th>Size</th><th>Changed</th><th></th></tr></thead><tbody>
+      ${S246.path.length ? `<tr class="dir"><td ${opt.pick ? 'colspan="2"' : ""} class="nm" data-n246up="1">⬆ ..</td><td></td><td></td><td></td></tr>` : ""}
+      ${V.map((x, i) => `<tr class="${x.dir ? "dir" : ""}" data-n246i="${L.indexOf(x)}">${opt.pick ? `<td>${x.dir ? "" : `<input type="checkbox" data-n246k="${L.indexOf(x)}">`}</td>` : ""}<td class="nm" data-n246o="${L.indexOf(x)}">${ico246(x.name, x.dir)} ${esc(x.name)}</td><td class="small muted">${x.dir ? "" : x.size != null ? kb246(x.size) : ""}</td><td class="small muted">${x.mod ? new Date(x.mod).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}</td>
+        <td class="acts">${opt.pick ? "" : `${x.dir ? "" : `<button class="btn sm ghost" type="button" data-n246v="${L.indexOf(x)}" title="Open">👁</button><button class="btn sm ghost" type="button" data-n246d="${L.indexOf(x)}" title="Download">⬇</button><label class="btn sm ghost" style="cursor:pointer" title="Replace with a new copy">⇪<input type="file" hidden data-n246p="${L.indexOf(x)}"></label>`}<button class="btn sm ghost" type="button" data-n246r="${L.indexOf(x)}" title="Rename">✏️</button><button class="btn sm ghost" type="button" data-n246x="${L.indexOf(x)}" title="Delete">🗑️</button>`}</td></tr>`).join("") || `<tr><td colspan="5" class="muted" style="padding:18px">${q ? "Nothing matches the search in this folder." : "This folder is empty - drop files here or tap ⬆ Add files."}</td></tr>`}
+      </tbody></table></div><div class="small muted" style="padding:8px 10px">${nd} folder${nd === 1 ? "" : "s"} · ${L.length - nd} file${L.length - nd === 1 ? "" : "s"}${opt.pick ? "" : " · drag files here to add them"}</div>${opt.pick ? `<div class="n246-bar" style="border-top:1px solid var(--line);border-bottom:0;justify-content:flex-end"><span class="small muted" id="n246pc" style="flex:1"></span><button class="btn" type="button" id="n246pn">Cancel</button><button class="btn primary" type="button" id="n246py">📎 Attach ticked files</button></div>` : ""}</div>`;
+    const W = $("#n246w", box), redraw = () => draw246(box, opt);
+    $$("[data-n246c]", W).forEach(b => b.onclick = () => { S246.path = S246.path.slice(0, +b.dataset.n246c + 1); S246.q = ""; redraw(); });
+    const up = $("[data-n246up]", W); if (up) up.onclick = () => { S246.path.pop(); S246.q = ""; redraw(); };
+    const qi = $("#n246q", W); let qt; qi.oninput = () => { S246.q = qi.value; clearTimeout(qt); qt = setTimeout(async () => { await redraw(); const n = $("#n246q", box); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); };
+    $("#n246rf", W).onclick = redraw;
+    $$("[data-n246o]", W).forEach(td => td.onclick = () => { const x = L[+td.dataset.n246o]; if (x.dir) { S246.path.push({ name: x.name, h: x.h }); S246.q = ""; redraw(); } else if (opt.pick) { const c = $(`[data-n246k="${td.dataset.n246o}"]`, W); if (c) { c.checked = !c.checked; c.dispatchEvent(new Event("change")); } } else view246(x).catch(er => toast(er.message || String(er), "bad")); });
+    if (opt.pick) {
+      const cnt = () => { const n = $$("[data-n246k]:checked", W).length; $("#n246pc", W).textContent = n ? `${n} ticked` : "Tick the files to attach"; }; $$("[data-n246k]", W).forEach(c => c.onchange = cnt); cnt();
+      $("#n246pn", W).onclick = () => opt.done?.([]);
+      $("#n246py", W).onclick = async () => { const K = $$("[data-n246k]:checked", W).map(c => L[+c.dataset.n246k]); if (!K.length) return toast("Tick at least one file", "bad"); opt.done?.(await Promise.all(K.map(x => x.h.getFile()))); };
+      return;
+    }
+    $("#n246ch", W).onclick = async () => { if (await connect246(true)) redraw(); };
+    $("#n246u", W).onchange = async e => { const F = [...e.target.files]; e.target.value = ""; if (F.length) { await put246(dir, F); redraw(); } };
+    $("#n246nf", W).onclick = async () => { const n = prompt("New folder name"); if (!n) return; if (!okName246(n)) return toast('A name can\'t have \\ / : * ? " < > |', "bad"); try { await dir.getDirectoryHandle(n, { create: true }); toast("Folder made: " + n); redraw(); } catch (er) { toast(er.message || String(er), "bad"); } };
+    $$("[data-n246v]", W).forEach(b => b.onclick = () => view246(L[+b.dataset.n246v]).catch(er => toast(er.message || String(er), "bad")));
+    $$("[data-n246d]", W).forEach(b => b.onclick = async () => { const x = L[+b.dataset.n246d]; try { await saveFile(x.name, await x.h.getFile()); } catch (er) { toast(er.message || String(er), "bad"); } });
+    $$("[data-n246p]", W).forEach(inp => inp.onchange = async () => { const x = L[+inp.dataset.n246p], f = inp.files[0]; inp.value = ""; if (!f) return; if (!confirm(`Replace "${x.name}" on Synology with "${f.name}"?`)) return; try { const w = await x.h.createWritable(); await w.write(f); await w.close(); toast("Replaced: " + x.name); redraw(); } catch (er) { toast(er.message || String(er), "bad"); } });
+    $$("[data-n246r]", W).forEach(b => b.onclick = async () => { if (await rename246(L[+b.dataset.n246r], dir)) redraw(); });
+    $$("[data-n246x]", W).forEach(b => b.onclick = async () => { const x = L[+b.dataset.n246x]; if (!confirm(x.dir ? `Delete the folder "${x.name}" and EVERYTHING inside it from Synology?\n(Synology's Recycle Bin may keep a copy if it is on.)` : `Delete "${x.name}" from Synology?`)) return; try { await dir.removeEntry(x.name, { recursive: x.dir }); toast("Deleted: " + x.name); redraw(); } catch (er) { toast("Couldn't delete: " + (er.message || er), "bad"); } });
+    W.ondragover = e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); W.classList.add("drag"); } };
+    W.ondragleave = e => { if (e.target === W) W.classList.remove("drag"); };
+    W.ondrop = async e => { e.preventDefault(); W.classList.remove("drag"); const F = [...(e.dataTransfer?.files || [])]; if (F.length) { await put246(dir, F); redraw(); } };
+  }
+  /* "pick from Synology" window - gives back File objects */
+  function pick246() {
+    return new Promise(res => {
+      const ov = document.createElement("div"); ov.className = "n246-ov"; ov.innerHTML = `<div class="n246-box"><div class="n246-hd"><b>📂 Pick files from Synology</b><button class="btn sm" type="button" id="n246pX">✕</button></div><div class="n246-bd" style="padding:10px" id="n246pB"></div></div>`;
+      document.body.appendChild(ov); const fin = F => { ov.remove(); res(F || []); };
+      $("#n246pX", ov).onclick = () => fin([]); ov.onclick = e => { if (e.target === ov) fin([]); };
+      draw246($("#n246pB", ov), { pick: true, done: fin });
+    });
+  }
+  window.nasPick246 = pick246;
+  /* "📂 Synology" next to every Add-files button (only on a computer where a Synology folder was connected once) */
+  let has246 = false; if (CAN246) IDB.get("nas246").then(h => { has246 = !!h; if (has246) addPick246(); });
+  const addPick246 = () => { if (!has246) return; $$("label.btn > input[type=file]").forEach(inp => { if (inp.dataset.n246 || inp.closest(".n246,.n246-ov") || inp.id === "logoPick" || inp.id === "importPick") return; inp.dataset.n246 = "1"; const lab = inp.parentElement; const b = document.createElement("button"); b.type = "button"; b.className = lab.className.replace(/\bprimary\b/, "").trim() || "btn sm"; b.textContent = "📂 Synology"; b.title = "Pick files from the Synology folder"; b.style.marginLeft = "4px";
+    b.onclick = async e => { e.preventDefault(); const F = await pick246(); if (!F.length) return; try { const dt = new DataTransfer(); (inp.multiple ? F : F.slice(0, 1)).forEach(f => dt.items.add(f)); inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); } catch (er) { toast(er.message || String(er), "bad"); } };
+    lab.after(b); }); };
+  let raf246b = 0; new MutationObserver(() => { if (!has246 || raf246b) return; raf246b = requestAnimationFrame(() => { raf246b = 0; addPick246(); }); }).observe(document.body, { childList: true, subtree: true });
+
+  /* page + menu entries in every department */
+  ROUTES.push(["nas246", "Synology files", "nas"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "nas246") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  VIEWS.nas246 = v => {
+    v.innerHTML = top62("Documents", "📂 Synology files", "The office Synology NAS inside the ERP - open, add, rename, replace, edit and delete files without going to Synology. Files go straight between this computer and the NAS.") + '<div id="n246pg"></div>';
+    draw246($("#n246pg", v)).then(() => { has246 = !!(S246.saved || S246.root); });
+  };
+  const add246 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1])) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
+  MODS32.forEach(M => { if (["floor", "cash", "bp", "av"].includes(M.id)) return; add246(M.id, "Masters", ["📂 Synology files", "nas246", {}, "Open, add, rename, edit and delete files on the office NAS"]); });
+  try { HELP110?.unshift?.([/synology|nas\b|shared drive|z drive|file station/i, "Documents ▸ Synology files", "nas246", {}, "See and change the Synology NAS files inside the ERP."]); } catch { }
+  { const _d = VIEWS.docs71; if (_d) VIEWS.docs71 = function (v) { _d.apply(this, arguments); const r = $(".topbar .row", v); if (r && !$("#n246go", v)) r.insertAdjacentHTML("afterbegin", '<a class="btn" id="n246go" href="#nas246">📂 Synology files</a>'); }; }
+} catch (e) { console.warn("p246", e); }
+
 boot();
 
 </script>
