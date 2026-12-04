@@ -325,6 +325,7 @@ function installAutomation() {
   try { trackInstall187(); } catch (e) { } /* p187 */
   try { lgInstall191(); } catch (e) { } /* p191 */
   try { rec201Install(); meetLink201Install(); } catch (e) { } /* p201: recorder every 10 min + morning Meet link mail */
+  try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
 }
@@ -1020,6 +1021,7 @@ function api(d) {
   if (a === "lg191") return lg191(me, d); /* p191: Lead Gen - find, research, draft, send, replies */
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
+  if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
   if (a === "dmStop184") return dmStop184(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -2619,6 +2621,60 @@ function dbHealth259(me) {
   log(me.email, "db-health", (h.records ? h.records.total : "?") + " records · " + (h.files ? h.files.count : "?") + " files · " + h.ms + " ms");
   return { ok: true, h: h };
 }
+
+/* =============== p262: 💾 Database plan STEP 2 - backup to Google Drive (owner account).
+   Copies the main spreadsheet (Records, Users, Store, FileIndex, Log …) and, on "everything" / Sundays, every files book
+   into Drive folder "Rivera ERP backups/<yyyy-MM-dd HH-mm>". Production data is only READ (Drive makeCopy).
+   Check: the copy's Records row count is compared with the original. Keeps the newest BACKUP_KEEP (default 14) backup
+   folders; older ones go to Drive Trash (Google keeps them 30 days there). Daily 02:00 IST timer: backupInstall262 (also in
+   installAutomation). BACKUP_OFF = 1 stops the timer job. Restore = open the copy, check it, then (owner) point the Script
+   property SHEET at the copy's id - only with the owner's approval. =============== */
+function bkRoot262() { var it = DriveApp.getFoldersByName("Rivera ERP backups"); return it.hasNext() ? it.next() : DriveApp.createFolder("Rivera ERP backups"); }
+function bkBooks262() {
+  var ids = {}; ["FILES_FIRST", "FILES_SS"].forEach(function (k) { var v = props().getProperty(k); if (v) ids[v] = 1; });
+  try { fileRows().forEach(function (f) { var t = String(f.tab || ""), i = t.indexOf("|"); if (i > 0) ids[t.slice(0, i)] = 1; }); } catch (e) { }
+  return Object.keys(ids);
+}
+function backupRun262(who, all) {
+  var t0 = Date.now(), tz = "Asia/Kolkata", stamp = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH-mm"), root = bkRoot262();
+  var dir = root.createFolder(stamp), out = { at: new Date().toISOString(), folder: dir.getName(), url: dir.getUrl(), files: [], all: !!all };
+  var main = ss(), lock = LockService.getScriptLock(), got = false;
+  try { got = lock.tryLock(20000); } catch (e) { }
+  try {
+    var cp = DriveApp.getFileById(main.getId()).makeCopy("ERP data - " + stamp, dir);
+    out.files.push({ name: cp.getName(), id: cp.getId(), size: cp.getSize() });
+    var orig = main.getSheetByName("Records"), copy = SpreadsheetApp.openById(cp.getId()).getSheetByName("Records");
+    out.recOrig = orig ? orig.getLastRow() : 0; out.recCopy = copy ? copy.getLastRow() : 0; out.verified = out.recOrig === out.recCopy;
+  } finally { if (got) try { lock.releaseLock(); } catch (e) { } }
+  if (all) bkBooks262().forEach(function (id, i) {
+    if (Date.now() - t0 > 270000) { out.skipped = (out.skipped || 0) + 1; return; } /* stay under the 6-minute Apps Script limit */
+    try { var f = DriveApp.getFileById(id).makeCopy("Files book " + (i + 1) + " - " + stamp, dir); out.files.push({ name: f.getName(), id: f.getId(), size: f.getSize() }); }
+    catch (e) { out.errors = (out.errors || []).concat(String(e).slice(0, 120)); }
+  });
+  var keep = Math.max(3, Number(props().getProperty("BACKUP_KEEP") || 14)), L = [], it = root.getFolders();
+  while (it.hasNext()) { var fo = it.next(); if (/^\d{4}-\d\d-\d\d \d\d-\d\d$/.test(fo.getName())) L.push(fo); }
+  L.sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; });
+  out.trashed = 0; L.slice(keep).forEach(function (fo) { try { fo.setTrashed(true); out.trashed++; } catch (e) { } });
+  out.ms = Date.now() - t0;
+  props().setProperty("BACKUP_LAST", JSON.stringify({ at: out.at, folder: out.folder, url: out.url, verified: out.verified, recOrig: out.recOrig, recCopy: out.recCopy, n: out.files.length, all: out.all }));
+  log(who, "backup", stamp + " · " + out.files.length + " file(s) · records " + out.recOrig + "/" + out.recCopy + (out.verified ? " ✓" : " ✗ MISMATCH") + " · " + out.ms + " ms");
+  if (!out.verified) try { mail(ADMIN, "⚠ ERP backup check failed " + stamp, "Records rows: original " + out.recOrig + ", copy " + out.recCopy + ". Folder: " + out.url); } catch (e) { }
+  return out;
+}
+function backup262(me, d) {
+  if (!(me.role === "admin" || me.email === ADMIN)) throw "Only admin";
+  var op = String((d && d.op) || "status");
+  if (op === "run") return { ok: true, b: backupRun262(me.email, !!d.all) };
+  if (op === "timer") { backupInstall262(); return { ok: true, timer: true }; }
+  var last = null; try { last = JSON.parse(props().getProperty("BACKUP_LAST") || "null"); } catch (e) { }
+  var list = []; try { var it = bkRoot262().getFolders(); while (it.hasNext()) { var fo = it.next(); if (/^\d{4}-\d\d-\d\d \d\d-\d\d$/.test(fo.getName())) list.push({ name: fo.getName(), url: fo.getUrl() }); } } catch (e) { }
+  list.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+  var timer = false; try { timer = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "backup262Job"; }); } catch (e) { }
+  return { ok: true, last: last, list: list.slice(0, 20), timer: timer, keep: Number(props().getProperty("BACKUP_KEEP") || 14) };
+}
+function backup262Job() { if (props().getProperty("BACKUP_OFF") === "1") return; try { backupRun262("automation", new Date().getDay() === 0); } catch (e) { log("automation", "backup-error", String(e).slice(0, 200)); } }
+function backupInstall262() { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "backup262Job") ScriptApp.deleteTrigger(t); }); ScriptApp.newTrigger("backup262Job").timeBased().atHour(2).nearMinute(0).everyDays(1).inTimezone("Asia/Kolkata").create(); }
+try { AUTO167.push("backup262Job"); } catch (e) { }
 
 
 /* =============== p255: morning meeting → the WHOLE notes / transcript to EVERYONE who was in it (not only each person's own work).
