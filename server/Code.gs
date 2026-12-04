@@ -1691,6 +1691,7 @@ function hrDates71() {
   try { evSchedule251(); } catch (e251) { } /* p251: today's 6:32 PM work report timer */
   try { certExpiry124(); } catch (e124) { log("automation", "cert-expiry", String(e124)); }
   try { docExpiry233(); } catch (e233) { log("automation", "doc-expiry-error", String(e233)); }   /* p233 */
+  try { workGiven261(); } catch (e261) { log("automation", "work-given-error", String(e261)); }   /* p261: daily "work given to you" mails */
   try { pfEsiDue233(); } catch (e233b) { log("automation", "pf-esi-due-error", String(e233b)); }   /* p233 */
   var md = Utilities.formatDate(new Date(), "Asia/Kolkata", "MM-dd"), E = rows62("emp").filter(function (e) { return e.status !== "left"; });
   var b = E.filter(function (e) { return String(e.dob || "").slice(5, 10) === md; }), a = E.filter(function (e) { return e.marital === "Married" && String(e.marDate || "").slice(5, 10) === md; });
@@ -3277,3 +3278,60 @@ function rc201Finish(r, file, people, S, transcript, note) {
   r.status = S ? "done" : "sent"; r.docId = docId; r.err = note || ""; r.done = new Date(); r.work = made; rc201Save(r);
   log("automation", "rec201", title + " · " + share.length + " mailed · " + made + " work items");
 }
+
+/* =============== p261: every working day (inside hrDates71, about 8:30 AM - no new timer needed) each person gets ONE mail with all the
+   open work other people gave them: grouped by "Given by <name>", each work with its details, priority, due date (overdue in red),
+   % done and when it was given - plus Maker / Checker / Reviewer files waiting for them. Management (WORK_MD, riveratap) gets one
+   summary: who gave what to whom, still open. Only people who have open given work get a mail (saves the Gmail daily limit).
+   Sent once a day (property WG261_DAY). Script property WORK_GIVEN_OFF = 1 stops it. If the mail quota left today is low,
+   only the Management summary goes and the log says so. Run by hand: workGiven261Now (sends even if already sent today). =============== */
+function workGiven261(force) {
+  var P = props(), t = todayIST();
+  if (P.getProperty("WORK_GIVEN_OFF") === "1") return 0;
+  if (!force && (!workday62() || P.getProperty("WG261_DAY") === t)) return 0;
+  var md = md62(), team = team62(), nameOf = {}; team.forEach(function (u) { nameOf[u.email] = u.name; });
+  var W = rows62("wk").filter(function (x) { return x.to && x.from && String(x.from).toLowerCase() !== String(x.to).toLowerCase() && x.src !== "plan" && ["done", "cancelled", "rejected"].indexOf(String(x.status || "")) < 0; });
+  var F = []; try { F = rows62("wf185").filter(function (x) { return !x.cfg && x.stage && x.stage !== "done"; }); } catch (e) { }
+  var d10 = function (v) { return String(v || "").slice(0, 10); }, dmy = function (v) { v = d10(v); return v.length === 10 ? v.slice(8, 10) + "-" + v.slice(5, 7) + "-" + v.slice(0, 4) : ""; };
+  var over = function (x) { return x.due && d10(x.due) < t; };
+  var priC = { Urgent: "#c0392b", High: "#E8711A" };
+  var row = function (x, showTo) {
+    var due = x.due ? (over(x) ? "<b style='color:#c0392b'>overdue · " + dmy(x.due) + "</b>" : "due " + dmy(x.due) + (String(x.due).length > 10 ? " " + String(x.due).slice(11, 16) : "")) : "no due date";
+    return "<tr><td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;vertical-align:top'>" + (showTo ? "<b>" + esc(x.toName || nameOf[x.to] || x.to) + "</b><br>" : "") + "<b>" + esc(clean(x.title, 400)) + "</b>" +
+      (x.details ? "<div style='color:#5b6b80;font-size:13px;margin-top:2px;white-space:pre-wrap'>" + esc(String(x.details).trim().slice(0, 600)) + "</div>" : "") + "</td>" +
+      "<td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;white-space:nowrap;vertical-align:top;font-size:13px'>" + due + "<br><span style='color:" + (priC[x.pri] || "#5b6b80") + "'>" + esc(x.pri || "Normal") + "</span> · " + (Number(x.pct) || 0) + "%" +
+      (x.created ? "<br><span style='color:#8a96a6'>given " + dmy(x.created) + "</span>" : "") + "</td></tr>";
+  };
+  var table = function (L, showTo) { return "<table style='border-collapse:collapse;width:100%;font-size:14px;margin:4px 0 12px'>" + L.map(function (x) { return row(x, showTo); }).join("") + "</table>"; };
+  var sortL = function (L) { return L.sort(function (a, b) { return (over(b) - over(a)) || d10(a.due || "9999").localeCompare(d10(b.due || "9999")); }); };
+  var people = {}; W.forEach(function (x) { var k = String(x.to).toLowerCase(); (people[k] = people[k] || []).push(x); });
+  var files = {}; F.forEach(function (x) { var e = String(((x.stages || {})[x.stage] || {}).email || "").toLowerCase(); if (/@/.test(e)) (files[e] = files[e] || []).push(x); });
+  var who = Object.keys(people).concat(Object.keys(files)).filter(function (e, i, a) { return a.indexOf(e) === i && e !== md && /@/.test(e); });
+  var left = 0; try { left = MailApp.getRemainingDailyQuota(); } catch (e) { left = 999; }
+  var personal = left - 25 >= who.length, n = 0;
+  if (personal) who.forEach(function (e) {
+    var L = people[e] || [], FL = files[e] || [], by = {};
+    L.forEach(function (x) { var g = x.fromName || nameOf[String(x.from).toLowerCase()] || x.from; (by[g] = by[g] || []).push(x); });
+    var nOver = L.filter(over).length;
+    var html = "<p>Good morning " + esc(nameOf[e] || (L[0] && L[0].toName) || "") + ",</p><p style='font-size:15px'>Work given to you that is still open: <b>" + L.length + "</b>" + (nOver ? " · <b style='color:#c0392b'>" + nOver + " overdue</b>" : "") + (FL.length ? " · files waiting for you: <b>" + FL.length + "</b>" : "") + "</p>" +
+      Object.keys(by).sort().map(function (g) { return "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>Given by " + esc(g) + " (" + by[g].length + ")</h3>" + table(sortL(by[g]), false); }).join("") +
+      (FL.length ? "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>📁 Maker → Checker → Reviewer - your turn (" + FL.length + ")</h3><ul style='padding-left:18px'>" + FL.map(function (x) { return "<li><b>" + esc(clean(x.title, 200)) + "</b> <span style='color:#5b6b80'>" + esc(x.no || "") + " · you are " + esc(x.stage) + " · from " + esc(x.byName || x.createdBy || "") + "</span></li>"; }).join("") + "</ul>" : "") +
+      btn(SITE + "#work", "Open My work", "#E26A0C") + (FL.length ? btn(SITE + "#wf185", "Open my files", "#02315B") : "") + "<p style='color:#6b7686;font-size:12px'>Update % or mark Completed in the ERP - the person who gave the work sees it.</p>";
+    try { mail(e, "Your work today: " + L.length + " given to you" + (nOver ? " · " + nOver + " overdue" : "") + (FL.length ? " · " + FL.length + " file(s)" : ""), html); n++; } catch (er) { }
+  });
+  /* Management summary - who gave what to whom */
+  if (W.length || F.length) {
+    var byTo = {}; W.forEach(function (x) { var k = x.toName || nameOf[String(x.to).toLowerCase()] || x.to; (byTo[k] = byTo[k] || []).push(x); });
+    var nOv = W.filter(over).length;
+    var sum = "<p>Dear Sir,</p><p>Work given on the Work Board and still open: <b>" + W.length + "</b>" + (nOv ? " · <b style='color:#c0392b'>" + nOv + " overdue</b>" : "") + " · open files (Maker → Checker → Reviewer): <b>" + F.length + "</b>.</p>" +
+      (personal ? "<p style='color:#1e8e3e'>Each person got their own list this morning (" + n + " mails).</p>" : "<p style='color:#c0392b'>Personal mails NOT sent today - Gmail quota left was only " + left + ".</p>") +
+      Object.keys(byTo).sort().map(function (k) { return "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>" + esc(k) + " (" + byTo[k].length + ")</h3><table style='border-collapse:collapse;width:100%;font-size:14px'>" + sortL(byTo[k]).map(function (x) { return row(x, false).replace("<tr>", "<tr><td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;white-space:nowrap;vertical-align:top;color:#5b6b80;font-size:13px'>from " + esc(x.fromName || nameOf[String(x.from).toLowerCase()] || x.from) + "</td>"); }).join("") + "</table>"; }).join("") +
+      (F.length ? "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>📁 Files in Maker → Checker → Reviewer</h3><ul style='padding-left:18px'>" + F.map(function (x) { var st = (x.stages || {})[x.stage] || {}; return "<li><b>" + esc(clean(x.title, 200)) + "</b> <span style='color:#5b6b80'>" + esc(x.no || "") + " · with " + esc(x.stage) + " " + esc(st.person || st.dept || st.email || "") + "</span></li>"; }).join("") + "</ul>" : "") +
+      btn(link62("work"), "Open Work Board", "#02315B");
+    try { mail(md, "Work given - open " + W.length + (nOv ? " · " + nOv + " overdue" : "") + " · " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM"), sum); } catch (e) { }
+  }
+  P.setProperty("WG261_DAY", t);
+  log("automation", "work-given", n + " personal mails · " + W.length + " open work · " + F.length + " files" + (personal ? "" : " · quota low (" + left + ")"));
+  return n;
+}
+function workGiven261Now() { return workGiven261(true); }
