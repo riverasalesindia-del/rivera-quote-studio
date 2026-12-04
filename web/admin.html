@@ -25873,6 +25873,46 @@ try {
   try { HELP110?.unshift?.([/data health|database|how big|storage size|mail quota/i, "Admin ▸ 🩺 Data health", "dbh259", {}, "Read-only check of how big the ERP data is."]); } catch { }
 } catch (e) { console.warn("p259", e); }
 
+
+/* ============ p262: 💾 Backup to Google Drive (database plan step 2) - card on Admin ▸ 🩺 Data health.
+   Server (Code.gs backup262) copies the ERP spreadsheet (+ files books for "Everything") into Drive "Rivera ERP backups/<date>",
+   checks the Records row count of the copy, keeps the newest 14, daily 02:00 timer. Admin only. Production data is only read. ============ */
+try {
+  const card262 = async (v) => {
+    if (!isAdmin28() || $("#bk262", v)) return;
+    const box = document.createElement("div"); box.id = "bk262"; box.className = "card"; box.style.marginBottom = "12px";
+    const pg = $("#dbh259", v); if (!pg) return; pg.before(box);
+    const draw = (s) => {
+      const L = s?.last, ok = L && L.verified;
+      box.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+        <div><b>💾 Backup to Google Drive</b> <span class="muted small">· step 2 of the database plan · only reads the data and makes a copy</span><br>
+        ${L ? `<span class="small">Last backup: <b>${esc(L.folder)}</b> · ${L.n} file(s) · records ${L.recOrig}/${L.recCopy} ${ok ? "🟢 copy checked" : "🔴 copy does NOT match - see mail"} ${L.url ? `· <a href="${esc(L.url)}" target="_blank" rel="noopener">open folder</a>` : ""}</span>` : `<span class="small muted">${s ? "No backup yet." : "Tap ↻ to see backups (needs Code.gs p262 deployed)."}</span>`}<br>
+        <span class="small">${s ? (s.timer ? "⏰ Daily backup 02:00 is <b>on</b> (Sundays: everything)" : "⏰ Daily backup is <b>off</b>") + " · keeps the newest " + s.keep : ""}</span></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button class="btn primary sm" type="button" data-b="main">💾 Back up data now</button>
+          <button class="btn sm" type="button" data-b="all" title="Data + every files book - can take a few minutes">💾 Everything (with files)</button>
+          ${s && !s.timer ? '<button class="btn sm" type="button" data-b="timer">⏰ Turn on daily backup</button>' : ""}
+          <button class="btn sm" type="button" data-b="ref">↻</button></div></div>
+        ${s?.list?.length ? `<details style="margin-top:6px"><summary class="small">All backups (${s.list.length})</summary><div class="small">${s.list.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join(" · ")}</div></details>` : ""}`;
+      $$("button[data-b]", box).forEach(b => b.onclick = () => go(b));
+    };
+    const load = async () => { try { const r = await AUTH.call("backup262", { op: "status" }, 60000); draw(r); } catch (er) { draw(null); } };
+    const go = async (b) => {
+      const k = b.dataset.b; if (k === "ref") return load();
+      if (k === "all" && !confirm("Copy the data AND every files book to Drive? It can take up to 5 minutes. Nothing is changed in the ERP.")) return;
+      b.disabled = true; const t = b.textContent; b.textContent = k === "timer" ? "Turning on…" : "Backing up…";
+      try {
+        if (k === "timer") { await AUTH.call("backup262", { op: "timer" }, 60000); toast("Daily backup at 02:00 is on"); }
+        else { const r = await AUTH.call("backup262", { op: "run", all: k === "all" }, 360000); const x = r.b; toast(x.verified ? `Backup done: ${x.folder} · ${x.files.length} file(s) · copy checked` : "Backup made but the check did NOT match - see mail", x.verified ? "" : "bad"); }
+      } catch (er) { toast("Backup failed: " + (er.message || er) + (/trigger|ScriptApp|permission/i.test(String(er.message || er)) ? " - run backupInstall262 once in the Apps Script editor" : " - is Code.gs (p262) deployed?"), "bad"); }
+      b.disabled = false; b.textContent = t; load();
+    };
+    draw(undefined); load();
+  };
+  const _v262 = VIEWS.dbh259; if (_v262) VIEWS.dbh259 = function (v) { const r = _v262.apply(this, arguments); try { card262(v); } catch (e) { console.warn("p262", e); } return r; };
+  try { HELP110?.unshift?.([/backup|back up|restore/i, "Admin ▸ 🩺 Data health ▸ 💾 Backup", "dbh259", {}, "Copy the ERP data to Google Drive (daily 02:00, or now)."]); } catch { }
+} catch (e) { console.warn("p262", e); }
+
 boot();
 
 </script>
