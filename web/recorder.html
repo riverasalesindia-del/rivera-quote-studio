@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rivera Recorder</title><link rel="icon" href="icons/favicon-32.png"><meta name="robots" content="noindex">
+<meta name="theme-color" content="#02315B"><link rel="manifest" href="manifest.webmanifest">
+<!-- p201 (03-12-2026): 🎙 Rivera Recorder - a Plaud-style meeting recorder in software. Works on any phone / PC browser.
+     Record → it uploads to the ERP server → Gemini makes summary, decisions, action points and full transcript →
+     every person picked gets one mail + the recording + the notes, and their work lands in My work. Server: Code.gs rec201. -->
+<style>
+:root{--navy:#02315B;--orange:#E8711A;--green:#1a7f37;--bad:#b42318;--ink:#1d2939;--mut:#5b6b7f;--line:#e3e8ef}
+*{box-sizing:border-box}html,body{margin:0}body{background:#eef2f7;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+.top{background:var(--navy);color:#fff;padding:14px 16px calc(14px);display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+.top img{width:34px;height:34px;border-radius:8px;background:#fff;object-fit:contain;padding:2px}.top b{font-size:1.05rem}.top small{display:block;opacity:.75;font-size:.78rem}
+.top .me{margin-left:auto;font-size:.8rem;opacity:.85;text-align:right}.top .me a{color:#ffd2ad;cursor:pointer;text-decoration:underline}
+.w{max-width:560px;margin:0 auto;padding:16px 14px 40px}
+.c{background:#fff;border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(2,49,91,.07);margin-bottom:14px}
+h2{margin:0 0 12px;font-size:1.02rem;color:var(--navy)}
+label{display:block;font-weight:600;font-size:.88rem;margin:0 0 12px}
+input[type=text],input[type=email],input[type=password],input[type=search]{display:block;width:100%;margin-top:6px;font:inherit;padding:11px 12px;border:1px solid #c9d3df;border-radius:10px;background:#fff}
+.b{border:0;border-radius:11px;padding:12px 16px;font:700 .95rem inherit;cursor:pointer;color:#fff;background:var(--orange)}.b:disabled{opacity:.55;cursor:default}
+.b.navy{background:var(--navy)}.b.green{background:var(--green)}.b.ghost{background:#eef3f9;color:var(--navy)}.b.full{width:100%}
+.m{margin:10px 0 0;padding:10px 12px;border-radius:10px;font-size:.88rem;display:none}.m.err{display:block;background:#fdecec;color:var(--bad)}.m.ok{display:block;background:#eaf7ef;color:#17784a}.m.info{display:block;background:#eef5fd;color:var(--navy)}
+.hide{display:none!important}
+/* recorder */
+.rec{text-align:center;padding:8px 0 4px}
+.clock{font:700 2.6rem/1 "Segoe UI",Roboto,monospace;letter-spacing:1px;color:var(--navy);font-variant-numeric:tabular-nums}
+.state{color:var(--mut);font-size:.86rem;margin:6px 0 14px;min-height:1.2em}
+.big{width:118px;height:118px;border-radius:50%;border:0;cursor:pointer;background:var(--bad);color:#fff;font:700 1rem inherit;box-shadow:0 6px 18px rgba(180,35,24,.35);display:inline-flex;align-items:center;justify-content:center;flex-direction:column;gap:4px;transition:transform .1s}
+.big:active{transform:scale(.96)}.big .dot{width:34px;height:34px;border-radius:50%;background:#fff}.big.on .dot{border-radius:6px;width:30px;height:30px}
+.big.on{animation:pulse 1.6s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(180,35,24,.45)}70%{box-shadow:0 0 0 18px rgba(180,35,24,0)}100%{box-shadow:0 0 0 0 rgba(180,35,24,0)}}
+.row{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.meter{height:8px;background:#eef2f7;border-radius:6px;overflow:hidden;margin:14px auto 0;max-width:320px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1a7f37,#E8711A);transition:width .08s}
+.marks{font-size:.8rem;color:var(--mut);margin-top:8px;min-height:1em}
+.consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:.88rem;background:#fff8ef;border:1px solid #f6d6b5;border-radius:10px;padding:10px 12px}
+.consent input{margin-top:3px;width:18px;height:18px;flex:none}
+/* people */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.chip{background:#eef3f9;color:var(--navy);border-radius:20px;padding:5px 10px;font-size:.82rem;display:inline-flex;gap:6px;align-items:center}.chip button{border:0;background:none;color:var(--mut);cursor:pointer;font-size:1rem;padding:0;line-height:1}
+.pick{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:6px}.pick div{padding:8px 12px;cursor:pointer;font-size:.88rem;border-bottom:1px solid #f1f4f8}.pick div:hover{background:#f5f8fc}.pick small{color:var(--mut)}
+/* list */
+.it{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.it h3{margin:0 0 2px;font-size:.95rem}.it .sub{color:var(--mut);font-size:.8rem}
+.tag{display:inline-block;border-radius:20px;padding:2px 9px;font-size:.74rem;font-weight:700;margin-left:6px}
+.tag.done{background:#eaf7ef;color:#17784a}.tag.wait{background:#fff4e5;color:#8a5a00}.tag.err{background:#fdecec;color:var(--bad)}
+.it ul{margin:8px 0 0;padding-left:18px;font-size:.86rem}.it .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.it .act a,.it .act button{font-size:.82rem;padding:8px 12px;border-radius:9px;text-decoration:none}
+.foot{text-align:center;color:#7b8794;font-size:.78rem;margin-top:10px}
+</style></head>
+<body>
+<div class="top"><img src="lh/rivera-logo.png" alt="" onerror="this.src='icons/rivera-mark-512.png'"><div><b>🎙 Rivera Recorder</b><small>Record · notes · transcript · mailed to everyone</small></div><div class="me" id="me"></div></div>
+<div class="w">
+
+<!-- sign in (only when this browser has no ERP login yet) -->
+<div class="c hide" id="signin">
+  <h2>Sign in with your ERP login</h2>
+  <label>Email / username<input id="si_e" type="email" autocomplete="username"></label>
+  <label>Password<input id="si_p" type="password" autocomplete="current-password"></label>
+  <button class="b navy full" id="si_go">Sign in</button><div class="m" id="si_m"></div>
+</div>
+
+<div id="app" class="hide">
+  <div class="c">
+    <div class="rec">
+      <div class="clock" id="clock">00:00</div>
+      <div class="state" id="state">Ready</div>
+      <button class="big" id="big" aria-label="Start recording"><span class="dot"></span><span id="bigt">Record</span></button>
+      <div class="meter"><i id="lvl"></i></div>
+      <div class="row hide" id="ctl">
+        <button class="b ghost" id="pause">⏸ Pause</button>
+        <button class="b" id="mark" style="background:#02A9F0">★ Important</button>
+      </div>
+      <div class="marks" id="marks"></div>
+    </div>
+  </div>
+
+  <div class="c" id="setup">
+    <h2>Meeting details</h2>
+    <label>Title<input id="title" type="text" maxlength="120" placeholder="e.g. Morning meeting / Customer call - NTPC"></label>
+    <label style="margin-bottom:4px">Who should get the notes?</label>
+    <input id="q" type="search" placeholder="Type a name to add…" autocomplete="off">
+    <div class="pick hide" id="pick"></div>
+    <div class="chips" id="chips"></div>
+    <label class="consent" style="margin-top:14px"><input type="checkbox" id="ok201"><span>I told everyone that this meeting is being recorded and that the notes will be mailed to them.</span></label>
+  </div>
+
+  <div class="c hide" id="pendC"><h2>Waiting to upload</h2><div id="pend"></div></div>
+
+  <div class="c">
+    <h2 style="display:flex;align-items:center">My recordings<button class="b ghost" id="refresh" style="margin-left:auto;padding:7px 12px;font-size:.8rem">↻ Refresh</button></h2>
+    <div class="m info" id="noai" style="display:none">AI notes are off until Admin adds the free Gemini key (GEMINI_KEY). Recordings are still mailed.</div>
+    <div id="list"><p class="sub" style="color:var(--mut)">Loading…</p></div>
+  </div>
+  <p class="foot">Notes are made by AI - check names, numbers and technical words against the recording.<br>Rivera Coil Manufacturing India Pvt Ltd · Erode</p>
+</div>
+</div>
+<script>
+const API = localStorage.getItem("rqs.api") || "https://script.google.com/macros/s/AKfycbyQ2QR_G9qbU7KaCBVa6gO9w0hRkVeaSiqqCNOVAjQaVolGdUmgfy0FWQis14vo_By3/exec";
+const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* ---- the same login the ERP app keeps in this browser (rqs.auth) ---- */
+const AUTH = {
+  get s() { try { return JSON.parse(localStorage.getItem("rqs.auth") || "null"); } catch { return null; } },
+  set s(v) { v ? localStorage.setItem("rqs.auth", JSON.stringify(v)) : localStorage.removeItem("rqs.auth"); },
+  valid() { const t = this.s?.token; if (!t) return false; try { return +atob(t.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")).split("|")[1] > Date.now(); } catch { return false; } }
+};
+async function call(action, body = {}) {
+  const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, token: AUTH.s?.token, ...body }) });
+  const j = await r.json(); if (!j.ok) { if (/sign in|expired|session/i.test(j.error || "")) { AUTH.s = null; show(); } throw new Error(j.error || "Server error"); } return j;
+}
+const hash = async (pw, email) => { const enc = new TextEncoder(), key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]); const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("rivera-quote-studio|" + email.trim().toLowerCase()), iterations: 150000 }, key, 256); return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join(""); };
+$("#si_go").onclick = async () => {
+  const e = $("#si_e").value.trim().toLowerCase(), p = $("#si_p").value, m = $("#si_m"), b = $("#si_go");
+  if (!e || !p) { m.className = "m err"; m.textContent = "Enter your email and password"; return; }
+  b.disabled = true; b.textContent = "Signing in…";
+  try { const j = await call("login", { email: e, pw: await hash(p, e), device: "Recorder · " + (navigator.userAgentData?.platform || navigator.platform || "browser") }); if (!j.token) throw new Error("Sign-in needs approval - try again later"); AUTH.s = { token: j.token, user: j.user }; show(); }
+  catch (er) { m.className = "m err"; m.textContent = er.message; } finally { b.disabled = false; b.textContent = "Sign in"; }
+};
+function show() {
+  const ok = AUTH.valid(); $("#signin").classList.toggle("hide", ok); $("#app").classList.toggle("hide", !ok);
+  $("#me").innerHTML = ok ? esc(AUTH.s.user?.name || AUTH.s.user?.email || "") + '<br><a id="out">Sign out</a>' : "";
+  if (ok) { $("#out").onclick = () => { if (confirm("Sign out of the Recorder (and the ERP on this browser)?")) { AUTH.s = null; show(); } }; loadPeople(); loadList(); drawPend(); }
+}
+
+/* ---- people picker ---- */
+let PEOPLE = [], PICK = [];
+async function loadPeople() { try { PEOPLE = (await call("rec201", { op: "people" })).people || []; } catch { } }
+function drawChips() { $("#chips").innerHTML = PICK.map((p, i) => `<span class="chip">${esc(p.name)}<button data-i="${i}" title="Remove">×</button></span>`).join(""); $("#chips").querySelectorAll("button").forEach(b => b.onclick = () => { PICK.splice(+b.dataset.i, 1); drawChips(); }); }
+$("#q").oninput = () => {
+  const q = $("#q").value.trim().toLowerCase(), box = $("#pick");
+  if (!q) { box.classList.add("hide"); return; }
+  let hits = PEOPLE.filter(p => !PICK.some(x => x.email === p.email) && (p.name + " " + p.email).toLowerCase().includes(q)).slice(0, 12);
+  if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(q) && !hits.some(h => h.email === q)) hits.unshift({ name: q, email: q });
+  box.innerHTML = hits.length ? hits.map((p, i) => `<div data-i="${i}">${esc(p.name)} <small>${esc(p.email)}</small></div>`).join("") : '<div><small>No match - type a full email address to add someone outside the ERP</small></div>';
+  box.classList.remove("hide"); box.querySelectorAll("[data-i]").forEach(d => d.onclick = () => { PICK.push(hits[+d.dataset.i]); $("#q").value = ""; box.classList.add("hide"); drawChips(); });
+};
+
+/* ---- recording ---- */
+let rec = null, chunks = [], t0 = 0, acc = 0, timer = null, stream = null, ac = null, an = null, marks = [], wake = null;
+const mm = s => String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const secs = () => (acc + (rec?.state === "recording" ? Date.now() - t0 : 0)) / 1000;
+const pickMime = () => ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+function setState(t) { $("#state").textContent = t; }
+$("#big").onclick = async () => {
+  if (rec && rec.state !== "inactive") return stop();
+  if (!$("#ok201").checked) { alert("Before recording, tell everyone the meeting is recorded, then tick the box under Meeting details."); $("#ok201").focus(); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  } catch (e) { alert("The microphone is blocked. Allow the microphone for this site in the browser settings, then try again."); return; }
+  const mime = pickMime(); if (!mime) { alert("This browser cannot record audio. Use Chrome on Android / PC or Safari on iPhone."); return; }
+  chunks = []; marks = []; acc = 0; $("#marks").textContent = "";
+  rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24000 });
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = finish;
+  rec.start(10000); t0 = Date.now();
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 512; ac.createMediaStreamSource(stream).connect(an); } catch { }
+  try { wake = await navigator.wakeLock?.request("screen"); } catch { }
+  $("#big").classList.add("on"); $("#bigt").textContent = "Stop"; $("#ctl").classList.remove("hide"); $("#pause").textContent = "⏸ Pause";
+  setState("● Recording - keep this screen open"); window.onbeforeunload = () => "Recording is on";
+  timer = setInterval(tick, 250);
+};
+function tick() {
+  $("#clock").textContent = mm(secs());
+  if (an && rec?.state === "recording") { const a = new Uint8Array(an.fftSize); an.getByteTimeDomainData(a); let p = 0; for (const v of a) p = Math.max(p, Math.abs(v - 128)); $("#lvl").style.width = Math.min(100, p * 1.6) + "%"; } else $("#lvl").style.width = "0";
+}
+$("#pause").onclick = () => {
+  if (!rec) return;
+  if (rec.state === "recording") { rec.pause(); acc += Date.now() - t0; $("#pause").textContent = "▶ Resume"; setState("Paused"); }
+  else if (rec.state === "paused") { rec.resume(); t0 = Date.now(); $("#pause").textContent = "⏸ Pause"; setState("● Recording - keep this screen open"); }
+};
+$("#mark").onclick = () => { const s = Math.round(secs()); marks.push(s); $("#marks").textContent = "★ marked at " + marks.map(mm).join(", "); navigator.vibrate?.(40); };
+function stop() { if (rec.state === "recording") acc += Date.now() - t0; rec.stop(); }
+async function finish() {
+  clearInterval(timer); window.onbeforeunload = null; try { stream.getTracks().forEach(t => t.stop()); } catch { } try { ac?.close(); } catch { } try { wake?.release(); } catch { }
+  $("#big").classList.remove("on"); $("#bigt").textContent = "Record"; $("#ctl").classList.add("hide"); $("#lvl").style.width = "0";
+  const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" }), s = Math.round(acc / 1000);
+  if (s < 3 || blob.size < 1500) { setState("Too short - nothing saved"); return; }
+  const item = { id: (crypto.randomUUID?.() || String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 32).toLowerCase(), at: Date.now(), title: $("#title").value.trim() || "Meeting " + new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), people: PICK.slice(), secs: s, mime: blob.type, marks: marks.slice(), blob };
+  await dbPut(item); setState("Saved on this device (" + mm(s) + ") - uploading…");
+  $("#title").value = ""; PICK = []; drawChips(); $("#ok201").checked = false;
+  await upload(item);
+}
+
+/* ---- keep each recording on the device until the server has it (IndexedDB) ---- */
+const DB = () => new Promise((ok, no) => { const r = indexedDB.open("rivera-recorder", 1); r.onupgradeneeded = () => r.result.createObjectStore("rec", { keyPath: "id" }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const tx = async (mode, fn) => { const d = await DB(); return new Promise((ok, no) => { const t = d.transaction("rec", mode), s = t.objectStore("rec"), r = fn(s); t.oncomplete = () => ok(r?.result); t.onerror = () => no(t.error); }); };
+const dbPut = it => tx("readwrite", s => s.put(it)), dbDel = id => tx("readwrite", s => s.delete(id)), dbAll = () => tx("readonly", s => s.getAll());
+const b64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
+async function upload(it) {
+  try {
+    setState("Uploading " + mm(it.secs) + " (" + Math.round(it.blob.size / 1024) + " KB)…");
+    await call("rec201", { op: "up", id: it.id, title: it.title, people: it.people, secs: it.secs, mime: it.mime, marks: it.marks, ok201: true, b64: await b64(it.blob) });
+    await dbDel(it.id); setState("✓ Uploaded. Notes come by mail in about 10-20 minutes."); loadList();
+  } catch (e) { setState("Not uploaded yet - it is safe on this device. " + e.message); }
+  drawPend();
+}
+async function drawPend() {
+  let L = []; try { L = await dbAll(); } catch { }
+  $("#pendC").classList.toggle("hide", !L.length);
+  $("#pend").innerHTML = L.map(it => `<div class="it"><h3>${esc(it.title)}</h3><div class="sub">${new Date(it.at).toLocaleString("en-IN")} · ${mm(it.secs)} · ${it.people.length} people</div><div class="act"><button class="b green" data-up="${it.id}">⬆ Upload now</button><button class="b ghost" data-del="${it.id}">Delete</button></div></div>`).join("");
+  $("#pend").querySelectorAll("[data-up]").forEach(b => b.onclick = async () => { b.disabled = true; const it = L.find(x => x.id === b.dataset.up); if (it) await upload(it); });
+  $("#pend").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { if (confirm("Delete this recording from this device? It was not uploaded, so it will be lost.")) { await dbDel(b.dataset.del); drawPend(); } });
+}
+window.addEventListener("online", async () => { for (const it of await dbAll().catch(() => [])) await upload(it); });
+
+/* ---- my recordings ---- */
+async function loadList() {
+  try {
+    const j = await call("rec201", { op: "list" }); $("#noai").style.display = j.ai ? "none" : "block";
+    const L = j.list || [], T = { done: ["done", "Notes mailed"], sent: ["done", "Recording mailed"], queued: ["wait", "Making notes…"], working: ["wait", "Making notes…"], error: ["err", "Failed"] };
+    $("#list").innerHTML = L.length ? L.map(r => { const t = T[r.status] || ["wait", r.status];
+      return `<div class="it"><h3>${esc(r.title)}<span class="tag ${t[0]}">${t[1]}</span></h3><div class="sub">${new Date(r.at).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} · ${mm(r.secs)} · by ${esc(r.byName)} · ${r.people.length} people</div>` +
+        (r.summary.length ? `<ul>${r.summary.slice(0, 4).map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : "") +
+        (r.status === "error" ? `<div class="m err" style="display:block">${esc(r.err)}</div>` : "") +
+        `<div class="act">${r.fileUrl ? `<a class="b green" href="${esc(r.fileUrl)}" target="_blank" rel="noopener">▶ Recording</a>` : ""}${r.docUrl ? `<a class="b navy" href="${esc(r.docUrl)}" target="_blank" rel="noopener">📄 Notes + transcript</a>` : ""}${r.status === "error" && r.mine ? `<button class="b" data-retry="${r.id}">↻ Try again</button>` : ""}</div></div>`; }).join("")
+      : '<p class="sub" style="color:var(--mut)">No recordings yet. Press the red button to record your first meeting.</p>';
+    $("#list").querySelectorAll("[data-retry]").forEach(b => b.onclick = async () => { b.disabled = true; try { await call("rec201", { op: "retry", id: b.dataset.retry }); loadList(); } catch (e) { alert(e.message); b.disabled = false; } });
+  } catch (e) { $("#list").innerHTML = `<div class="m err" style="display:block">${esc(e.message)}</div>`; }
+}
+$("#refresh").onclick = loadList;
+show();
+</script></body></html>
