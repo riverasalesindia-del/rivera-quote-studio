@@ -23811,6 +23811,7 @@ try {
   const WFS185 = [["maker", "Maker"], ["checker", "Checker"], ["reviewer", "Reviewer"]];
   const wfCfg185 = () => all28("wf185").find(x => x.cfg) || null;
   const wfCan185 = () => { try { const me = me28(), D = myDepts63?.() || []; return isAdmin28() || isMD141() || AUTH.user?.role === "management" || D.includes("mgmt") || (wfCfg185()?.allow || []).includes(me); } catch { return false; } };
+  const wfStart185 = () => wfCan185() || (!!AUTH.user && AUTH.user.role !== "viewer"); /* p245: every login can start a Maker → Checker → Reviewer work; seeing all of them stays with Management / Admin */
   const presentToday185 = e => { const t = todayISO(), d = attRec29(e.id, t.slice(0, 7))?.days?.[t.slice(8)]; if (d === "P" || d === "H") return true; if (d === "A" || d === "L") return false; return all28("pd").some(p => p.day === t && (String(p.uid) === String(e.bioId) || norm31(p.devName || "") === norm31(e.name || ""))); };
   const people185 = dept => { const D = WFD185.find(x => x[0] === dept); return D ? all28("emp").filter(e => e.status !== "left" && e.bioId && D[2].some(n => norm31(n) === norm31(e.dept || ""))) : []; };
   /* the person whose turn it is: if absent today, give it to someone present in the same department */
@@ -23832,7 +23833,7 @@ try {
       <label class="f">Person (punches attendance)<select data-wfp="${k}"><option value="">- whole department -</option>${ppl.map(e => `<option value="${esc(e.name)}" ${e.name === st.person ? "selected" : ""}>${esc(e.name)}${presentToday185(e) ? "" : " (absent today)"}</option>`).join("")}</select></label>
       <label class="f">Due date<input type="date" data-wfu="${k}" value="${esc(st.due || "")}"></label></div></div>`; };
   function wfNew185() {
-    if (!wfCan185()) return toast("Only Management can give a file workflow - ask Admin for access", "bad");
+    if (!wfStart185()) return toast("Please log in to give a file workflow", "bad");
     const x = { kind: "wf185", title: "", notes: "", files: [], stage: "maker", stages: { maker: { dept: "FINANCE" }, checker: { dept: "HR" }, reviewer: { dept: "MANAGEMENT" } }, createdBy: me28(), byName: AUTH.user?.name || me28() };
     const draw = () => {
       const D = panel28({ title: "📁 New file workflow", body: `<label class="f">What is the work *<input id="wf185t" value="${esc(x.title)}" placeholder="e.g. November salary file"></label><label class="f">Notes<textarea id="wf185no" rows="2">${esc(x.notes)}</textarea></label>
@@ -23880,7 +23881,7 @@ try {
     const toMe = L.filter(x => x.stage !== "done" && x.stages?.[x.stage]?.email === me), byMe = L.filter(x => x.createdBy === me), all = isAdmin28() || isMD141() || wfCan185() ? L : [...new Set([...toMe, ...byMe, ...L.filter(x => WFS185.some(([k]) => x.stages?.[k]?.email === me))])];
     const list = { to: toMe, by: byMe, all }[tab] || toMe, T = (k, l, n) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-wft="${k}">${l} <span class="chip">${n}</span></button>`;
     const late = x => { const d = x.stages?.[x.stage]?.due; return x.stage !== "done" && d && d < todayISO(); };
-    v.innerHTML = top62("Management", "📁 File workflow", "Maker → Checker → Reviewer. Each step gets a mail with the flow chart when it is their turn.", `${wfCan185() ? '<button class="btn primary" type="button" id="wf185new">＋ New file workflow</button>' : ""}${isAdmin28() ? '<button class="btn" type="button" id="wf185acc">🔑 Access</button>' : ""}`)
+    v.innerHTML = top62("Management", "📁 File workflow", "Maker → Checker → Reviewer. Each step gets a mail with the flow chart when it is their turn.", `${wfStart185() ? '<button class="btn primary" type="button" id="wf185new">＋ New file workflow</button>' : ""}${isAdmin28() ? '<button class="btn" type="button" id="wf185acc">🔑 Access</button>' : ""}`)
       + `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">${T("to", "📥 Given to me", toMe.length)}${T("by", "📤 Given by me", byMe.length)}${T("all", "All", all.length)}</div>
       <section class="panel"><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Work</th><th style="min-width:320px">Flow</th><th>Files</th><th>Given</th></tr></thead><tbody>
       ${list.sort((a, b) => String(b.sentAt || b.at).localeCompare(String(a.sentAt || a.at))).map(x => `<tr data-wfr="${esc(x.id)}" style="cursor:pointer"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.no || "")}${late(x) ? ' · <span class="chip bad">late</span>' : ""}${x.returned && x.stage !== "done" ? ' · <span class="chip warn">sent back</span>' : ""}</div></td><td>${chart185(x)}</td><td class="n">${(x.files || []).length}</td><td class="small">${esc(x.byName || "")}<div class="muted">${dmy(String(x.log?.[0]?.at || x.at || "").slice(0, 10))}</div></td></tr>`).join("") || `<tr><td colspan="4" class="muted">Nothing here.</td></tr>`}</tbody></table></div></section>`;
@@ -23892,7 +23893,7 @@ try {
   const add185 = (mid, g, c) => { const M = MODS32.find(x => x.id === mid); if (!M) return; if (Object.values(M.groups).flat().some(x => x[1] === c[1] && JSON.stringify(x[2]) === JSON.stringify(c[2]))) return; (M.groups[g] ||= []).unshift(c); try { CARDMOD64.set(c, mid); } catch { } };
   add185("mgmt", "Transactions", ["📁 File workflow", "wf185", { wf185: "all" }, "Maker → Checker → Reviewer, files, mail at each step"]);
   add185("work", "Transactions", ["📁 Files given to me", "wf185", { wf185: "to" }, "Maker / Checker / Reviewer work waiting for you"]);
-  window.wfNew185 = wfNew185; window.wfCan185 = wfCan185; /* p190: Assign work opens it too */
+  window.wfNew185 = wfNew185; window.wfCan185 = wfStart185; /* p190: Assign work opens it too */
   DASHK111?.push?.(["work", "Files waiting for me", () => { try { const me = me28(); return all28("wf185").filter(x => !x.cfg && x.stage !== "done" && x.stages?.[x.stage]?.email === me).length; } catch { return 0; } }, "wf185", { wf185: "to" }, "warn"]);
   HELP110?.unshift?.([/maker|checker|reviewer|file workflow|send to next/i, "Management ▸ File workflow", "wf185", { wf185: "all" }, "Give a file to a Maker, then Checker, then Reviewer - each gets a mail with the flow chart."]);
 
@@ -24641,6 +24642,47 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .n234p button[data-n51] i{flex:none;margin-left:6px}
 @media (max-width:899px){.n51-d.open>.n51-p.n234p{flex-direction:column;max-height:calc(100vh - 90px);overflow:auto}.n234-s,.n234-s.n234-two{min-width:220px;border-left:0!important;padding-left:4px}.n234-s.n234-two .n234-l{columns:1}}
 </style>`);
+
+/* =============== p245: Assign work v2 (Work Board) - (1) the Work box has no limit and grows as you type (long work is not cut off);
+   (2) Enter opens the next Work box (one box = one work), Shift+Enter = new line inside the same work, ＋ Add work button, ✕ removes a box;
+   (3) every work in the list is given to every ticked person in one tap; (4) Maker → Checker → Reviewer choice is shown for every login. =============== */
+try {
+  document.head.insertAdjacentHTML("beforeend", `<style>.w245{display:flex;flex-direction:column;gap:6px;margin-top:4px}.w245 .w245r{display:flex;gap:6px;align-items:flex-start}.w245 .w245n{min-width:26px;height:26px;margin-top:8px;border-radius:50%;background:#E8711A;color:#fff;font-size:.75rem;font-weight:700;display:flex;align-items:center;justify-content:center}.w245 textarea{flex:1;min-height:42px;resize:vertical;overflow:hidden;line-height:1.4;font:inherit}.w245 .w245x{margin-top:6px}.w245h{font-weight:400}</style>`);
+  const grow245 = t => { if (!t) return; t.style.height = "auto"; t.style.height = Math.max(42, t.scrollHeight + 2) + "px"; };
+  const _as = assign62;
+  assign62 = function () {
+    const out = _as.apply(this, arguments), inp = '<input id="as62t" maxlength="200" placeholder="What has to be done?">';
+    if (!out.includes(inp)) return out;
+    return out.replace("Work *" + inp, `<span>Work * <span class="small muted w245h">- no limit. Enter = next work · Shift+Enter = new line</span></span><div class="w245" id="w245"><div class="w245r"><span class="w245n">1</span><textarea id="as62t" data-w245 rows="1" placeholder="What has to be done?"></textarea></div></div><button type="button" class="btn sm" id="w245a" style="margin-top:6px;align-self:flex-start">${icon("plus")}Add work</button>`);
+  };
+  const _wa = wireAssign62;
+  wireAssign62 = function (v) {
+    _wa.apply(this, arguments);
+    const L = $("#w245", v), b = $("#as62s", v); if (!L || !b) return;
+    const boxes = () => $$("[data-w245]", L);
+    const renum = () => { $$(".w245r", L).forEach((r, i) => { r.querySelector(".w245n").textContent = i + 1; }); const n = boxes().filter(t => t.value.trim()).length; b.textContent = n > 1 ? `Assign ${n} works` : "Assign work"; };
+    const hook = t => { t.addEventListener("input", () => { grow245(t); renum(); }); t.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) { e.preventDefault(); const nx = t.closest(".w245r").nextElementSibling?.querySelector("textarea"); if (nx) nx.focus(); else add(t.closest(".w245r")); }
+      else if (e.key === "Backspace" && !t.value && boxes().length > 1) { e.preventDefault(); const r = t.closest(".w245r"), pv = r.previousElementSibling?.querySelector("textarea") || r.nextElementSibling?.querySelector("textarea"); r.remove(); renum(); pv?.focus(); }
+    }); };
+    const add = after => { const r = document.createElement("div"); r.className = "w245r"; r.innerHTML = `<span class="w245n"></span><textarea data-w245 rows="1" placeholder="Next work…"></textarea><button type="button" class="btn sm ghost w245x" title="Remove this work">✕</button>`; (after ? after.after(r) : L.append(r)); const t = r.querySelector("textarea"); hook(t); r.querySelector(".w245x").onclick = () => { r.remove(); renum(); }; renum(); t.focus(); return t; };
+    boxes().forEach(hook); grow245($("#as62t", v));
+    $("#w245a", v).onclick = () => add(null);
+    const d = $("#as62d", v); if (d) { d.addEventListener("input", () => grow245(d)); }
+    /* the voice helper (p113) fills #as62t by code - grow it when it gets focus too */
+    const t0 = $("#as62t", v); if (t0) { t0.addEventListener("focus", () => grow245(t0)); setTimeout(() => grow245(t0), 300); }
+    b.onclick = async () => {
+      const to = $$("[data-to62]:checked", v).map(c => c.value), works = boxes().map(t => t.value.trim()).filter(Boolean);
+      if (!to.length) return toast("Tick who gets the work", "bad"); if (!works.length) { $("#as62t", v)?.focus(); return toast("Write the work", "bad"); }
+      const det = ($("#as62d", v)?.value || "").trim(), due = $("#as62u", v).value, pri = $("#as62p", v).value;
+      if (works.some(w => (w + det).length > 40000)) return toast("One work is too long (over 40,000 letters) - split it into two boxes", "bad");
+      const recs = []; works.forEach(title => to.forEach(e => { const r = { kind: "wk", title, details: det, from: me28(), fromName: AUTH.user?.name || "", to: e, toName: nm62(e), due, pri, status: "new", pct: 0, src: "assign", created: now62() }; logAdd28(r, "Assigned", "to " + nm62(e)); recs.push(r); }));
+      const msg = `${works.length > 1 ? works.length + " works" : "Work"} given to ${to.length} ${to.length > 1 ? "people" : "person"} - mail sent`;
+      if (await save28(b, recs, msg)) { BIZ.ui.w62 = "given"; render(); }
+    };
+    renum();
+  };
+} catch (e) { console.warn("p245", e); }
 
 boot();
 
