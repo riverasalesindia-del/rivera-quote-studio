@@ -25816,6 +25816,51 @@ try {
   tidy258(); setTimeout(() => { try { tidy258(); render(); } catch { } }, 1500);
 } catch (e) { console.warn("p258", e); }
 
+/* =============== p259: 🩺 Data health (database plan, step 1) - Admin ▸ Reports ▸ 🩺 Data health. READ ONLY: shows how big the ERP data is
+   (records per type, the spreadsheet's cells vs Google's 10 million limit, files and file books, logins, today's mail quota, the
+   script owner, timers) with green / amber / red marks, and lets you save the report. Nothing in the data is changed. =============== */
+try {
+  const KN259 = { lead: "Leads", job: "Work orders (repair)", po: "Purchase orders / indents", item: "Stock items", move: "Stock entries", task: "Tasks", svc: "Service calls", amc: "AMC", inv: "Invoices", rcpt: "Receipts", exp: "Expenses", bill: "Supplier bills", spay: "Supplier payments", emp: "Employees", att: "Attendance", leave: "Leave", sal: "Salary", so: "Sales orders", dn: "Delivery notes", wk: "Work (Work Board)", wd: "Daily work updates", cr: "Courier", ho: "Handover", lv: "Leave requests", vis: "Visitors", pd: "Attendance punches", wf185: "File workflow", dc: "Documents", rn: "Goods receipt notes", rq: "Requests", ph: "Past purchases", cq: "Comparative quotes", qtr: "Test reports", tqs: "Test sheets", proj: "Projects", asset: "Equipment", nas257: "Synology folders (setting)" };
+  const mb259 = n => (n / 1048576).toFixed(n > 1e8 ? 0 : 1) + " MB";
+  const lvl259 = (v, a, r) => v >= r ? ["bad", "🔴"] : v >= a ? ["warn", "🟠"] : ["ok", "🟢"];
+  const tile259 = (label, value, sub, l) => `<div class="panel" style="padding:10px 14px;min-width:170px;flex:1;border-left:5px solid ${l?.[0] === "bad" ? "#c62828" : l?.[0] === "warn" ? "#E26A0C" : "#1e8e3e"}"><div class="small muted">${esc(label)}</div><div style="font-size:1.35rem;font-weight:700;color:#02315B">${l ? l[1] + " " : ""}${esc(String(value))}</div><div class="small muted">${sub || ""}</div></div>`;
+  function show259(v, h) {
+    const box = $("#dbh259", v); if (!box) return; if (!h) { box.innerHTML = '<p class="muted">Tap “Check now”. It only reads - nothing is changed.</p>'; return; }
+    const R = h.records || {}, F = h.files || {}, B = h.book || {}, cellsPct = B.cells ? Math.round(B.cells / B.limit * 100) : 0;
+    const recL = lvl259(R.total || 0, 20000, 60000), cellL = lvl259(cellsPct, 50, 80), fileL = lvl259(F.bytes || 0, 150e6, 400e6), mailL = h.mailLeft == null ? null : lvl259(-(h.mailLeft), -50, -10);
+    box.innerHTML = `<p class="small muted">Checked ${esc(new Date(h.at).toLocaleString("en-IN"))} · took ${((h.ms || 0) / 1000).toFixed(1)} s · read only</p>
+      <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0">
+        ${tile259("Records (all types)", (R.total || 0).toLocaleString("en-IN"), `${mb259(R.bytes || 0)} of text · ${(R.kinds || []).length} types`, recL)}
+        ${tile259("Main spreadsheet cells", cellsPct + "%", `${(B.cells || 0).toLocaleString("en-IN")} of 1,00,00,000 (Google limit)`, cellL)}
+        ${tile259("Files kept in sheets", (F.count || 0).toLocaleString("en-IN"), `${mb259(F.bytes || 0)} · ${F.books || 0} file book(s) · ${F.near8mb || 0} near the 8 MB limit`, fileL)}
+        ${tile259("Mail left today", h.mailLeft ?? "-", esc(h.ownerType || ""), mailL)}
+        ${tile259("Logins", h.users?.total ?? "-", esc(Object.entries(h.users?.byStatus || {}).map(([k, n]) => k + " " + n).join(" · ")))}
+      </div>
+      ${R.nearCellLimit ? `<p class="chip bad">${R.nearCellLimit} record(s) are close to Google's 50,000-letter cell limit - biggest: ${esc(KN259[R.biggest?.kind] || R.biggest?.kind || "")} ${esc(R.biggest?.no || "")} (${(R.biggest?.len || 0).toLocaleString("en-IN")} letters)</p>` : ""}
+      <section class="panel" style="margin-top:10px"><div class="body" style="overflow:auto"><h3 style="margin:0 0 6px">Records by type (biggest first)</h3><table class="t"><thead><tr><th>Type</th><th class="n">Live</th><th class="n">Deleted</th><th class="n">Size</th><th class="n">Biggest one</th><th>Last change</th></tr></thead><tbody>
+        ${(R.kinds || []).map(k => `<tr><td><b>${esc(KN259[k.kind] || k.kind)}</b> <span class="small muted">${esc(k.kind)}</span></td><td class="n">${k.live.toLocaleString("en-IN")}</td><td class="n">${k.del ? k.del.toLocaleString("en-IN") : ""}</td><td class="n">${mb259(k.bytes)}</td><td class="n ${k.maxLen > 40000 ? "bad" : ""}">${k.maxLen.toLocaleString("en-IN")}</td><td class="small">${esc(String(k.last || "").slice(0, 16).replace("T", " "))}</td></tr>`).join("")}</tbody></table></div></section>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-start;margin-top:10px">
+        <section class="panel" style="flex:1;min-width:300px"><div class="body"><h3 style="margin:0 0 6px">Spreadsheet tabs</h3>${B.url ? `<p class="small"><a href="${esc(B.url)}" target="_blank" rel="noopener">${esc(B.name || "Open the spreadsheet")}</a></p>` : ""}<table class="t"><thead><tr><th>Tab</th><th class="n">Rows</th><th class="n">Cells</th></tr></thead><tbody>${(B.tabs || []).slice().sort((a, b) => b.cells - a.cells).map(t => `<tr><td>${esc(t.name)}</td><td class="n">${t.rows.toLocaleString("en-IN")}</td><td class="n">${t.cells.toLocaleString("en-IN")}</td></tr>`).join("")}</tbody></table></div></section>
+        <section class="panel" style="flex:1;min-width:300px"><div class="body"><h3 style="margin:0 0 6px">Files by type</h3><table class="t"><thead><tr><th>Type</th><th class="n">Files</th><th class="n">Size</th></tr></thead><tbody>${(F.kinds || []).map(k => `<tr><td>${esc(k.kind)}</td><td class="n">${k.n.toLocaleString("en-IN")}</td><td class="n">${mb259(k.bytes)}</td></tr>`).join("")}</tbody></table>
+          ${F.largest?.size ? `<p class="small muted">Largest: ${esc(F.largest.name)} (${mb259(F.largest.size)})</p>` : ""}
+          <h3 style="margin:12px 0 6px">Timers</h3><p class="small">${esc(Object.entries(h.triggers || {}).map(([k, n]) => k + (n > 1 ? " ×" + n : "")).join(" · ") || "none")}</p>
+          <p class="small muted">Script owner: ${esc(h.owner || "-")} · ${h.propsCount ?? "-"} script settings</p></div></section>
+      </div>
+      ${["bookErr", "recErr", "fileErr", "userErr", "mailErr", "trigErr"].filter(k => h[k]).map(k => `<p class="chip warn">${esc(k)}: ${esc(h[k])}</p>`).join("")}`;
+  }
+  ROUTES.push(["dbh259", "Data health", "chart"]);
+  { const _a = allowed21; allowed21 = function (r) { if (r === "dbh259") return isAdmin28(); return _a.apply(this, arguments); }; }
+  VIEWS.dbh259 = v => {
+    let last = null; try { last = JSON.parse(localStorage.getItem("rqs.dbh259") || "null"); } catch { }
+    v.innerHTML = top62("Admin", "🩺 Data health", "How big the ERP data is now - step 1 of the database plan. Only reads; nothing is changed.", '<button class="btn primary" type="button" id="dbh259go">🔎 Check now</button><button class="btn" type="button" id="dbh259sv">⬇ Save report</button>') + '<div id="dbh259"></div>';
+    show259(v, last);
+    $("#dbh259go", v).onclick = async e => { const b = e.target; b.disabled = true; b.textContent = "Checking… (up to a minute)"; try { const r = await AUTH.call("dbHealth259", {}, 180000); last = r.h; localStorage.setItem("rqs.dbh259", JSON.stringify(last)); show259(v, last); toast("Data health checked"); } catch (er) { toast("Could not check: " + (er.message || er) + " - is Code.gs (p259) deployed?", "bad"); } b.disabled = false; b.textContent = "🔎 Check now"; };
+    $("#dbh259sv", v).onclick = () => { if (!last) return toast("Check first", "bad"); const blob = new Blob([JSON.stringify(last, null, 2)], { type: "application/json" }); saveFile("Rivera data health " + String(last.at).slice(0, 10) + ".json", blob); };
+  };
+  { const M = MODS32.find(x => x.id === "admin"); if (M) { (M.groups.Reports ||= []).unshift(["🩺 Data health", "dbh259", {}, "How big the ERP data is - records, files, mail quota (read only)"]); try { CARDMOD64.set(M.groups.Reports[0], "admin"); } catch { } } }
+  try { HELP110?.unshift?.([/data health|database|how big|storage size|mail quota/i, "Admin ▸ 🩺 Data health", "dbh259", {}, "Read-only check of how big the ERP data is."]); } catch { }
+} catch (e) { console.warn("p259", e); }
+
 boot();
 
 </script>
