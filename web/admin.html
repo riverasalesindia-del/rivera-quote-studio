@@ -25339,6 +25339,301 @@ try {
   try { MODS32.forEach(M => Object.values(M.groups || {}).forEach(L => (L || []).forEach(c => { if (c[1] === "flow53" && /^Order tracking$/i.test(c[0])) c[0] = "Order flow (stages)"; }))); } catch { }
 } catch (e) { console.warn("p253", e); }
 
+/* =============== p254: 📁 File workflow (Maker → Checker → Reviewer) - every department, and the PERSON picked gets it.
+   (1) Each step (Maker, Checker, Reviewer) can be any department: Management, HR, Finance / Accounts, Sales, Purchase, Store,
+       Production, Quality, Operations, IT Admin.
+   (2) Person list = ERP logins of that department + employees of that department. Pick a person → it goes to THAT person's login
+       (📥 Files given to me, the dashboard tile and the mail). "Whole department" → every login of that department sees it and the
+       department mailbox gets the mail. Absent today → given to someone present in the same department (as before, logged).
+   (3) Each work shows where it is kept: one record (RCM/WF/…) in the Rivera ERP database, files in the ERP file store.
+   Older workflows open as before; their "whole department" steps are now seen by every login of that department too. =============== */
+try {
+  const D254 = [["MANAGEMENT", "riveratap1507@gmail.com", ["mgmt", "management"], /manag|director|\bmd\b|ceo|\bgm\b|\bagm\b/i],
+    ["HR", "hr@rivera.co.in", ["hr", "hrx"], /\bhr\b|human/i],
+    ["FINANCE", "finance@rivera.co.in", ["accounts", "fin", "finance"], /account|financ/i],
+    ["SALES", "sales@rivera.co.in", ["sales", "crm"], /sales|marketing/i],
+    ["PURCHASE", "purchase@rivera.co.in", ["purchase", "pur"], /purchas/i],
+    ["STORE", "inventory@rivera.co.in", ["store", "stores"], /store|inventory|driver|dispatch|delivery/i],
+    ["PRODUCTION", "production@rivera.co.in", ["prod", "production"], /prod|winding|insulation|machining|testing|floor|fitter|helper|technician|welder|electrician/i],
+    ["QUALITY", "quality@rivera.co.in", ["quality", "qc"], /quality|\bqc\b|\bqa\b/i],
+    ["OPERATIONS", "operations@rivera.co.in", ["ops", "operation", "operations"], /operation/i],
+    ["IT ADMIN", "crm@rivera.co.in", ["admin", "it"], /\bit\b|it admin|system/i]];
+  const ST254 = [["maker", "Maker"], ["checker", "Checker"], ["reviewer", "Reviewer"]];
+  const lc254 = s => String(s || "").trim().toLowerCase();
+  const dOf254 = name => D254.find(d => d[0] === name) || null;
+  const left254 = e => /left|resign|relieved|inactive/i.test(String(e.status || ""));
+  const empIn254 = (e, D) => { const dp = String(e.dept || ""); return dp ? D[3].test(dp) : D[3].test(String(e.designation || "")); };
+  /* everyone of a department: logins (by their department pages) + employees (by department) */
+  const people254 = dept => {
+    const D = dOf254(dept); if (!D) return []; const out = new Map();
+    (W62.team || []).forEach(u => { const em = lc254(u.email); if (!em) return; if ((u.depts || []).some(t => D[2].includes(t)) || (dept === "MANAGEMENT" && u.role === "management")) out.set(em, { email: em, name: u.name || em, login: 1 }); });
+    let emps = []; try { emps = all28("emp"); } catch { }
+    emps.forEach(e => { if (left254(e) || !empIn254(e, D)) return; const em = lc254(e.email);
+      const hit = (em && out.get(em)) || [...out.values()].find(p => norm31(p.name) === norm31(e.name)); if (hit) { hit.emp = e; return; }
+      const login = em && (W62.team || []).find(u => lc254(u.email) === em); out.set(em || "emp:" + e.id, { email: login ? em : "", name: e.name || em, emp: e, login: login ? 1 : 0 }); });
+    return [...out.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  };
+  const members254 = dept => people254(dept).filter(p => p.login && p.email).map(p => p.email);
+  const present254 = p => { try { const e = p.emp; if (!e) return true; const t = todayISO(), d = attRec29(e.id, t.slice(0, 7))?.days?.[t.slice(8)]; if (d === "P" || d === "H") return true; if (d === "A" || d === "L") return false; const pd = all28("pd").filter(x => x.day === t); if (!pd.length) return true; /* no punches came in today yet - do not call anyone absent */ return pd.some(x => String(x.uid) === String(e.bioId) || norm31(x.devName || "") === norm31(e.name || "")); } catch { return true; } };
+  /* fill email / members for a step from what was picked */
+  const fix254 = st => { const D = dOf254(st.dept), L = people254(st.dept), p = st.person ? L.find(x => x.name === st.person) : null;
+    st.personEmail = p && p.login ? p.email : ""; st.members = members254(st.dept); st.email = st.personEmail || (D ? D[1] : st.email || ""); };
+  const cover254 = (x, k) => { const st = x.stages[k]; if (!st?.person) return; const L = people254(st.dept), cur = L.find(p => p.name === st.person); if (!cur || present254(cur)) return;
+    const alt = L.find(p => p !== cur && p.login && present254(p)); if (alt) { logAdd28(x, "Cover", `${cur.name} is absent today - given to ${alt.name}`); st.person = alt.name; fix254(st); } };
+  /* is this step mine? the person picked, else anyone of that department (also older workflows) */
+  const isMine254 = (st, me) => { if (!st || !me) return false; me = lc254(me); if (lc254(st.email) === me || lc254(st.personEmail) === me) return true; if (st.personEmail) return false;
+    const D = dOf254(st.dept); if (st.person && !(D && lc254(st.email) === lc254(D[1]))) return false; return (st.members && st.members.length ? st.members : members254(st.dept)).includes(me); };
+  window.wfMine254 = isMine254;
+  const chart254 = x => { const idx = { maker: 0, checker: 1, reviewer: 2, done: 3 }[x.stage] ?? 0;
+    return `<div class="row" style="gap:6px;align-items:stretch;flex-wrap:wrap;margin:6px 0">${ST254.map(([k, l], i) => { const st = x.stages?.[k] || {}, bg = i < idx ? "#1e8e3e" : i === idx ? "#E8711A" : "#c5ccd6"; return `<div style="background:${bg};color:#fff;border-radius:8px;padding:6px 10px;min-width:110px;flex:1"><div style="font-size:.7rem;opacity:.85">${i + 1}. ${l}${i < idx ? " ✓" : i === idx ? " · now" : ""}</div><b style="font-size:.85rem">${esc(st.person || "Whole " + (st.dept || "-"))}</b><div style="font-size:.7rem;opacity:.85">${esc(st.dept || "")}${st.due ? " · " + dmy(st.due) : ""}</div></div>${i < 2 ? '<span style="align-self:center;color:#5b6b80">➜</span>' : ""}`; }).join("")}<span style="align-self:center;color:#5b6b80">➜</span><div style="background:${x.stage === "done" ? "#02315B" : "#c5ccd6"};color:#fff;border-radius:8px;padding:6px 10px;align-self:center"><b>Done${x.stage === "done" ? " ✓" : ""}</b></div></div>`; };
+  const where254 = x => `<p class="small muted" style="background:#f2f6fb;border-radius:6px;padding:6px 10px;margin:6px 0">📍 Kept in the Rivera ERP database · File workflow${x.no ? " · <b>" + esc(x.no) + "</b>" : " (number given when sent)"} · files in the ERP file store. Seen by: ${ST254.map(([k, l]) => { const st = x.stages?.[k] || {}; return `${l} - ${esc(st.person ? st.person + (st.personEmail ? "" : " (no login - department mailbox)") : "everyone in " + (st.dept || "-"))}`; }).join(" · ")} · Management / Admin.</p>`;
+  const filesBox254 = (x, editable) => `<div id="wf185f">${(x.files || []).map((f, i) => `<div class="row" style="gap:6px;align-items:center;margin:3px 0"><button class="btn sm ghost" type="button" data-wfo="${i}">📄 ${esc(f.label || f.name)}</button><span class="small muted">${esc(f.name || "")} · ${esc(f.stage || "")} · ${esc((typeof nm62 === "function" ? nm62(f.by) : f.by) || "")}</span>${editable ? `<button class="btn sm ghost" type="button" data-wfx="${i}" title="Remove">✕</button>` : ""}</div>`).join("") || '<p class="small muted">No files yet.</p>'}</div>
+    ${editable ? `<div class="row" style="gap:6px;align-items:end;margin-top:6px"><label class="f" style="flex:1">File name (what it is)<input id="wf185n" placeholder="e.g. Salary statement Nov"></label><label class="btn" style="cursor:pointer">📎 Add files<input type="file" id="wf185u" multiple hidden></label></div><span class="small muted" id="wf185s"></span>` : ""}`;
+  const wireFiles254 = (D, x, editable, redraw) => {
+    $$("[data-wfo]", D).forEach(b => b.onclick = () => { const f = x.files[+b.dataset.wfo]; openFile62(f.id, f.name); });
+    if (!editable) return;
+    $$("[data-wfx]", D).forEach(b => b.onclick = () => { x.files.splice(+b.dataset.wfx, 1); redraw(); });
+    const u = $("#wf185u", D); if (u) u.onchange = async e => { const L = [...e.target.files]; e.target.value = ""; const lab = $("#wf185n", D).value.trim(); let n = 0;
+      for (const fl of L) { $("#wf185s", D).textContent = `Uploading ${fl.name} (${n + 1}/${L.length})…`; try { const up = await upFile71(fl, "wf"); x.files = [...(x.files || []), { ...up, label: lab ? (L.length > 1 ? `${lab} (${n + 1})` : lab) : fl.name.replace(/\.[^.]+$/, ""), by: me28(), at: new Date().toISOString(), stage: x.stage || "maker" }]; n++; } catch (er) { toast(fl.name + ": " + er.message, "bad"); } }
+      redraw(); };
+  };
+  const stageRow254 = (k, l, st) => { const L = people254(st.dept);
+    return `<div class="panel" style="padding:8px 10px;margin:6px 0"><b>${l}</b><div class="fields"><label class="f">Department<select data-wfd="${k}">${D254.map(d => `<option ${d[0] === st.dept ? "selected" : ""}>${d[0]}</option>`).join("")}</select></label>
+      <label class="f">Person<select data-wfp="${k}"><option value="">- whole department (${L.filter(p => p.login).length} logins) -</option>${L.map(p => `<option value="${esc(p.name)}" ${p.name === st.person ? "selected" : ""}>${esc(p.name)}${p.login ? "" : " (no ERP login)"}${present254(p) ? "" : " (absent today)"}</option>`).join("")}</select></label>
+      <label class="f">Due date<input type="date" data-wfu="${k}" value="${esc(st.due || "")}"></label></div></div>`; };
+  const canStart254 = () => { try { return typeof window.wfCan185 === "function" ? window.wfCan185() : !!AUTH.user; } catch { return !!AUTH.user; } };
+  async function wfNew254() {
+    if (!canStart254()) return toast("Please log in to give a file workflow", "bad");
+    try { await team62(); } catch { }
+    const x = { kind: "wf185", title: "", notes: "", files: [], stage: "maker", stages: { maker: { dept: "FINANCE" }, checker: { dept: "HR" }, reviewer: { dept: "MANAGEMENT" } }, createdBy: me28(), byName: AUTH.user?.name || me28(), v254: 1 };
+    const draw = () => {
+      const D = panel28({ title: "📁 New file workflow", body: `<label class="f">What is the work *<input id="wf185t" value="${esc(x.title)}" placeholder="e.g. November salary file"></label><label class="f">Notes<textarea id="wf185no" rows="2">${esc(x.notes)}</textarea></label>
+        <p class="small muted" style="margin:6px 0 0">Pick a person → only that person gets it (their login, mail and dashboard). Leave "whole department" → everyone of that department sees it and the department mailbox gets the mail.</p>
+        ${ST254.map(([k, l]) => stageRow254(k, l, x.stages[k])).join("")}<h3 style="margin:10px 0 4px">Files</h3>${filesBox254(x, true)}`,
+        foot: `<span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" id="wf185go" type="button">📤 Send to Maker</button>` });
+      const keep = () => { x.title = ($("#wf185t", D)?.value || "").trim(); x.notes = $("#wf185no", D).value.trim(); ST254.forEach(([k]) => { const s = x.stages[k]; s.dept = $(`[data-wfd="${k}"]`, D).value; s.person = $(`[data-wfp="${k}"]`, D).value; s.due = $(`[data-wfu="${k}"]`, D).value; }); };
+      $$("[data-wfd]", D).forEach(s => s.onchange = () => { keep(); x.stages[s.dataset.wfd].person = ""; draw(); });
+      wireFiles254(D, x, true, () => { keep(); draw(); });
+      $("#wf185go", D).onclick = async e => { keep(); if (!x.title) return toast("Write what the work is", "bad");
+        ST254.forEach(([k]) => fix254(x.stages[k])); cover254(x, "maker");
+        x.sentAt = new Date().toISOString(); logAdd28(x, "Started", `Given to Maker ${x.stages.maker.person || "whole " + x.stages.maker.dept}`);
+        if (await save28(e.target, x, "Sent to the Maker - mail on its way")) { closeDrawer26(); render(); } };
+    };
+    draw();
+  }
+  async function wfOpen254(src) {
+    try { await team62(); } catch { }
+    const x = JSON.parse(JSON.stringify(BIZ.rows[src.id] || src)), me = me28(), cur = x.stages?.[x.stage] || {}, mine = x.stage !== "done" && (isMine254(cur, me) || isAdmin28()), i = ST254.findIndex(s => s[0] === x.stage), next = ST254[i + 1];
+    const draw = () => {
+      const D = panel28({ title: `📁 ${x.title}`, chips: `<span class="chip">${esc(x.no || "")}</span><span class="chip ${x.stage === "done" ? "ok" : "warn"}">${x.stage === "done" ? "Done" : "With " + (ST254[i]?.[1] || "") + " · " + esc(cur.person || "whole " + (cur.dept || ""))}</span>`,
+        body: `${chart254(x)}${x.notes ? `<p>${esc(x.notes)}</p>` : ""}<p class="small muted">Given by ${esc(x.byName || x.createdBy || "")}</p>${where254(x)}<h3 style="margin:10px 0 4px">Files (${(x.files || []).length})</h3>${filesBox254(x, mine)}
+          ${mine ? `<label class="f" style="margin-top:8px">Your note (goes in the mail)<textarea id="wf185m" rows="2"></textarea></label>` : `<p class="small muted">${x.stage === "done" ? "Finished." : "Waiting for " + esc(cur.person || "the " + (cur.dept || "") + " department") + " - only they (and Admin) can move it on."}</p>`}<h3 style="margin:10px 0 4px">History</h3>${timeline28(x.log)}`,
+        foot: mine ? `${i > 0 ? `<button class="btn" type="button" id="wf185b">↩ Send back to Maker</button>` : ""}<span style="flex:1"></span><button class="btn primary" type="button" id="wf185n2">${next ? `✓ Done - Send to ${next[1]}` : "✓ Approve & finish"}</button>` : "" });
+      wireFiles254(D, x, mine, draw);
+      const go = async (btn, to, ret) => { const note = $("#wf185m", D)?.value.trim() || ""; const from = ST254[i][1];
+        x.stage = to; x.returned = !!ret; x.lastNote = note; x.lastBy = AUTH.user?.name || me; x.sentAt = new Date().toISOString();
+        x.stages[ST254[i][0]].doneAt = ret ? "" : x.sentAt; x.stages[ST254[i][0]].doneBy = ret ? "" : me;
+        if (to !== "done") { fix254(x.stages[to]); cover254(x, to); }
+        logAdd28(x, ret ? "Sent back" : to === "done" ? "Finished" : "Sent on", `${from} → ${to === "done" ? "Done" : (ST254.find(s => s[0] === to)[1] + " " + (x.stages[to].person || "whole " + x.stages[to].dept))}${note ? " · " + note : ""}`);
+        if (await save28(btn, x, ret ? "Sent back to the Maker" : to === "done" ? "Finished ✓" : "Sent - mail on its way")) { closeDrawer26(); render(); } };
+      $("#wf185n2", D) && ($("#wf185n2", D).onclick = e => go(e.target, next ? next[0] : "done", false));
+      $("#wf185b", D) && ($("#wf185b", D).onclick = e => { if (!$("#wf185m", D).value.trim()) return toast("Write what to correct", "bad"); go(e.target, "maker", true); });
+    };
+    draw();
+  }
+  const toMe254 = (L, me) => L.filter(x => !x.cfg && x.stage !== "done" && isMine254(x.stages?.[x.stage], me));
+  if (VIEWS.wf185) {
+    const _v = VIEWS.wf185;
+    VIEWS.wf185 = function (v) {
+      const r = _v.apply(this, arguments);
+      try {
+        if (!W62.team.length) team62().then(() => { if (location.hash.includes("wf185")) render(); }).catch(() => { });
+        const me = me28(), U = BIZ.ui, tab = U.wf185 || "to", L = all28("wf185").filter(x => !x.cfg), big = isAdmin28() || (typeof isMD141 === "function" && isMD141()) || canStart254() && (AUTH.user?.role === "management");
+        const toMe = toMe254(L, me), byMe = L.filter(x => x.createdBy === me), mineAny = L.filter(x => ST254.some(([k]) => isMine254(x.stages?.[k], me)));
+        const all = big || (typeof window.wfCan185 === "function" && (() => { try { return (all28("wf185").find(c => c.cfg)?.allow || []).includes(me); } catch { return false; } })()) ? L : [...new Set([...toMe, ...byMe, ...mineAny])];
+        const list = { to: toMe, by: byMe, all }[tab] || toMe, T = (k, l, n) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-wft="${k}">${l} <span class="chip">${n}</span></button>`;
+        const late = x => { const d = x.stages?.[x.stage]?.due; return x.stage !== "done" && d && d < todayISO(); };
+        const tabs = $$("[data-wft]", v)[0]?.parentElement, body = $("table.t tbody", v);
+        if (tabs) { tabs.innerHTML = `${T("to", "📥 Given to me", toMe.length)}${T("by", "📤 Given by me", byMe.length)}${T("all", "All", all.length)}`; $$("[data-wft]", v).forEach(b => b.onclick = () => { U.wf185 = b.dataset.wft; render(); }); }
+        const hd = $("table.t thead tr", v); if (hd && !hd.dataset.p254) { hd.dataset.p254 = 1; hd.children[3] && hd.children[3].insertAdjacentHTML("beforebegin", "<th>With now</th>"); }
+        if (body) { body.innerHTML = list.sort((a, b) => String(b.sentAt || b.at).localeCompare(String(a.sentAt || a.at))).map(x => { const st = x.stages?.[x.stage] || {}, mineNow = x.stage !== "done" && isMine254(st, me);
+          return `<tr data-wfr="${esc(x.id)}" style="cursor:pointer${mineNow ? ";background:#fff8f1" : ""}"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.no || "")}${late(x) ? ' · <span class="chip bad">late</span>' : ""}${x.returned && x.stage !== "done" ? ' · <span class="chip warn">sent back</span>' : ""}${mineNow ? ' · <span class="chip warn">your turn</span>' : ""}</div></td><td>${chart254(x)}</td><td class="n">${(x.files || []).length}</td><td class="small">${x.stage === "done" ? "Done ✓" : `<b>${esc(st.person || "Whole " + (st.dept || ""))}</b><div class="muted">${esc(st.dept || "")}</div>`}</td><td class="small">${esc(x.byName || "")}<div class="muted">${dmy(String(x.log?.[0]?.at || x.at || "").slice(0, 10))}</div></td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Nothing here.</td></tr>`;
+          $$("[data-wfr]", v).forEach(r => r.onclick = () => wfOpen254(BIZ.rows[r.dataset.wfr])); }
+        const nb = $("#wf185new", v); if (nb) nb.onclick = wfNew254;
+        const p = $(".topbar p", v); if (p && !p.dataset.p254) { p.dataset.p254 = 1; p.innerHTML += " Pick a person for a step and only that person gets it; leave “whole department” and everyone of that department sees it."; }
+      } catch (e) { console.warn("p254 view", e); }
+      return r;
+    };
+  }
+  window.wfNew185 = wfNew254; window.wfOpen254 = wfOpen254;
+  try { const k = DASHK111.findIndex(t => t[1] === "Files waiting for me"); if (k >= 0) DASHK111[k][2] = () => { try { return toMe254(all28("wf185"), me28()).length; } catch { return 0; } }; } catch { }
+  try { HELP110.unshift([/maker|checker|reviewer|file workflow/i, "Management ▸ File workflow", "wf185", { wf185: "to" }, "Every department can be Maker, Checker or Reviewer. Pick a person → only they get it; whole department → all its logins see it."]); } catch { }
+} catch (e) { console.warn("p254", e); }
+
+/* =============== p256: 🔄 Synology ⇄ ERP sync (two-way) - from the office PC where 📂 Synology files (p246) is connected, Admin login.
+   ERP Documents files keep their Synology place in meta.nas. Each sync compares both sides:
+   • changed on Synology  → the ERP copy is updated (same file, same folder in the ERP)
+   • new on Synology (in a folder the ERP already knows, or in "ERP Documents") → added to ERP Documents
+   • added in the ERP     → copied to Synology "ERP Documents/<group>/<sub>/"
+   • renamed in the ERP   → renamed on Synology too
+   • deleted in the ERP   → moved on Synology to "ERP Documents/_Deleted in ERP/<date>/" (never really deleted)
+   • deleted on Synology  → only listed; you choose "Delete in ERP" or "Put back on Synology"
+   First a check shows the plan; "Apply" does it. Auto-sync every 15 minutes while the ERP is open on that PC (no deletes).
+   Needs Code.gs p256 (fileOps may save nas / nasMod / nasSize / nasSync). =============== */
+try {
+  const CAN256 = "showDirectoryPicker" in window && !window.RiveraAndroid;
+  const ERPDIR256 = "ERP Documents", DELDIR256 = "_Deleted in ERP", MAXF256 = 8e6, PER_RUN256 = 40;
+  const S256 = { busy: false, plan: null, last: (() => { try { return JSON.parse(localStorage.getItem("rqs.sync256") || "null"); } catch { return null; } })(), log: [] };
+  const isAdm256 = () => { try { return !!AUTH.isAdmin || isAdmin28(); } catch { return false; } };
+  const segs256 = p => String(p || "").replace(/\\/g, "/").replace(/^\/\/[^/]+/, "").split("/").map(s => s.trim()).filter(Boolean);
+  const clean256 = s => String(s || "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "Other";
+  const day256 = () => new Date().toISOString().slice(0, 10);
+  async function root256(ask) {
+    if (!CAN256) return null; const h = await IDB.get("nas246"); if (!h) return null;
+    try { let p = await h.queryPermission({ mode: "readwrite" }); if (p !== "granted" && ask) p = await h.requestPermission({ mode: "readwrite" }); return p === "granted" ? h : null; } catch { return null; }
+  }
+  /* where a meta.nas path sits under the connected folder: after the segment with the folder's own name, or from the first segment found in it */
+  const off256 = new Map();
+  async function rel256(root, nas) {
+    const s = segs256(nas); if (s.length < 1) return null;
+    const i = s.findIndex(x => x.toLowerCase() === root.name.toLowerCase()); if (i >= 0 && i < s.length - 1) return s.slice(i + 1);
+    for (let k = 0; k < Math.min(5, s.length - 1); k++) { const key = s.slice(0, k + 1).join("/"); if (off256.has(key)) { const v = off256.get(key); if (v === true) return s.slice(k); continue; }
+      try { await root.getDirectoryHandle(s[k]); off256.set(key, true); return s.slice(k); } catch { off256.set(key, false); } }
+    return null;
+  }
+  async function dir256(root, segs, create) { let d = root; for (const s of segs) d = await d.getDirectoryHandle(s, { create: !!create }); return d; }
+  async function list256(d) { const out = new Map(); for await (const [n, h] of d.entries()) { if (h.kind !== "file" || /^(~\$|\.|Thumbs\.db$|desktop\.ini$)/i.test(n)) continue; try { const f = await h.getFile(); out.set(n.toLowerCase(), { name: n, h, size: f.size, mod: f.lastModified }); } catch { } } return out; }
+  async function walk256(d, base, depth, acc) { acc.push(base); if (depth <= 0) return; for await (const [n, h] of d.entries()) if (h.kind === "directory" && !/^(#recycle|@eaDir|\.)/i.test(n) && n !== DELDIR256) await walk256(h, base.concat(n), depth - 1, acc); }
+  const erpFiles256 = () => DSTORE.list.filter(f => !f.meta?.del && !f.meta?.bf135 && (f.meta?.nas || f.kind === "doc133" || (f.kind === "doc" && f.meta?.folder)));
+  const nasStr256 = (root, rel) => "/" + root.name + "/" + rel.join("/");
+  async function ledger256() { return (await IDB.get("sync256led")) || {}; }
+
+  /* ---------- 1. look at both sides and make the plan ---------- */
+  async function plan256(root, step) {
+    step?.("Reading ERP Documents…"); await DSTORE.load(true); if (!DSTORE.list.length) throw new Error("ERP Documents list did not load - check the internet and try again");
+    const E = erpFiles256(), dirs = new Map(), P = { pullUpd: [], pullNew: [], push: [], rename: [], baseline: [], goneNas: [], lost: [], erpDel: [], same: 0, at: Date.now(), root: root.name };
+    const relOf = new Map(), want = async rel => { const k = rel.join("/").toLowerCase(); if (!dirs.has(k)) { let m = null; try { m = await list256(await dir256(root, rel)); } catch { } dirs.set(k, { rel, m }); } return dirs.get(k); };
+    let n = 0;
+    for (const f of E) {
+      if (++n % 50 === 0) step?.(`Checking Synology… ${n} / ${E.length}`);
+      if (!f.meta?.nas) { P.push.push({ f }); continue; }
+      const rel = await rel256(root, f.meta.nas); if (!rel) { P.lost.push({ f, why: "path not under the connected folder" }); continue; }
+      relOf.set(f.id, rel); const D = await want(rel.slice(0, -1)), x = D.m?.get(rel[rel.length - 1].toLowerCase());
+      if (!x) { (f.meta.nasMod ? P.goneNas : P.lost).push({ f, rel, why: D.m ? "file not in the folder" : "folder not found" }); continue; }
+      const nm = +f.meta.nasMod || 0;
+      if (!nm) { P.baseline.push({ f, x, rel }); continue; }
+      if (x.mod > nm + 2000 && (x.size !== +f.meta.nasSize || x.mod > nm + 60000)) { P.pullUpd.push({ f, x, rel }); continue; }
+      if (f.name && f.name !== x.name && f.name.toLowerCase() !== x.name.toLowerCase()) { P.rename.push({ f, x, rel }); continue; }
+      P.same++;
+    }
+    /* new files on Synology: in folders the ERP already uses + the "ERP Documents" tree */
+    step?.("Looking for new files on Synology…");
+    try { const acc = []; await walk256(await dir256(root, [ERPDIR256], true), [ERPDIR256], 3, acc); for (const r of acc) await want(r); } catch { }
+    const known = new Set([...relOf.values()].map(r => r.join("/").toLowerCase()));
+    for (const D of dirs.values()) { if (!D.m) continue; const sib = E.find(f => { const r = relOf.get(f.id); return r && r.slice(0, -1).join("/").toLowerCase() === D.rel.join("/").toLowerCase(); });
+      for (const x of D.m.values()) { const k = D.rel.concat(x.name).join("/").toLowerCase(); if (known.has(k)) continue; P.pullNew.push({ x, rel: D.rel.concat(x.name), sib, big: x.size > MAXF256 }); } }
+    /* deleted in the ERP since the last sync from this PC */
+    const L = await ledger256(), ids = new Set(DSTORE.list.map(f => f.id));
+    Object.entries(L).forEach(([id, rel]) => { if (!ids.has(id) && Array.isArray(rel)) P.erpDel.push({ id, rel }); });
+    if (P.erpDel.length > Math.max(5, Object.keys(L).length * .1)) P.erpDelHold = true;   /* too many at once - maybe the ERP list is incomplete: ask first */
+    { const gone = new Set(P.erpDel.map(g => g.rel.join("/").toLowerCase())); P.pullNew = P.pullNew.filter(x => !gone.has(x.rel.join("/").toLowerCase())); }   /* deleted in the ERP - not "new on Synology" */
+    return P;
+  }
+  const count256 = P => P ? P.pullUpd.length + P.pullNew.filter(x => !x.big).length + P.push.length + P.rename.length + P.erpDel.length : 0;
+
+  /* ---------- 2. do it ---------- */
+  async function setMeta256(list) { if (!list.length) return; for (let i = 0; i < list.length; i += 150) { const r = await AUTH.call("fileOps", { ops: list.slice(i, i + 150) }, 120000); (r.files || []).forEach(nf => { const k = DSTORE.list.findIndex(x => x.id === nf.id); if (k >= 0) DSTORE.list[k] = { ...DSTORE.list[k], ...nf }; }); } LS.set("dstore", DSTORE.list); }
+  async function upErp256(id, file, kind, meta) {
+    const b64 = await blobToB64(file); await AUTH.call("filePut", { id, name: file.name, type: file.type || "application/octet-stream", kind, meta, b64 }, 300000);
+    try { await FILES.put("srv:" + id, file); } catch { }
+    DSTORE.list = DSTORE.list.filter(f => f.id !== id).concat([{ id, name: file.name, type: file.type, size: file.size, kind, meta, updated: new Date().toISOString() }]); LS.set("dstore", DSTORE.list);
+  }
+  async function apply256(root, P, opt = {}, step) {
+    const now = new Date().toISOString(), led = await ledger256(), res = { done: 0, err: [] }; let budget = PER_RUN256;
+    const ok = (id, rel) => { led[id] = rel; res.done++; };
+    const fail = (what, e) => res.err.push(what + ": " + (e?.message || e));
+    /* baseline - only remember the Synology date / size, nothing moves */
+    if (P.baseline.length) { step?.(`Linking ${P.baseline.length} files…`); try { await setMeta256(P.baseline.map(b => ({ id: b.f.id, meta: { nasMod: String(b.x.mod), nasSize: String(b.x.size), nasSync: now } }))); P.baseline.forEach(b => { led[b.f.id] = b.rel; }); } catch (e) { fail("link", e); } }
+    for (const u of P.pullUpd) { if (budget-- <= 0) break; step?.(`Synology → ERP: ${u.x.name}`); try { const fl = await u.x.h.getFile(); if (fl.size > MAXF256) { fail(u.x.name, "bigger than 8 MB"); continue; } await upErp256(u.f.id, new File([fl], u.f.name || fl.name, { type: fl.type || u.f.type }), u.f.kind || "doc133", { ...u.f.meta, nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now }); ok(u.f.id, u.rel); } catch (e) { fail(u.x.name, e); } }
+    for (const nw of P.pullNew) { if (nw.big) continue; if (budget-- <= 0) break; step?.(`New from Synology: ${nw.x.name}`);
+      try { const fl = await nw.x.h.getFile(), s = nw.sib?.meta || {}, inErp = nw.rel[0] === ERPDIR256, id = "ns_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const meta = { kind: "doc133", folder: s.folder || "Document", group: inErp ? (nw.rel[1] && nw.rel.length > 2 ? nw.rel[1] : "Uploaded here") : (s.group || "From Synology"), ...(inErp ? (nw.rel.length > 3 ? { sub: nw.rel[2] } : {}) : (s.sub ? { sub: s.sub } : {})), title: fl.name.replace(/\.[^.]+$/, ""), orig: fl.name, nas: nasStr256(root, nw.rel), nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now, by: "synology-sync", at: now };
+        await upErp256(id, fl, "doc133", meta); ok(id, nw.rel); } catch (e) { fail(nw.x.name, e); } }
+    const metaOps = [];
+    for (const p of P.push) { if (budget-- <= 0) break; const f = p.f, m = f.meta || {}; step?.(`ERP → Synology: ${f.name}`);
+      try { const rel = [ERPDIR256, clean256(m.group || "Uploaded here")].concat(m.sub ? [clean256(m.sub)] : []), d = await dir256(root, rel, true), got = await DSTORE.get(f.id); if (!got?.blob) throw new Error("could not download from the ERP");
+        let name = clean256(f.name || m.orig || f.id); try { const ex = await (await d.getFileHandle(name)).getFile(); if (ex.size !== got.blob.size) { const mm = /^(.*?)(\.[^.]*)?$/.exec(name); name = `${mm[1]} (ERP)${mm[2] || ""}`; } } catch { }
+        const h = await d.getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(got.blob); await w.close(); const fl = await h.getFile();
+        metaOps.push({ id: f.id, meta: { nas: nasStr256(root, rel.concat(name)), nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now } }); ok(f.id, rel.concat(name)); } catch (e) { fail(f.name, e); } }
+    for (const r of P.rename) { step?.(`Rename on Synology: ${r.x.name} → ${r.f.name}`);
+      try { const d = await dir256(root, r.rel.slice(0, -1)), nn = clean256(r.f.name); let exists = false; try { await d.getFileHandle(nn); exists = true; } catch { } if (exists) throw new Error(`"${nn}" is already there`);
+        if (typeof r.x.h.move === "function") await r.x.h.move(nn); else { const fl = await r.x.h.getFile(), h = await d.getFileHandle(nn, { create: true }), w = await h.createWritable(); await w.write(fl); await w.close(); await d.removeEntry(r.x.name); }
+        const fl = await (await d.getFileHandle(nn)).getFile(), rel = r.rel.slice(0, -1).concat(nn); metaOps.push({ id: r.f.id, meta: { nas: nasStr256(root, rel), nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: now } }); ok(r.f.id, rel); } catch (e) { fail(r.x.name, e); } }
+    if (!(P.erpDelHold && !opt.allowDel)) for (const g of P.erpDel) { step?.(`Deleted in ERP → Synology bin: ${g.rel[g.rel.length - 1]}`);
+      try { const d = await dir256(root, g.rel.slice(0, -1)), nm = g.rel[g.rel.length - 1], h = await d.getFileHandle(nm), fl = await h.getFile(), bin = await dir256(root, [ERPDIR256, DELDIR256, day256()], true), b = await bin.getFileHandle(nm, { create: true }), w = await b.createWritable(); await w.write(fl); await w.close(); await d.removeEntry(nm); delete led[g.id]; res.done++; }
+      catch (e) { if (e?.name === "NotFoundError") delete led[g.id]; else fail(g.rel.join("/"), e); } }
+    try { await setMeta256(metaOps); } catch (e) { fail("saving Synology places in the ERP", e); }
+    await IDB.set("sync256led", led);
+    S256.last = { at: Date.now(), done: res.done, err: res.err.length, by: me28() }; try { localStorage.setItem("rqs.sync256", JSON.stringify(S256.last)); } catch { }
+    res.more = count256(P) > PER_RUN256; return res;
+  }
+  /* manual choices for files deleted on Synology */
+  async function gone256(root, item, how) {
+    if (how === "del") { if (!confirm(`Delete "${item.f.name}" from the ERP too?`)) return false; await AUTH.call("fileDel", { id: item.f.id }); DSTORE.list = DSTORE.list.filter(x => x.id !== item.f.id); LS.set("dstore", DSTORE.list); const led = await ledger256(); delete led[item.f.id]; await IDB.set("sync256led", led); toast("Deleted in the ERP"); return true; }
+    const got = await DSTORE.get(item.f.id); if (!got?.blob) throw new Error("could not download from the ERP");
+    const d = await dir256(root, item.rel.slice(0, -1), true), h = await d.getFileHandle(item.rel[item.rel.length - 1], { create: true }), w = await h.createWritable(); await w.write(got.blob); await w.close(); const fl = await h.getFile();
+    await setMeta256([{ id: item.f.id, meta: { nasMod: String(fl.lastModified), nasSize: String(fl.size), nasSync: new Date().toISOString() } }]); toast("Put back on Synology"); return true;
+  }
+  window.sync256 = { plan: plan256, apply: apply256, root: root256 };
+
+  /* ---------- 3. screen: panel under 📂 Synology files ---------- */
+  document.head.insertAdjacentHTML("beforeend", `<style>.s256{margin-top:14px}.s256 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:10px 0}.s256 .tl{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}.s256 .tl b{display:block;font-size:1.35rem}.s256 .tl span{font-size:.78rem;color:var(--muted)}.s256 details{margin:6px 0}.s256 summary{cursor:pointer;font-weight:600}.s256 ul{margin:6px 0 6px 18px;padding:0;font-size:.84rem;max-height:240px;overflow:auto}.s256 li{margin:2px 0}.s256 .st{font-size:.85rem;color:var(--muted);min-height:1.2em}</style>`);
+  const L256 = (t, arr, fmt) => arr.length ? `<details><summary>${t} (${arr.length})</summary><ul>${arr.slice(0, 300).map(x => `<li>${fmt(x)}</li>`).join("")}${arr.length > 300 ? `<li class="muted">… ${arr.length - 300} more</li>` : ""}</ul></details>` : "";
+  function panel256(box) {
+    const P = S256.plan, last = S256.last, auto = localStorage.getItem("rqs.sync256auto") !== "0";
+    if (!isAdm256()) { box.innerHTML = `<section class="panel s256"><div class="body"><b>🔄 Synology ⇄ ERP sync</b><p class="small muted" style="margin:4px 0 0">Sync runs from the Admin (crm@) login on the office PC. ${last ? `Last sync ${new Date(last.at).toLocaleString("en-IN")} · ${last.done} changes.` : ""}</p></div></section>`; return; }
+    box.innerHTML = `<section class="panel s256"><header><h2>🔄 Synology ⇄ ERP sync</h2></header><div class="body">
+      <p class="small muted" style="margin-top:0">Changes on Synology come into ERP Documents, and changes in the ERP go to Synology. Deleted files are never lost: ERP deletes go to <b>${ERPDIR256}/${DELDIR256}</b> on Synology, Synology deletes wait for your choice below.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" id="s256c">🔍 Check (no changes)</button><button class="btn primary" type="button" id="s256a" ${P && count256(P) + P.baseline.length ? "" : "disabled"}>🔄 Sync now${P ? ` (${count256(P) + (P.baseline.length ? 1 : 0)})` : ""}</button>
+        <label class="row small" style="gap:6px"><input type="checkbox" id="s256auto" ${auto ? "checked" : ""}> Auto-sync every 15 min on this PC</label></div>
+      <div class="st" id="s256st">${S256.busy ? "Working…" : last ? `Last sync ${new Date(last.at).toLocaleString("en-IN")} · ${last.done} change${last.done === 1 ? "" : "s"}${last.err ? ` · ⚠ ${last.err} problem${last.err > 1 ? "s" : ""}` : ""}` : "Not synced yet from this PC."}</div>
+      ${P ? `<div class="tiles"><div class="tl"><b>${P.pullUpd.length}</b><span>changed on Synology → update ERP</span></div><div class="tl"><b>${P.pullNew.filter(x => !x.big).length}</b><span>new on Synology → add to ERP</span></div><div class="tl"><b>${P.push.length}</b><span>only in ERP → copy to Synology</span></div><div class="tl"><b>${P.rename.length}</b><span>renamed in ERP → rename on Synology</span></div><div class="tl"><b>${P.erpDel.length}</b><span>deleted in ERP → Synology bin</span></div><div class="tl"><b>${P.goneNas.length}</b><span>deleted on Synology - your choice</span></div><div class="tl"><b>${P.same + P.baseline.length}</b><span>same on both sides</span></div></div>
+        ${P.erpDelHold ? `<p class="note" style="color:#b42318">⚠ ${P.erpDel.length} files look deleted in the ERP - that is a lot. They are NOT moved by Sync now. <button class="btn sm" type="button" id="s256dok">Yes, move them to the Synology bin</button></p>` : ""}
+        ${count256(P) > PER_RUN256 ? `<p class="small muted">Big job - ${PER_RUN256} files are done per run; tap Sync now again (or auto-sync does the rest).</p>` : ""}
+        ${L256("Changed on Synology", P.pullUpd, x => esc(x.rel.join(" / ")))}${L256("New on Synology", P.pullNew, x => esc(x.rel.join(" / ")) + (x.big ? ' <span class="chip warn">over 8 MB - stays on Synology only</span>' : ""))}
+        ${L256("Only in the ERP", P.push, x => esc((x.f.meta?.group || "Uploaded here") + " / " + (x.f.meta?.sub ? x.f.meta.sub + " / " : "") + x.f.name))}${L256("Renamed in the ERP", P.rename, x => esc(x.x.name) + " → <b>" + esc(x.f.name) + "</b>")}
+        ${L256("Deleted in the ERP", P.erpDel, x => esc(x.rel.join(" / ")))}
+        ${L256("Deleted on Synology - choose", P.goneNas, (x, i) => `${esc(x.rel.join(" / "))} <button class="btn sm" type="button" data-s256b="${P.goneNas.indexOf(x)}">↩ Put back on Synology</button> <button class="btn sm ghost" type="button" data-s256d="${P.goneNas.indexOf(x)}">🗑 Delete in ERP</button>`)}
+        ${L256("Not found on this Synology folder (check the connected folder)", P.lost, x => esc(x.f.name + " · " + x.f.meta?.nas + " · " + x.why))}` : ""}
+      ${S256.res?.err?.length ? `<details open><summary style="color:#b42318">⚠ Problems in the last run (${S256.res.err.length})</summary><ul>${S256.res.err.slice(0, 50).map(e => `<li>${esc(e)}</li>`).join("")}</ul></details>` : ""}
+    </div></section>`;
+    const st = t => { const e = $("#s256st", box); if (e) e.textContent = t; };
+    const need = async () => { const r = await root256(true); if (!r) { toast("Connect the Synology folder first (above)", "bad"); } return r; };
+    $("#s256auto", box).onchange = e => { try { localStorage.setItem("rqs.sync256auto", e.target.checked ? "1" : "0"); } catch { } };
+    $("#s256c", box).onclick = async () => { if (S256.busy) return; const r = await need(); if (!r) return; S256.busy = true; try { S256.plan = await plan256(r, st); } catch (e) { toast(e.message || String(e), "bad"); } S256.busy = false; panel256(box); };
+    $("#s256a", box).onclick = () => run256(box, false);
+    const dok = $("#s256dok", box); if (dok) dok.onclick = () => run256(box, true);
+    $$("[data-s256b],[data-s256d]", box).forEach(b => b.onclick = async () => { const r = await need(); if (!r) return; const i = +(b.dataset.s256b ?? b.dataset.s256d), it = S256.plan.goneNas[i]; try { if (await gone256(r, it, b.dataset.s256d != null ? "del" : "back")) { S256.plan.goneNas.splice(i, 1); panel256(box); } } catch (e) { toast(e.message || String(e), "bad"); } });
+  }
+  async function run256(box, allowDel, quiet) {
+    if (S256.busy) return; const r = await root256(!quiet); if (!r) { if (!quiet) toast("Connect the Synology folder first", "bad"); return; }
+    S256.busy = true; const st = t => { const e = box && $("#s256st", box); if (e) e.textContent = t; };
+    try { const P = S256.plan && Date.now() - S256.plan.at < 5 * 60000 && !quiet ? S256.plan : await plan256(r, st); S256.res = await apply256(r, P, { allowDel }, st); S256.plan = null;
+      if (!quiet || S256.res.done) toast(`Synology sync: ${S256.res.done} change${S256.res.done === 1 ? "" : "s"}${S256.res.err.length ? ` · ⚠ ${S256.res.err.length} problem(s)` : ""}`, S256.res.err.length ? "bad" : "");
+      if (S256.res.more) S256.plan = await plan256(r, st); }
+    catch (e) { if (!quiet) toast(e.message || String(e), "bad"); else console.warn("p256 auto", e); }
+    S256.busy = false; if (box && document.body.contains(box)) panel256(box);
+  }
+  if (VIEWS.nas246) { const _v = VIEWS.nas246; VIEWS.nas246 = function (v) { const r = _v.apply(this, arguments); if (CAN256) { const b = document.createElement("div"); b.id = "s256box"; v.appendChild(b); panel256(b); } return r; }; }
+  /* Documents: a small line telling when Synology was last synced */
+  { const _d = VIEWS.docs133; if (_d) VIEWS.docs133 = function (v) { const r = _d.apply(this, arguments); const go = () => { const t = $(".topbar .row", v); if (t && !$("#s256d", v) && isAdm256() && CAN256) t.insertAdjacentHTML("beforeend", `<a class="btn" id="s256d" href="#nas246" title="${S256.last ? "Last sync " + new Date(S256.last.at).toLocaleString("en-IN") : "Not synced yet"}">🔄 Sync Synology</a>`); }; if (r && typeof r.then === "function") return r.then(go); go(); return r; }; }
+  /* auto-sync: every 15 min (first after 1 min) on a PC where the folder is connected and allowed - additive only, no deletes */
+  const tick256 = async () => { try { if (!CAN256 || !isAdm256() || S256.busy || document.hidden || localStorage.getItem("rqs.sync256auto") === "0") return; if (!(await root256(false))) return;
+    if (S256.last && Date.now() - S256.last.at < 14 * 60000) return; await run256($("#s256box"), false, true); } catch (e) { console.warn("p256 tick", e); } };
+  if (CAN256) { setTimeout(tick256, 60000); setInterval(tick256, 5 * 60000); }
+  try { HELP110?.unshift?.([/sync synology|synology sync|synology.*erp|erp.*synology/i, "📂 Synology files ▸ 🔄 Sync", "nas246", {}, "Two-way sync between Synology and ERP Documents (office PC, Admin)."]); } catch { }
+} catch (e) { console.warn("p256", e); }
+
 boot();
 
 </script>
