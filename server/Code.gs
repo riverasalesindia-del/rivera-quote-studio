@@ -1019,6 +1019,7 @@ function api(d) {
   if (a === "coil189") return coil189(me, d);
   if (a === "lg191") return lg191(me, d); /* p191: Lead Gen - find, research, draft, send, replies */
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
+  if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "dmStop184") return dmStop184(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -2580,6 +2581,42 @@ function fu184() {
   if (upd.length) recPut({ recs: upd }, sys);
   log("automation", "fu184", JSON.stringify(res));
   return res;
+}
+
+
+/* =============== p259: 🩺 Data health (database plan, step 1) - READ ONLY. Admin ▸ 🩺 Data health shows how big the ERP data is:
+   records per type (live / deleted / size / last change), the main spreadsheet's tabs and cells (Google limit 10 million),
+   files (count, size, how many file books, files near the 8 MB limit), logins, today's mail quota, the script owner and timers.
+   Nothing is written except one line in the log. No values of Script properties are shown (only how many there are). =============== */
+function dbHealth259(me) {
+  if (!(me.role === "admin" || me.email === ADMIN)) throw "Only admin";
+  var t0 = Date.now(), h = { at: new Date().toISOString() };
+  try {
+    var bk = ss(), tabs = bk.getSheets().map(function (s) { return { name: s.getName(), rows: s.getLastRow(), cols: s.getLastColumn(), cells: s.getMaxRows() * s.getMaxColumns() }; });
+    h.book = { name: bk.getName(), url: bk.getUrl(), tabs: tabs, cells: tabs.reduce(function (a, t) { return a + t.cells; }, 0), limit: 10000000 };
+  } catch (e) { h.bookErr = String(e); }
+  try {
+    var R = recRows(), K = {}, big = { len: 0 }, bytes = 0;
+    R.forEach(function (r) { var k = String(r.kind || "?"), o = K[k] = K[k] || { kind: k, live: 0, del: 0, bytes: 0, last: "", maxLen: 0 }, n = String(r.data || "").length;
+      if (String(r.del) === "1") o.del++; else o.live++; o.bytes += n; bytes += n; if (n > o.maxLen) o.maxLen = n; if (String(r.at || "") > o.last) o.last = String(r.at || "");
+      if (n > big.len) big = { len: n, kind: k, no: String(r.no || ""), id: String(r.id || "") }; });
+    h.records = { total: R.length, bytes: bytes, cellLimit: 50000, biggest: big, nearCellLimit: R.filter(function (r) { return String(r.data || "").length > 40000; }).length,
+      kinds: Object.keys(K).map(function (k) { return K[k]; }).sort(function (a, b) { return b.bytes - a.bytes; }) };
+  } catch (e) { h.recErr = String(e); }
+  try {
+    var F = fileRows(), FK = {}, books = {}, fb = 0, near = 0, largest = { size: 0 };
+    F.forEach(function (f) { var s = Number(f.size || 0), k = String(f.kind || "?"); fb += s; if (s > 6e6) near++; if (s > largest.size) largest = { size: s, name: String(f.name || ""), kind: k };
+      var o = FK[k] = FK[k] || { kind: k, n: 0, bytes: 0 }; o.n++; o.bytes += s; var t = String(f.tab || ""), i = t.indexOf("|"); books[i > 0 ? t.slice(0, i) : "first"] = 1; });
+    h.files = { count: F.length, bytes: fb, books: Object.keys(books).length, near8mb: near, largest: largest, kinds: Object.keys(FK).map(function (k) { return FK[k]; }).sort(function (a, b) { return b.bytes - a.bytes; }) };
+  } catch (e) { h.fileErr = String(e); }
+  try { var U = users().getDataRange().getValues().slice(1), us = {}; U.forEach(function (r) { var s = String(r[4] || "?"); us[s] = (us[s] || 0) + 1; }); h.users = { total: U.length, byStatus: us }; } catch (e) { h.userErr = String(e); }
+  try { h.mailLeft = MailApp.getRemainingDailyQuota(); } catch (e) { h.mailErr = String(e); }
+  try { h.owner = Session.getEffectiveUser().getEmail(); h.ownerType = /@gmail\.com$/i.test(h.owner) ? "free Gmail (about 100 mail recipients a day)" : "Google Workspace (about 1,500 mail recipients a day)"; } catch (e) { }
+  try { var T = {}; ScriptApp.getProjectTriggers().forEach(function (t) { var n = t.getHandlerFunction(); T[n] = (T[n] || 0) + 1; }); h.triggers = T; } catch (e) { h.trigErr = String(e); }
+  try { h.propsCount = props().getKeys().length; } catch (e) { }
+  h.ms = Date.now() - t0;
+  log(me.email, "db-health", (h.records ? h.records.total : "?") + " records · " + (h.files ? h.files.count : "?") + " files · " + h.ms + " ms");
+  return { ok: true, h: h };
 }
 
 
