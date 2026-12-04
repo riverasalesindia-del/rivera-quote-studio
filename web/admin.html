@@ -25634,6 +25634,188 @@ try {
   try { HELP110?.unshift?.([/sync synology|synology sync|synology.*erp|erp.*synology/i, "📂 Synology files ▸ 🔄 Sync", "nas246", {}, "Two-way sync between Synology and ERP Documents (office PC, Admin)."]); } catch { }
 } catch (e) { console.warn("p256", e); }
 
+/* =============== p257: 🗄 Synology v2 - each department sees ITS OWN Synology folder inside the ERP, and can add / edit / rename / move / delete there.
+   (1) Admin ▸ 📂 Synology files ▸ "⚙ Department folders": one Synology folder per department (Sales, Purchase, Store, Accounts, HR,
+       Quality, Admin, Management, Operations, Production, Marketing). "Make the folders" creates any that are missing on the NAS.
+       The list is kept in the ERP (one record), so every office PC uses the same folders.
+   (2) Top of 📂 Synology files: one button per department folder. A department login sees only its own folder(s) and opens straight
+       into them (it cannot go above its folder). Admin / Management see all.
+   (3) ↔ Move on every file and folder: pick where it goes (any folder you can see) - moved on the NAS, nothing is copied twice.
+   (4) "⬆ Move from this PC": pick files or a whole folder on this computer → copied into the open Synology folder (sub-folders kept);
+       then you choose whether to remove them from this PC. Works where 📂 Synology files works (office PC, Chrome / Edge). =============== */
+try {
+  const CAN257 = "showDirectoryPicker" in window && !window.RiveraAndroid;
+  const DEPS257 = () => { try { return Object.entries(DEPT63).map(([k, v]) => [k, v.name || k]); } catch { return [["sales", "Sales"], ["purchase", "Purchase"], ["store", "Store"], ["accounts", "Accounts"], ["hr", "HR"], ["quality", "Quality"], ["admin", "Admin department"], ["mgmt", "Management"], ["ops", "Operations"], ["prod", "Production"], ["mkt", "Marketing"]]; } };
+  const cfg257 = () => { try { return all28("nas257").find(x => x.cfg) || null; } catch { return null; } };
+  const big257 = () => { try { return isAdmin28() || (typeof isMD141 === "function" && isMD141()) || AUTH.user?.role === "management" || (AUTH.user?.pages || []).includes("dept.mgmt"); } catch { return false; } };
+  const myDeps257 = () => { const P = AUTH.user?.pages || []; const T = P.filter(p => /^dept\./.test(p)).map(p => p.slice(5)); return T; };
+  const segs257 = p => String(p || "").replace(/\\/g, "/").split("/").map(s => s.trim()).filter(Boolean);
+  /* the folders this login may open: [label, path] */
+  const mine257 = () => { const c = cfg257(); if (!c || !c.map) return null; const D = DEPS257(), all = D.filter(([k]) => c.map[k]).map(([k, n]) => [n, c.map[k], k]);
+    if (big257()) return all; const M = myDeps257(); const L = all.filter(x => M.includes(x[2])); return L.length ? L : []; };
+  const okName257 = n => !!n && !/[\\/:*?"<>|]/.test(n) && n !== "." && n !== "..";
+  async function root257(ask) { if (!CAN257) return null; const h = await IDB.get("nas246"); if (!h) return null; try { let p = await h.queryPermission({ mode: "readwrite" }); if (p !== "granted" && ask) p = await h.requestPermission({ mode: "readwrite" }); return p === "granted" ? h : null; } catch { return null; } }
+  async function dirAt257(root, segs, create) { let d = root; for (const s of segs) d = await d.getDirectoryHandle(s, { create: !!create }); return d; }
+  const crumb257 = box => $$("[data-n246c]", box).filter(b => +b.dataset.n246c >= 0).map(b => b.textContent.trim());
+  const settle257 = (box, old) => new Promise(res => { let n = 0; const t = setInterval(() => { const w = $("#n246w", box); if ((w && w !== old) || ++n > 120) { clearInterval(t); res(w); } }, 50); });
+  /* open a path inside the p246 browser by walking its own folder rows */
+  async function go257(box, path) {
+    const S = segs257(path); let w = $("#n246w", box); if (!w) return false;
+    const rootB = $('[data-n246c="-1"]', w); if (rootB && crumb257(box).length) { rootB.click(); w = await settle257(box, w); }
+    for (const s of S) {
+      let td = $$("td[data-n246o]", w).find(t => $("[data-n246o]", w) && t.closest("tr")?.classList.contains("dir") && t.textContent.replace(/^\S+\s/, "").trim().toLowerCase() === s.toLowerCase());
+      if (!td) { toast(`Folder "${s}" is not on Synology yet${big257() ? " - use ⚙ Department folders ▸ Make the folders" : " - ask Admin"}`, "bad"); return false; }
+      td.click(); w = await settle257(box, w);
+    }
+    return true;
+  }
+  /* copy a file / folder handle into a folder (keeps sub-folders) */
+  async function copy257(h, dest, name, prog) {
+    if (h.kind === "file") { const f = await h.getFile(), o = await dest.getFileHandle(name, { create: true }), wr = await o.createWritable(); await wr.write(f); await wr.close(); prog && prog(name); return 1; }
+    const d = await dest.getDirectoryHandle(name, { create: true }); let n = 0; for await (const [k, c] of h.entries()) n += await copy257(c, d, k, prog); return n;
+  }
+  async function exists257(dir, name) { try { await dir.getFileHandle(name); return true; } catch { } try { await dir.getDirectoryHandle(name); return true; } catch { } return false; }
+  async function free257(dir, name) { if (!(await exists257(dir, name))) return name; const m = /^(.*?)(\.[^.]+)?$/.exec(name); for (let i = 2; i < 100; i++) { const n = `${m[1]} (${i})${m[2] || ""}`; if (!(await exists257(dir, n))) return n; } return name + " " + Date.now(); }
+  /* folder chooser (only folders this login may use) */
+  function choose257(root, startSegs, title) {
+    return new Promise(res => {
+      const allow = mine257(), lock = !big257() && allow && allow.length ? allow.map(a => segs257(a[1])) : null;
+      let cur = lock ? lock[0].slice() : [];
+      const ov = document.createElement("div"); ov.className = "n246-ov"; document.body.appendChild(ov);
+      const done = v => { ov.remove(); res(v); };
+      const inLock = p => !lock || lock.some(L => L.every((s, i) => (p[i] || "").toLowerCase() === s.toLowerCase()));
+      const draw = async () => {
+        let L = []; try { const d = await dirAt257(root, cur); for await (const [k, c] of d.entries()) if (c.kind === "directory" && !k.startsWith(".") && !k.startsWith("#")) L.push(k); } catch (er) { L = []; }
+        L.sort((a, b) => a.localeCompare(b));
+        ov.innerHTML = `<div class="n246-box" style="width:min(560px,100%)"><div class="n246-hd"><b>${esc(title)}</b><button class="btn sm ghost" type="button" data-x>✕</button></div>
+          <div class="n246-bar" style="flex-wrap:wrap">${lock ? lock.map((L2, i) => `<button class="btn sm" type="button" data-lk="${i}">📁 ${esc(L2.join(" / "))}</button>`).join("") : `<button class="btn sm" type="button" data-up0>🗄️ ${esc(root.name)}</button>`}<span class="small muted" style="flex:1">${esc(cur.join(" / ") || root.name)}</span></div>
+          <div class="n246-bd" style="max-height:50vh"><table><tbody>${cur.length && inLock(cur.slice(0, -1)) && (!lock || !lock.some(L2 => L2.length === cur.length && inLock(cur))) ? '<tr class="dir"><td class="nm" data-up>⬆ ..</td></tr>' : ""}${L.map((k, i) => `<tr class="dir"><td class="nm" data-i="${i}">📁 ${esc(k)}</td></tr>`).join("") || '<tr><td class="muted">No folders inside.</td></tr>'}</tbody></table></div>
+          <div class="n246-bar" style="justify-content:flex-end;border-top:1px solid var(--line);border-bottom:0"><button class="btn sm" type="button" data-nf>📁 New folder here</button><span style="flex:1"></span><button class="btn" type="button" data-x>Cancel</button><button class="btn primary" type="button" data-ok>✓ Move here</button></div></div>`;
+        $$("[data-x]", ov).forEach(b => b.onclick = () => done(null));
+        $$("[data-lk]", ov).forEach(b => b.onclick = () => { cur = lock[+b.dataset.lk].slice(); draw(); });
+        const u0 = $("[data-up0]", ov); if (u0) u0.onclick = () => { cur = []; draw(); };
+        const up = $("[data-up]", ov); if (up) up.onclick = () => { cur.pop(); draw(); };
+        $$("[data-i]", ov).forEach(t => t.onclick = () => { cur.push(L[+t.dataset.i]); draw(); });
+        $("[data-nf]", ov).onclick = async () => { const n = prompt("New folder name"); if (!n) return; if (!okName257(n)) return toast('A name can\'t have \\ / : * ? " < > |', "bad"); try { await (await dirAt257(root, cur)).getDirectoryHandle(n, { create: true }); cur.push(n); draw(); } catch (er) { toast(er.message || String(er), "bad"); } };
+        $("[data-ok]", ov).onclick = () => { if (!inLock(cur)) return toast("Pick a folder inside your department folder", "bad"); done(cur.slice()); };
+      };
+      draw();
+    });
+  }
+  async function move257(box, name) {
+    const root = await root257(true); if (!root) return toast("Open the Synology folder first", "bad");
+    const here = crumb257(box), src = await dirAt257(root, here);
+    let h; try { h = await src.getFileHandle(name); } catch { h = await src.getDirectoryHandle(name); }
+    const to = await choose257(root, here, `Move “${name}” to…`); if (!to) return;
+    if (to.join("/").toLowerCase() === here.join("/").toLowerCase()) return toast("It is already in this folder");
+    if (h.kind === "directory" && to.join("/").toLowerCase().startsWith([...here, name].join("/").toLowerCase())) return toast("A folder can't go inside itself", "bad");
+    const dest = await dirAt257(root, to), nn = await free257(dest, name);
+    toast(`Moving ${name}…`);
+    try {
+      let moved = false; if (typeof h.move === "function") { try { await h.move(dest, nn); moved = true; } catch { moved = false; } }
+      if (!moved) { await copy257(h, dest, nn); await src.removeEntry(name, { recursive: h.kind === "directory" }); }
+      toast(`Moved to ${to.join(" / ") || root.name}${nn !== name ? " as " + nn : ""}`); try { logAct257("move", [...here, name].join("/") + " → " + [...to, nn].join("/")); } catch { }
+    } catch (er) { toast("Couldn't move: " + (er.message || er), "bad"); }
+    $("#n246rf", box)?.click();
+  }
+  const logAct257 = (what, text) => { try { console.info("p257", what, text); } catch { } };
+  async function fromPC257(box, folder) {
+    const root = await root257(true); if (!root) return toast("Open the Synology folder first", "bad");
+    const here = crumb257(box), dest = await dirAt257(root, here); let n = 0, src = [], pdir = null;
+    try {
+      if (folder) { pdir = await window.showDirectoryPicker({ mode: "readwrite", id: "pc257" }); src = [pdir]; }
+      else src = await window.showOpenFilePicker({ multiple: true, id: "pc257" });
+    } catch { return; }
+    const tip = $("#p257s", box) || box; const prog = nm => { n++; if (tip) tip.textContent = `Copying… ${n} file(s) · ${nm}`; };
+    try { for (const h of src) n += 0, await copy257(h, dest, await free257(dest, h.name), prog); }
+    catch (er) { toast("Stopped: " + (er.message || er), "bad"); $("#n246rf", box)?.click(); return; }
+    if (tip) tip.textContent = "";
+    toast(`${n} file(s) now on Synology in ${here.join(" / ") || root.name}`);
+    if (confirm(`${n} file(s) are now on Synology.\n\nRemove them from this PC too (a real "move")?\nOK = remove from this PC · Cancel = keep a copy on this PC`)) {
+      let r = 0; try { if (pdir) { for await (const [k] of pdir.entries()) { await pdir.removeEntry(k, { recursive: true }); r++; } } else for (const h of src) { if (typeof h.remove === "function") { await h.remove(); r++; } } } catch (er) { toast("Some files could not be removed from this PC: " + (er.message || er), "bad"); }
+      toast(r ? `Removed from this PC (${r})` : "This browser can't remove the PC files - delete them by hand", r ? "" : "bad");
+    }
+    $("#n246rf", box)?.click();
+  }
+  /* Admin: department folders */
+  function setup257() {
+    const c = JSON.parse(JSON.stringify(cfg257() || { kind: "nas257", cfg: 1, title: "Synology department folders", map: {} })); c.map ||= {};
+    const D = DEPS257();
+    const P = panel28({ title: "⚙ Synology department folders", body: `<p class="small">For each department, the folder inside the connected Synology folder (e.g. <span class="mono">SALES</span> or <span class="mono">Departments/Sales</span>). Empty = that department has no folder. A department login sees only its own folder.</p>
+      <div class="fields">${D.map(([k, n]) => `<label class="f">${esc(n)}<input data-k257="${k}" value="${esc(c.map[k] || "")}" placeholder="e.g. ${esc(n.replace(/ department$/i, ""))}"></label>`).join("")}</div>
+      <p class="small muted">Tip: “Fill names” puts each department's name; change any to the folder you already have on the NAS.</p>`,
+      foot: `<button class="btn" type="button" id="f257">Fill names</button><span style="flex:1"></span><button class="btn" type="button" id="m257">📁 Make the folders on Synology</button><button class="btn primary" type="button" id="s257">Save</button>` });
+    const read = () => { $$("[data-k257]", P).forEach(i => { const v = segs257(i.value).join("/"); if (v) c.map[i.dataset.k257] = v; else delete c.map[i.dataset.k257]; }); };
+    $("#f257", P).onclick = () => $$("[data-k257]", P).forEach(i => { if (!i.value.trim()) i.value = (D.find(d => d[0] === i.dataset.k257)?.[1] || "").replace(/ department$/i, ""); });
+    $("#m257", P).onclick = async () => { read(); const root = await root257(true); if (!root) return toast("Connect the Synology folder first (📂 Synology files)", "bad"); let n = 0; for (const p of Object.values(c.map)) { try { await dirAt257(root, segs257(p), true); n++; } catch (er) { toast(p + ": " + (er.message || er), "bad"); } } toast(`${n} department folder(s) ready on Synology`); };
+    $("#s257", P).onclick = async e => { read(); if (await save28(e.target, c, "Department folders saved")) { closeDrawer26(); render(); } };
+  }
+  /* dress the 📂 Synology files page */
+  document.head.insertAdjacentHTML("beforeend", `<style>.d257{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.d257 .btn.on{background:#02315B;color:#fff}.n246 .acts .m257{padding:3px 7px}</style>`);
+  function dress257(v) {
+    const pg = $("#n246pg", v); if (!pg || !CAN257) return;
+    const bar = document.createElement("div"); bar.className = "d257"; bar.id = "d257"; pg.before(bar);
+    const paint = () => { const L = mine257(), here = crumb257(pg).join("/").toLowerCase();
+      bar.innerHTML = `${L === null ? `<span class="small muted">${big257() ? "Department folders are not set yet →" : ""}</span>` : L.length ? `<b class="small" style="margin-right:4px">Department folders:</b>${L.map((a, i) => `<button class="btn sm ${here.startsWith(segs257(a[1]).join("/").toLowerCase()) && here ? "on" : ""}" type="button" data-g257="${i}">📁 ${esc(a[0].replace(/ department$/i, ""))}</button>`).join("")}` : `<span class="small muted">No Synology folder is set for your department yet - ask Admin.</span>`}
+        ${isAdmin28() ? '<button class="btn sm ghost" type="button" id="c257">⚙ Department folders</button>' : ""}<span style="flex:1"></span>
+        ${$("#n246w", pg) ? '<button class="btn sm" type="button" id="pf257" title="Copy files from this computer into the open Synology folder">⬆ Move files from this PC</button><button class="btn sm" type="button" id="pd257" title="Copy a whole folder (with sub-folders) from this computer">📁⬆ Move a folder from this PC</button><span class="small muted" id="p257s"></span>' : ""}`;
+      $$("[data-g257]", bar).forEach(b => b.onclick = () => go257(pg, L[+b.dataset.g257][1]));
+      const c = $("#c257", bar); if (c) c.onclick = setup257;
+      const a = $("#pf257", bar); if (a) a.onclick = () => fromPC257(pg, false);
+      const b = $("#pd257", bar); if (b) b.onclick = () => fromPC257(pg, true);
+    };
+    let busy = false;
+    const onDraw = async () => {
+      const w = $("#n246w", pg); if (!w || w.dataset.p257 || w.classList.contains("pick")) { paint(); return; } w.dataset.p257 = 1;
+      /* ↔ Move on each row */
+      $$("tr[data-n246i]", w).forEach(tr => { const acts = $(".acts", tr), nm = $("td.nm", tr)?.textContent.replace(/^\S+\s/, "").trim(); if (!acts || !nm || $(".m257", acts)) return;
+        acts.insertAdjacentHTML("afterbegin", `<button class="btn sm ghost m257" type="button" title="Move to another folder">↔</button>`); $(".m257", acts).onclick = e => { e.stopPropagation(); move257(pg, nm); }; });
+      /* a department login stays inside its own folder(s) */
+      const L = mine257();
+      if (!big257() && L && !busy) {
+        const here = crumb257(pg).map(s => s.toLowerCase()), ok = L.some(a => { const s = segs257(a[1]).map(x => x.toLowerCase()); return s.every((x, i) => here[i] === x); });
+        if (!ok && L.length) { busy = true; await go257(pg, L[0][1]); busy = false; return; }
+        if (!L.length) { w.innerHTML = '<div class="empty" style="padding:24px">No Synology folder is set for your department yet - ask Admin to set ⚙ Department folders.</div>'; }
+        const atTop = L.some(a => segs257(a[1]).length === here.length);
+        $$("[data-n246c]", w).forEach(b => { const i = +b.dataset.n246c; if (L.some(a => i < segs257(a[1]).length - 1)) b.style.display = "none"; });
+        if (atTop) { const up = $("[data-n246up]", w); up && up.closest("tr").remove(); }
+      }
+      paint();
+    };
+    new MutationObserver(() => onDraw()).observe(pg, { childList: true, subtree: false });
+    paint(); onDraw();
+  }
+  if (VIEWS.nas246) { const _v = VIEWS.nas246; VIEWS.nas246 = function (v) { const r = _v.apply(this, arguments); try { dress257(v); } catch (e) { console.warn("p257 nas", e); } return r; }; }
+  { const _a = allowed21; allowed21 = function (r) { if (r === "nas257") return false; return _a.apply(this, arguments); }; }
+  try { HELP110?.unshift?.([/department folder|move file|move folder|synology move|from (this|my) pc|local.*synology/i, "📂 Synology files ▸ Department folders / ↔ Move / ⬆ Move from this PC", "nas246", {}, "Each department sees its own Synology folder; move files between folders; move files from this computer to Synology."]); } catch { }
+} catch (e) { console.warn("p257", e); }
+
+/* =============== p258: menus - the same page no longer shows under different names, and every module keeps its file pages in ONE group "📂 Files".
+   Names: 📂 Documents (ERP files, any module) · 🗄 Synology files (the NAS) · 🗂 Department folders (old Documents) · ⚙ Synology connection (Admin) ·
+   ⬇ Import from Synology (2-hour window, Admin) · 🏢 Company documents. Same page in different modules = same name everywhere
+   (e.g. ⏱ Coil time, 💰 Payroll (salary, PF, ESI), Courier register (all)). Nothing is removed. =============== */
+try {
+  const NAME258 = { nas246: "🗄 Synology files", docs133: "📂 Documents", storage: "⚙ Synology connection", sync133: "⬇ Import from Synology", library: "🏢 Company documents", ct189r: "⏱ Coil time" };
+  const FILES258 = ["docs133", "nas246", "docs71", "library", "storage", "sync133", "pfesi231"];
+  const tidy258 = () => {
+    /* one name per page (same route + same options) */
+    const by = {}; MODS32.forEach(M => Object.values(M.groups || {}).forEach(L => (L || []).forEach(c => { const k = c[1] + JSON.stringify(c[2] || {}); (by[k] ||= []).push(c); })));
+    Object.values(by).forEach(L => { if (L.length < 2) return; const names = L.map(c => c[0]); const best = names.slice().sort((a, b) => (/^\p{Extended_Pictographic}/u.test(b) - /^\p{Extended_Pictographic}/u.test(a)) || b.length - a.length)[0]; L.forEach(c => { c[0] = best; }); });
+    MODS32.forEach(M => {
+      Object.values(M.groups || {}).forEach(L => (L || []).forEach(c => {
+        if (NAME258[c[1]] && !(c[1] === "docs133" && /all files/i.test(c[0]))) c[0] = NAME258[c[1]];
+        if (c[1] === "docs71") c[0] = c[2] && c[2].d71 ? "🗂 " + c[2].d71 + " folder (old Documents)" : "🗂 Department folders (old Documents)";
+        if (c[1] === "hr" && c[2] && c[2].hr === "pay") c[0] = "💰 Payroll (salary, PF, ESI)";
+        if (c[1] === "courier" && c[2] && c[2].cr62 === "all") c[0] = "Courier register (all)";
+      }));
+      /* file pages into one group "📂 Files" */
+      const take = []; Object.entries(M.groups || {}).forEach(([g, L]) => { if (g === "📂 Files" || !L) return; for (let i = L.length - 1; i >= 0; i--) if (FILES258.includes(L[i][1])) take.unshift(L.splice(i, 1)[0]); });
+      if (take.length) { const F = (M.groups["📂 Files"] ||= []); const seen = new Set(F.map(c => c[1] + JSON.stringify(c[2] || {}))); take.forEach(c => { const k = c[1] + JSON.stringify(c[2] || {}); if (!seen.has(k)) { seen.add(k); F.push(c); } }); const o = FILES258; F.sort((a, b) => o.indexOf(a[1]) - o.indexOf(b[1])); }
+    });
+  };
+  tidy258(); setTimeout(() => { try { tidy258(); render(); } catch { } }, 1500);
+} catch (e) { console.warn("p258", e); }
+
 boot();
 
 </script>

@@ -52,7 +52,32 @@ function pub(u) { return { email: u.email, contact: u.contact || "", name: u.nam
 function userPages(u) { if (u && u.__pg154 && u.__pgSrc154 === u.pages) return u.__pg154; var out; try { var p = JSON.parse(u.pages || "[]"); out = Array.isArray(p) ? p.filter(function (x) { return /^[a-z0-9]+(\.[a-z0-9]+)?$/.test(x); }).slice(0, 120) : []; } catch (e) { out = []; } try { u.__pg154 = out; u.__pgSrc154 = u.pages; } catch (e2) { } return out; } /* p154: parsed once per user per request */
 function setPerms(u, d) { if (d.pages !== undefined) { var L = Array.isArray(d.pages) ? d.pages : []; u.pages = L.length ? JSON.stringify(userPages({ pages: JSON.stringify(L) })) : ""; } if (d.access !== undefined) u.access = d.access === "view" ? "view" : ""; }
 function appUrl() { return ScriptApp.getService().getUrl(); }
-function mail(to, subject, html, att, inline) { to = noAgm184(to).join(","); if (!to) return; /* p184b: no AGM - agm@ mail goes to HR */ var o = { to: to, subject: subject, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#02315B">' + html + '<p style="color:#888;font-size:12px;margin-top:24px">' + APP + ' · Rivera Coil Manufacturing (I) Pvt Ltd</p></div>', name: APP }; if (att && att.length) o.attachments = att; if (inline) o.inlineImages = inline; MailApp.sendEmail(o); }
+function mail(to, subject, html, att, inline) { to = noAgm184(to).join(","); if (!to) return; /* p184b: no AGM - agm@ mail goes to HR */ var o = { to: to, subject: subject, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#02315B">' + html + '<p style="color:#888;font-size:12px;margin-top:24px">' + APP + ' · Rivera Coil Manufacturing (I) Pvt Ltd</p></div>', name: APP }; if (att && att.length) o.attachments = att; if (inline) o.inlineImages = inline;
+  /* p257: mail to a client / vendor (not a Rivera login or employee) goes as Rivera Sales - from sales@rivera.co.in when the owner's Gmail
+     has it under "Send mail as", else from the owner's account with Reply-To sales@ (Script property MAIL_FROM_EXT to change) */
+  try { if (ext257(to)) { var fr = salesFrom257(); o.replyTo = fr; o.name = "Rivera Sales"; if (alias257(fr)) { GmailApp.sendEmail(o.to, subject, "", { htmlBody: o.htmlBody, name: o.name, from: fr, replyTo: fr, attachments: o.attachments, inlineImages: o.inlineImages }); return; } } } catch (e257) { }
+  MailApp.sendEmail(o); }
+var INT257 = null;
+function salesFrom257() { return String(props().getProperty("MAIL_FROM_EXT") || "sales@rivera.co.in").trim().toLowerCase(); }
+function alias257(a) { try { return GmailApp.getAliases().map(function (x) { return String(x).toLowerCase(); }).indexOf(a) >= 0; } catch (e) { return false; } }
+function ext257(to) {
+  var L = String(to || "").toLowerCase().split(/[,;\s]+/).filter(function (x) { return /@/.test(x); }); if (!L.length) return false;
+  if (!INT257) { INT257 = {}; try { users().getDataRange().getValues().slice(1).forEach(function (r) { INT257[String(r[0]).trim().toLowerCase()] = 1; }); } catch (e) { } try { rows62("emp").forEach(function (x) { if (x.email) INT257[String(x.email).trim().toLowerCase()] = 1; }); } catch (e) { } INT257[String(ADMIN).toLowerCase()] = 1; INT257["riveratap1507@gmail.com"] = 1; }
+  return L.every(function (x) { return !/@rivera\.co\.in$/.test(x) && !INT257[x]; });
+}
+/** p257: run ONCE in the Apps Script editor as the owner (authCheck257 ▸ Run ▸ Allow). Gives the script every permission it uses
+    (internet fetch for Lead Gen, Gmail, Drive, Docs, Calendar, timers) and writes in the log what works. Fixes
+    "You do not have permission to call UrlFetchApp.fetch". After it: Deploy ▸ Manage deployments ▸ Edit ▸ New version. */
+function authCheck257() {
+  var out = [];
+  try { UrlFetchApp.fetch("https://www.google.com/generate_204", { muteHttpExceptions: true }); out.push("Internet (Lead Gen): OK"); } catch (e) { out.push("Internet: " + e); }
+  try { out.push("Gmail aliases: " + (GmailApp.getAliases().join(", ") || "none - add sales@rivera.co.in in Gmail ▸ Settings ▸ Accounts ▸ Send mail as")); } catch (e) { out.push("Gmail: " + e); }
+  try { DriveApp.getRootFolder(); out.push("Drive: OK"); } catch (e) { out.push("Drive: " + e); }
+  try { CalendarApp.getDefaultCalendar(); out.push("Calendar: OK"); } catch (e) { out.push("Calendar: " + e); }
+  try { ScriptApp.getProjectTriggers(); out.push("Timers: OK"); } catch (e) { out.push("Timers: " + e); }
+  try { DocumentApp.getActiveDocument; MailApp.getRemainingDailyQuota(); out.push("Mail quota left today: " + MailApp.getRemainingDailyQuota()); } catch (e) { out.push("Mail: " + e); }
+  Logger.log(out.join("\n")); return out;
+}
 function esc(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 function actLink(action, email) { var exp = Date.now() + 14 * 864e5, body = action + "|" + email + "|" + exp; return appUrl() + "?a=" + action + "&e=" + encodeURIComponent(email) + "&x=" + exp + "&s=" + hmac(body); }
 function btn(href, label, color) { color = color || "#E8711A"; return '<a href="' + href + '" style="display:inline-block;padding:10px 18px;margin:4px 8px 4px 0;border-radius:6px;background:' + color + ';color:#fff;text-decoration:none;font-weight:bold">' + label + '</a>'; }
