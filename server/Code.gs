@@ -247,7 +247,12 @@ function tableHtml(title, head, rows) {
     head.map(function (h) { return '<th style="text-align:left;padding:6px 8px;background:#02315B;color:#fff">' + esc(h) + "</th>"; }).join("") + "</tr>" + rows.join("") + "</table>";
 }
 function dmyS(iso) { iso = String(iso || ""); return iso.length >= 10 ? iso.slice(8, 10) + "-" + iso.slice(5, 7) + "-" + iso.slice(0, 4) : ""; }
+function ensure295() { /* p295: once a day - every automatic timer is put back if missing (follow-ups, lead-gen replies, copper, leads report) */
+  var P = props(), d = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"); if (P.getProperty("ENSURE295") === d) return; P.setProperty("ENSURE295", d);
+  [fuInstall184, lgInstall191, cu266Install, leadEve268Install].forEach(function (f) { try { f(); } catch (e) { } });
+}
 function hourlyWatch() {
+  try { ensure295(); } catch (e295) { }
   var alerts = scanTenderMail(), tw = tdbWatch(alerts), res = applyAlerts(alerts.concat(tw.gemAlerts || [])), P = props();
   alerts = alerts.concat(tw.gemAlerts || []);
   var sent = {}; try { sent = JSON.parse(P.getProperty("ALERTED") || "{}"); } catch (e) { }
@@ -328,6 +333,7 @@ function installAutomation() {
   try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
   try { cu266Install(); } catch (e) { } /* p266: copper rate every hour + morning mail */
   try { leadEve268Install(); } catch (e) { } /* p268: 6:45 PM sales leads report */
+  try { fuInstall184(); } catch (e) { } /* p295: quotation follow-ups 11 AM - on from the start */
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
 }
@@ -2216,16 +2222,19 @@ function mgmtSend162(me, d) {
   log(me.email, "mgmt162", type + " " + no + " → " + to);
   return { ok: true, to: to };
 }
+/* p295: work-update mail shows the From – To time (first start → last finish, 12-hour), not a total of hours */
+function t12_295(t) { var m = String(t || "").match(/^(\d{1,2}):(\d{2})/); if (!m) return String(t || ""); var h = Number(m[1]); return ((h % 12) || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); }
+function span295(items) { var a = (items || []).map(function (i) { return String(i.from || ""); }).filter(function (x) { return /^\d{1,2}:\d{2}/.test(x); }).map(function (x) { return ("0" + x).slice(-5); }).sort(), b = (items || []).map(function (i) { return String(i.to || ""); }).filter(function (x) { return /^\d{1,2}:\d{2}/.test(x); }).map(function (x) { return ("0" + x).slice(-5); }).sort(); return a.length && b.length ? t12_295(a[0]) + " – " + t12_295(b[b.length - 1]) : "—"; }
 function wdMail162(kind, data, before, r, me, mails) {
   if (kind !== "wd" || !data.submittedAt || (before && before.submittedAt === data.submittedAt)) return;
   if (String(props().getProperty("WD_MAIL162") || "1") === "0") return;
   var to = mgmtTo162(); if (!/@/.test(to)) return;
   var ST = { done: ["Completed", "#1e8e3e"], progress: ["In progress", "#1a73e8"], pending: ["Pending", "#E26A0C"] }, mins = 0, nd = 0;
   var it = (data.items || []).map(function (i, k) { var a = String(i.from || ""), b = String(i.to || ""), m = a && b ? (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5))) : 0; if (m > 0) mins += m; if (i.state === "done") nd++; var s = ST[i.state] || ["", "#555"];
-    return "<tr><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + (k + 1) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + esc(i.title) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(a && b ? a + " - " + b : "") + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;color:" + s[1] + ";font-weight:bold'>" + s[0] + (i.state !== "done" && i.pct ? " · " + Number(i.pct) + "%" : "") + "</td></tr>"; }).join("");
+    return "<tr><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + (k + 1) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + esc(i.title) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(a && b ? t12_295(a) + " – " + t12_295(b) : a ? t12_295(a) : "") + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;color:" + s[1] + ";font-weight:bold'>" + s[0] + (i.state !== "done" && i.pct ? " · " + Number(i.pct) + "%" : "") + "</td></tr>"; }).join("");
   var who = data.whoName || me.name || me.email;
   var html = "<p>Dear Sir,</p><p><b>" + esc(who) + "</b> sent today's work update (" + esc(dmyS(data.day || todayIST())) + ").</p>"
-    + "<table style='border-collapse:separate;margin:6px 0 10px'><tr><td style='padding:9px 14px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Works</div><div style='font-size:18px;font-weight:bold'>" + (data.items || []).length + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#1e8e3e;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Completed</div><div style='font-size:18px;font-weight:bold'>" + nd + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#E8711A;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Time</div><div style='font-size:18px;font-weight:bold'>" + Math.floor(mins / 60) + "h " + (mins % 60) + "m</div></td></tr></table>"
+    + "<table style='border-collapse:separate;margin:6px 0 10px'><tr><td style='padding:9px 14px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Works</div><div style='font-size:18px;font-weight:bold'>" + (data.items || []).length + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#1e8e3e;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Completed</div><div style='font-size:18px;font-weight:bold'>" + nd + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#E8711A;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>From – To</div><div style='font-size:18px;font-weight:bold'>" + span295(data.items) + "</div></td></tr></table>"
     + "<table style='border-collapse:collapse;font-size:13px;width:100%'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Work</th><th style='padding:5px 8px;text-align:left'>Time</th><th style='padding:5px 8px;text-align:left'>Status</th></tr>" + it + "</table>"
     + (data.remarks ? "<p><b>Remarks:</b> " + esc(data.remarks) + "</p>" : "") + btn(link62("work"), "Open Work Board", "#02315B");
   mails.push([to, "Work update - " + clean(who, 50) + " - " + dmyS(data.day || todayIST()), html]);
@@ -2515,7 +2524,7 @@ AUTORUN167.fu184 = function () { return fu184(); };
 function mails184(v) { var L = (Array.isArray(v) ? v : String(v || "").split(/[,;\s]+/)).map(function (e) { return String(e || "").trim().toLowerCase(); }).filter(function (e) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e); }); return L.filter(function (e, i) { return L.indexOf(e) === i; }); }
 function html184(t) { return '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.5">' + esc(String(t || "")).replace(/\n/g, "<br>") + "</div>"; }
 function fuInstall184() {
-  var P = props(); if (P.getProperty("FU184_TRIG")) return;
+  var P = props(); /* p295: checks the real timer every time (was skipped once the property was set) */
   if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "fu184"; })) ScriptApp.newTrigger("fu184").timeBased().atHour(11).everyDays(1).inTimezone("Asia/Kolkata").create();
   P.setProperty("FU184_TRIG", new Date().toISOString());
 }
@@ -3036,7 +3045,8 @@ function lgSend191(me, d) {
   log(me.email, "lg191-send", saved.filter(function (x) { return x.status === "sent"; }).length + " sent · " + skip.length + " skipped");
   return { ok: true, sent: saved.filter(function (x) { return x.status === "sent"; }).length, skipped: skip, recs: saved, left: left - saved.length };
 }
-AUTO167.push("lg191");
+AUTO167.push("lgReplies191"); /* p295: the timer is named lgReplies191 */
+AUTORUN167.lgReplies191 = function () { return lgReplies191(); };
 AUTORUN167.lg191 = function () { return lgReplies191(); };
 function lgReplies191() {
   var all = rows62("lg191"), cfg = all.filter(function (x) { return x.cfg; })[0], L = all.filter(function (x) { return !x.cfg && x.status === "sent" && x.thread; }).slice(0, 80);
@@ -3857,3 +3867,5 @@ function loanDue273() {
 }
 /** Admin: run once to check - reads the Jewel Loan Excel from the Synology and logs the loans with their close dates */
 function loan273Test() { var o = loan273Read(); Logger.log(JSON.stringify(o.loans.map(function (l) { return [l.name, l.bank, l.close]; }))); return o; }
+/** p295: Admin - run once: the morning meeting recorder goes LIVE (video + transcript shared with everyone after the meeting) */
+function meetGoLive295() { props().setProperty("MEET_LIVE", "1"); Logger.log("MEET_LIVE = 1 - meeting recording + transcript now go to everyone"); }

@@ -363,7 +363,8 @@ const LIBS = {
   pdflib: "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js",
   pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs",
   pdfjsWorker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs",
-  sheetjs: "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+  sheetjs: "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+  mammoth: "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -26009,7 +26010,7 @@ try {
   if (typeof SEC144 !== "undefined") { const sec = SEC144.find(x => x[1] === "Loans & EMI"); if (sec && !sec[3].some(x => x[1] === "loan273")) sec[3].unshift(["💍 Jewel loans (Synology)", "loan273", {}]); }
   try { HELP110.push([/jewel|gold loan|loan renew/i, "All files ▸ Loans & EMI ▸ Jewel loans", "loan273", {}, "Jewel loan close dates"]); } catch { }
   const dmy273 = d => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "—";
-  const open273 = async (p2, dl) => { try { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const f = new File([u], j.name, { type: j.type }), url = URL.createObjectURL(f); if (dl) { const a = document.createElement("a"); a.href = url; a.download = j.name; a.click(); } else window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } };
+  const open273 = async (p2, dl) => { if (window.nasOpen294) return window.nasOpen294(p2, !!dl); try { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const f = new File([u], j.name, { type: j.type }), url = URL.createObjectURL(f); if (dl) { const a = document.createElement("a"); a.href = url; a.download = j.name; a.click(); } else window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } };
   VIEWS.loan273 = async (v, again) => {
     v.innerHTML = top62("Documents", "💍 Jewel loans", "Live from Synology ▸ Finance ▸ Index ▸ Jewel Loan details.xlsx - Finance and Management get a mail 30, 15, 7, 3, 2, 1 days before each close date and every day after it until the new date is typed.") + `<section class="panel"><div class="body" id="l273b"><p class="muted">Reading the Synology…</p></div></section>`;
     const box = $("#l273b", v);
@@ -26022,11 +26023,18 @@ try {
       const soon = L.filter(l => l.days != null && l.days <= 30).length;
       box.innerHTML = `<div class="hero-strip" style="margin-bottom:12px"><div><span>Jewel loans</span><b>${L.length}</b></div><div><span>Due in 30 days / past</span><b>${soon}</b></div><div><span>Next close date</span><b>${L[0] ? dmy273(L[0].close) : "—"}</b></div><div><span>Read from Synology</span><b style="font-size:14px">${o.at ? new Date(o.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}</b></div></div>`
         + (o.err ? `<p class="small" style="color:#b42318">Synology not reachable just now - showing the last copy (${esc(o.err)})</p>` : "")
-        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm" id="l273x">📗 Open the Excel (change dates here)</button><button type="button" class="btn sm ghost" id="l273r">↻ Read again from Synology</button><button type="button" class="btn sm ghost" id="l273f">📁 Jewel loan folder</button></div>`
-        + (L.length ? `<div style="overflow:auto"><table class="t"><thead><tr><th>Name</th><th>Bank · branch</th><th>Loan a/c</th><th>Type</th><th>Loan date</th><th>Close date</th><th class="n">ROI %</th><th>Status</th><th>Card</th></tr></thead><tbody>${L.map(l => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.bank)}${l.branch ? `<div class="small muted">${esc(l.branch)}</div>` : ""}</td><td class="mono small">${esc(l.acct)}</td><td class="small">${esc(l.type)}</td><td class="small">${dmy273(l.lrDate)}</td><td><b>${dmy273(l.close)}</b></td><td class="n mono">${l.roi === "" ? "" : esc(l.roi)}</td><td>${st(l.days)}</td><td>${card(l).map(f => `<button type="button" class="btn sm ghost" title="${esc(f.name)}" data-l273o="${esc(f.path)}">📕</button>`).join("")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No loans found in the Excel</div>`)
+        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm" id="l273x">📗 Open the Excel</button><button type="button" class="btn sm ghost" id="l273r">↻ Read again from Synology</button><button type="button" class="btn sm ghost" id="l273f">📁 Jewel loan folder</button></div>`
+        + (L.length ? (() => {
+          /* p295: same person has many loans → one folder per person, loans numbered 1, 2, 3… (bank · a/c last 4 · close date) */
+          const key = l => String(l.name || "").toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 4).sort((a, b) => b.length - a.length)[0] || String(l.name || "").toLowerCase();
+          const G = new Map(); L.forEach(l => { const k = key(l); if (!G.has(k)) G.set(k, []); G.get(k).push(l); });
+          return [...G.values()].map(arr => { const nx = arr.find(l => l.days != null), cards = card(arr[0]);
+            return `<details class="panel" style="margin:0 0 10px" ${nx && nx.days <= 30 ? "open" : ""}><summary style="padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>📁 ${esc(arr[0].name)}</b><span class="chip">${arr.length} loan${arr.length > 1 ? "s" : ""}</span>${nx ? `<span class="small muted">next close ${dmy273(nx.close)}</span> ${st(nx.days)}` : ""}${cards.map(f => `<button type="button" class="btn sm ghost" title="${esc(f.name)}" data-l273o="${esc(f.path)}">📕 Loan card</button>`).join("")}</summary>
+              <div style="overflow:auto;padding:0 12px 10px"><table class="t"><thead><tr><th>Loan</th><th>Bank · branch</th><th>Loan a/c</th><th>Type</th><th>Loan date</th><th>Close date</th><th class="n">ROI %</th><th>Status</th></tr></thead><tbody>${arr.map((l, i) => `<tr><td><b>${esc(arr[0].name)} - Loan ${i + 1}</b><div class="small muted">${esc(l.bank)} · ${esc(l.acct)} · ${dmy273(l.close)}</div></td><td>${esc(l.bank)}${l.branch ? `<div class="small muted">${esc(l.branch)}</div>` : ""}</td><td class="mono small">${esc(l.acct)}</td><td class="small">${esc(l.type)}</td><td class="small">${dmy273(l.lrDate)}</td><td><b>${dmy273(l.close)}</b></td><td class="n mono">${l.roi === "" ? "" : esc(l.roi)}</td><td>${st(l.days)}</td></tr>`).join("")}</tbody></table></div></details>`; }).join("");
+        })() : `<div class="empty">No loans found in the Excel</div>`)
         + ((o.files || []).length ? `<h3 style="margin:14px 0 6px">Loan papers on the Synology</h3><div class="row" style="gap:6px;flex-wrap:wrap">${o.files.map(f => `<button type="button" class="btn sm ghost" data-l273o="${esc(f.path)}">📕 ${esc(f.name)}</button>`).join("")}</div>` : "");
       $("#l273r", box).onclick = () => VIEWS.loan273(v, true);
-      $("#l273x", box).onclick = () => open273(o.xl || "/Finance/Index/Jewel Loan details.xlsx", true);
+      $("#l273x", box).onclick = () => open273(o.xl || "/Finance/Index/Jewel Loan details.xlsx", false);
       $("#l273f", box).onclick = () => { try { BIZ.ui.nas271 = Object.assign(BIZ.ui.nas271 || {}, { path: "/Finance/JEWEL LOAN" }); } catch { } location.hash = "#nas271"; };
       $$("[data-l273o]", box).forEach(b => b.onclick = () => open273(b.dataset.l273o));
     } catch (e) { box.innerHTML = `<div class="empty"><b>Can't read the jewel loans</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="l273t">↻ Try again</button></div>`; $("#l273t", box).onclick = () => VIEWS.loan273(v, true); }
@@ -26257,6 +26265,28 @@ try {
     try { if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: f.name }); const w = await h.createWritable(); await w.write(f); await w.close(); toast("Saved: " + f.name); return; } } catch (e) { if (e?.name === "AbortError") return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); toast("Downloading " + f.name);
   };
+  /* p295: Excel and Word open INSIDE the viewer too - Excel as sheets (tabs at the top), Word as the page text with tables and pictures */
+  const css295 = document.createElement("style"); css295.textContent = `.pv295{background:#fff;color:#111;border-radius:8px;width:100%;max-width:1200px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+  .pv295 .tabs{display:flex;gap:4px;padding:8px;background:#eef2f7;flex-wrap:wrap}.pv295 .tabs button{border:1px solid #c9d3df;background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font-weight:600}.pv295 .tabs button.on{background:#02315B;color:#fff;border-color:#02315B}
+  .pv295 .sh{flex:1;overflow:auto}.pv295 table{border-collapse:collapse;font-size:13px}.pv295 td,.pv295 th{border:1px solid #dde3ea;padding:4px 8px;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+  .pv295 th{background:#f4f7fb;position:sticky;top:0;color:#5b6b80;font-weight:600}.pv295 td.rn{background:#f4f7fb;color:#5b6b80;position:sticky;left:0}.pv295 .doc{padding:28px 40px;max-width:900px;margin:0 auto;line-height:1.55}
+  .pv295 .doc table td{white-space:normal}.pv295 .doc img{max-width:100%}`; document.head.appendChild(css295);
+  const office295 = async (file, st) => {
+    if (/\.docx$/i.test(file.name)) {
+      await loadScript(LIBS.mammoth); const r = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      st.innerHTML = `<div class="pv295"><div class="sh"><div class="doc">${r.value || "<p class='muted'>This Word file has no text</p>"}</div></div></div>`; return true;
+    }
+    await loadScript(LIBS.sheetjs); const wb = window.XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+    const col = i => { let s2 = ""; i++; while (i) { const m = (i - 1) % 26; s2 = String.fromCharCode(65 + m) + s2; i = (i - m - 1) / 26; } return s2; };
+    const show = n => {
+      const ws = wb.Sheets[n], g = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", blankrows: true }).slice(0, 3000), w = Math.min(60, Math.max(1, ...g.map(r => r.length)));
+      st.querySelector(".sh").innerHTML = g.length ? `<table><thead><tr><th></th>${Array.from({ length: w }, (_, i) => `<th>${col(i)}</th>`).join("")}</tr></thead><tbody>${g.map((r, i) => `<tr><td class="rn">${i + 1}</td>${Array.from({ length: w }, (_, j) => `<td title="${esc(String(r[j] ?? ""))}">${esc(String(r[j] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="muted" style="padding:20px">This sheet is empty</p>`;
+      st.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.s === n));
+    };
+    st.innerHTML = `<div class="pv295"><div class="tabs">${wb.SheetNames.map(n => `<button type="button" data-s="${esc(n)}">${esc(n)}</button>`).join("")}<span class="small muted" style="margin-left:auto;align-self:center">To change it: ⬇ Download, edit, then ⟳ Replace in the folder</span></div><div class="sh"></div></div>`;
+    st.querySelectorAll(".tabs button").forEach(b => b.onclick = () => show(b.dataset.s)); show(wb.SheetNames[0]); return true;
+  };
+  window.office295 = office295;
   const open294 = async (p2, dl) => {
     const name = p2.split("/").pop(), ov = document.createElement("div"); ov.className = "pv294";
     ov.innerHTML = `<div class="bar"><b>${esc(name)}</b><button type="button" data-a="dl">⬇ Download</button><button type="button" data-a="fs">⤢ Full screen</button><button type="button" class="x" data-a="x">✕ Close</button></div><div class="stage"><div class="spin">Opening from the Synology…</div></div>`;
@@ -26268,9 +26298,10 @@ try {
     ov.querySelector('[data-a="dl"]').onclick = async () => { try { file = file || await get294(p2); save294(file); } catch (e) { toast(e.message, "bad"); } };
     try {
       file = await get294(p2); if (dl) { save294(file); close(); return; }
-      const k = kind294(file.name, file.type), st = ov.querySelector(".stage"); url = URL.createObjectURL(new File([file], file.name, { type: mime294(file.name, file.type) }));
+      const k = kind294(file.name, file.type), st = ov.querySelector(".stage");
+      if (/\.(xlsx|xlsm|xls|ods|docx)$/i.test(file.name)) { try { st.style.alignItems = "stretch"; await office295(file, st); return; } catch (e9) { console.warn("p295 office", e9); st.style.alignItems = ""; } } url = URL.createObjectURL(new File([file], file.name, { type: mime294(file.name, file.type) }));
       st.innerHTML = k === "img" ? `<img src="${url}" alt="">` : k === "video" ? `<video src="${url}" controls autoplay playsinline></video>` : k === "audio" ? `<audio src="${url}" controls autoplay></audio>` : k === "pdf" ? `<iframe src="${url}"></iframe>` : k === "text" ? `<pre>${esc(await file.text())}</pre>`
-        : `<div class="card"><div style="font-size:2.4rem">📄</div><b>${esc(file.name)}</b><p class="muted">Word, Excel and other office files open in their own program. Download it and it opens on this computer.</p><button type="button" class="btn primary" id="pv294d">⬇ Download</button></div>`;
+        : `<div class="card"><div style="font-size:2.4rem">📄</div><b>${esc(file.name)}</b><p class="muted">This kind of file (old .doc, PowerPoint, drawings…) opens in its own program. Download it and it opens on this computer.</p><button type="button" class="btn primary" id="pv294d">⬇ Download</button></div>`;
       const d = st.querySelector("#pv294d"); if (d) d.onclick = () => save294(file);
     } catch (e) { ov.querySelector(".stage").innerHTML = `<div class="card"><b>Could not open this file</b><p class="muted">${esc(e.message || String(e))}</p><p class="small muted">Very big files (over about 40 MB, long videos) can't come through the ERP - open them on the office PC.</p></div>`; }
   };
