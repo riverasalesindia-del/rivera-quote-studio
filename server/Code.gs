@@ -3213,7 +3213,96 @@ function rec201(me, d) {
     log(me.email, "rec201-upload", title + " · " + Math.round(b64.length * 0.75 / 1024) + " KB · " + people.length + " people");
     return { ok: true, id: id };
   }
+  /* p263: 🎥 video / file upload - big files go straight from the browser to Drive in 8 MB pieces (Drive resumable upload, kept by the server) */
+  if (op === "vstart" || op === "vchunk" || op === "vstat") return rc263Video(me, d, op);
   throw "Unknown recorder action";
+}
+/* =============== p263: 🎥 Rivera Recorder - upload a VIDEO (or any audio / video file) of a meeting.
+   The page sends the file in 8 MB pieces; the server passes each piece to one Drive resumable upload (session kept in Script property RC263_<id>),
+   so files far over the 50 MB Apps Script limit work (up to 2 GB). When the last piece lands the file is in "Rivera Recorder - meeting recordings"
+   and a normal recorder row is queued: Gemini reads the video (low resolution, sound first), writes summary + decisions + work + transcript,
+   everyone picked gets view access to the VIDEO and the notes + one mail ("▶ Watch the video"), and Cloud Sync copies it to the Synology. =============== */
+var RC263_MAX = 2 * 1024 * 1024 * 1024, RC263_PIECE = 8 * 1024 * 1024;
+function rc263People(me, d) {
+  var people = [], seen = {};
+  (Array.isArray(d.people) ? d.people : []).forEach(function (p) { var e = String((p && p.email) || "").trim().toLowerCase(), n = clean((p && p.name) || e, 80); if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(e) && !seen[e]) { seen[e] = 1; people.push({ name: n, email: e }); } });
+  if (!seen[me.email] && /@/.test(me.email)) people.unshift({ name: me.name || me.email, email: me.email });
+  return people;
+}
+function rc263Ext(mime, name) {
+  var m = String(name || "").match(/\.([a-z0-9]{2,5})$/i); if (m) return "." + m[1].toLowerCase();
+  return { "video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm", "video/3gpp": ".3gp", "video/x-matroska": ".mkv", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".m4a", "audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/ogg": ".ogg", "audio/webm": ".webm" }[mime] || "";
+}
+function rc263Video(me, d, op) {
+  var P = props(), id = String(d.id || ""); if (!/^[a-z0-9]{10,40}$/.test(id)) throw "Bad recording id";
+  var key = "RC263_" + id, S = rc201J(P.getProperty(key), null);
+  if (op === "vstart") {
+    if (rc201Rows().some(function (r) { return r.id === id; })) return { ok: true, id: id, already: true };
+    if (S) { if (S.by !== me.email) throw "Not your upload"; return { ok: true, id: id, piece: RC263_PIECE, next: rc263Next(S) }; }
+    if (!d.ok201) throw "Confirm that everyone was told the meeting is recorded";
+    var mime = String(d.mime || "").split(";")[0].toLowerCase(); if (!/^(video|audio)\/[a-z0-9.+-]+$/.test(mime)) throw "Only video or audio files can be uploaded here (" + (mime || "unknown type") + ")";
+    var size = Math.round(Number(d.size) || 0); if (size < 2000) throw "The file is empty"; if (size > RC263_MAX) throw "File too big (max 2 GB). Trim the video or record in parts.";
+    var title = clean(d.title || "Meeting", 120), when = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH.mm");
+    var name = when + " - " + title + rc263Ext(mime, d.name);
+    var res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink", { method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+      headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": mime, "X-Upload-Content-Length": String(size) },
+      payload: JSON.stringify({ name: name, parents: [rc201Folder().getId()], description: "Rivera Recorder · " + title + " · uploaded by " + (me.name || me.email) }) });
+    var url = (res.getAllHeaders()["Location"] || res.getAllHeaders()["location"] || "");
+    if (res.getResponseCode() !== 200 || !url) throw "Drive did not start the upload (" + res.getResponseCode() + "): " + res.getContentText().slice(0, 160);
+    S = { by: me.email, byName: me.name || me.email, url: url, size: size, mime: mime, title: title, people: rc263People(me, d), secs: Math.round(Number(d.secs) || 0), at: Date.now(), off: 0,
+      marks: (Array.isArray(d.marks) ? d.marks : []).map(Number).filter(function (x) { return x >= 0 && x < 36000; }).slice(0, 50) };
+    P.setProperty(key, JSON.stringify(S));
+    log(me.email, "rec263-start", title + " · " + Math.round(size / 1048576) + " MB · " + mime);
+    return { ok: true, id: id, piece: RC263_PIECE, next: 0 };
+  }
+  if (!S) { var done = rc201Rows().filter(function (r) { return r.id === id; })[0]; if (done) return { ok: true, id: id, done: true }; throw "Upload not found - start again"; }
+  if (S.by !== me.email) throw "Not your upload";
+  if (op === "vstat") return { ok: true, id: id, piece: RC263_PIECE, next: rc263Next(S) };
+  /* vchunk */
+  var off = Math.round(Number(d.off) || 0), b64 = String(d.b64 || ""); if (!b64) throw "Empty piece";
+  var bytes = Utilities.base64Decode(b64), end = off + bytes.length - 1;
+  if (end >= S.size) throw "Piece goes past the end of the file";
+  if (bytes.length % (256 * 1024) && end !== S.size - 1) throw "Piece size must be a multiple of 256 KB";
+  var r = UrlFetchApp.fetch(S.url, { method: "put", muteHttpExceptions: true, contentType: S.mime, payload: bytes, headers: { "Content-Range": "bytes " + off + "-" + end + "/" + S.size } });
+  var code = r.getResponseCode();
+  if (code === 308) { var rg = String(r.getAllHeaders()["Range"] || r.getAllHeaders()["range"] || ""), m = rg.match(/-(\d+)$/); S.off = m ? Number(m[1]) + 1 : 0; P.setProperty(key, JSON.stringify(S)); return { ok: true, id: id, next: S.off }; }
+  if (code !== 200 && code !== 201) { var nx = rc263Next(S); throw "Drive refused the piece (" + code + ") - it will resume from " + Math.round(nx / 1048576) + " MB. " + r.getContentText().slice(0, 120); }
+  var fileId = JSON.parse(r.getContentText()).id;
+  var row = { id: id, at: new Date(), by: S.by, byName: S.byName, title: S.title, people: S.people, fileId: fileId, mime: S.mime, secs: S.secs, status: "queued", seg: 0, marks: S.marks };
+  rc201Save(row); rec201Install(); P.deleteProperty(key);
+  log(me.email, "rec263-upload", S.title + " · " + Math.round(S.size / 1048576) + " MB · " + S.people.length + " people");
+  return { ok: true, id: id, done: true, next: S.size };
+}
+/* ask Drive how much of the upload it already has (after a network drop) */
+function rc263Next(S) {
+  var r = UrlFetchApp.fetch(S.url, { method: "put", muteHttpExceptions: true, payload: "", headers: { "Content-Range": "bytes */" + S.size } });
+  if (r.getResponseCode() === 308) { var m = String(r.getAllHeaders()["Range"] || r.getAllHeaders()["range"] || "").match(/-(\d+)$/); return m ? Number(m[1]) + 1 : 0; }
+  if (r.getResponseCode() === 200 || r.getResponseCode() === 201) return S.size;
+  throw "The upload session expired - start the upload again";
+}
+/* Gemini Files API for files bigger than Apps Script can hold at once: read Drive in 16 MB ranges, send each piece; progress kept in r.gfile so the next run continues */
+function rc263GemBig(r, file, key, t0) {
+  var g = rc201J(r.gfile, null) || {}, size = file.getSize(), mime = file.getMimeType() || r.mime || "video/mp4";
+  if (!g.up || Date.now() - Number(g.st || 0) > 6 * 36e5) {
+    var s = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/upload/v1beta/files?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      headers: { "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(size), "X-Goog-Upload-Header-Content-Type": mime },
+      payload: JSON.stringify({ file: { display_name: file.getName().slice(0, 120) } }) });
+    var H = s.getAllHeaders(), up = H["x-goog-upload-url"] || H["X-Goog-Upload-URL"] || H["X-Goog-Upload-Url"];
+    if (!up) throw "Gemini upload did not start (" + s.getResponseCode() + "): " + s.getContentText().slice(0, 200);
+    var gran = Number(H["x-goog-upload-chunk-granularity"] || H["X-Goog-Upload-Chunk-Granularity"]) || 8388608;
+    g = { up: up, off: 0, size: size, mime: mime, gran: gran, st: Date.now() };
+  }
+  var piece = Math.max(1, Math.floor(16777216 / g.gran)) * g.gran, tok = ScriptApp.getOAuthToken();
+  while (g.off < g.size && Date.now() - t0 < 4 * 6e4) {
+    var end = Math.min(g.size, g.off + piece) - 1, last = end === g.size - 1;
+    var bytes = UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/files/" + file.getId() + "?alt=media", { headers: { Authorization: "Bearer " + tok, Range: "bytes=" + g.off + "-" + end } }).getContent();
+    var x = UrlFetchApp.fetch(g.up, { method: "post", muteHttpExceptions: true, contentType: mime, payload: bytes, headers: { "X-Goog-Upload-Offset": String(g.off), "X-Goog-Upload-Command": last ? "upload, finalize" : "upload" } });
+    if (x.getResponseCode() !== 200) throw "Gemini upload piece failed (" + x.getResponseCode() + "): " + x.getContentText().slice(0, 200);
+    g.off = end + 1;
+    if (last) { var f = JSON.parse(x.getContentText()).file || {}; g = { name: f.name, uri: f.uri, mime: f.mimeType || mime, state: f.state || "PROCESSING", at: Date.now() }; }
+    r.gfile = g; rc201Save(r);
+  }
+  return g;
 }
 /* Gemini: upload the audio once (Files API, kept 48 h by Google), then small calls - each well under the 60 s fetch limit */
 function rc201Key() { return props().getProperty("GEMINI_KEY") || ""; }
@@ -3229,17 +3318,17 @@ function rc201Upload(file, key) {
   if (r.getResponseCode() !== 200) throw "Gemini upload failed (" + r.getResponseCode() + "): " + r.getContentText().slice(0, 200);
   var f = JSON.parse(r.getContentText()).file || {};
   for (var i = 0; i < 20 && f.state === "PROCESSING"; i++) { Utilities.sleep(3000); f = JSON.parse(UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/" + f.name + "?key=" + encodeURIComponent(key), { muteHttpExceptions: true }).getContentText()); }
-  if (f.state && f.state !== "ACTIVE") throw "Gemini could not read the audio (" + f.state + ")";
-  return { name: f.name, uri: f.uri, mime: f.mimeType || mime, at: Date.now() };
+  if (f.state && f.state !== "ACTIVE" && f.state !== "PROCESSING") throw "Gemini could not read the audio (" + f.state + ")";
+  return { name: f.name, uri: f.uri, mime: f.mimeType || mime, state: f.state || "ACTIVE", at: Date.now() };
 }
 function rc201Ask(g, key, prompt, json, maxTok) {
   var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(rc201Model()) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ contents: [{ parts: [{ file_data: { mime_type: g.mime, file_uri: g.uri } }, { text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTok || 8192, responseMimeType: json ? "application/json" : "text/plain" } }) });
+    payload: JSON.stringify({ contents: [{ parts: [{ file_data: { mime_type: g.mime, file_uri: g.uri } }, { text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTok || 8192, responseMimeType: json ? "application/json" : "text/plain", mediaResolution: /^video\//.test(g.mime || "") ? "MEDIA_RESOLUTION_LOW" : undefined } }) });
   if (r.getResponseCode() !== 200) throw "Gemini answer " + r.getResponseCode() + ": " + r.getContentText().slice(0, 200);
   var c = (JSON.parse(r.getContentText()).candidates || [])[0] || {};
   return ((c.content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
 }
-var RC201CTX = "The audio is a work meeting or phone call at Rivera Coil Manufacturing (India) Pvt Ltd, Erode, Tamil Nadu - coils for HT/LT motors, generators, alternators (winding, insulation, VPI, testing). People speak Tamil, English or a Tamil-English mix. ";
+var RC201CTX = "The recording (audio or video) is a work meeting or phone call at Rivera Coil Manufacturing (India) Pvt Ltd, Erode, Tamil Nadu - coils for HT/LT motors, generators, alternators (winding, insulation, VPI, testing). People speak Tamil, English or a Tamil-English mix. ";
 function rc201Seg(secs) { return 600; } /* 10-minute pieces of transcript per call */
 function rec201Job() {
   var t0 = Date.now(), lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
@@ -3250,7 +3339,17 @@ function rec201Job() {
     var key = rc201Key(), people = rc201J(r.people, []), file = DriveApp.getFileById(r.fileId), S = rc201J(r.summary, null), names = people.map(function (p) { return p.name; }).join(", ");
     if (!key) { rc201Finish(r, file, people, null, "", "No GEMINI_KEY in Script properties - mailed the recording only."); return; }
     var g = rc201J(r.gfile, null);
-    if (!g || Date.now() - Number(g.at || 0) > 40 * 36e5) { g = rc201Upload(file, key); r.gfile = g; rc201Save(r); }
+    if (!g || (g.uri && Date.now() - Number(g.at || 0) > 40 * 36e5)) g = null;
+    if (!g || g.up) {   /* p263: big files (video) go in pieces and may take more than one run */
+      if (file.getSize() > 40 * 1048576) { g = rc263GemBig(r, file, key, t0); if (!g.uri) { r.status = "queued"; rc201Save(r); return; } }
+      else { g = rc201Upload(file, key); r.gfile = g; rc201Save(r); }
+    }
+    if (g.state === "PROCESSING") {   /* Gemini still reading a video - look again, else next run */
+      for (var w = 0; w < 25 && g.state === "PROCESSING" && Date.now() - t0 < 3 * 6e4; w++) { Utilities.sleep(5000); try { g.state = JSON.parse(UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/" + g.name + "?key=" + encodeURIComponent(key), { muteHttpExceptions: true }).getContentText()).state || g.state; } catch (e) { } }
+      r.gfile = g; rc201Save(r);
+      if (g.state === "PROCESSING") { r.status = "queued"; rc201Save(r); return; }
+      if (g.state !== "ACTIVE") { r.gfile = ""; rc201Save(r); throw "Gemini could not read the file (" + g.state + ")"; }
+    }
     if (!S) {
       var p1 = RC201CTX + "People in this meeting (use these spellings when you hear them): " + (names || "unknown") + ".\nListen to the whole recording and return JSON only:\n" +
         '{"title": "short meeting title in English", "summary": ["5 to 8 short sentences in simple English: what was discussed"], "decisions": ["each decision taken"], ' +
@@ -3327,7 +3426,7 @@ function rc201Finish(r, file, people, S, transcript, note) {
       '<p style="margin:0;color:#5b6b7f;font-size:13px">🎙 Rivera Recorder · ' + esc(dd) + ' · recorded by ' + esc(r.byName) + '</p><h2 style="margin:6px 0 12px">' + esc(title) + '</h2>' +
       (mine.length ? '<div style="background:#fff4e5;border-left:4px solid #E8711A;padding:10px 14px;border-radius:6px;margin-bottom:14px"><b>Your work</b>' + li(mine.map(function (a) { return a.task + (a.due ? " - by " + a.due : ""); })) + '</div>' : "") +
       (S ? "<b>Summary</b>" + li(S.summary.length ? S.summary : ["-"]) + (S.decisions.length ? "<b>Decisions</b>" + li(S.decisions) : "") + "<b>Everyone's work</b>" + all : "<p>" + esc(note || "The notes are not ready.") + "</p>") +
-      '<p style="margin-top:16px">' + btn(file.getUrl(), "▶ Listen to the recording", "#1a7f37") + (docUrl ? btn(docUrl, "📄 Notes + transcript", "#02315B") : "") + (mine.length ? btn(SITE + "#plan", "Open my work", "#E8711A") : "") + '</p>' +
+      '<p style="margin-top:16px">' + btn(file.getUrl(), /^video\//.test(String(r.mime || "")) ? "▶ Watch the video" : "▶ Listen to the recording", "#1a7f37") + (docUrl ? btn(docUrl, "📄 Notes + transcript", "#02315B") : "") + (mine.length ? btn(SITE + "#plan", "Open my work", "#E8711A") : "") + '</p>' +
       '<p style="font-size:12px;color:#7b8794">Notes are made by AI from the recording - check names, numbers and technical words against the recording.</p></div>';
     try { mail(e, "Meeting notes: " + title + " · " + Utilities.formatDate(when, "Asia/Kolkata", "dd MMM"), html, att); } catch (er) { log("automation", "rec201-mail-error", e + " " + String(er)); }
   });
