@@ -26342,7 +26342,7 @@ try {
     try {
       if (again || !cache296 || Date.now() - cache296.t > 60000) cache296 = { t: Date.now(), d: await AUTH.call("fw296", {}, 60000) };
       const D = cache296.d, P = D.people || [], floors = [...new Set(P.map(p => p.floor))].sort();
-      if (!F296.floor || !floors.includes(F296.floor)) F296.floor = floors[0] || "";
+      if (!F296.floor || !floors.includes(F296.floor)) F296.floor = [...floors].sort((a, b) => P.filter(p => p.floor === b).length - P.filter(p => p.floor === a).length)[0] || ""; /* the biggest floor first */
       const here = P.filter(p => p.floor === F296.floor), done = D.done || {};
       const nDone = here.filter(p => done["emp:" + p.id]).length;
       let html = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${floors.map(f => `<button type="button" class="btn sm ${f === F296.floor ? "primary" : "ghost"}" data-fw296f="${esc(f)}">${esc(f)} <span class="small">(${P.filter(p => p.floor === f).length})</span></button>`).join("")}<button type="button" class="btn sm ghost" id="fw296r">↻</button></div>`
