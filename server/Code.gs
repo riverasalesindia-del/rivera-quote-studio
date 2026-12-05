@@ -1352,6 +1352,7 @@ function recPut(d, me) {
         all.push(r); st.add(r);
       }
       var data = {}; Object.keys(rec).forEach(function (k) { if (["id", "kind", "no", "by", "at", "_del"].indexOf(k) < 0) data[k] = rec[k]; });
+      if (kind === "lead" && !before && !/T\d/.test(String(data.created || ""))) data.created = now; /* p301: exact creation time for the daily leads mail */
       var js = JSON.stringify(data); if (js.length > 45000) throw "Record too large";
       r.data = js; r.by = me.email; r.at = now;
       if (kind === "po" && data.noManual) r.no = String(data.noManual).slice(0, 40);
@@ -3711,9 +3712,12 @@ function leadEve268(force) {
   var names = {}; try { users().getDataRange().getValues().slice(1).forEach(function (r) { names[String(r[0]).toLowerCase()] = r[1]; }); } catch (e) { }
   var nm = function (e) { return names[String(e || "").toLowerCase()] || String(e || "-").split("@")[0]; };
   var P1 = {}, per = function (e) { e = String(e || "unassigned").toLowerCase(); return P1[e] = P1[e] || { email: e, added: [], acts: [], done: [], missed: [], tomorrow: [], gen: 0 }; };
+  var since301 = P.getProperty("LEADEVE268_AT") || "", nowIso301 = now.toISOString();
+  if (since301 && (now - new Date(since301)) > 7 * 864e5) since301 = ""; /* p301: never more than a week back */
+  var cAt301 = function (l) { try { var c = String(l.created || l.date || ""); if (/T\d/.test(c)) return new Date(c).toISOString(); if (/^\d{4}-\d{2}-\d{2}$/.test(c)) return new Date(c + "T09:00:00+05:30").toISOString(); var g = (l.log || [])[0]; return g && g.at ? new Date(g.at).toISOString() : ""; } catch (e) { return ""; } };
   rows62("lead").forEach(function (l) {
-    var log = l.log || [], created = String(l.created || "").slice(0, 10) || (log[0] ? ist(log[0].at) : "");
-    if (created === day) per(l.owner || l.by).added.push(l);
+    var log = l.log || [], ca = cAt301(l);
+    if (ca && (since301 ? (ca > since301 && ca <= nowIso301) : ist(ca) === day)) { l._c301 = ca; per(l.owner || l.by).added.push(l); }
     var todayActs = log.filter(function (g) { return ist(g.at) === day; });
     todayActs.forEach(function (g) { per(g.by || l.owner).acts.push({ l: l, g: g }); });
     if (["won", "lost"].indexOf(String(l.stage || "")) >= 0) return;
@@ -3729,10 +3733,10 @@ function leadEve268(force) {
   var lname = function (l) { return esc(l.company || "-") + (l.city ? " <span style='color:#888'>(" + esc(l.city) + ")</span>" : ""); };
   var detail = function (p) {
     var h = "";
-    if (p.added.length) h += "<p style='margin:10px 0 4px'><b>🆕 New leads (" + p.added.length + ")</b></p><ul style='margin:0'>" + p.added.map(function (l) { return "<li>" + lname(l) + (l.need ? " - " + esc(String(l.need).slice(0, 90)) : "") + (l.source ? " · " + esc(l.source) : "") + (l.value ? " · ₹" + Number(l.value).toLocaleString("en-IN") : "") + "</li>"; }).join("") + "</ul>";
-    if (p.acts.length) h += "<p style='margin:10px 0 4px'><b>📞 Follow-ups done (" + p.acts.length + ")</b></p><ul style='margin:0'>" + p.acts.map(function (a) { return "<li>" + esc(a.g.type || "Note") + " · " + lname(a.l) + " - " + esc(String(a.g.text || "").slice(0, 140)) + "</li>"; }).join("") + "</ul>";
-    if (p.missed.length) h += "<p style='margin:10px 0 4px;color:#b42318'><b>⚠ Follow-ups due, NOT done (" + p.missed.length + ")</b></p><ul style='margin:0'>" + p.missed.map(function (l) { return "<li>" + lname(l) + " - due " + esc(String(l.next).slice(0, 10)) + (l.nextNote ? " · " + esc(String(l.nextNote).slice(0, 80)) : "") + (l.phone ? " · " + esc(l.phone) : "") + "</li>"; }).join("") + "</ul>";
-    if (p.tomorrow.length) h += "<p style='margin:10px 0 4px'><b>📅 Tomorrow (" + p.tomorrow.length + ")</b></p><ul style='margin:0'>" + p.tomorrow.map(function (l) { return "<li>" + lname(l) + (l.nextNote ? " - " + esc(String(l.nextNote).slice(0, 80)) : "") + "</li>"; }).join("") + "</ul>";
+    if (p.added.length) h += "<p style='margin:10px 0 4px'><b>🆕 New leads (" + p.added.length + ")</b></p><table style='border-collapse:collapse;font-size:13px;width:100%'><tr><th " + th + ">Added</th><th " + th + ">Lead</th><th " + th + ">Company</th><th " + th + ">Contact person</th><th " + th + ">Phone</th><th " + th + ">Email</th><th " + th + ">Need</th><th " + th + ">Source</th><th " + th + ">Value</th></tr>" + p.added.slice().sort(function (a, b) { return String(a._c301).localeCompare(String(b._c301)); }).map(function (l) { var dt = l._c301 ? Utilities.formatDate(new Date(l._c301), "Asia/Kolkata", "dd MMM, h:mm a") : ""; return "<tr><td " + td + " nowrap>" + dt + "</td><td " + td + ">" + esc(l.no || "") + "</td><td " + td + "><b>" + lname(l) + "</b></td><td " + td + ">" + esc(l.contact || "-") + "</td><td " + td + " nowrap>" + (l.phone ? "<a href='tel:" + esc(l.phone) + "'>" + esc(l.phone) + "</a>" : "-") + "</td><td " + td + ">" + (l.email ? "<a href='mailto:" + esc(l.email) + "'>" + esc(l.email) + "</a>" : "-") + "</td><td " + td + ">" + esc(String(l.need || "-").slice(0, 120)) + "</td><td " + td + ">" + esc(l.source || "-") + "</td><td " + td + " nowrap>" + (l.value ? "₹" + Number(l.value).toLocaleString("en-IN") : "-") + "</td></tr>"; }).join("") + "</table>"; /* p303: new leads as a table with contact person, phone, email */
+    if (p.acts.length) h += "<p style='margin:10px 0 4px'><b>📞 Follow-ups done (" + p.acts.length + ")</b></p><ul style='margin:0'>" + p.acts.map(function (a) { return "<li>" + esc(a.g.type || "Note") + " · " + lname(a.l) + (a.l.contact ? " (" + esc(a.l.contact) + ")" : "") + " - " + esc(String(a.g.text || "").slice(0, 140)) + "</li>"; }).join("") + "</ul>";
+    if (p.missed.length) h += "<p style='margin:10px 0 4px;color:#b42318'><b>⚠ Follow-ups due, NOT done (" + p.missed.length + ")</b></p><ul style='margin:0'>" + p.missed.map(function (l) { return "<li>" + lname(l) + (l.contact ? " · " + esc(l.contact) : "") + " - due " + esc(String(l.next).slice(0, 10)) + (l.nextNote ? " · " + esc(String(l.nextNote).slice(0, 80)) : "") + (l.phone ? " · " + esc(l.phone) : "") + "</li>"; }).join("") + "</ul>";
+    if (p.tomorrow.length) h += "<p style='margin:10px 0 4px'><b>📅 Tomorrow (" + p.tomorrow.length + ")</b></p><ul style='margin:0'>" + p.tomorrow.map(function (l) { return "<li>" + lname(l) + (l.contact ? " · " + esc(l.contact) : "") + (l.phone ? " · " + esc(l.phone) : "") + (l.nextNote ? " - " + esc(String(l.nextNote).slice(0, 80)) : "") + "</li>"; }).join("") + "</ul>";
     if (p.gen) h += "<p style='margin:10px 0 4px'>🔎 Lead Gen: " + p.gen + " new companies found</p>";
     return h;
   };
@@ -3743,14 +3747,14 @@ function leadEve268(force) {
   var dd = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy");
   var mg = String(P.getProperty("LEADEVE_TO") || MGMT184);
   mail(mg, "📈 Sales today " + dd + ": " + tot("added") + " new leads · " + tot("acts") + " follow-ups done · " + tot("missed") + " missed",
-    "<p>Today's sales activity (" + dd + "):</p>" + (people.length ? table + people.map(function (p) { return "<h3 style='margin:22px 0 4px;color:#E8711A'>" + esc(nm(p.email)) + "</h3>" + detail(p); }).join("") : "<p><b>No leads added and no follow-ups logged today.</b></p>"));
+    "<p>Today's sales activity (" + dd + "). New leads = every lead added since the last report (" + (since301 ? Utilities.formatDate(new Date(since301), "Asia/Kolkata", "dd MMM, h:mm a") : "today") + "), with the time it was added.</p>" + (people.length ? table + people.map(function (p) { return "<h3 style='margin:22px 0 4px;color:#E8711A'>" + esc(nm(p.email)) + "</h3>" + detail(p); }).join("") : "<p><b>No leads added and no follow-ups logged today.</b></p>"));
   var sent = 1;
   people.forEach(function (p) {
     if (!/@/.test(p.email) || p.email === mg) return;
     try { mail(p.email, "Your sales day " + dd + ": " + p.added.length + " new leads · " + p.acts.length + " follow-ups" + (p.missed.length ? " · " + p.missed.length + " missed" : ""),
       "<p>Hi " + esc(nm(p.email)) + ",</p><p>Your sales activity today:</p>" + detail(p) + (p.missed.length ? "<p><b>Please call the missed ones first thing tomorrow and log it in the lead.</b></p>" : "")); sent++; } catch (e) { }
   });
-  P.setProperty("LEADEVE268_LAST", day); log("automation", "leadeve268", sent + " mails · " + tot("added") + " new · " + tot("acts") + " acts");
+  P.setProperty("LEADEVE268_LAST", day); P.setProperty("LEADEVE268_AT", nowIso301); log("automation", "leadeve268", sent + " mails · " + tot("added") + " new · " + tot("acts") + " acts");
   return { ok: true, mails: sent };
 }
 
