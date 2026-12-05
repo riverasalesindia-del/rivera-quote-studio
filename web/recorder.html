@@ -44,6 +44,14 @@ input[type=text],input[type=email],input[type=password],input[type=search]{displ
 .tag.done{background:#eaf7ef;color:#17784a}.tag.wait{background:#fff4e5;color:#8a5a00}.tag.err{background:#fdecec;color:var(--bad)}
 .it ul{margin:8px 0 0;padding-left:18px;font-size:.86rem}.it .act{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.it .act a,.it .act button{font-size:.82rem;padding:8px 12px;border-radius:9px;text-decoration:none}
 .foot{text-align:center;color:#7b8794;font-size:.78rem;margin-top:10px}
+/* p264 auto meeting */
+.auto{border:2px solid #02A9F0}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid2 label{margin:0}
+input[type=time],select{display:block;width:100%;margin-top:6px;font:inherit;padding:10px 12px;border:1px solid #c9d3df;border-radius:10px;background:#fff}
+.days{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.days label{display:inline-flex;align-items:center;gap:4px;margin:0;font-weight:600;background:#eef3f9;border-radius:20px;padding:6px 10px;font-size:.82rem;cursor:pointer}
+.ast{font-size:.86rem;margin-top:10px;padding:10px 12px;border-radius:10px;background:#eef5fd;color:var(--navy)}.ast.live{background:#fdecec;color:var(--bad);font-weight:700}
+#apv{width:100%;max-height:220px;border-radius:10px;background:#000;margin-top:10px}
+.ov{position:fixed;inset:0;background:rgba(2,49,91,.92);z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;color:#fff;text-align:center;padding:20px}
+.ov button{font-size:1.3rem;padding:22px 30px;border-radius:16px}
 </style></head>
 <body>
 <div class="top"><img src="lh/rivera-logo.png" alt="" onerror="this.src='icons/rivera-mark-512.png'"><div><b>🎙 Rivera Recorder</b><small>Record · notes · transcript · mailed to everyone</small></div><div class="me" id="me"></div></div>
@@ -75,6 +83,21 @@ input[type=text],input[type=email],input[type=password],input[type=search]{displ
       </div>
       <div class="sub" id="vprog" style="margin-top:8px"></div>
     </div>
+  </div>
+
+  <!-- p264: 🤖 Auto meeting recorder - keep open on the meeting PC: starts by itself at the meeting time, stops at the end, uploads, everyone gets video + transcript + notes -->
+  <div class="c auto" id="auto264">
+    <h2>🤖 Auto meeting recorder (video)</h2>
+    <p class="sub" style="color:var(--mut);margin:0 0 12px;font-size:.84rem">Keep this page open on the meeting PC / laptop (plugged in). At the start time it records the meeting video by itself, stops at the end time, uploads, and every person gets the video + full transcript + notes + their work by mail.</p>
+    <label class="consent"><input type="checkbox" id="a_on"><span><b>Auto-record the daily meeting on this device</b></span></label>
+    <div class="grid2" style="margin-top:12px"><label>Starts<input type="time" id="a_s"></label><label>Ends<input type="time" id="a_e"></label></div>
+    <div class="days" id="a_days"></div>
+    <label>Record<select id="a_src"><option value="cam">📷 Camera + microphone (meeting room)</option><option value="screen">🖥 Google Meet screen + microphone (online meeting) - needs 1 tap to start</option></select></label>
+    <label>Title<input id="a_t" type="text" maxlength="80"></label>
+    <label class="consent"><input type="checkbox" id="a_ok"><span>Everyone in this meeting knows it is recorded every day and that the video, transcript and notes are mailed to all of them.</span></label>
+    <div class="row" style="justify-content:flex-start"><button class="b ghost" id="a_test">🎥 Test camera &amp; mic (allow once)</button><button class="b" id="a_now">● Start now</button><button class="b navy hide" id="a_stop">■ Stop &amp; send</button></div>
+    <video id="apv" class="hide" muted playsinline autoplay></video>
+    <div class="ast" id="a_st">Off</div>
   </div>
 
   <div class="c" id="setup">
@@ -258,5 +281,113 @@ async function loadList() {
   } catch (e) { $("#list").innerHTML = `<div class="m err" style="display:block">${esc(e.message)}</div>`; }
 }
 $("#refresh").onclick = loadList;
+
+/* ---- p264: 🤖 Auto meeting recorder (video). Starts by itself at the meeting time (camera), or with one tap (Meet screen - browsers need a tap for screen sharing), stops at the end time / when screen sharing ends, uploads in pieces, everyone gets video + transcript ---- */
+const A264K = "rqs.auto264", DAYN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const a264 = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(A264K) || "{}"); } catch { } return Object.assign({ on: false, s: "09:00", e: "09:30", days: [1, 2, 3, 4, 5, 6], src: "cam", t: "Morning Meeting", ok: false, last: "" }, c); };
+const a264Save = c => localStorage.setItem(A264K, JSON.stringify(c));
+const today264 = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const hm264 = t => { const [h, m] = String(t || "0:0").split(":").map(Number); const d = new Date(); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
+let V = null;   /* running video recording: { rec, chunks, stream, extra[], t0, end, ac } */
+function a264Draw() {
+  const c = a264();
+  $("#a_on").checked = c.on; $("#a_s").value = c.s; $("#a_e").value = c.e; $("#a_src").value = c.src; $("#a_t").value = c.t; $("#a_ok").checked = c.ok;
+  $("#a_days").innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" data-d="${d}" ${c.days.includes(d) ? "checked" : ""}>${DAYN[d]}</label>`).join("");
+  $("#a_days").querySelectorAll("input").forEach(i => i.onchange = a264Read);
+  a264Status();
+}
+function a264Read() {
+  const c = a264(); c.on = $("#a_on").checked; c.s = $("#a_s").value || "09:00"; c.e = $("#a_e").value || "09:30"; c.src = $("#a_src").value; c.t = $("#a_t").value.trim() || "Morning Meeting"; c.ok = $("#a_ok").checked;
+  c.days = [...$("#a_days").querySelectorAll("input:checked")].map(i => +i.dataset.d);
+  if (c.on && !c.ok) { c.on = false; $("#a_on").checked = false; alert("Tick the box that everyone knows the meeting is recorded, then turn Auto on."); }
+  a264Save(c); a264Status(); a264Wake();
+}
+["#a_on", "#a_s", "#a_e", "#a_src", "#a_t", "#a_ok"].forEach(k => $(k).addEventListener("change", a264Read));
+function a264Status(t) {
+  const c = a264(), st = $("#a_st");
+  if (V) { st.className = "ast live"; st.textContent = "● Recording the meeting video - " + mm((Date.now() - V.t0) / 1000) + (V.end ? " · stops by itself at " + new Date(V.end).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "") + " · keep this page open"; return; }
+  st.className = "ast";
+  if (t) { st.textContent = t; return; }
+  if (!c.on) { st.textContent = "Off - tick “Auto-record” to turn it on."; return; }
+  st.textContent = "✓ On - records " + c.days.map(d => DAYN[d]).join(", ") + " " + c.s + "–" + c.e + (c.last === today264() ? " · today's meeting is already done" : "") + ". Keep this page open and the PC awake.";
+}
+let a264Lock = null;
+async function a264Wake() { try { if (a264().on && !a264Lock && document.visibilityState === "visible") { a264Lock = await navigator.wakeLock?.request("screen"); a264Lock?.addEventListener("release", () => a264Lock = null); } } catch { } }
+document.addEventListener("visibilitychange", a264Wake);
+const vMime = () => ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+async function a264Cam() {
+  return navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 854 }, height: { ideal: 480 }, frameRate: { ideal: 12, max: 15 } }, audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+}
+async function a264Screen() {   /* Meet tab / window + its sound, mixed with this PC's microphone */
+  const scr = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 10, max: 12 }, width: { ideal: 1280 } }, audio: true, preferCurrentTab: false, selfBrowserSurface: "exclude", systemAudio: "include" });
+  let mic = null; try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch { }
+  const ac = new (window.AudioContext || window.webkitAudioContext)(), dst = ac.createMediaStreamDestination();
+  if (scr.getAudioTracks().length) ac.createMediaStreamSource(new MediaStream(scr.getAudioTracks())).connect(dst);
+  if (mic) ac.createMediaStreamSource(mic).connect(dst);
+  const out = new MediaStream([...scr.getVideoTracks(), ...dst.stream.getAudioTracks()]);
+  return { stream: out, extra: [scr, mic].filter(Boolean), ac, ended: scr.getVideoTracks()[0] };
+}
+async function a264Start(how) {
+  if (V) return;
+  const c = a264(), mime = vMime();
+  if (!mime) { a264Status("This browser cannot record video - use Chrome or Edge on the PC."); return; }
+  let src;
+  try { src = c.src === "screen" ? await a264Screen() : { stream: await a264Cam(), extra: [] }; }
+  catch (e) { a264Status("Could not start: " + (e.message || e) + (c.src === "cam" ? " - press “Test camera & mic” once and allow it." : "")); return false; }
+  const rec = new MediaRecorder(src.stream, { mimeType: mime, videoBitsPerSecond: c.src === "screen" ? 350000 : 300000, audioBitsPerSecond: 48000 });
+  const end = how === "auto" ? hm264(c.e) : Date.now() + 120 * 6e4;   /* Start now: up to 2 hours, or press Stop */
+  V = { rec, chunks: [], stream: src.stream, extra: src.extra, ac: src.ac, t0: Date.now(), end: end > Date.now() ? end : Date.now() + 30 * 6e4, mime };
+  rec.ondataavailable = e => { if (e.data && e.data.size) V && V.chunks.push(e.data); };
+  rec.onstop = a264Finish;
+  rec.start(15000);
+  if (src.ended) src.ended.onended = () => a264Stop("screen sharing ended");
+  const pv = $("#apv"); pv.srcObject = src.stream; pv.classList.remove("hide");
+  $("#a_stop").classList.remove("hide"); $("#a_now").classList.add("hide"); window.onbeforeunload = () => "The meeting is being recorded";
+  c.last = today264(); a264Save(c); a264Status(); a264Wake();
+  return true;
+}
+function a264Stop(why) { if (!V || V.rec.state === "inactive") return; V.why = why || ""; try { V.rec.stop(); } catch { a264Finish(); } }
+async function a264Finish() {
+  const v = V; if (!v) return; V = null;
+  try { v.stream.getTracks().forEach(t => t.stop()); v.extra.forEach(s => s.getTracks().forEach(t => t.stop())); v.ac?.close(); } catch { }
+  $("#apv").srcObject = null; $("#apv").classList.add("hide"); $("#a_stop").classList.add("hide"); $("#a_now").classList.remove("hide"); window.onbeforeunload = null;
+  const blob = new Blob(v.chunks, { type: (v.mime || "video/webm").split(";")[0] }), s = Math.round((Date.now() - v.t0) / 1000);
+  if (s < 20 || blob.size < 50000) { a264Status("Too short - nothing saved"); return; }
+  if (!PEOPLE.length) await loadPeople();
+  const c = a264(), d = new Date(v.t0);
+  const item = { id: (crypto.randomUUID?.() || String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 32).toLowerCase(), at: v.t0,
+    title: c.t + " - " + d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }), people: PEOPLE.slice(), secs: s, mime: blob.type, marks: [], blob, name: "meeting-" + today264() + ".webm", big: true, auto: 1 };
+  try { await dbPut(item); } catch { }
+  a264Status("Saved on this PC (" + mm(s) + ", " + Math.round(blob.size / 1048576) + " MB) - uploading… keep this page open");
+  await upload(item);
+  let left = []; try { left = await dbAll(); } catch { }
+  a264Status(left.some(x => x.id === item.id) ? "Not uploaded yet (network?) - it is safe on this PC. Press “Upload now” under Waiting to upload." : "✓ Sent: video uploaded. Everyone gets the video + transcript + notes by mail in about 30-60 minutes.");
+}
+/* one tap needed for Meet screen: big button at the meeting time (browser rule) */
+function a264Ask() {
+  if ($("#a264ov")) return;
+  const o = document.createElement("div"); o.className = "ov"; o.id = "a264ov";
+  o.innerHTML = `<div style="font-size:3rem">🎥</div><div style="font-size:1.2rem;font-weight:700">Meeting time - tap to start recording the Google Meet</div><div>Pick the Meet tab / window and tick “Share tab audio”.</div><button class="b" id="a264go">● Start meeting recording</button><button class="b ghost" id="a264no">Not today</button>`;
+  document.body.appendChild(o);
+  try { const ac = new AudioContext(), os = ac.createOscillator(); os.frequency.value = 880; os.connect(ac.destination); os.start(); setTimeout(() => { os.stop(); ac.close(); }, 600); } catch { }
+  try { if (Notification.permission === "granted") new Notification("Rivera Recorder", { body: "Meeting time - tap to start recording" }); } catch { }
+  $("#a264go").onclick = async () => { o.remove(); await a264Start("auto"); };
+  $("#a264no").onclick = () => { o.remove(); const c = a264(); c.last = today264(); a264Save(c); a264Status(); };
+}
+function a264Tick() {
+  const c = a264(), now = Date.now();
+  if (V) { a264Status(); if (now >= V.end) a264Stop("end time"); return; }
+  if (!c.on || !c.ok || !AUTH.valid() || c.last === today264() || !c.days.includes(new Date().getDay())) return;
+  if (now >= hm264(c.s) && now < hm264(c.e) - 60000) { if (c.src === "screen") a264Ask(); else a264Start("auto"); }
+}
+$("#a_test").onclick = async () => {
+  const c = a264();
+  try { const st = c.src === "screen" ? (await a264Screen()).stream : await a264Cam(); const pv = $("#apv"); pv.srcObject = st; pv.classList.remove("hide"); a264Status("✓ Camera & mic work. This browser will remember the permission."); setTimeout(() => { st.getTracks().forEach(t => t.stop()); if (!V) { pv.srcObject = null; pv.classList.add("hide"); } }, 6000); }
+  catch (e) { a264Status("Blocked: " + (e.message || e) + " - allow the camera and microphone for this site."); }
+  try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch { }
+};
+$("#a_now").onclick = async () => { if (!$("#a_ok").checked) { alert("Tick the box that everyone knows the meeting is recorded."); return; } a264Read(); await a264Start("now"); };
+$("#a_stop").onclick = () => { if (confirm("Stop recording and send the video to everyone?")) a264Stop("stopped"); };
+a264Draw(); setInterval(a264Tick, 10000); setTimeout(a264Tick, 3000);
 show();
 </script></body></html>
