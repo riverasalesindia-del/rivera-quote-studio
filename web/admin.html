@@ -26175,6 +26175,18 @@ try {
   };
 } catch (e) { console.warn("p290", e); }
 
+
+/* =============== p291: Management - the "📂 All files" card is back as before (Files · assets & vehicles · banks & passwords · loans · rent ·
+   bond sheets, all in one place), first in Management's 📂 Files group =============== */
+try {
+  const fix291 = () => { const M = MODS32.find(x => x.id === "mgmt"); if (!M) return;
+    const card = ["📂 All files", "docs133", {}, "Files · assets & vehicles · banks & passwords · loans · rent · bond sheets - all in one place"];
+    Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => !(c[1] === "docs133" && !Object.keys(c[2] || {}).length)); });
+    const g = M.groups["📂 Files"] ? "📂 Files" : "Masters"; M.groups[g] = [card, ...(M.groups[g] || [])];
+    try { CARDMOD64.set(card, "mgmt"); } catch { } };
+  fix291(); setTimeout(() => { fix291(); try { if (/^#?(mgmt|home|)$/.test(location.hash.replace(/^#/, ""))) render(); } catch { } }, 1500);
+} catch (e) { console.warn("p291", e); }
+
 </script>
 </body>
 </html>
