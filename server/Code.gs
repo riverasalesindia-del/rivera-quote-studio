@@ -3540,7 +3540,7 @@ function cu266Bme() {
     var head = rows[hi], cols = head.map(function (c, i) { return { i: i, t: dt(c), d: c }; }).filter(function (c) { return c.t; }).sort(function (x, y) { return y.t - x.t; });
     var items = [];
     rows.slice(hi + 1).forEach(function (r) {
-      var name = r[0] || ""; if (!/copper|cc ?r?od|ccr|cathod|armature|acr|electrolytic/i.test(name)) return;
+      var name = r[0] || ""; if (!/copper|cc ?r?od|ccr|cathod|armature|acr|electrolytic/i.test(name) || /nickel|zinc|lead|alumin|brass|tin\b/i.test(name)) return;
       for (var k = 0; k < cols.length; k++) { var v = cu266N(r[cols[k].i]); if (v > 100 && v < 5000 && !/closed/i.test(r[cols[k].i])) { items.push({ name: name, rate: v, date: cols[k].d }); return; } }
     });
     if (items.length && (!best || cols[0].t > best.t)) best = { t: cols[0].t, date: cols[0].d, items: items };
