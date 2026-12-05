@@ -26584,6 +26584,68 @@ try {
   try { HELP110?.unshift?.([/l ?& ?t|like l&t|companies like|big companies|find clients|prospect/i, "Sales ▸ Find clients ▸ 🏗️ Companies like L&T", "find124", {}, "Big companies that buy coils / rewinding - with what to sell and whom to approach."]); } catch { }
 } catch (e) { console.warn("p270", e); }
 
+
+/* =============== p299: 🟫 Roebel bar calculator - Rivera's new hand sheet (05-12-2026), step by step:
+   C = A + 0.3 · D = B + 0.3 · F = E × C · H = F × G · K = I − H · L = K ÷ 0.48 · O = NCE × 1.41 · P = CE × 1.41
+   Q = NCE + 0.5 + 200 · R = CE + 0.5 + 400 · T = (S ÷ 180) × 200 · V = O + P + Q + R + T + U (required copper length)
+   Copper weight = V × A × B × (E × G strips) × 8.89 ÷ 10⁶ kg. Every constant can be changed under ⚙. =============== */
+try {
+  const K299 = "rqs.rb299", D299 = { a: "", b: "", e: "", g: "", i: "", j: "", nce: "", ce: "", s: "", u: "", qty: "", den: 8.89, k_ins: 0.3, k_tape: 0.48, k_f: 1.41, k_q1: 0.5, k_q2: 200, k_r1: 0.5, k_r2: 400, k_t: 200 };
+  const get299 = () => { try { return Object.assign({}, D299, JSON.parse(localStorage.getItem(K299) || "{}")); } catch { return { ...D299 }; } };
+  const set299 = o => { try { localStorage.setItem(K299, JSON.stringify(o)); } catch { } };
+  const n = v => { const x = Number(String(v ?? "").replace(/,/g, "")); return isFinite(x) ? x : 0; };
+  const f = (v, d = 2) => (isFinite(v) ? Number(v) : 0).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const calc299 = o => {
+    const A = n(o.a), B = n(o.b), E = n(o.e), G = n(o.g), I = n(o.i), J = n(o.j), M = n(o.nce), N = n(o.ce), S = n(o.s), U = n(o.u), ins = n(o.k_ins), kf = n(o.k_f) || 1.41;
+    const C = A ? A + ins : 0, D = B ? B + ins : 0, F = E * C, H = F * G, K = I ? I - H : 0, L = (n(o.k_tape) || 0.48) ? K / (n(o.k_tape) || 0.48) : 0;
+    const O = M * kf, P = N * kf, Q = M ? M + n(o.k_q1) + n(o.k_q2) : 0, R = N ? N + n(o.k_r1) + n(o.k_r2) : 0, T = (S / 180) * n(o.k_t);
+    const V = O + P + Q + R + T + U, strips = E * G, kg = V * A * B * strips * (n(o.den) || 8.89) / 1e6, qty = n(o.qty);
+    return { A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, strips, kg, qty, tot: kg * qty, ok: V > 0 && A > 0 && B > 0 && strips > 0 };
+  };
+  VIEWS.rb272 = v => {
+    const o = get299(), X = calc299(o);
+    const inp = (k, l, ph) => `<label class="f">${l}<input type="number" step="any" inputmode="decimal" data-r299="${k}" value="${esc(o[k] ?? "")}" placeholder="${esc(ph || "")}"></label>`;
+    const row = (t, l, fo, val, u, bad) => `<tr${bad ? ' style="color:#b42318"' : ""}><td class="mono"><b>${t}</b></td><td>${l}</td><td class="mono small muted">${fo}</td><td class="n mono"><b>${val}</b></td><td class="small muted">${u}</td></tr>`;
+    v.innerHTML = top62("Sales", "🟫 Roebel bar calculator", "Rivera's Roebel bar sheet - type the sizes; every step, the required copper length and the copper weight come by themselves.")
+      + `<div class="grid g2" style="gap:14px;align-items:start">
+      <section class="panel"><header><h2>Type the sizes</h2><button type="button" class="btn sm ghost" id="r299c">Clear</button></header><div class="body">
+        <h3 class="small muted" style="margin:0 0 6px">Strip</h3><div class="fields">${inp("a", "A · Strip width (mm)")}${inp("b", "B · Strip length / thickness (mm)")}</div>
+        <h3 class="small muted" style="margin:12px 0 6px">Conductors</h3><div class="fields">${inp("e", "E · No. of conductors")}${inp("g", "G · No. of parallel conductors")}</div>
+        <h3 class="small muted" style="margin:12px 0 6px">Bottom (finished bar)</h3><div class="fields">${inp("i", "I · Bottom width (mm)")}${inp("j", "J · Bottom height (mm)")}</div>
+        <h3 class="small muted" style="margin:12px 0 6px">Lengths</h3><div class="fields">${inp("nce", "M · NCE (mm)")}${inp("ce", "N · CE (mm)")}${inp("s", "S · Slot degree (°)")}${inp("u", "U · Bar (slot) length (mm)")}${inp("qty", "Qty of bars", "1")}</div>
+        <details style="margin-top:12px"><summary class="small">⚙ Sheet constants</summary><div class="fields" style="margin-top:8px">
+          ${inp("k_ins", "Insulation allowance (+)", "0.3")}${inp("k_tape", "Tape per layer", "0.48")}${inp("k_f", "Bend factor (×)", "1.41")}
+          ${inp("k_q1", "Q = NCE + …", "0.5")}${inp("k_q2", "Q … + …", "200")}${inp("k_r1", "R = CE + …", "0.5")}${inp("k_r2", "R … + …", "400")}${inp("k_t", "T = (S ÷ 180) × …", "200")}${inp("den", "Copper density (g/cm³)", "8.89")}</div>
+          <button type="button" class="btn sm ghost" id="r299z" style="margin-top:8px">Reset constants to the sheet</button></details>
+      </div></section>
+      <section class="panel"><header><h2>Result</h2><span class="chip ${X.ok ? "ok" : ""}">${X.ok ? f(X.kg, 3) + " kg / bar" : "Fill the sizes"}</span></header><div class="body">
+        <div class="hero-strip" style="margin-bottom:12px"><div><span>Required copper length (V)</span><b>${X.ok ? f(X.V, 1) + " mm" : "—"}</b></div><div><span>Copper weight / bar</span><b>${X.ok ? f(X.kg, 3) + " kg" : "—"}</b></div>${X.qty > 1 ? `<div><span>For ${X.qty} bars</span><b>${f(X.tot, 2)} kg</b></div>` : ""}<div><span>Tape layers (L)</span><b>${X.I ? f(X.L, 1) : "—"}</b></div></div>
+        <div style="overflow:auto"><table class="t"><thead><tr><th></th><th>Step</th><th>Sheet formula</th><th class="n">Value</th><th></th></tr></thead><tbody>
+          ${row("C", "Strip width + insulation", "A + " + f(n(o.k_ins)), f(X.C), "mm")}
+          ${row("D", "Strip length + insulation", "B + " + f(n(o.k_ins)), f(X.D), "mm")}
+          ${row("F", "A. Width", "E × C", f(X.F), "mm")}
+          ${row("H", "A. Length", "F × G", f(X.H), "mm")}
+          ${row("K", "Insulation width & height", "I − H", f(X.K), "mm", X.I && X.K < 0)}
+          ${row("L", "No. of layers", "K ÷ " + f(n(o.k_tape) || 0.48), f(X.L, 1), "layers", X.I && X.K < 0)}
+          ${row("O", "NCE bend", "NCE × " + f(n(o.k_f) || 1.41), f(X.O), "mm")}
+          ${row("P", "CE bend", "CE × " + f(n(o.k_f) || 1.41), f(X.P), "mm")}
+          ${row("Q", "Overhang NCE length", "NCE + " + f(n(o.k_q1), 1) + " + " + f(n(o.k_q2), 0), f(X.Q), "mm")}
+          ${row("R", "Overhang CE length", "CE + " + f(n(o.k_r1), 1) + " + " + f(n(o.k_r2), 0), f(X.R), "mm")}
+          ${row("T", "Slot degree length", "(S ÷ 180) × " + f(n(o.k_t), 0), f(X.T), "mm")}
+          ${row("U", "Bar length", "typed", f(X.U), "mm")}
+          ${row("V", "<b>Required copper length</b>", "O + P + Q + R + T + U", f(X.V, 1), "mm")}
+          ${row("W", "<b>Copper weight</b>", "V × A × B × " + (X.strips || "E×G") + " strips × " + f(n(o.den) || 8.89) + " ÷ 10⁶", f(X.kg, 3), "kg")}
+        </tbody></table></div>
+        ${X.I && X.K < 0 ? `<p class="small" style="color:#b42318">The strips (H = ${f(X.H)} mm) are wider than the bottom width (I) - check the sizes.</p>` : ""}
+        ${X.ok && typeof W27 !== "undefined" ? `<button type="button" class="btn primary" id="r299q" style="margin-top:10px">Use ${f(X.tot || X.kg, 2)} kg in the quote working</button>` : ""}
+      </div></section></div>`;
+    $$("[data-r299]", v).forEach(i => i.oninput = () => { const o2 = get299(); o2[i.dataset.r299] = i.value; set299(o2); clearTimeout(VIEWS.rb272._t); VIEWS.rb272._t = setTimeout(() => { const y = window.scrollY, k = i.dataset.r299; render(); setTimeout(() => { window.scrollTo(0, y); const j = $(`[data-r299="${k}"]`); if (j) { j.focus(); const l = j.value.length; try { j.setSelectionRange(l, l); } catch { } } }, 0); }, 500); });
+    const c = $("#r299c", v); if (c) c.onclick = () => { const o2 = get299(); ["a", "b", "e", "g", "i", "j", "nce", "ce", "s", "u", "qty"].forEach(k => o2[k] = ""); set299(o2); render(); };
+    const z = $("#r299z", v); if (z) z.onclick = () => { const o2 = get299(); Object.keys(D299).filter(k => k.startsWith("k_") || k === "den").forEach(k => o2[k] = D299[k]); set299(o2); render(); };
+    const q = $("#r299q", v); if (q) q.onclick = () => { try { navigator.clipboard?.writeText(f(X.tot || X.kg, 3).replace(/,/g, "")); } catch { } toast("Copper " + f(X.tot || X.kg, 3) + " kg copied - paste it in the copper kg box of the quote working"); location.hash = "#workings"; };
+  };
+} catch (e) { console.warn("p299", e); }
+
 </script>
 </body>
 </html>
