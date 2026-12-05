@@ -25488,7 +25488,7 @@ try {
         if (!W62.team.length) team62().then(() => { if (location.hash.includes("wf185")) render(); }).catch(() => { });
         const me = me28(), U = BIZ.ui, tab = U.wf185 || "to", L = all28("wf185").filter(x => !x.cfg), big = isAdmin28() || (typeof isMD141 === "function" && isMD141()) || canStart254() && (AUTH.user?.role === "management");
         const toMe = toMe254(L, me), byMe = L.filter(x => x.createdBy === me), mineAny = L.filter(x => ST254.some(([k]) => isMine254(x.stages?.[k], me)));
-        const all = big || (typeof window.wfCan185 === "function" && (() => { try { return (all28("wf185").find(c => c.cfg)?.allow || []).includes(me); } catch { return false; } })()) ? L : [...new Set([...toMe, ...byMe, ...mineAny])];
+        const all = big || byMe.length /* p290: whoever gives these works sees all of them */ || (typeof window.wfCan185 === "function" && (() => { try { return (all28("wf185").find(c => c.cfg)?.allow || []).includes(me); } catch { return false; } })()) ? L : [...new Set([...toMe, ...byMe, ...mineAny])];
         const doneL = all.filter(x => x.stage === "done");
         const list = { to: toMe, by: byMe, all, done: doneL }[tab] || toMe, T =(k, l, n) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-wft="${k}">${l} <span class="chip">${n}</span></button>`;
         const late = x => { const d = x.stages?.[x.stage]?.due; return x.stage !== "done" && d && d < todayISO(); };
@@ -26112,6 +26112,69 @@ try {
     };
   };
 } catch (e) { console.warn("p272", e); }
+
+
+/* =============== p290: File workflow - the person who gave it (and Management / Admin) can change it after sending:
+   ✏️ Edit: work name, notes, each step's due date (also department / person of steps not yet done) - everyone in the flow sees the change, history keeps it.
+   🗑 Remove: takes the workflow away (with a reason in the log first).
+   Everyone who is Maker, Checker or Reviewer in a workflow sees it in "All" with every step, date and file. =============== */
+try {
+  const me290 = () => String(me28() || "").toLowerCase();
+  const boss290 = () => { try { return isAdmin28() || (typeof isMD141 === "function" && isMD141()) || AUTH.user?.role === "management"; } catch { return false; } };
+  const owner290 = x => !!x && (boss290() || String(x.createdBy || "").toLowerCase() === me290());
+  const ST290 = [["maker", "Maker"], ["checker", "Checker"], ["reviewer", "Reviewer"]];
+  const D290 = () => [["MANAGEMENT", "riveratap1507@gmail.com"], ["HR", "hr@rivera.co.in"], ["FINANCE", "finance@rivera.co.in"], ["SALES", "sales@rivera.co.in"], ["PURCHASE", "purchase@rivera.co.in"], ["STORE", "inventory@rivera.co.in"], ["PRODUCTION", "production@rivera.co.in"], ["QUALITY", "quality@rivera.co.in"], ["OPERATIONS", "operations@rivera.co.in"], ["IT ADMIN", "crm@rivera.co.in"]]; /* same list as p254 */
+  function wfEdit290(src) {
+    const x = JSON.parse(JSON.stringify(BIZ.rows[src.id] || src)); if (!owner290(x)) return toast("Only the person who gave it (or Management) can change it", "bad");
+    const idx = { maker: 0, checker: 1, reviewer: 2, done: 3 }[x.stage] ?? 0, before = JSON.stringify([x.title, x.notes, ST290.map(([k]) => [x.stages?.[k]?.dept, x.stages?.[k]?.person, x.stages?.[k]?.due])]);
+    const row = ([k, l], j) => { const st = x.stages[k] ||= { dept: "MANAGEMENT" }, open = j >= idx && x.stage !== "done";
+      return `<div class="panel" style="padding:8px 10px;margin:6px 0"><b>${j + 1}. ${l}</b>${j < idx || x.stage === "done" ? ' <span class="chip ok">done</span>' : j === idx ? ' <span class="chip warn">now</span>' : ""}<div class="fields">
+        <label class="f">Department${open ? `<select data-e290d="${k}">${D290().filter(d => k === "reviewer" || d[0] !== "MANAGEMENT").map(d => `<option ${d[0] === st.dept ? "selected" : ""}>${esc(d[0])}</option>`).join("")}</select>` : `<input value="${esc(st.dept || "")}" disabled>`}</label>
+        <label class="f">Person${open ? `<input data-e290p="${k}" value="${esc(st.person || "")}" placeholder="whole department">` : `<input value="${esc(st.person || "")}" disabled>`}</label>
+        <label class="f">Due date<input type="date" data-e290u="${k}" value="${esc(st.due || "")}"></label></div></div>`; };
+    const D = panel28({ title: "✏️ Change file workflow", chips: `<span class="chip">${esc(x.no || "")}</span>`,
+      body: `<label class="f">What is the work *<input id="e290t" value="${esc(x.title || "")}" autocomplete="off"></label><label class="f">Notes<textarea id="e290n" rows="2">${esc(x.notes || "")}</textarea></label>${ST290.map(row).join("")}
+        <p class="small muted">Everyone in the flow sees the change; the history keeps who changed what. Department / person can be changed only for steps not done yet.</p>`,
+      foot: `<button class="btn danger" type="button" id="e290x">🗑 Remove</button><span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" type="button" id="e290s">💾 Save changes</button>` });
+    $("#e290s", D).onclick = async e => {
+      const t = $("#e290t", D).value.trim(); if (!t) return toast("Write what the work is", "bad");
+      const ch = []; if (t !== x.title) ch.push(`name → ${t}`); x.title = t; const n = $("#e290n", D).value.trim(); if (n !== (x.notes || "")) ch.push("notes"); x.notes = n;
+      ST290.forEach(([k, l]) => { const st = x.stages[k], d = $(`[data-e290d="${k}"]`, D), p = $(`[data-e290p="${k}"]`, D), u = $(`[data-e290u="${k}"]`, D);
+        if (d && d.value !== st.dept) { ch.push(`${l} department ${st.dept || "-"} → ${d.value}`); st.dept = d.value; const DD = D290().find(z => z[0] === d.value); st.email = DD ? DD[1] : st.email; delete st.personEmail; delete st.members; }
+        if (p && p.value.trim() !== (st.person || "")) { ch.push(`${l} person ${st.person || "whole dept"} → ${p.value.trim() || "whole dept"}`); st.person = p.value.trim(); delete st.personEmail; }
+        if (u && u.value !== (st.due || "")) { ch.push(`${l} due ${st.due ? dmy(st.due) : "-"} → ${u.value ? dmy(u.value) : "-"}`); st.due = u.value; } });
+      if (JSON.stringify([x.title, x.notes, ST290.map(([k]) => [x.stages[k]?.dept, x.stages[k]?.person, x.stages[k]?.due])]) === before) return closeDrawer26();
+      logAdd28(x, "Changed", ch.join(" · "));
+      if (await save28(e.target, x, "Changed - everyone in the flow sees it")) { closeDrawer26(); render(); }
+    };
+    $("#e290x", D).onclick = async e => {
+      const why = prompt(`Remove "${x.title}"? Write the reason (it is kept in the log):`); if (why === null) return; if (!why.trim()) return toast("Write the reason", "bad");
+      const b = e.target; b.disabled = true;
+      try { logAdd28(x, "Removed", why.trim()); x.removed290 = { by: me290(), at: new Date().toISOString(), why: why.trim() }; await bizPut28(x); await bizDel28(x.id); toast("Removed"); closeDrawer26(); render(); }
+      catch (er) { b.disabled = false; toast(er.message, "bad"); }
+    };
+  }
+  window.wfEdit290 = wfEdit290;
+  const _v290 = VIEWS.wf185;
+  VIEWS.wf185 = function (v) {
+    const r = _v290.apply(this, arguments);
+    try {
+      const me = me290(), L = all28("wf185").filter(x => !x.cfg);
+      const inFlow = x => String(x.createdBy || "").toLowerCase() === me || ST290.some(([k]) => { const s = x.stages?.[k] || {}; try { return window.wfMine254 ? window.wfMine254(s, me) : String(s.email || "").toLowerCase() === me; } catch { return false; } });
+      /* "All" for a normal login = every workflow they are part of (as giver, Maker, Checker or Reviewer) */
+      const tabAll = $$("[data-wft]", v).find(b => b.dataset.wft === "all"); if (tabAll && !boss290()) { const n = L.filter(inFlow).length; const c = $(".chip", tabAll); if (c) c.textContent = n; }
+      if ((BIZ.ui.wf185 || "to") === "all" && !boss290()) { const body = $("table.t tbody", v), keep = new Set(L.filter(inFlow).map(x => x.id));
+        const have = new Set($$("tr[data-wfr]", v).map(t => t.dataset.wfr)); if ([...keep].some(id => !have.has(id))) { BIZ.ui.wf185_all290 = 1; } }
+      /* edit / remove button for the giver, Management and Admin */
+      const hd = $("table.t thead tr", v); if (hd && !hd.dataset.p290) { hd.dataset.p290 = 1; hd.insertAdjacentHTML("beforeend", "<th></th>"); }
+      $$("tr[data-wfr]", v).forEach(t => { const x = BIZ.rows[t.dataset.wfr]; t.insertAdjacentHTML("beforeend", `<td>${owner290(x) ? `<button class="btn sm ghost" type="button" data-e290="${esc(x.id)}" title="Change dates / remove">✏️</button>` : ""}</td>`); });
+      $$("[data-e290]", v).forEach(b => b.onclick = ev => { ev.stopPropagation(); wfEdit290(BIZ.rows[b.dataset.e290]); });
+      const p = $(".topbar p", v); if (p && !p.dataset.p290) { p.dataset.p290 = 1; p.innerHTML += " The person who gave it can change dates or remove it with ✏️."; }
+    } catch (e) { console.warn("p290 view", e); }
+    return r;
+  };
+} catch (e) { console.warn("p290", e); }
+
 </script>
 </body>
 </html>
