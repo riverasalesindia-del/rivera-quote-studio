@@ -26187,6 +26187,21 @@ try {
   fix291(); setTimeout(() => { fix291(); try { if (/^#?(mgmt|home|)$/.test(location.hash.replace(/^#/, ""))) render(); } catch { } }, 1500);
 } catch (e) { console.warn("p291", e); }
 
+
+/* =============== p292: Management (riveratap1507@gmail.com / any Management login) sees every Work Board and Management card -
+   ➕ Assign work, 📤 Given by me, 👥 Team work, Work update, 📁 File workflow … - without Admin ticking each page =============== */
+try {
+  const _mt292 = myTokens34;
+  myTokens34 = function () {
+    const p = _mt292.apply(this, arguments); if (!p) return p;
+    if (!(p.includes("dept.mgmt") || AUTH.user?.role === "management")) return p;
+    const add = [];
+    ["work", "mgmt"].forEach(id => { const M = MODS32.find(m => m.id === id); if (M) Object.values(M.groups).flat().forEach(c => { const t = tok34(c); if (!p.includes(t) && !add.includes(t)) add.push(t); }); });
+    ["wf185", "work.team", "work.given", "work.assign", "work.dash", "work.upd", "work.plan", "work.rem"].forEach(t => { if (!p.includes(t) && !add.includes(t)) add.push(t); });
+    return add.length ? p.concat(add) : p;
+  };
+} catch (e) { console.warn("p292", e); }
+
 </script>
 </body>
 </html>
