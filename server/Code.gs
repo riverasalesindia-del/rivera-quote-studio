@@ -3571,6 +3571,7 @@ function cu266Install() {
   ScriptApp.newTrigger("cu266Job").timeBased().everyHours(1).create();
 }
 function cu266Api(me, d) {
+  try { if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "cu266Job"; })) cu266Install(); } catch (e) { }   /* timer installs itself the first time anyone opens the ladder */
   var o = null; try { o = JSON.parse(props().getProperty("CU266") || "null"); } catch (e) { }
   if (d.op === "refresh" || !o || Date.now() - new Date(o.at).getTime() > 3 * 36e5) o = cu266Fetch();
   return { ok: true, cu: o };
