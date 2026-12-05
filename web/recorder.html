@@ -95,7 +95,7 @@ input[type=time],select{display:block;width:100%;margin-top:6px;font:inherit;pad
     <label>Record<select id="a_src"><option value="cam">📷 Camera + microphone (meeting room)</option><option value="screen">🖥 Google Meet screen + microphone (online meeting) - needs 1 tap to start</option></select></label>
     <label>Title<input id="a_t" type="text" maxlength="80"></label>
     <label class="consent"><input type="checkbox" id="a_ok"><span>Everyone in this meeting knows it is recorded every day and that the video, transcript and notes are mailed to all of them.</span></label>
-    <div class="row" style="justify-content:flex-start"><button class="b ghost" id="a_test">🎥 Test camera &amp; mic (allow once)</button><button class="b" id="a_now">● Start now</button><button class="b navy hide" id="a_stop">■ Stop &amp; send</button></div>
+    <div class="row" style="justify-content:flex-start"><a class="b ghost" href="Rivera-Recorder-Setup.bat" download style="text-decoration:none" title="Run once on the meeting PC: Chrome opens by itself every Mon-Sat 08:57, records 09:00-09:30 and sends - nobody has to touch it">⬇ Meeting PC auto-start (Windows, run once)</a><button class="b ghost" id="a_test">🎥 Test camera &amp; mic (allow once)</button><button class="b" id="a_now">● Start now</button><button class="b navy hide" id="a_stop">■ Stop &amp; send</button></div>
     <video id="apv" class="hide" muted playsinline autoplay></video>
     <div class="ast" id="a_st">Off</div>
   </div>
@@ -288,6 +288,16 @@ const a264 = () => { let c = {}; try { c = JSON.parse(localStorage.getItem(A264K
 const a264Save = c => localStorage.setItem(A264K, JSON.stringify(c));
 const today264 = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const hm264 = t => { const [h, m] = String(t || "0:0").split(":").map(Number); const d = new Date(); d.setHours(h || 0, m || 0, 0, 0); return d.getTime(); };
+/* p265: the meeting-PC launcher opens recorder.html?auto=cam|screen&s=09:00&e=09:30&days=1-6 - that turns Auto on by itself, no ticks */
+(() => { try {
+  const q = new URLSearchParams(location.search), a = q.get("auto"); if (!a) return;
+  const c = a264(); c.on = true; c.ok = true; c.src = a === "screen" ? "screen" : "cam";
+  if (/^\d{1,2}:\d{2}$/.test(q.get("s") || "")) c.s = q.get("s").padStart(5, "0");
+  if (/^\d{1,2}:\d{2}$/.test(q.get("e") || "")) c.e = q.get("e").padStart(5, "0");
+  const d = q.get("days"); if (d) { const m = d.match(/^(\d)-(\d)$/); c.days = m ? Array.from({ length: +m[2] - +m[1] + 1 }, (_, i) => (+m[1] + i) % 7) : d.split(",").map(Number).filter(n => n >= 0 && n < 7); }
+  if (q.get("t")) c.t = q.get("t").slice(0, 80);
+  a264Save(c);
+} catch { } })();
 let V = null;   /* running video recording: { rec, chunks, stream, extra[], t0, end, ac } */
 function a264Draw() {
   const c = a264();
@@ -374,11 +384,12 @@ function a264Ask() {
   $("#a264go").onclick = async () => { o.remove(); await a264Start("auto"); };
   $("#a264no").onclick = () => { o.remove(); const c = a264(); c.last = today264(); a264Save(c); a264Status(); };
 }
+let a264Busy = false;
 function a264Tick() {
   const c = a264(), now = Date.now();
   if (V) { a264Status(); if (now >= V.end) a264Stop("end time"); return; }
   if (!c.on || !c.ok || !AUTH.valid() || c.last === today264() || !c.days.includes(new Date().getDay())) return;
-  if (now >= hm264(c.s) && now < hm264(c.e) - 60000) { if (c.src === "screen") a264Ask(); else a264Start("auto"); }
+  if (now >= hm264(c.s) && now < hm264(c.e) - 60000) { if (a264Busy) return; a264Busy = true; a264Start("auto").then(ok => { a264Busy = false; if (ok === false && c.src === "screen") a264Ask(); }); }
 }
 $("#a_test").onclick = async () => {
   const c = a264();
