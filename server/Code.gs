@@ -3694,7 +3694,7 @@ function nas271Sid(fresh) {
   var C = CacheService.getScriptCache(), sid = fresh ? null : C.get("NAS271_SID"); if (sid) return sid;
   var P = props(), u = P.getProperty("NAS_USER"), pw = P.getProperty("NAS_PASS");
   if (!u || !pw) throw "Synology login not set yet - Admin: add NAS_USER and NAS_PASS in Script properties";
-  var r = UrlFetchApp.fetch(nas271Url() + "/webapi/auth.cgi?api=SYNO.API.Auth&version=6&method=login&session=FileStation&format=sid&account=" + encodeURIComponent(u) + "&passwd=" + encodeURIComponent(pw), { muteHttpExceptions: true, followRedirects: true });
+  var r = UrlFetchApp.fetch(nas271Url() + "/webapi/entry.cgi?api=SYNO.API.Auth&version=6&method=login&session=FileStation&format=sid&account=" + encodeURIComponent(u) + "&passwd=" + encodeURIComponent(pw), { muteHttpExceptions: true, followRedirects: true });
   var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) { throw "Synology did not answer (" + r.getResponseCode() + ") - is the NAS on?"; }
   if (!j.success) throw "Synology login failed (code " + (j.error && j.error.code) + ") - check NAS_USER / NAS_PASS";
   C.put("NAS271_SID", j.data.sid, 1200); return j.data.sid;
