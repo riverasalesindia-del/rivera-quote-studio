@@ -1687,7 +1687,7 @@ function docExpiry233() {
   var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), t0 = new Date(today).getTime(), dow = new Date(today).getDay();
   var L = fileList().filter(function (f) { var m = f.meta || {}; return !m.del && m.renew === "yes" && m.expiry; }).map(function (f) { f.days = Math.round((new Date(f.meta.expiry).getTime() - t0) / 864e5); return f; });
   /* mail on 60 / 30 / 15 / 7 / 3 / 1 / 0 days before, and every Monday for expired papers - no daily flood */
-  var hit = L.filter(function (f) { return [60, 30, 15, 7, 3, 1, 0].indexOf(f.days) >= 0 || (f.days < 0 && dow === 1); });
+  var hit = L.filter(function (f) { return [60, 30, 15].indexOf(f.days) >= 0 || (f.days >= 0 && f.days <= 10) || (f.days < 0 && dow === 1); }); /* p305: every day from 10 days before */
   if (!hit.length) return 0;
   hit.sort(function (a, b) { return a.days - b.days; });
   var row = function (f) { var m = f.meta; return "<tr><td style='padding:5px 10px;border-bottom:1px solid #eee'><b>" + esc(m.title || f.name) + "</b><br><small style='color:#6b7686'>" + esc((m.group || "Documents") + (m.sub ? " ▸ " + m.sub : "")) + "</small></td><td style='padding:5px 10px;border-bottom:1px solid #eee;color:" + (f.days < 0 ? "#b42318" : f.days <= 7 ? "#b06000" : "#1d2939") + "'><b>" + (f.days < 0 ? "Expired " + (-f.days) + " days ago" : f.days === 0 ? "Expires TODAY" : "in " + f.days + " days") + "</b><br><small>" + esc(m.expiry) + "</small></td></tr>"; };
@@ -3679,7 +3679,7 @@ function emiDue304() {
     if (c.reg116 !== "noe" || c.del || /closed|repaid|settled/i.test(String(c.status || "") + " " + String(c.note || "").slice(0, 40))) return;
     var nx = /^\d{4}-\d{2}-\d{2}/.test(String(c.next || "")) ? String(c.next).slice(0, 10) : nextFromDay(c.emiDay); if (!nx) return;
     var days = Math.round((new Date(nx + "T00:00:00Z").getTime() - t0) / 864e5);
-    if ([7, 3, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -5)) hit.push({ c: c, date: nx, days: days });
+    if ((days >= 0 && days <= 10) || (days < 0 && days >= -5)) hit.push({ c: c, date: nx, days: days }); /* p305: every day from 10 days before */
   });
   if (!hit.length) return 0;
   hit.sort(function (a, b) { return a.days - b.days; });
@@ -3709,7 +3709,7 @@ function vehDue267() {
     VK267.forEach(function (k) {
       var d = String(a[k[0]] || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
       var days = Math.round((new Date(d + "T00:00:00+05:30").getTime() - t0) / 864e5);
-      if ([30, 15, 7, 3, 2, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -7)) hit.push({ v: a, paper: k[1], date: d, days: days });
+      if ([30, 15].indexOf(days) >= 0 || (days >= 0 && days <= 10) || (days < 0 && days >= -7)) hit.push({ v: a, paper: k[1], date: d, days: days }); /* p305: every day from 10 days before */
     });
   });
   if (!hit.length) return 0;
@@ -3930,7 +3930,7 @@ function loan273Api(me, d) {
 }
 function loanDue273() {
   var o = loan273Read(), t0 = new Date(Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd") + "T00:00:00Z").getTime(), hit = [];
-  (o.loans || []).forEach(function (l) { if (!l.close) return; var days = Math.round((new Date(l.close + "T00:00:00Z").getTime() - t0) / 864e5); if ([30, 15, 7, 3, 2, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -15)) { l.days = days; hit.push(l); } });
+  (o.loans || []).forEach(function (l) { if (!l.close) return; var days = Math.round((new Date(l.close + "T00:00:00Z").getTime() - t0) / 864e5); if ([30, 15].indexOf(days) >= 0 || (days >= 0 && days <= 10) || (days < 0 && days >= -15)) { l.days = days; hit.push(l); } /* p305: every day from 10 days before */ });
   if (!hit.length) return 0;
   hit.sort(function (a, b) { return a.days - b.days; });
   var dmy = function (d) { return d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "-"; }, td = "style='border:1px solid #dde3ea;padding:6px'";
