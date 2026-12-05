@@ -26202,6 +26202,20 @@ try {
   };
 } catch (e) { console.warn("p292", e); }
 
+
+/* =============== p293: the top drop-down shows only Transactions / Masters / Reports - so Management's 📂 All files (and the other
+   📂 Files cards) also go into Masters, first =============== */
+try {
+  const fix293 = () => { const M = MODS32.find(x => x.id === "mgmt"); if (!M) return;
+    const F = (M.groups["📂 Files"] || []), Ms = (M.groups.Masters ||= []);
+    const all = F.find(c => c[1] === "docs133") || ["📂 All files", "docs133", {}, "Files · assets & vehicles · banks & passwords · loans · rent · bond sheets - all in one place"];
+    const want = [all, ...F.filter(c => c !== all)];
+    M.groups.Masters = [...want, ...Ms.filter(c => !want.some(w => w[1] === c[1] && JSON.stringify(w[2] || {}) === JSON.stringify(c[2] || {})))];
+    delete M.groups["📂 Files"];
+    want.forEach(c => { try { CARDMOD64.set(c, "mgmt"); } catch { } }); };
+  fix293(); setTimeout(() => { fix293(); try { render(); } catch { } }, 1700);
+} catch (e) { console.warn("p293", e); }
+
 </script>
 </body>
 </html>
