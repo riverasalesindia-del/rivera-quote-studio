@@ -250,6 +250,7 @@ function dmyS(iso) { iso = String(iso || ""); return iso.length >= 10 ? iso.slic
 function ensure295() { /* p295: once a day - every automatic timer is put back if missing (follow-ups, lead-gen replies, copper, leads report) */
   var P = props(), d = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"); if (P.getProperty("ENSURE295") === d) return; P.setProperty("ENSURE295", d);
   [fuInstall184, lgInstall191, cu266Install, leadEve268Install].forEach(function (f) { try { f(); } catch (e) { } });
+  try { if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "hrDates71"; })) ScriptApp.newTrigger("hrDates71").timeBased().atHour(8).nearMinute(30).everyDays(1).inTimezone("Asia/Kolkata").create(); } catch (e296) { } /* p296: the 8:30 due-date mails (loans, vehicles, certificates, papers) */
 }
 function hourlyWatch() {
   try { ensure295(); } catch (e295) { }
@@ -1031,6 +1032,7 @@ function api(d) {
   if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
   if (a === "nas271") return nas271(me, d); /* p271: 🗄 Synology department folders live inside the ERP */
   if (a === "loan273") return loan273Api(me, d); /* p273: 💍 jewel loans from Synology */
+  if (a === "fw296") return fw296(me, d); /* p296: 🏭 floor work update - pick the floor, tap your name, type your work */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
   if (a === "dmStop184") return dmStop184(me, d);
@@ -1425,7 +1427,7 @@ var MD154 = null; function md62() { if (MD154 === null) { MD154 = String(props()
 function own62(r, me) {
   var x = data62(r), e = me.email;
   if (r.kind === "wk") return x.to === e || x.from === e || r.by === e;
-  if (r.kind === "wd") return x.who === e;
+  if (r.kind === "wd") return x.who === e || x.enteredBy === e; /* p296: floor work update typed for a worker */
   if (r.kind === "cr") return x.forEmail === e || x.byEmail === e || r.by === e;
   if (r.kind === "ho") return x.emp === e || x.to === e;
   if (r.kind === "rm") return x.who === e || r.by === e;
@@ -1678,7 +1680,7 @@ function docExpiry233() {
   hit.sort(function (a, b) { return a.days - b.days; });
   var row = function (f) { var m = f.meta; return "<tr><td style='padding:5px 10px;border-bottom:1px solid #eee'><b>" + esc(m.title || f.name) + "</b><br><small style='color:#6b7686'>" + esc((m.group || "Documents") + (m.sub ? " ▸ " + m.sub : "")) + "</small></td><td style='padding:5px 10px;border-bottom:1px solid #eee;color:" + (f.days < 0 ? "#b42318" : f.days <= 7 ? "#b06000" : "#1d2939") + "'><b>" + (f.days < 0 ? "Expired " + (-f.days) + " days ago" : f.days === 0 ? "Expires TODAY" : "in " + f.days + " days") + "</b><br><small>" + esc(m.expiry) + "</small></td></tr>"; };
   var html = "<p>These papers need renewal. Renew them, then open <b>Documents ▸ 🔄 Renewals</b> and press <b>⬆ Renewed copy</b> - the old one is kept as (old).</p><table style='border-collapse:collapse'>" + hit.map(row).join("") + "</table><p>" + btn(link62("ren232"), "Open Renewals") + "</p>";
-  var to = String(props().getProperty("RENEW_TO") || (MGMT184 + ",crm@rivera.co.in,hr@rivera.co.in"));
+  var to = String(props().getProperty("RENEW_TO") || (MGMT184 + ",finance@rivera.co.in,crm@rivera.co.in,hr@rivera.co.in")); /* p296: Finance too */
   noAgm184(to).forEach(function (a) { a = String(a).trim(); if (/@/.test(a)) try { mail(a, "Papers to renew: " + hit.length + " (" + clean(hit[0].meta.title || hit[0].name, 50) + (hit.length > 1 ? " +" + (hit.length - 1) : "") + ")", html); } catch (e) { } });
   log("automation", "doc-expiry", hit.length + " papers");
   return hit.length;
@@ -1909,7 +1911,7 @@ function certExpiry124() {
   if (!L.length) return;
   L.sort(function (a, b) { return a.days - b.days; });
   var html = "<p>These company certificates need renewal. After renewing, open <b>Sales ▸ Company certificates</b>, upload the new copy and type the new 'Valid till' date - quotations then use the new copy.</p><table style='border-collapse:collapse'>" + L.map(function (c) { return "<tr><td style='padding:4px 10px;border-bottom:1px solid #eee'><b>" + esc(c.name) + "</b>" + (c.certNo ? " · " + esc(c.certNo) : "") + "</td><td style='padding:4px 10px;border-bottom:1px solid #eee;color:" + (c.days < 0 ? "#b00020" : "#b35c00") + "'>" + (c.days < 0 ? "EXPIRED " + c.expiry : "expires " + c.expiry + " (" + c.days + " days)") + "</td></tr>"; }).join("") + "</table>";
-  noAgm184(props().getProperty("CERT_TO") || "crm@rivera.co.in,hr@rivera.co.in,sales@rivera.co.in").forEach(function (to) { to = to.trim(); if (/@/.test(to)) try { mail(to, "Certificates to renew: " + L.length + " (" + L[0].name + (L.length > 1 ? " +" + (L.length - 1) : "") + ")", html); } catch (e) { } });
+  noAgm184(props().getProperty("CERT_TO") || certTo296()).forEach(function (to) { to = to.trim(); if (/@/.test(to)) try { mail(to, "Certificates to renew: " + L.length + " (" + L[0].name + (L.length > 1 ? " +" + (L.length - 1) : "") + ")", html); } catch (e) { } });
   log("automation", "cert-expiry", L.length + " certificates");
 }
 
@@ -2237,7 +2239,7 @@ function wdMail162(kind, data, before, r, me, mails) {
     + "<table style='border-collapse:separate;margin:6px 0 10px'><tr><td style='padding:9px 14px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Works</div><div style='font-size:18px;font-weight:bold'>" + (data.items || []).length + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#1e8e3e;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Completed</div><div style='font-size:18px;font-weight:bold'>" + nd + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#E8711A;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>From – To</div><div style='font-size:18px;font-weight:bold'>" + span295(data.items) + "</div></td></tr></table>"
     + "<table style='border-collapse:collapse;font-size:13px;width:100%'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Work</th><th style='padding:5px 8px;text-align:left'>Time</th><th style='padding:5px 8px;text-align:left'>Status</th></tr>" + it + "</table>"
     + (data.remarks ? "<p><b>Remarks:</b> " + esc(data.remarks) + "</p>" : "") + btn(link62("work"), "Open Work Board", "#02315B");
-  mails.push([to, "Work update - " + clean(who, 50) + " - " + dmyS(data.day || todayIST()), html]);
+  mails.push([to, "Work update - " + clean(who, 50) + (data.floor ? " (" + clean(data.floor, 30) + ")" : "") + " - " + dmyS(data.day || todayIST()), html]);
 }
 
 
@@ -3869,3 +3871,37 @@ function loanDue273() {
 function loan273Test() { var o = loan273Read(); Logger.log(JSON.stringify(o.loans.map(function (l) { return [l.name, l.bank, l.close]; }))); return o; }
 /** p295: Admin - run once: the morning meeting recorder goes LIVE (video + transcript shared with everyone after the meeting) */
 function meetGoLive295() { props().setProperty("MEET_LIVE", "1"); Logger.log("MEET_LIVE = 1 - meeting recording + transcript now go to everyone"); }
+
+/* =============== p296: due-date mails - who gets what. Certificates: sales@ + every Sales login + Finance + Management + CRM / HR.
+   🏭 Floor work update (Production): pick the floor, everybody's name shows, each one taps their name and types the work with
+   From – To time; the mail carries only those times. =============== */
+function certTo296() {
+  var L = ["sales@rivera.co.in", "finance@rivera.co.in", MGMT184, "crm@rivera.co.in", "hr@rivera.co.in"];
+  try { team62().forEach(function (u) { if (u.role === "sales" || /^sales/i.test(u.email)) L.push(u.email); }); } catch (e) { }
+  return L.filter(function (x, i) { return x && L.indexOf(x) === i; }).join(",");
+}
+function fw296(me, d) {
+  var P = props(), F = {}; try { F = JSON.parse(P.getProperty("FW296_FLOORS") || "{}"); } catch (e) { }
+  if (d.op === "floor") {
+    if (!(me.role === "admin" || me.email === ADMIN || me.email === MGMT184 || me.role === "operation" || /^(hr|production|prod|works)@/.test(me.email))) throw "Only Production / HR / Management can move a person to a floor";
+    var id = String(d.id || ""), fl = String(d.floor || "").trim().slice(0, 40); if (!id) throw "Who?";
+    if (fl) F[id] = fl; else delete F[id]; P.setProperty("FW296_FLOORS", JSON.stringify(F)); log(me.email, "fw296-floor", id + " → " + fl);
+  }
+  var E = rows62("emp").filter(function (e) { return e.status !== "left" && e.status !== "inactive" && e.name; }).map(function (e) { return { id: e.id, name: String(e.name), dept: String(e.dept || ""), desig: String(e.designation || ""), floor: F[e.id] || String(e.floor || "") || String(e.dept || "") || "Floor" }; });
+  E.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  var t = todayIST(), done = {}; rows62("wd").forEach(function (w) { if (w.day === t && w.submittedAt) done[w.who] = { id: w.id, at: w.submittedAt }; });
+  return { ok: true, people: E, done: done, day: t };
+}
+/** Admin: run once to check every due-date mail list (logs who gets which reminder) */
+function dueCheck296() {
+  var P = props(), T = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  Logger.log("8:30 daily job (hrDates71) timer: " + (T.indexOf("hrDates71") >= 0 ? "ON" : "MISSING"));
+  Logger.log("Jewel loans → " + (P.getProperty("LOAN_TO") || "finance@rivera.co.in,riveratap1507@gmail.com"));
+  Logger.log("Vehicle papers → " + (P.getProperty("VEH_TO") || "finance@rivera.co.in,riveratap1507@gmail.com"));
+  Logger.log("Certificates → " + (P.getProperty("CERT_TO") || certTo296()));
+  Logger.log("Other papers (Renewals) → " + (P.getProperty("RENEW_TO") || (MGMT184 + ",finance@rivera.co.in,crm@rivera.co.in,hr@rivera.co.in")));
+  try { var o = loan273Read(); Logger.log("Jewel loans read: " + o.loans.length + " · next close " + o.loans.map(function (l) { return l.close; }).sort()[0]); } catch (e) { Logger.log("Jewel loans: " + e); }
+  try { var V = rows62("fa").filter(function (x) { return x.insExp || x.fcExp || x.pucExp || x.taxExp || x.permitExp; }); Logger.log("Vehicles with expiry dates: " + V.length); } catch (e) { Logger.log("Vehicles: " + e); }
+  try { var C = rows62("dc").filter(function (c) { return c.reg116 === "ccert" && c.renew && c.expiry && !c.del; }); Logger.log("Certificates with renewal date: " + C.length); } catch (e) { }
+  if (T.indexOf("hrDates71") < 0) { ScriptApp.newTrigger("hrDates71").timeBased().atHour(8).nearMinute(30).everyDays(1).inTimezone("Asia/Kolkata").create(); Logger.log("hrDates71 timer created"); }
+}
