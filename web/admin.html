@@ -26493,6 +26493,48 @@ table.t tr.r26:focus-visible{outline:2px solid var(--copper,#E26A0C);outline-off
 @media print{.t271{display:none}}
 </style>`);
 
+/* ===================== p308: Tender search — "Not seen yet" (Tender247-style unread filter): the "On this page" strip shows how many tenders on this page
+   you have not opened yet; tap it to see ONLY those (tap again to show all). "Mark page seen" marks every tender on this page as seen in one tap,
+   so tomorrow only the new ones stand out. Uses the same "Seen" list as p307 (this device, this login). Client-side only — no server change ===================== */
+{
+  const key308 = () => "tdbSeen271:" + (AUTH.user?.email || "-");
+  const get308 = () => { try { const o = LS.get(key308(), {}); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const put308 = o => { try { const old = Date.now() - 183 * 864e5; LS.set(key308(), Object.fromEntries(Object.entries(o).filter(([, t]) => num(t) > old).sort((a, b) => b[1] - a[1]).slice(0, 4000))); } catch { } };
+  function unseen308(B, S) {
+    const tbl = $("table.t", B); if (!tbl || !tbl.dataset.s271 || tbl.dataset.u308) return;
+    const trs = $$("tbody > tr[data-b271]", tbl); if (!trs.length) return;
+    tbl.dataset.u308 = "1";
+    const fresh = trs.filter(t => !t.classList.contains("s271")).length, on = !!S.unseen308 && fresh > 0;
+    if (S.unseen308 && !fresh) S.unseen308 = false;
+    tbl.classList.toggle("u308", on); trs.forEach(t => t.classList.toggle("h308", t.classList.contains("s271")));
+    const html = `<div class="u308-bar" role="group" aria-label="Seen / not seen">
+      <button type="button" class="s89-i u308-b ${on ? "on" : ""}" id="u308t" aria-pressed="${on}" title="${on ? "Show every tender on this page" : "Show only the tenders you have not opened yet"}" ${fresh ? "" : "disabled"}><span>${on ? "Showing not seen only" : "Not seen yet"}</span><b>${fresh}${on ? ' <small>· show all</small>' : ""}</b></button>
+      ${fresh ? `<button type="button" class="btn sm ghost" id="u308m" title="Mark every tender on this page as seen">✓ Mark page seen</button>` : ""}</div>`;
+    const strip = $(".s89", B);
+    if (strip) strip.insertAdjacentHTML("beforeend", html);
+    else { const head = tbl.closest("section.panel")?.querySelector("header"); if (!head) return; head.insertAdjacentHTML("afterend", `<div class="s89">${html}</div>`); }
+    $("#u308t", B)?.addEventListener("click", () => { S.unseen308 = !S.unseen308; render(); });
+    $("#u308m", B)?.addEventListener("click", () => {
+      const o = get308(), now = Date.now(); let n = 0;
+      trs.forEach(t => { const b = t.dataset.b271; if (b && !o[b]) { o[b] = now; n++; } });
+      put308(o); S.unseen308 = false; toast(`${n} tender${n === 1 ? "" : "s"} marked as seen`); render();
+    });
+  }
+  const _tdb308 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb308(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { unseen308(B, S); } catch (e) { console.warn("p308", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.u308-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button.u308-b{cursor:pointer;border-color:var(--line,#e5e7eb)}button.u308-b:disabled{cursor:default;opacity:.6}
+button.u308-b.on{border-color:var(--navy,#02315B);background:rgba(2,49,91,.08)}button.u308-b b small{font-weight:400;color:var(--muted,#6b7280)}
+table.t.u308 tbody tr.h308{display:none}
+@media print{.u308-bar{display:none}table.t.u308 tbody tr.h308{display:table-row}}
+</style>`);
+
 boot();
 
 
