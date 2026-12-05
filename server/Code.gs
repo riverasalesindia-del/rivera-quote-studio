@@ -1722,6 +1722,7 @@ function hrDates71() {
   try { pfEsiDue233(); } catch (e233b) { log("automation", "pf-esi-due-error", String(e233b)); }   /* p233 */
   try { vehDue267(); } catch (e267) { log("automation", "veh-due-error", String(e267)); }   /* p267: vehicle papers before expiry */
   try { loanDue273(); } catch (e273) { log("automation", "loan-due-error", String(e273)); }   /* p273: jewel loans before the close date */
+  try { emiDue304(); } catch (e304) { log("automation", "emi-due-error", String(e304)); }   /* p304: every loan EMI before its date */
   var md = Utilities.formatDate(new Date(), "Asia/Kolkata", "MM-dd"), E = rows62("emp").filter(function (e) { return e.status !== "left"; });
   var b = E.filter(function (e) { return String(e.dob || "").slice(5, 10) === md; }), a = E.filter(function (e) { return e.marital === "Married" && String(e.marDate || "").slice(5, 10) === md; });
   if (!b.length && !a.length) return;
@@ -3665,6 +3666,36 @@ function cu266Api(me, d) {
 /** Run once in the editor: first copper fetch + hourly timer (mail goes from 9 AM) */
 function cu266Now() { cu266Install(); var o = cu266Fetch(); Logger.log(JSON.stringify(o)); return o; }
 
+/* =============== p304: 💳 Loans & EMI - mail Finance + Management BEFORE every EMI date (LAP, business, vehicle, machinery loans, OD…)
+   Reads Management ▸ Loans & EMI (register "noe"): "Next EMI date", else "EMI date (every month)". Runs inside hrDates71 (8:30 AM daily).
+   Mails 7, 3, 1 days before, on the EMI day, and every day for 5 days after if the next EMI date was not moved on (= not marked paid).
+   To: Script property LOAN_TO (default finance@ + riveratap). =============== */
+function emiDue304() {
+  var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), t0 = new Date(today + "T00:00:00Z").getTime(), hit = [];
+  var nextFromDay = function (d) { d = Number(String(d || "").replace(/[^0-9]/g, "").slice(0, 2)); if (!d || d > 31) return ""; var y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+    var mk = function (yy, mm) { var last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate(); return new Date(Date.UTC(yy, mm, Math.min(d, last))).toISOString().slice(0, 10); };
+    var c = mk(y, m); return c >= today ? c : mk(m === 11 ? y + 1 : y, (m + 1) % 12); };
+  rows62("dc").forEach(function (c) {
+    if (c.reg116 !== "noe" || c.del || /closed|repaid|settled/i.test(String(c.status || "") + " " + String(c.note || "").slice(0, 40))) return;
+    var nx = /^\d{4}-\d{2}-\d{2}/.test(String(c.next || "")) ? String(c.next).slice(0, 10) : nextFromDay(c.emiDay); if (!nx) return;
+    var days = Math.round((new Date(nx + "T00:00:00Z").getTime() - t0) / 864e5);
+    if ([7, 3, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -5)) hit.push({ c: c, date: nx, days: days });
+  });
+  if (!hit.length) return 0;
+  hit.sort(function (a, b) { return a.days - b.days; });
+  var td = "style='border:1px solid #dde3ea;padding:6px'", dmy = function (d) { return d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4); };
+  var inr = function (v) { return Number(v) ? "₹" + Number(v).toLocaleString("en-IN") : "-"; }, tot = hit.reduce(function (n, h) { return n + (Number(h.c.emi) || 0); }, 0);
+  var html = "<p>EMIs coming up" + (hit.some(function (h) { return h.days < 0; }) ? " - <b style='color:#b42318'>some EMI dates have passed and are not marked paid</b>" : "") + ". Keep the money in the bank account before the date:</p>" +
+    "<table style='border-collapse:collapse'><tr style='background:#02315B;color:#fff'><th style='padding:6px'>Loan / lender</th><th style='padding:6px'>Type</th><th style='padding:6px'>Borrower</th><th style='padding:6px'>EMI</th><th style='padding:6px'>Paid from</th><th style='padding:6px'>EMI date</th><th style='padding:6px'>Status</th></tr>" +
+    hit.map(function (h) { var c = h.c, col = h.days < 0 ? "#b42318" : h.days <= 1 ? "#c2410c" : "#02315B";
+      return "<tr><td " + td + "><b>" + esc(c.name || "-") + "</b>" + (c.os ? "<br><span style='color:#888;font-size:12px'>Outstanding " + inr(c.os) + "</span>" : "") + "</td><td " + td + ">" + esc(c.ltype || "-") + "</td><td " + td + ">" + esc(c.borrower || "-") + "</td><td " + td + "><b>" + inr(c.emi) + "</b></td><td " + td + ">" + esc(c.bank || "-") + "</td><td " + td + ">" + dmy(h.date) + "</td><td " + td + " style='color:" + col + "'><b>" + (h.days < 0 ? "PASSED " + (-h.days) + " day" + (h.days < -1 ? "s" : "") + " - not marked paid" : h.days === 0 ? "TODAY" : "in " + h.days + " day" + (h.days > 1 ? "s" : "")) + "</b></td></tr>"; }).join("") +
+    "<tr style='background:#f5f8fc'><td " + td + " colspan='3'><b>Total</b></td><td " + td + "><b>" + inr(tot) + "</b></td><td " + td + " colspan='3'></td></tr></table>" +
+    "<p>After the EMI is paid, open <b>Management ▸ 💳 Loans &amp; EMI</b> and move the <b>Next EMI date</b> to next month - the reminder stops by itself.</p>";
+  mail(String(props().getProperty("LOAN_TO") || "finance@rivera.co.in,riveratap1507@gmail.com"), "💳 EMI due: " + hit.length + " loan" + (hit.length > 1 ? "s" : "") + " · " + inr(tot) + " (" + esc(hit[0].c.name || "") + (hit[0].days < 0 ? " passed" : hit[0].days === 0 ? " today" : " in " + hit[0].days + " d") + ")", html);
+  log("automation", "emi304", hit.length + " EMIs mailed");
+  return hit.length;
+}
+
 /* =============== p267: 🚗 Vehicle papers - mail Finance + Management BEFORE they expire ===============
    Reads Management ▸ Vehicles (fixed assets with category "Vehicle"): Insurance, FC, PUC, Road tax, Permit dates.
    Runs inside hrDates71 (8:30 AM daily). Mails when a paper is due in 30, 15, 7, 3, 2, 1 days, on the due day, and every day
@@ -3941,6 +3972,7 @@ function dueCheck296() {
   var P = props(), T = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
   Logger.log("8:30 daily job (hrDates71) timer: " + (T.indexOf("hrDates71") >= 0 ? "ON" : "MISSING"));
   Logger.log("Jewel loans → " + (P.getProperty("LOAN_TO") || "finance@rivera.co.in,riveratap1507@gmail.com"));
+  try { var EM = rows62("dc").filter(function (c) { return c.reg116 === "noe" && !c.del; }); Logger.log("Loans & EMI rows: " + EM.length + " · EMI mails → " + (P.getProperty("LOAN_TO") || "finance@rivera.co.in,riveratap1507@gmail.com")); } catch (e) { }
   Logger.log("Vehicle papers → " + (P.getProperty("VEH_TO") || "finance@rivera.co.in,riveratap1507@gmail.com"));
   Logger.log("Certificates → " + (P.getProperty("CERT_TO") || certTo296()));
   Logger.log("Other papers (Renewals) → " + (P.getProperty("RENEW_TO") || (MGMT184 + ",finance@rivera.co.in,crm@rivera.co.in,hr@rivera.co.in")));
