@@ -24975,7 +24975,8 @@ try {
         <h3 style="margin:12px 0 4px">Next look</h3><div class="fields"><label class="f">Date<input type="date" id="lg191d" value="${esc(p.recheck?.due || "")}"></label><label class="f">Why (shown to the owner)<input id="lg191w" maxlength="160" value="${esc(p.recheck?.why || "")}" placeholder="e.g. Plant shutdown in March - ask again in Feb"></label></div>
         <h3 style="margin:12px 0 4px">What we know - and where it came from</h3><div class="small">${(p.evidence || []).slice().reverse().map(e => `<div style="padding:4px 0;border-bottom:1px solid #eef2f7">${esc(e.text)}<div class="muted">${dmy(String(e.at || "").slice(0, 10))} · ${/^https?:/.test(e.src || "") ? `<a href="${esc(e.src)}" target="_blank" rel="noopener">source</a>` : esc(e.src || "")}</div></div>`).join("") || '<span class="muted">Nothing yet.</span>'}</div>
         ${p.leadId ? `<p class="small">➡️ Moved to CRM lead <b>${esc(p.leadNo || "")}</b></p>` : ""}`,
-      foot: can ? `<button type="button" class="btn" id="lg191r">🌐 Read website</button>${p.leadId ? "" : '<button type="button" class="btn" id="lg191l">➕ To CRM lead</button>'}<button type="button" class="btn ghost" id="lg191x">🚫 Do not contact</button><span style="flex:1"></span><button type="button" class="btn" id="lg191v">Save</button>${!p.sentAt && !blocked ? '<button type="button" class="btn primary" id="lg191p">✓ Approve to send</button>' : ""}` : '<span class="small muted">View only</span>' });
+      foot: can ? `<button type="button" class="btn" id="lg191r">🌐 Read website</button>${p.leadId ? "" : '<button type="button" class="btn" id="lg191l">➕ To CRM lead</button>'}<button type="button" class="btn ghost" id="lg191x">🚫 Do not contact</button><button type="button" class="btn ghost danger" id="lg300d" title="Remove this business from Lead Gen">🗑 Remove</button><span style="flex:1"></span><button type="button" class="btn" id="lg191v">Save</button>${!p.sentAt && !blocked ? '<button type="button" class="btn primary" id="lg191p">✓ Approve to send</button>' : ""}` : '<span class="small muted">View only</span>' });
+    { const rm = $("#lg300d", D); if (rm) rm.onclick = async () => { if (!confirm(`Remove "${p.name}" from Lead Gen?`)) return; try { await bizDel28(p.id); closeDrawer26(); render(); toast("Removed"); } catch (er) { toast(er.message || String(er), "bad"); } }; } /* p300 */
     const keep = () => { const e = $("#lg191e", D).value.trim().toLowerCase(); if (e !== (p.email || "")) { if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { toast("Check the e-mail", "bad"); return false; } p.email = e; p.emailSrc = ""; p.emailBy = AUTH.user?.name || me28(); if (e) logAdd28(p, "E-mail", `added by ${p.emailBy}`); p.evidence = [...(p.evidence || []), { at: new Date().toISOString(), src: "added by " + p.emailBy, text: e ? "E-mail typed in by " + p.emailBy + ": " + e : "E-mail removed" }]; }
       p.subject = $("#lg191j", D).value.trim(); p.body = $("#lg191b", D).value.trim(); p.status = $("#lg191s", D).value;
       const due = $("#lg191d", D).value, why = $("#lg191w", D).value.trim(); p.recheck = due ? { due, why: why || "Look again" } : null;
@@ -26645,6 +26646,10 @@ try {
     const q = $("#r299q", v); if (q) q.onclick = () => { try { navigator.clipboard?.writeText(f(X.tot || X.kg, 3).replace(/,/g, "")); } catch { } toast("Copper " + f(X.tot || X.kg, 3) + " kg copied - paste it in the copper kg box of the quote working"); location.hash = "#workings"; };
   };
 } catch (e) { console.warn("p299", e); }
+
+
+/* p300: 🏭 Floor work update (tap a person's name, update their work) is in Production only - not in HR, Management or Work Board */
+try { const fix300 = () => ["hr", "mgmt", "work"].forEach(id => { const m = MODS32.find(x => x.id === id); if (m) Object.keys(m.groups).forEach(g => { m.groups[g] = m.groups[g].filter(c => c[1] !== "fw296"); }); }); fix300(); setTimeout(fix300, 1600); } catch (e) { console.warn("p300", e); }
 
 </script>
 </body>
