@@ -26216,6 +26216,29 @@ try {
   fix293(); setTimeout(() => { fix293(); try { render(); } catch { } }, 1700);
 } catch (e) { console.warn("p293", e); }
 
+
+/* =============== p293: (1) Management ▸ top menu: "📂 All files" sits first in MASTERS (the drop-down shows only Transactions / Masters / Reports);
+   (2) the Management login (riveratap1507@gmail.com / role Management, not Admin) does not see the Production module =============== */
+try {
+  const fix293 = () => { const M = MODS32.find(x => x.id === "mgmt"); if (!M) return;
+    const card = Object.values(M.groups).flat().find(c => c[1] === "docs133" && !Object.keys(c[2] || {}).length) || ["📂 All files", "docs133", {}, "Files · assets & vehicles · banks & passwords · loans · rent · bond sheets - all in one place"];
+    Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => c !== card && !(c[1] === "docs133" && !Object.keys(c[2] || {}).length)); if (!M.groups[g].length && g !== "Masters") delete M.groups[g]; });
+    M.groups.Masters = [card, ...(M.groups.Masters || [])]; try { CARDMOD64.set(card, "mgmt"); } catch { } };
+  fix293(); setTimeout(fix293, 1600); setTimeout(() => { fix293(); try { render(); } catch { } }, 1700);
+  const mgmtOnly293 = () => { try { if (isAdmin28()) return false; return AUTH.user?.role === "management" || me28() === "riveratap1507@gmail.com"; } catch { return false; } };
+  const modOf293 = c => { const M = MODS32.find(m => Object.values(m.groups).some(L => L.includes(c))); return M && M.id; };
+  const _co293 = cardOk32;
+  cardOk32 = function (c) { if (mgmtOnly293() && modOf293(c) === "prod") return false; return _co293.apply(this, arguments); };
+} catch (e) { console.warn("p293", e); }
+
+
+/* p293b: "🗄 Synology files" opens the department's NAS folders right inside the ERP (the live Synology page) - no "connect folder", no going to Synology */
+try {
+  const to293 = () => { MODS32.forEach(m => Object.values(m.groups).forEach(L => L.forEach(c => { if (c[1] === "nas246") { c[1] = "nas271"; c[2] = {}; c[3] = "Your department's Synology folders - open, upload, rename, delete right here"; } }))); };
+  to293(); setTimeout(to293, 1600);
+  if (VIEWS.nas271) { VIEWS.nas246 = function (v) { return VIEWS.nas271.apply(this, arguments); }; const _al = allowed21; allowed21 = function (r) { if (r === "nas246") return !!AUTH.user; return _al.apply(this, arguments); }; }
+} catch (e) { console.warn("p293b", e); }
+
 </script>
 </body>
 </html>
