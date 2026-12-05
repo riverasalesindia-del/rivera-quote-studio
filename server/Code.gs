@@ -3528,13 +3528,34 @@ function cu266India() {
   for (var i = 0; i < S.length; i++) { try { var t = cu266Get(S[i][0]).replace(/<[^>]+>/g, " ").replace(/&#8377;|&#x20b9;/gi, "₹").replace(/\s+/g, " "), m = t.match(S[i][1]); if (m && cu266N(m[1]) > 300 && cu266N(m[1]) < 5000) return { kg: cu266N(m[1]), src: S[i][2] }; } catch (e) { } }
   return null;
 }
+/* p272: BME / Mumbai local copper rates (₹/kg) by grade - Copper cathode (LME++), CC rod, armature, cable scrap, strip, ACR coil… - from the
+   Mumbai local price table on mtlexs.com (today's column; if the market is "Closed" today, the last open day). */
+function cu266Bme() {
+  var h = cu266Get("https://mtlexs.com/todays-metal-prices/"), best = null;
+  var dt = function (t) { t = String(t || "").trim(); var m = t.match(/^(\d{1,2})[-\/.](\d{1,2}|[A-Za-z]{3})[-\/.](\d{4})$/); if (!m) return 0; var mo = /\d/.test(m[2]) ? Number(m[2]) - 1 : "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3; return new Date(Number(m[3]), mo, Number(m[1])).getTime(); };
+  var txt = function (x) { return x.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(); };
+  (h.match(/<table[\s\S]*?<\/table>/gi) || []).forEach(function (tb) {
+    var rows = (tb.match(/<tr[\s\S]*?<\/tr>/gi) || []).map(function (tr) { return (tr.match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) || []).map(txt); });
+    var hi = rows.findIndex(function (r) { return r.filter(function (c) { return dt(c); }).length >= 2; }); if (hi < 0) return;
+    var head = rows[hi], cols = head.map(function (c, i) { return { i: i, t: dt(c), d: c }; }).filter(function (c) { return c.t; }).sort(function (x, y) { return y.t - x.t; });
+    var items = [];
+    rows.slice(hi + 1).forEach(function (r) {
+      var name = r[0] || ""; if (!/copper|cc ?r?od|ccr|cathod|armature|acr|electrolytic/i.test(name)) return;
+      for (var k = 0; k < cols.length; k++) { var v = cu266N(r[cols[k].i]); if (v > 100 && v < 5000 && !/closed/i.test(r[cols[k].i])) { items.push({ name: name, rate: v, date: cols[k].d }); return; } }
+    });
+    if (items.length && (!best || cols[0].t > best.t)) best = { t: cols[0].t, date: cols[0].d, items: items };
+  });
+  if (!best) throw "Mumbai table not found";
+  return { date: best.date, items: best.items, src: "mtlexs.com - Mumbai local prices" };
+}
 function cu266Fetch() {
   var P = props(), old = {}; try { old = JSON.parse(P.getProperty("CU266") || "{}"); } catch (e) { }
   var L = null, usd = 0, ind = null, err = [];
   try { L = cu266Lme(); } catch (e) { err.push("LME: " + e); }
   try { usd = cu266Usd(); } catch (e) { err.push("US$: " + e); }
   try { ind = cu266India(); } catch (e) { err.push("India: " + e); }
-  var o = { at: new Date().toISOString(), lme: L || old.lme || null, usd: usd || old.usd || 0, india: ind || old.india || null, err: err.join(" · "), gst: 18 };
+  var bme = null; try { bme = cu266Bme(); } catch (e) { err.push("BME: " + e); }
+  var o = { at: new Date().toISOString(), lme: L || old.lme || null, usd: usd || old.usd || 0, india: ind || old.india || null, bme: bme || old.bme || null, err: err.join(" · "), gst: 18 };
   o.lmeKg = o.lme && o.usd ? Math.round(o.lme.cash * o.usd / 1000 * 100) / 100 : 0;
   o.lmeKgPrev = o.lme && o.lme.prev && o.usd ? Math.round(o.lme.prev * o.usd / 1000 * 100) / 100 : 0;
   o.mailed = old.mailed || null;
@@ -3553,11 +3574,14 @@ function cu266Mail(o, why) {
     ["<b>LME in ₹ / kg (base, without GST)</b>", "<b>₹ " + f(o.lmeKg) + "</b>" + ch(o.lmeKg, last.lmeKg || o.lmeKgPrev)],
     ["<b>India market ₹ / kg (base, without GST)</b>" + (o.india ? '<br><span style="font-size:11px;color:#888">' + o.india.src + "</span>" : ""), ik ? "<b>₹ " + f(ik) + "</b>" + ch(ik, last.india) : "-"],
     ["With 18 % GST (India rate)", ik ? "₹ " + f(ik * 1.18) : "-"]];
+  if (o.bme && o.bme.items) { rows.push(["<b>BME / Mumbai local (" + o.bme.date + ")</b>", ""]); o.bme.items.forEach(function (x) { var p0 = ((last.bme || {})[x.name]) || 0; rows.push(["&nbsp;&nbsp;" + x.name, "₹ " + f(x.rate) + " / kg" + ch(x.rate, p0)]); }); }
   var html = "<p>Good morning,</p><p>Today's copper rate" + (why ? " - <b>" + why + "</b>" : "") + ":</p><table cellpadding=\"7\" style=\"border-collapse:collapse;border:1px solid #dde3ea\">" +
     rows.map(function (r, i) { return '<tr style="background:' + (i % 2 ? "#fff" : "#f5f8fc") + '"><td style="border:1px solid #dde3ea">' + r[0] + '</td><td style="border:1px solid #dde3ea;text-align:right">' + r[1] + "</td></tr>"; }).join("") + "</table>" +
     "<p>Quote workings use the base rate (without GST). The Copper sensitivity &amp; negotiation ladder in the ERP shows these rates live.</p>" + (o.err ? '<p style="color:#888;font-size:12px">Note: ' + o.err + "</p>" : "");
-  mail(cu266To(), "Copper rate " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM") + ": LME ₹" + f(o.lmeKg, 0) + "/kg" + (ik ? " · India ₹" + f(ik, 0) + "/kg" : "") + (why ? " (" + why + ")" : ""), html);
-  o.mailed = { at: new Date().toISOString(), day: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), lmeKg: o.lmeKg, india: ik };
+  var cat = ((o.bme && o.bme.items) || []).filter(function (x) { return /cathod/i.test(x.name); })[0];
+  mail(cu266To(), "Copper rate " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM") + ": LME ₹" + f(o.lmeKg, 0) + "/kg" + (cat ? " · BME cathode ₹" + f(cat.rate, 0) + "/kg" : "") + (ik ? " · India ₹" + f(ik, 0) + "/kg" : "") + (why ? " (" + why + ")" : ""), html);
+  var bm = {}; ((o.bme && o.bme.items) || []).forEach(function (x) { bm[x.name] = x.rate; });
+  o.mailed = { at: new Date().toISOString(), day: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), lmeKg: o.lmeKg, india: ik, bme: bm };
   props().setProperty("CU266", JSON.stringify(o));
 }
 function cu266Job() {
@@ -3568,7 +3592,8 @@ function cu266Job() {
     var m = o.mailed || {};
     if (m.day !== day) { cu266Mail(o, ""); return o; }
     var mv = function (a, b) { return a && b && Math.abs(a - b) / b >= 0.01; };
-    if (mv(o.lmeKg, m.lmeKg) || mv(o.india ? o.india.kg : 0, m.india)) cu266Mail(o, "rate updated");
+    var bmc = function (B) { var x = ((B && B.items) || []).filter(function (i) { return /cathod/i.test(i.name); })[0]; return x ? x.rate : 0; };
+    if (mv(o.lmeKg, m.lmeKg) || mv(o.india ? o.india.kg : 0, m.india) || mv(bmc(o.bme), (m.bme || {})[(((o.bme && o.bme.items) || []).filter(function (i) { return /cathod/i.test(i.name); })[0] || {}).name])) cu266Mail(o, "rate updated");
     return o;
   } catch (e) { log("automation", "cu266-error", String(e)); }
 }
