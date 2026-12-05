@@ -1024,6 +1024,7 @@ function api(d) {
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
   if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
   if (a === "nas271") return nas271(me, d); /* p271: 🗄 Synology department folders live inside the ERP */
+  if (a === "loan273") return loan273Api(me, d); /* p273: 💍 jewel loans from Synology */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
   if (a === "dmStop184") return dmStop184(me, d);
@@ -1700,6 +1701,7 @@ function hrDates71() {
   try { workGiven261(); } catch (e261) { log("automation", "work-given-error", String(e261)); }   /* p261: daily "work given to you" mails */
   try { pfEsiDue233(); } catch (e233b) { log("automation", "pf-esi-due-error", String(e233b)); }   /* p233 */
   try { vehDue267(); } catch (e267) { log("automation", "veh-due-error", String(e267)); }   /* p267: vehicle papers before expiry */
+  try { loanDue273(); } catch (e273) { log("automation", "loan-due-error", String(e273)); }   /* p273: jewel loans before the close date */
   var md = Utilities.formatDate(new Date(), "Asia/Kolkata", "MM-dd"), E = rows62("emp").filter(function (e) { return e.status !== "left"; });
   var b = E.filter(function (e) { return String(e.dob || "").slice(5, 10) === md; }), a = E.filter(function (e) { return e.marital === "Married" && String(e.marDate || "").slice(5, 10) === md; });
   if (!b.length && !a.length) return;
@@ -3784,3 +3786,74 @@ function nas271(me, d) {
 function nas271Test() { var o = nas271Shares({ email: ADMIN, role: "admin" }); Logger.log(JSON.stringify(o)); return o; }
 /** Admin: checks that Google can reach the Synology through QuickConnect (no login needed) */
 function nas271Ping() { var r = UrlFetchApp.fetch(nas271Url() + "/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth,SYNO.FileStation.List", { muteHttpExceptions: true, followRedirects: true }); var o = { code: r.getResponseCode(), body: r.getContentText().slice(0, 300) }; Logger.log(JSON.stringify(o)); return o; }
+
+/* =============== p273: 💍 Jewel loans - read live from Synology  Finance ▸ Index ▸ Jewel Loan details.xlsx
+   (Name · Loan Account No · L.R.Date · Loan Close Dt · Loan type · Bank · Branch · ROI), loan cards from Finance ▸ JEWEL LOAN.
+   Shown in the ERP under All files ▸ Loans & EMI ▸ 💍 Jewel loans. Change a date in the Excel on the Synology → the app and the
+   mails follow by themselves. Mail to Finance + Management (Script property LOAN_TO) 30, 15, 7, 3, 2, 1 days before the close
+   date, on the day, and every day for 15 days after it (until the new date is typed). Runs inside hrDates71 (8:30 AM). =============== */
+var LOAN273_XL = "/Finance/Index/Jewel Loan details.xlsx", LOAN273_DIR = "/Finance/JEWEL LOAN";
+function xl273(blob) {
+  var parts = Utilities.unzip(blob.setContentType("application/zip")), F = {};
+  parts.forEach(function (b) { F[b.getName()] = b; });
+  var txt = function (n) { return F[n] ? F[n].getDataAsString("UTF-8") : ""; };
+  var dec = function (x) { return String(x || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&"); };
+  var ss = (txt("xl/sharedStrings.xml").match(/<si>[\s\S]*?<\/si>/g) || []).map(function (si) { return dec((si.match(/<t[^>]*>[\s\S]*?<\/t>/g) || []).map(function (t) { return t.replace(/<[^>]+>/g, ""); }).join("")); });
+  var sheet = txt("xl/worksheets/sheet1.xml"), rows = [];
+  (sheet.match(/<row[^>]*>[\s\S]*?<\/row>/g) || []).forEach(function (r) {
+    var o = {}; (r.match(/<c [^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(function (c) {
+      var ref = (c.match(/ r="([A-Z]+)\d+"/) || [])[1], t = (c.match(/ t="(\w+)"/) || [])[1], v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1], is = (c.match(/<t[^>]*>([\s\S]*?)<\/t>/) || [])[1];
+      if (!ref) return; o[ref] = t === "s" ? ss[Number(v)] : t === "inlineStr" ? dec(is) : dec(v);
+    }); rows.push(o);
+  });
+  return rows;
+}
+function xlDate273(v) {
+  if (v == null || v === "") return ""; var n = Number(v);
+  if (isFinite(n) && n > 20000 && n < 80000) return Utilities.formatDate(new Date(Date.UTC(1899, 11, 30) + n * 864e5), "UTC", "yyyy-MM-dd");
+  var m = String(v).match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/); if (m) { var y = Number(m[3]); if (y < 100) y += 2000; return y + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2); }
+  return "";
+}
+function mask273(a) { a = String(a || "").replace(/\s/g, ""); return a.length > 4 ? "••••" + a.slice(-4) : a; }
+function loan273Read() {
+  var P = props();
+  try {
+    var r = nas271Call("api=SYNO.FileStation.Download&version=2&method=download&mode=download&path=" + encodeURIComponent(JSON.stringify([LOAN273_XL])));
+    var rows = xl273(r.getBlob()), hi = rows.findIndex(function (o) { return Object.keys(o).some(function (k) { return /loan close/i.test(o[k]); }); });
+    if (hi < 0) throw "Header row (Loan Close Dt) not found in the Excel";
+    var H = rows[hi], col = function (re) { return Object.keys(H).filter(function (k) { return re.test(H[k]); })[0]; };
+    var C = { name: col(/^name/i), acct: col(/account/i), lr: col(/l\.?r\.?\s*date|loan date|pledge/i), close: col(/close/i), type: col(/type/i), bank: col(/^bank$/i), branch: col(/branch/i), roi: col(/roi|rate/i) };
+    var L = rows.slice(hi + 1).filter(function (o) { return o[C.name] && o[C.close]; }).map(function (o) {
+      var roi = Number(o[C.roi]); return { name: String(o[C.name]).trim(), acct: mask273(o[C.acct]), lrDate: xlDate273(o[C.lr]), close: xlDate273(o[C.close]), type: String(o[C.type] || "").trim(), bank: String(o[C.bank] || "").trim(), branch: String(o[C.branch] || "").trim(), roi: roi ? (roi < 1 ? Math.round(roi * 10000) / 100 : roi) : "" };
+    });
+    var files = []; try { files = (nas271Call("api=SYNO.FileStation.List&version=2&method=list&limit=500&folder_path=" + encodeURIComponent(LOAN273_DIR)).files || []).filter(function (f) { return !f.isdir; }).map(function (f) { return { name: f.name, path: f.path }; }); } catch (e) { }
+    var o = { at: new Date().toISOString(), loans: L, files: files, xl: LOAN273_XL };
+    P.setProperty("LOAN273", JSON.stringify(o)); return o;
+  } catch (e) {
+    var old = null; try { old = JSON.parse(P.getProperty("LOAN273") || "null"); } catch (x) { }
+    if (old) { old.err = String(e); return old; } throw e;
+  }
+}
+function loan273Api(me, d) {
+  var em = String(me.email || "").toLowerCase();
+  if (!(me.role === "admin" || em === ADMIN || em === MGMT184 || /^(finance|accounts|crm)@/.test(em))) throw "Only Finance / Management";
+  var o = null; try { o = JSON.parse(props().getProperty("LOAN273") || "null"); } catch (e) { }
+  if (d.op === "refresh" || !o || Date.now() - new Date(o.at).getTime() > 6 * 36e5) o = loan273Read();
+  return { ok: true, data: o };
+}
+function loanDue273() {
+  var o = loan273Read(), t0 = new Date(Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd") + "T00:00:00Z").getTime(), hit = [];
+  (o.loans || []).forEach(function (l) { if (!l.close) return; var days = Math.round((new Date(l.close + "T00:00:00Z").getTime() - t0) / 864e5); if ([30, 15, 7, 3, 2, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -15)) { l.days = days; hit.push(l); } });
+  if (!hit.length) return 0;
+  hit.sort(function (a, b) { return a.days - b.days; });
+  var dmy = function (d) { return d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "-"; }, td = "style='border:1px solid #dde3ea;padding:6px'";
+  var html = "<p>These <b>jewel loans</b> reach their close date - renew or close them in time" + (hit.some(function (l) { return l.days < 0; }) ? " - <b style='color:#b42318'>some are already past the close date (penal interest / auction risk)</b>" : "") + ":</p>" +
+    "<table style='border-collapse:collapse'><tr style='background:#02315B;color:#fff'><th style='padding:6px'>Name</th><th style='padding:6px'>Bank · branch</th><th style='padding:6px'>Loan a/c</th><th style='padding:6px'>Loan date</th><th style='padding:6px'>Close date</th><th style='padding:6px'>Status</th></tr>" +
+    hit.map(function (l) { var c = l.days < 0 ? "#b42318" : l.days <= 3 ? "#c2410c" : l.days <= 7 ? "#b45309" : "#02315B"; return "<tr><td " + td + "><b>" + esc(l.name) + "</b></td><td " + td + ">" + esc(l.bank) + (l.branch ? " · " + esc(l.branch) : "") + "</td><td " + td + ">" + esc(l.acct) + "</td><td " + td + ">" + dmy(l.lrDate) + "</td><td " + td + ">" + dmy(l.close) + "</td><td " + td + " style='color:" + c + "'><b>" + (l.days < 0 ? "PAST by " + (-l.days) + " day" + (l.days < -1 ? "s" : "") : l.days === 0 ? "Closes TODAY" : "in " + l.days + " day" + (l.days > 1 ? "s" : "")) + "</b></td></tr>"; }).join("") + "</table>" +
+    "<p>After renewing, type the new <b>Loan Close Dt</b> in <b>Synology ▸ Finance ▸ Index ▸ Jewel Loan details.xlsx</b> (or open it from the ERP: All files ▸ Loans & EMI ▸ 💍 Jewel loans) - the reminder stops by itself.</p>";
+  mail(String(props().getProperty("LOAN_TO") || "finance@rivera.co.in,riveratap1507@gmail.com"), "💍 Jewel loans to renew: " + hit.length + " (" + esc(hit[0].name) + " " + esc(hit[0].bank) + (hit[0].days < 0 ? " past close date" : hit[0].days === 0 ? " closes today" : " in " + hit[0].days + " d") + ")", html);
+  log("automation", "loan273", hit.length + " jewel loans mailed");
+  return hit.length;
+}
+/** Admin: run once to check - reads the Jewel Loan Excel from the Synology and logs the loans with their close dates */
+function loan273Test() { var o = loan273Read(); Logger.log(JSON.stringify(o.loans.map(function (l) { return [l.name, l.bank, l.close]; }))); return o; }

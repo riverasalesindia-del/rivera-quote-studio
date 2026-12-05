@@ -26001,6 +26001,38 @@ try {
   };
 } catch (e) { console.warn("p271", e); }
 
+/* =============== p273: 💍 Jewel loans - live from Synology Finance ▸ Index ▸ Jewel Loan details.xlsx (close dates) + loan cards in
+   Finance ▸ JEWEL LOAN. All files ▸ Loans & EMI ▸ 💍 Jewel loans. Mails to Finance + Management before each close date (Code.gs loanDue273). =============== */
+try {
+  ROUTES.push(["loan273", "Jewel loans", "doc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "loan273") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  if (typeof SEC144 !== "undefined") { const sec = SEC144.find(x => x[1] === "Loans & EMI"); if (sec && !sec[3].some(x => x[1] === "loan273")) sec[3].unshift(["💍 Jewel loans (Synology)", "loan273", {}]); }
+  try { HELP110.push([/jewel|gold loan|loan renew/i, "All files ▸ Loans & EMI ▸ Jewel loans", "loan273", {}, "Jewel loan close dates"]); } catch { }
+  const dmy273 = d => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "—";
+  const open273 = async (p2, dl) => { try { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const f = new File([u], j.name, { type: j.type }), url = URL.createObjectURL(f); if (dl) { const a = document.createElement("a"); a.href = url; a.download = j.name; a.click(); } else window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } };
+  VIEWS.loan273 = async (v, again) => {
+    v.innerHTML = top62("Documents", "💍 Jewel loans", "Live from Synology ▸ Finance ▸ Index ▸ Jewel Loan details.xlsx - Finance and Management get a mail 30, 15, 7, 3, 2, 1 days before each close date and every day after it until the new date is typed.") + `<section class="panel"><div class="body" id="l273b"><p class="muted">Reading the Synology…</p></div></section>`;
+    const box = $("#l273b", v);
+    try {
+      const o = (await AUTH.call("loan273", again ? { op: "refresh" } : {}, 120000)).data || {};
+      const t0 = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z").getTime();
+      const L = (o.loans || []).map(l => ({ ...l, days: l.close ? Math.round((new Date(l.close + "T00:00:00Z").getTime() - t0) / 864e5) : null })).sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
+      const st = d => d == null ? `<span class="chip">no date</span>` : d < 0 ? `<span class="chip bad">Past by ${-d} d</span>` : d === 0 ? `<span class="chip bad">Closes today</span>` : d <= 7 ? `<span class="chip warn">in ${d} d</span>` : d <= 30 ? `<span class="chip warn" style="opacity:.8">in ${d} d</span>` : `<span class="chip ok">in ${d} d</span>`;
+      const card = l => (o.files || []).filter(f => l.name && f.name.toLowerCase().includes(l.name.toLowerCase().split(/[ .]/)[0]));
+      const soon = L.filter(l => l.days != null && l.days <= 30).length;
+      box.innerHTML = `<div class="hero-strip" style="margin-bottom:12px"><div><span>Jewel loans</span><b>${L.length}</b></div><div><span>Due in 30 days / past</span><b>${soon}</b></div><div><span>Next close date</span><b>${L[0] ? dmy273(L[0].close) : "—"}</b></div><div><span>Read from Synology</span><b style="font-size:14px">${o.at ? new Date(o.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}</b></div></div>`
+        + (o.err ? `<p class="small" style="color:#b42318">Synology not reachable just now - showing the last copy (${esc(o.err)})</p>` : "")
+        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm" id="l273x">📗 Open the Excel (change dates here)</button><button type="button" class="btn sm ghost" id="l273r">↻ Read again from Synology</button><button type="button" class="btn sm ghost" id="l273f">📁 Jewel loan folder</button></div>`
+        + (L.length ? `<div style="overflow:auto"><table class="t"><thead><tr><th>Name</th><th>Bank · branch</th><th>Loan a/c</th><th>Type</th><th>Loan date</th><th>Close date</th><th class="n">ROI %</th><th>Status</th><th>Card</th></tr></thead><tbody>${L.map(l => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.bank)}${l.branch ? `<div class="small muted">${esc(l.branch)}</div>` : ""}</td><td class="mono small">${esc(l.acct)}</td><td class="small">${esc(l.type)}</td><td class="small">${dmy273(l.lrDate)}</td><td><b>${dmy273(l.close)}</b></td><td class="n mono">${l.roi === "" ? "" : esc(l.roi)}</td><td>${st(l.days)}</td><td>${card(l).map(f => `<button type="button" class="btn sm ghost" title="${esc(f.name)}" data-l273o="${esc(f.path)}">📕</button>`).join("")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No loans found in the Excel</div>`)
+        + ((o.files || []).length ? `<h3 style="margin:14px 0 6px">Loan papers on the Synology</h3><div class="row" style="gap:6px;flex-wrap:wrap">${o.files.map(f => `<button type="button" class="btn sm ghost" data-l273o="${esc(f.path)}">📕 ${esc(f.name)}</button>`).join("")}</div>` : "");
+      $("#l273r", box).onclick = () => VIEWS.loan273(v, true);
+      $("#l273x", box).onclick = () => open273(o.xl || "/Finance/Index/Jewel Loan details.xlsx", true);
+      $("#l273f", box).onclick = () => { try { BIZ.ui.nas271 = Object.assign(BIZ.ui.nas271 || {}, { path: "/Finance/JEWEL LOAN" }); } catch { } location.hash = "#nas271"; };
+      $$("[data-l273o]", box).forEach(b => b.onclick = () => open273(b.dataset.l273o));
+    } catch (e) { box.innerHTML = `<div class="empty"><b>Can't read the jewel loans</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="l273t">↻ Try again</button></div>`; $("#l273t", box).onclick = () => VIEWS.loan273(v, true); }
+  };
+} catch (e) { console.warn("p273", e); }
+
 /* =============== p272: 🟫 Roebel bar calculator (Sales) - Rivera's hand sheet, every step shown, and a second way to cross-check.
    Sheet:  D = (A + 0.3) × C · F = E × (B + 0.3) · I = G − D · J = H − F · K = J ÷ 0.48 (tape layers)
            N = NCE × 1.41 + 200 · O = CE × 1.41 + 200 · P = (NCE + 0.5) + 2 · Q = CE + 0.5 + 4 · T = slot (bottom copper) length
