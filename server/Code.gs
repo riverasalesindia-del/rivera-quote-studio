@@ -325,6 +325,9 @@ function installAutomation() {
   try { trackInstall187(); } catch (e) { } /* p187 */
   try { lgInstall191(); } catch (e) { } /* p191 */
   try { rec201Install(); meetLink201Install(); } catch (e) { } /* p201: recorder every 10 min + morning Meet link mail */
+  try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
+  try { cu266Install(); } catch (e) { } /* p266: copper rate every hour + morning mail */
+  try { leadEve268Install(); } catch (e) { } /* p268: 6:45 PM sales leads report */
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
 }
@@ -1019,6 +1022,11 @@ function api(d) {
   if (a === "coil189") return coil189(me, d);
   if (a === "lg191") return lg191(me, d); /* p191: Lead Gen - find, research, draft, send, replies */
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
+  if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
+  if (a === "nas271") return nas271(me, d); /* p271: 🗄 Synology department folders live inside the ERP */
+  if (a === "loan273") return loan273Api(me, d); /* p273: 💍 jewel loans from Synology */
+  if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
+  if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
   if (a === "dmStop184") return dmStop184(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -1690,7 +1698,10 @@ function hrDates71() {
   try { evSchedule251(); } catch (e251) { } /* p251: today's 6:32 PM work report timer */
   try { certExpiry124(); } catch (e124) { log("automation", "cert-expiry", String(e124)); }
   try { docExpiry233(); } catch (e233) { log("automation", "doc-expiry-error", String(e233)); }   /* p233 */
+  try { workGiven261(); } catch (e261) { log("automation", "work-given-error", String(e261)); }   /* p261: daily "work given to you" mails */
   try { pfEsiDue233(); } catch (e233b) { log("automation", "pf-esi-due-error", String(e233b)); }   /* p233 */
+  try { vehDue267(); } catch (e267) { log("automation", "veh-due-error", String(e267)); }   /* p267: vehicle papers before expiry */
+  try { loanDue273(); } catch (e273) { log("automation", "loan-due-error", String(e273)); }   /* p273: jewel loans before the close date */
   var md = Utilities.formatDate(new Date(), "Asia/Kolkata", "MM-dd"), E = rows62("emp").filter(function (e) { return e.status !== "left"; });
   var b = E.filter(function (e) { return String(e.dob || "").slice(5, 10) === md; }), a = E.filter(function (e) { return e.marital === "Married" && String(e.marDate || "").slice(5, 10) === md; });
   if (!b.length && !a.length) return;
@@ -2523,8 +2534,8 @@ function docMail184(me, d) {
   else if (d.html) { if (String(d.html).length > 3e6) throw "Too large"; att = Utilities.newBlob(String(d.html), "text/html", name + ".html").getAs("application/pdf").setName(name + ".pdf"); }
   else throw "The PDF is missing";
   var subject = clean(d.subject || (T + " " + no), 200), text = String(d.text || "").slice(0, 8000);
-  var ccAll = cc.concat([String(me.email).toLowerCase()]).filter(function (e, i, a) { return /@/.test(e) && a.indexOf(e) === i && to.indexOf(e) < 0; });
-  var msg = GmailApp.createDraft(to.join(","), subject, text, { htmlBody: html184(text), cc: ccAll.join(","), attachments: [att], name: clean(me.name || "Rivera", 60) + " - Rivera Coil Manufacturing" }).send();
+  var ccAll = cc.concat([String(me.email).toLowerCase()]).concat(type === "quote" ? cc269() : []).filter(function (e, i, a) { return /@/.test(e) && a.indexOf(e) === i && to.indexOf(e) < 0; });
+  var msg = GmailApp.createDraft(to.join(","), subject, text, from269({ htmlBody: html184(text), cc: ccAll.join(","), attachments: [att], name: clean(me.name || "Rivera", 60) + " - Rivera Coil Manufacturing" })).send();
   var now = new Date().toISOString(), fu = type === "quote" && d.followUp !== false && props().getProperty("FU184_OFF") !== "1";
   var rec = { kind: "dm184", type: type, refKind: clean(d.refKind || type, 20), refId: clean(d.refId || "", 80), refNo: no, party: party, contact: clean(d.contact || "", 80), to: to, cc: ccAll, subject: subject, file: name + ".pdf",
     thread: msg.getThread().getId(), msgId: msg.getId(), sentAt: now, sentBy: String(me.email).toLowerCase(), sentName: me.name || me.email, follow: fu, fuCount: 0, status: fu ? "waiting" : "sent" };
@@ -2543,13 +2554,14 @@ function dmStop184(me, d) {
 }
 function fuText184(r, n) {
   var dear = "Dear " + (r.contact || "Sir / Madam") + ",", sent = dmyS(String(r.sentAt || "").slice(0, 10)), sign = "With best regards,\n" + (r.sentName || "") + "\nRivera Coil Manufacturing (I) Pvt Ltd";
+  if (n >= 2) return dear + "\n\nWe are writing once more about our quotation " + r.refNo + " dated " + sent + " (attached for your reference).\n\nWe understand you may be busy. If the requirement is still active, we would be happy to discuss the specification, delivery schedule or price, and if needed we can arrange a call or a visit at your convenience. If the enquiry has been closed or awarded, a short reply would help us update our records.\n\nThank you for considering Rivera Coil Manufacturing.\n\n" + sign;
   return n === 0
     ? dear + "\n\nGreetings from Rivera Coil Manufacturing.\n\nWe hope you had a chance to review our quotation " + r.refNo + " sent on " + sent + ". We are attaching it again for your ready reference.\n\nIf you need any clarification on the technical or commercial terms, or would like us to revise the offer to suit your requirement, we will be happy to assist.\n\nWe look forward to hearing from you.\n\n" + sign
     : dear + "\n\nThis is a gentle reminder regarding our quotation " + r.refNo + " sent on " + sent + " (attached again).\n\nIf the requirement is still open, we would be glad to take it forward. If it has changed or is on hold, a short note from you would help us plan accordingly.\n\nThank you for your time, and we remain at your service.\n\n" + sign;
 }
 function fu184() {
   var P = props(); if (P.getProperty("FU184_OFF") === "1") return { ok: true, off: true };
-  var days = String(P.getProperty("FU184_DAYS") || "2,5").split(",").map(Number).filter(function (n) { return n > 0; });
+  var days = String(P.getProperty("FU184_DAYS") || "2,5,9").split(",").map(Number).filter(function (n) { return n > 0; });
   var now = Date.now(), sunday = Utilities.formatDate(new Date(), "Asia/Kolkata", "u") === "7", me0 = String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
   var sys = { email: "automation@rivera", name: "Quotation follow-up (auto)", role: "admin", status: "approved" };
   var L = rows62("dm184").filter(function (r) { return r.follow && r.status === "waiting" && r.thread; }).slice(0, 60), upd = [], res = { checked: L.length, replied: 0, followUps: 0, noReply: 0 };
@@ -2573,7 +2585,9 @@ function fu184() {
       if (sunday || now < at + days[n] * 864e5) return;
       var att = []; try { att = GmailApp.getMessageById(r.msgId).getAttachments(); } catch (e) { }
       var tx = fuText184(r, n), su = /^re:/i.test(r.subject) ? r.subject : "Re: " + r.subject;
-      GmailApp.createDraft(r.to.join(","), su, tx, { htmlBody: html184(tx), cc: (r.cc || []).join(","), attachments: att, name: clean(r.sentName || "Rivera", 60) + " - Rivera Coil Manufacturing" }).send();
+      var cc2 = (r.cc || []).concat(cc269()).filter(function (e, i, A) { return /@/.test(e) && A.indexOf(e) === i && (r.to || []).indexOf(e) < 0; });
+      var dr = GmailApp.createDraft(r.to.join(","), su, tx, from269({ htmlBody: html184(tx), cc: cc2.join(","), attachments: att, name: clean(r.sentName || "Rivera", 60) + " - Rivera Coil Manufacturing" }));
+      dr.send();
       r.fuCount = n + 1; r.lastFu = new Date().toISOString(); upd.push(r); res.followUps++;
     } catch (e) { log("automation", "fu184-error", r.refNo + " " + String(e)); }
   });
@@ -2581,6 +2595,96 @@ function fu184() {
   log("automation", "fu184", JSON.stringify(res));
   return res;
 }
+
+
+/* =============== p259: 🩺 Data health (database plan, step 1) - READ ONLY. Admin ▸ 🩺 Data health shows how big the ERP data is:
+   records per type (live / deleted / size / last change), the main spreadsheet's tabs and cells (Google limit 10 million),
+   files (count, size, how many file books, files near the 8 MB limit), logins, today's mail quota, the script owner and timers.
+   Nothing is written except one line in the log. No values of Script properties are shown (only how many there are). =============== */
+function dbHealth259(me) {
+  if (!(me.role === "admin" || me.email === ADMIN)) throw "Only admin";
+  var t0 = Date.now(), h = { at: new Date().toISOString() };
+  try {
+    var bk = ss(), tabs = bk.getSheets().map(function (s) { return { name: s.getName(), rows: s.getLastRow(), cols: s.getLastColumn(), cells: s.getMaxRows() * s.getMaxColumns() }; });
+    h.book = { name: bk.getName(), url: bk.getUrl(), tabs: tabs, cells: tabs.reduce(function (a, t) { return a + t.cells; }, 0), limit: 10000000 };
+  } catch (e) { h.bookErr = String(e); }
+  try {
+    var R = recRows(), K = {}, big = { len: 0 }, bytes = 0;
+    R.forEach(function (r) { var k = String(r.kind || "?"), o = K[k] = K[k] || { kind: k, live: 0, del: 0, bytes: 0, last: "", maxLen: 0 }, n = String(r.data || "").length;
+      if (String(r.del) === "1") o.del++; else o.live++; o.bytes += n; bytes += n; if (n > o.maxLen) o.maxLen = n; if (String(r.at || "") > o.last) o.last = String(r.at || "");
+      if (n > big.len) big = { len: n, kind: k, no: String(r.no || ""), id: String(r.id || "") }; });
+    h.records = { total: R.length, bytes: bytes, cellLimit: 50000, biggest: big, nearCellLimit: R.filter(function (r) { return String(r.data || "").length > 40000; }).length,
+      kinds: Object.keys(K).map(function (k) { return K[k]; }).sort(function (a, b) { return b.bytes - a.bytes; }) };
+  } catch (e) { h.recErr = String(e); }
+  try {
+    var F = fileRows(), FK = {}, books = {}, fb = 0, near = 0, largest = { size: 0 };
+    F.forEach(function (f) { var s = Number(f.size || 0), k = String(f.kind || "?"); fb += s; if (s > 6e6) near++; if (s > largest.size) largest = { size: s, name: String(f.name || ""), kind: k };
+      var o = FK[k] = FK[k] || { kind: k, n: 0, bytes: 0 }; o.n++; o.bytes += s; var t = String(f.tab || ""), i = t.indexOf("|"); books[i > 0 ? t.slice(0, i) : "first"] = 1; });
+    h.files = { count: F.length, bytes: fb, books: Object.keys(books).length, near8mb: near, largest: largest, kinds: Object.keys(FK).map(function (k) { return FK[k]; }).sort(function (a, b) { return b.bytes - a.bytes; }) };
+  } catch (e) { h.fileErr = String(e); }
+  try { var U = users().getDataRange().getValues().slice(1), us = {}; U.forEach(function (r) { var s = String(r[4] || "?"); us[s] = (us[s] || 0) + 1; }); h.users = { total: U.length, byStatus: us }; } catch (e) { h.userErr = String(e); }
+  try { h.mailLeft = MailApp.getRemainingDailyQuota(); } catch (e) { h.mailErr = String(e); }
+  try { h.owner = Session.getEffectiveUser().getEmail(); h.ownerType = /@gmail\.com$/i.test(h.owner) ? "free Gmail (about 100 mail recipients a day)" : "Google Workspace (about 1,500 mail recipients a day)"; } catch (e) { }
+  try { var T = {}; ScriptApp.getProjectTriggers().forEach(function (t) { var n = t.getHandlerFunction(); T[n] = (T[n] || 0) + 1; }); h.triggers = T; } catch (e) { h.trigErr = String(e); }
+  try { h.propsCount = props().getKeys().length; } catch (e) { }
+  h.ms = Date.now() - t0;
+  log(me.email, "db-health", (h.records ? h.records.total : "?") + " records · " + (h.files ? h.files.count : "?") + " files · " + h.ms + " ms");
+  return { ok: true, h: h };
+}
+
+/* =============== p262: 💾 Database plan STEP 2 - backup to Google Drive (owner account).
+   Copies the main spreadsheet (Records, Users, Store, FileIndex, Log …) and, on "everything" / Sundays, every files book
+   into Drive folder "Rivera ERP backups/<yyyy-MM-dd HH-mm>". Production data is only READ (Drive makeCopy).
+   Check: the copy's Records row count is compared with the original. Keeps the newest BACKUP_KEEP (default 14) backup
+   folders; older ones go to Drive Trash (Google keeps them 30 days there). Daily 02:00 IST timer: backupInstall262 (also in
+   installAutomation). BACKUP_OFF = 1 stops the timer job. Restore = open the copy, check it, then (owner) point the Script
+   property SHEET at the copy's id - only with the owner's approval. =============== */
+function bkRoot262() { var it = DriveApp.getFoldersByName("Rivera ERP backups"); return it.hasNext() ? it.next() : DriveApp.createFolder("Rivera ERP backups"); }
+function bkBooks262() {
+  var ids = {}; ["FILES_FIRST", "FILES_SS"].forEach(function (k) { var v = props().getProperty(k); if (v) ids[v] = 1; });
+  try { fileRows().forEach(function (f) { var t = String(f.tab || ""), i = t.indexOf("|"); if (i > 0) ids[t.slice(0, i)] = 1; }); } catch (e) { }
+  return Object.keys(ids);
+}
+function backupRun262(who, all) {
+  var t0 = Date.now(), tz = "Asia/Kolkata", stamp = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH-mm"), root = bkRoot262();
+  var dir = root.createFolder(stamp), out = { at: new Date().toISOString(), folder: dir.getName(), url: dir.getUrl(), files: [], all: !!all };
+  var main = ss(), lock = LockService.getScriptLock(), got = false;
+  try { got = lock.tryLock(20000); } catch (e) { }
+  try {
+    var cp = DriveApp.getFileById(main.getId()).makeCopy("ERP data - " + stamp, dir);
+    out.files.push({ name: cp.getName(), id: cp.getId(), size: cp.getSize() });
+    var orig = main.getSheetByName("Records"), copy = SpreadsheetApp.openById(cp.getId()).getSheetByName("Records");
+    out.recOrig = orig ? orig.getLastRow() : 0; out.recCopy = copy ? copy.getLastRow() : 0; out.verified = out.recOrig === out.recCopy;
+  } finally { if (got) try { lock.releaseLock(); } catch (e) { } }
+  if (all) bkBooks262().forEach(function (id, i) {
+    if (Date.now() - t0 > 270000) { out.skipped = (out.skipped || 0) + 1; return; } /* stay under the 6-minute Apps Script limit */
+    try { var f = DriveApp.getFileById(id).makeCopy("Files book " + (i + 1) + " - " + stamp, dir); out.files.push({ name: f.getName(), id: f.getId(), size: f.getSize() }); }
+    catch (e) { out.errors = (out.errors || []).concat(String(e).slice(0, 120)); }
+  });
+  var keep = Math.max(3, Number(props().getProperty("BACKUP_KEEP") || 14)), L = [], it = root.getFolders();
+  while (it.hasNext()) { var fo = it.next(); if (/^\d{4}-\d\d-\d\d \d\d-\d\d$/.test(fo.getName())) L.push(fo); }
+  L.sort(function (a, b) { return a.getName() < b.getName() ? 1 : -1; });
+  out.trashed = 0; L.slice(keep).forEach(function (fo) { try { fo.setTrashed(true); out.trashed++; } catch (e) { } });
+  out.ms = Date.now() - t0;
+  props().setProperty("BACKUP_LAST", JSON.stringify({ at: out.at, folder: out.folder, url: out.url, verified: out.verified, recOrig: out.recOrig, recCopy: out.recCopy, n: out.files.length, all: out.all }));
+  log(who, "backup", stamp + " · " + out.files.length + " file(s) · records " + out.recOrig + "/" + out.recCopy + (out.verified ? " ✓" : " ✗ MISMATCH") + " · " + out.ms + " ms");
+  if (!out.verified) try { mail(ADMIN, "⚠ ERP backup check failed " + stamp, "Records rows: original " + out.recOrig + ", copy " + out.recCopy + ". Folder: " + out.url); } catch (e) { }
+  return out;
+}
+function backup262(me, d) {
+  if (!(me.role === "admin" || me.email === ADMIN)) throw "Only admin";
+  var op = String((d && d.op) || "status");
+  if (op === "run") return { ok: true, b: backupRun262(me.email, !!d.all) };
+  if (op === "timer") { backupInstall262(); return { ok: true, timer: true }; }
+  var last = null; try { last = JSON.parse(props().getProperty("BACKUP_LAST") || "null"); } catch (e) { }
+  var list = []; try { var it = bkRoot262().getFolders(); while (it.hasNext()) { var fo = it.next(); if (/^\d{4}-\d\d-\d\d \d\d-\d\d$/.test(fo.getName())) list.push({ name: fo.getName(), url: fo.getUrl() }); } } catch (e) { }
+  list.sort(function (a, b) { return a.name < b.name ? 1 : -1; });
+  var timer = false; try { timer = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "backup262Job"; }); } catch (e) { }
+  return { ok: true, last: last, list: list.slice(0, 20), timer: timer, keep: Number(props().getProperty("BACKUP_KEEP") || 14) };
+}
+function backup262Job() { if (props().getProperty("BACKUP_OFF") === "1") return; try { backupRun262("automation", new Date().getDay() === 0); } catch (e) { log("automation", "backup-error", String(e).slice(0, 200)); } }
+function backupInstall262() { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "backup262Job") ScriptApp.deleteTrigger(t); }); ScriptApp.newTrigger("backup262Job").timeBased().atHour(2).nearMinute(0).everyDays(1).inTimezone("Asia/Kolkata").create(); }
+try { AUTO167.push("backup262Job"); } catch (e) { }
 
 
 /* =============== p255: morning meeting → the WHOLE notes / transcript to EVERYONE who was in it (not only each person's own work).
@@ -2653,7 +2757,7 @@ function wfMail185(x, before, r, me, mails) {
   var who = esc(me.name || me.email);
   if (x.stage === "done") {
     [x.createdBy].concat(WFST185.map(function (s) { return ((x.stages || {})[s[0]] || {}).email; })).filter(function (e, i, a) { return /@/.test(e || "") && a.indexOf(e) === i && e !== me.email; })
-      .forEach(function (to) { mails.push([to, "Finished: " + clean(x.title, 100) + " (" + r.no + ")", body("<b>" + who + "</b> reviewed and finished this file.")]); });
+      .forEach(function (to) { mails.push([to, "✅ Process completed: " + clean(x.title, 100) + " (" + r.no + ")", body("✅ <b>Process completed.</b> <b>" + who + "</b> reviewed and approved this file - Maker, Checker and Reviewer are all done.")]); /* p260 */ });
     return;
   }
   var st = (x.stages || {})[x.stage] || {}, nm = (WFST185.filter(function (s) { return s[0] === x.stage; })[0] || [0, ""])[1];
@@ -3119,7 +3223,96 @@ function rec201(me, d) {
     log(me.email, "rec201-upload", title + " · " + Math.round(b64.length * 0.75 / 1024) + " KB · " + people.length + " people");
     return { ok: true, id: id };
   }
+  /* p263: 🎥 video / file upload - big files go straight from the browser to Drive in 8 MB pieces (Drive resumable upload, kept by the server) */
+  if (op === "vstart" || op === "vchunk" || op === "vstat") return rc263Video(me, d, op);
   throw "Unknown recorder action";
+}
+/* =============== p263: 🎥 Rivera Recorder - upload a VIDEO (or any audio / video file) of a meeting.
+   The page sends the file in 8 MB pieces; the server passes each piece to one Drive resumable upload (session kept in Script property RC263_<id>),
+   so files far over the 50 MB Apps Script limit work (up to 2 GB). When the last piece lands the file is in "Rivera Recorder - meeting recordings"
+   and a normal recorder row is queued: Gemini reads the video (low resolution, sound first), writes summary + decisions + work + transcript,
+   everyone picked gets view access to the VIDEO and the notes + one mail ("▶ Watch the video"), and Cloud Sync copies it to the Synology. =============== */
+var RC263_MAX = 2 * 1024 * 1024 * 1024, RC263_PIECE = 8 * 1024 * 1024;
+function rc263People(me, d) {
+  var people = [], seen = {};
+  (Array.isArray(d.people) ? d.people : []).forEach(function (p) { var e = String((p && p.email) || "").trim().toLowerCase(), n = clean((p && p.name) || e, 80); if (/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(e) && !seen[e]) { seen[e] = 1; people.push({ name: n, email: e }); } });
+  if (!seen[me.email] && /@/.test(me.email)) people.unshift({ name: me.name || me.email, email: me.email });
+  return people;
+}
+function rc263Ext(mime, name) {
+  var m = String(name || "").match(/\.([a-z0-9]{2,5})$/i); if (m) return "." + m[1].toLowerCase();
+  return { "video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm", "video/3gpp": ".3gp", "video/x-matroska": ".mkv", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".m4a", "audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/ogg": ".ogg", "audio/webm": ".webm" }[mime] || "";
+}
+function rc263Video(me, d, op) {
+  var P = props(), id = String(d.id || ""); if (!/^[a-z0-9]{10,40}$/.test(id)) throw "Bad recording id";
+  var key = "RC263_" + id, S = rc201J(P.getProperty(key), null);
+  if (op === "vstart") {
+    if (rc201Rows().some(function (r) { return r.id === id; })) return { ok: true, id: id, already: true };
+    if (S) { if (S.by !== me.email) throw "Not your upload"; return { ok: true, id: id, piece: RC263_PIECE, next: rc263Next(S) }; }
+    if (!d.ok201) throw "Confirm that everyone was told the meeting is recorded";
+    var mime = String(d.mime || "").split(";")[0].toLowerCase(); if (!/^(video|audio)\/[a-z0-9.+-]+$/.test(mime)) throw "Only video or audio files can be uploaded here (" + (mime || "unknown type") + ")";
+    var size = Math.round(Number(d.size) || 0); if (size < 2000) throw "The file is empty"; if (size > RC263_MAX) throw "File too big (max 2 GB). Trim the video or record in parts.";
+    var title = clean(d.title || "Meeting", 120), when = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH.mm");
+    var name = when + " - " + title + rc263Ext(mime, d.name);
+    var res = UrlFetchApp.fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink", { method: "post", contentType: "application/json; charset=UTF-8", muteHttpExceptions: true,
+      headers: { Authorization: "Bearer " + ScriptApp.getOAuthToken(), "X-Upload-Content-Type": mime, "X-Upload-Content-Length": String(size) },
+      payload: JSON.stringify({ name: name, parents: [rc201Folder().getId()], description: "Rivera Recorder · " + title + " · uploaded by " + (me.name || me.email) }) });
+    var url = (res.getAllHeaders()["Location"] || res.getAllHeaders()["location"] || "");
+    if (res.getResponseCode() !== 200 || !url) throw "Drive did not start the upload (" + res.getResponseCode() + "): " + res.getContentText().slice(0, 160);
+    S = { by: me.email, byName: me.name || me.email, url: url, size: size, mime: mime, title: title, people: rc263People(me, d), secs: Math.round(Number(d.secs) || 0), at: Date.now(), off: 0,
+      marks: (Array.isArray(d.marks) ? d.marks : []).map(Number).filter(function (x) { return x >= 0 && x < 36000; }).slice(0, 50) };
+    P.setProperty(key, JSON.stringify(S));
+    log(me.email, "rec263-start", title + " · " + Math.round(size / 1048576) + " MB · " + mime);
+    return { ok: true, id: id, piece: RC263_PIECE, next: 0 };
+  }
+  if (!S) { var done = rc201Rows().filter(function (r) { return r.id === id; })[0]; if (done) return { ok: true, id: id, done: true }; throw "Upload not found - start again"; }
+  if (S.by !== me.email) throw "Not your upload";
+  if (op === "vstat") return { ok: true, id: id, piece: RC263_PIECE, next: rc263Next(S) };
+  /* vchunk */
+  var off = Math.round(Number(d.off) || 0), b64 = String(d.b64 || ""); if (!b64) throw "Empty piece";
+  var bytes = Utilities.base64Decode(b64), end = off + bytes.length - 1;
+  if (end >= S.size) throw "Piece goes past the end of the file";
+  if (bytes.length % (256 * 1024) && end !== S.size - 1) throw "Piece size must be a multiple of 256 KB";
+  var r = UrlFetchApp.fetch(S.url, { method: "put", muteHttpExceptions: true, contentType: S.mime, payload: bytes, headers: { "Content-Range": "bytes " + off + "-" + end + "/" + S.size } });
+  var code = r.getResponseCode();
+  if (code === 308) { var rg = String(r.getAllHeaders()["Range"] || r.getAllHeaders()["range"] || ""), m = rg.match(/-(\d+)$/); S.off = m ? Number(m[1]) + 1 : 0; P.setProperty(key, JSON.stringify(S)); return { ok: true, id: id, next: S.off }; }
+  if (code !== 200 && code !== 201) { var nx = rc263Next(S); throw "Drive refused the piece (" + code + ") - it will resume from " + Math.round(nx / 1048576) + " MB. " + r.getContentText().slice(0, 120); }
+  var fileId = JSON.parse(r.getContentText()).id;
+  var row = { id: id, at: new Date(), by: S.by, byName: S.byName, title: S.title, people: S.people, fileId: fileId, mime: S.mime, secs: S.secs, status: "queued", seg: 0, marks: S.marks };
+  rc201Save(row); rec201Install(); P.deleteProperty(key);
+  log(me.email, "rec263-upload", S.title + " · " + Math.round(S.size / 1048576) + " MB · " + S.people.length + " people");
+  return { ok: true, id: id, done: true, next: S.size };
+}
+/* ask Drive how much of the upload it already has (after a network drop) */
+function rc263Next(S) {
+  var r = UrlFetchApp.fetch(S.url, { method: "put", muteHttpExceptions: true, payload: "", headers: { "Content-Range": "bytes */" + S.size } });
+  if (r.getResponseCode() === 308) { var m = String(r.getAllHeaders()["Range"] || r.getAllHeaders()["range"] || "").match(/-(\d+)$/); return m ? Number(m[1]) + 1 : 0; }
+  if (r.getResponseCode() === 200 || r.getResponseCode() === 201) return S.size;
+  throw "The upload session expired - start the upload again";
+}
+/* Gemini Files API for files bigger than Apps Script can hold at once: read Drive in 16 MB ranges, send each piece; progress kept in r.gfile so the next run continues */
+function rc263GemBig(r, file, key, t0) {
+  var g = rc201J(r.gfile, null) || {}, size = file.getSize(), mime = file.getMimeType() || r.mime || "video/mp4";
+  if (!g.up || Date.now() - Number(g.st || 0) > 6 * 36e5) {
+    var s = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/upload/v1beta/files?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      headers: { "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(size), "X-Goog-Upload-Header-Content-Type": mime },
+      payload: JSON.stringify({ file: { display_name: file.getName().slice(0, 120) } }) });
+    var H = s.getAllHeaders(), up = H["x-goog-upload-url"] || H["X-Goog-Upload-URL"] || H["X-Goog-Upload-Url"];
+    if (!up) throw "Gemini upload did not start (" + s.getResponseCode() + "): " + s.getContentText().slice(0, 200);
+    var gran = Number(H["x-goog-upload-chunk-granularity"] || H["X-Goog-Upload-Chunk-Granularity"]) || 8388608;
+    g = { up: up, off: 0, size: size, mime: mime, gran: gran, st: Date.now() };
+  }
+  var piece = Math.max(1, Math.floor(16777216 / g.gran)) * g.gran, tok = ScriptApp.getOAuthToken();
+  while (g.off < g.size && Date.now() - t0 < 4 * 6e4) {
+    var end = Math.min(g.size, g.off + piece) - 1, last = end === g.size - 1;
+    var bytes = UrlFetchApp.fetch("https://www.googleapis.com/drive/v3/files/" + file.getId() + "?alt=media", { headers: { Authorization: "Bearer " + tok, Range: "bytes=" + g.off + "-" + end } }).getContent();
+    var x = UrlFetchApp.fetch(g.up, { method: "post", muteHttpExceptions: true, contentType: mime, payload: bytes, headers: { "X-Goog-Upload-Offset": String(g.off), "X-Goog-Upload-Command": last ? "upload, finalize" : "upload" } });
+    if (x.getResponseCode() !== 200) throw "Gemini upload piece failed (" + x.getResponseCode() + "): " + x.getContentText().slice(0, 200);
+    g.off = end + 1;
+    if (last) { var f = JSON.parse(x.getContentText()).file || {}; g = { name: f.name, uri: f.uri, mime: f.mimeType || mime, state: f.state || "PROCESSING", at: Date.now() }; }
+    r.gfile = g; rc201Save(r);
+  }
+  return g;
 }
 /* Gemini: upload the audio once (Files API, kept 48 h by Google), then small calls - each well under the 60 s fetch limit */
 function rc201Key() { return props().getProperty("GEMINI_KEY") || ""; }
@@ -3135,17 +3328,17 @@ function rc201Upload(file, key) {
   if (r.getResponseCode() !== 200) throw "Gemini upload failed (" + r.getResponseCode() + "): " + r.getContentText().slice(0, 200);
   var f = JSON.parse(r.getContentText()).file || {};
   for (var i = 0; i < 20 && f.state === "PROCESSING"; i++) { Utilities.sleep(3000); f = JSON.parse(UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/" + f.name + "?key=" + encodeURIComponent(key), { muteHttpExceptions: true }).getContentText()); }
-  if (f.state && f.state !== "ACTIVE") throw "Gemini could not read the audio (" + f.state + ")";
-  return { name: f.name, uri: f.uri, mime: f.mimeType || mime, at: Date.now() };
+  if (f.state && f.state !== "ACTIVE" && f.state !== "PROCESSING") throw "Gemini could not read the audio (" + f.state + ")";
+  return { name: f.name, uri: f.uri, mime: f.mimeType || mime, state: f.state || "ACTIVE", at: Date.now() };
 }
 function rc201Ask(g, key, prompt, json, maxTok) {
   var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(rc201Model()) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ contents: [{ parts: [{ file_data: { mime_type: g.mime, file_uri: g.uri } }, { text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTok || 8192, responseMimeType: json ? "application/json" : "text/plain" } }) });
+    payload: JSON.stringify({ contents: [{ parts: [{ file_data: { mime_type: g.mime, file_uri: g.uri } }, { text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTok || 8192, responseMimeType: json ? "application/json" : "text/plain", mediaResolution: /^video\//.test(g.mime || "") ? "MEDIA_RESOLUTION_LOW" : undefined } }) });
   if (r.getResponseCode() !== 200) throw "Gemini answer " + r.getResponseCode() + ": " + r.getContentText().slice(0, 200);
   var c = (JSON.parse(r.getContentText()).candidates || [])[0] || {};
   return ((c.content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
 }
-var RC201CTX = "The audio is a work meeting or phone call at Rivera Coil Manufacturing (India) Pvt Ltd, Erode, Tamil Nadu - coils for HT/LT motors, generators, alternators (winding, insulation, VPI, testing). People speak Tamil, English or a Tamil-English mix. ";
+var RC201CTX = "The recording (audio or video) is a work meeting or phone call at Rivera Coil Manufacturing (India) Pvt Ltd, Erode, Tamil Nadu - coils for HT/LT motors, generators, alternators (winding, insulation, VPI, testing). People speak Tamil, English or a Tamil-English mix. ";
 function rc201Seg(secs) { return 600; } /* 10-minute pieces of transcript per call */
 function rec201Job() {
   var t0 = Date.now(), lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;
@@ -3156,7 +3349,17 @@ function rec201Job() {
     var key = rc201Key(), people = rc201J(r.people, []), file = DriveApp.getFileById(r.fileId), S = rc201J(r.summary, null), names = people.map(function (p) { return p.name; }).join(", ");
     if (!key) { rc201Finish(r, file, people, null, "", "No GEMINI_KEY in Script properties - mailed the recording only."); return; }
     var g = rc201J(r.gfile, null);
-    if (!g || Date.now() - Number(g.at || 0) > 40 * 36e5) { g = rc201Upload(file, key); r.gfile = g; rc201Save(r); }
+    if (!g || (g.uri && Date.now() - Number(g.at || 0) > 40 * 36e5)) g = null;
+    if (!g || g.up) {   /* p263: big files (video) go in pieces and may take more than one run */
+      if (file.getSize() > 40 * 1048576) { g = rc263GemBig(r, file, key, t0); if (!g.uri) { r.status = "queued"; rc201Save(r); return; } }
+      else { g = rc201Upload(file, key); r.gfile = g; rc201Save(r); }
+    }
+    if (g.state === "PROCESSING") {   /* Gemini still reading a video - look again, else next run */
+      for (var w = 0; w < 25 && g.state === "PROCESSING" && Date.now() - t0 < 3 * 6e4; w++) { Utilities.sleep(5000); try { g.state = JSON.parse(UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/" + g.name + "?key=" + encodeURIComponent(key), { muteHttpExceptions: true }).getContentText()).state || g.state; } catch (e) { } }
+      r.gfile = g; rc201Save(r);
+      if (g.state === "PROCESSING") { r.status = "queued"; rc201Save(r); return; }
+      if (g.state !== "ACTIVE") { r.gfile = ""; rc201Save(r); throw "Gemini could not read the file (" + g.state + ")"; }
+    }
     if (!S) {
       var p1 = RC201CTX + "People in this meeting (use these spellings when you hear them): " + (names || "unknown") + ".\nListen to the whole recording and return JSON only:\n" +
         '{"title": "short meeting title in English", "summary": ["5 to 8 short sentences in simple English: what was discussed"], "decisions": ["each decision taken"], ' +
@@ -3233,10 +3436,424 @@ function rc201Finish(r, file, people, S, transcript, note) {
       '<p style="margin:0;color:#5b6b7f;font-size:13px">🎙 Rivera Recorder · ' + esc(dd) + ' · recorded by ' + esc(r.byName) + '</p><h2 style="margin:6px 0 12px">' + esc(title) + '</h2>' +
       (mine.length ? '<div style="background:#fff4e5;border-left:4px solid #E8711A;padding:10px 14px;border-radius:6px;margin-bottom:14px"><b>Your work</b>' + li(mine.map(function (a) { return a.task + (a.due ? " - by " + a.due : ""); })) + '</div>' : "") +
       (S ? "<b>Summary</b>" + li(S.summary.length ? S.summary : ["-"]) + (S.decisions.length ? "<b>Decisions</b>" + li(S.decisions) : "") + "<b>Everyone's work</b>" + all : "<p>" + esc(note || "The notes are not ready.") + "</p>") +
-      '<p style="margin-top:16px">' + btn(file.getUrl(), "▶ Listen to the recording", "#1a7f37") + (docUrl ? btn(docUrl, "📄 Notes + transcript", "#02315B") : "") + (mine.length ? btn(SITE + "#plan", "Open my work", "#E8711A") : "") + '</p>' +
+      '<p style="margin-top:16px">' + btn(file.getUrl(), /^video\//.test(String(r.mime || "")) ? "▶ Watch the video" : "▶ Listen to the recording", "#1a7f37") + (docUrl ? btn(docUrl, "📄 Notes + transcript", "#02315B") : "") + (mine.length ? btn(SITE + "#plan", "Open my work", "#E8711A") : "") + '</p>' +
       '<p style="font-size:12px;color:#7b8794">Notes are made by AI from the recording - check names, numbers and technical words against the recording.</p></div>';
     try { mail(e, "Meeting notes: " + title + " · " + Utilities.formatDate(when, "Asia/Kolkata", "dd MMM"), html, att); } catch (er) { log("automation", "rec201-mail-error", e + " " + String(er)); }
   });
   r.status = S ? "done" : "sent"; r.docId = docId; r.err = note || ""; r.done = new Date(); r.work = made; rc201Save(r);
   log("automation", "rec201", title + " · " + share.length + " mailed · " + made + " work items");
 }
+
+/* =============== p261: every working day (inside hrDates71, about 8:30 AM - no new timer needed) each person gets ONE mail with all the
+   open work other people gave them: grouped by "Given by <name>", each work with its details, priority, due date (overdue in red),
+   % done and when it was given - plus Maker / Checker / Reviewer files waiting for them. Management (WORK_MD, riveratap) gets one
+   summary: who gave what to whom, still open. Only people who have open given work get a mail (saves the Gmail daily limit).
+   Sent once a day (property WG261_DAY). Script property WORK_GIVEN_OFF = 1 stops it. If the mail quota left today is low,
+   only the Management summary goes and the log says so. Run by hand: workGiven261Now (sends even if already sent today). =============== */
+function workGiven261(force) {
+  var P = props(), t = todayIST();
+  if (P.getProperty("WORK_GIVEN_OFF") === "1") return 0;
+  if (!force && (!workday62() || P.getProperty("WG261_DAY") === t)) return 0;
+  var md = md62(), team = team62(), nameOf = {}; team.forEach(function (u) { nameOf[u.email] = u.name; });
+  var W = rows62("wk").filter(function (x) { return x.to && x.from && String(x.from).toLowerCase() !== String(x.to).toLowerCase() && x.src !== "plan" && ["done", "cancelled", "rejected"].indexOf(String(x.status || "")) < 0; });
+  var F = []; try { F = rows62("wf185").filter(function (x) { return !x.cfg && x.stage && x.stage !== "done"; }); } catch (e) { }
+  var d10 = function (v) { return String(v || "").slice(0, 10); }, dmy = function (v) { v = d10(v); return v.length === 10 ? v.slice(8, 10) + "-" + v.slice(5, 7) + "-" + v.slice(0, 4) : ""; };
+  var over = function (x) { return x.due && d10(x.due) < t; };
+  var priC = { Urgent: "#c0392b", High: "#E8711A" };
+  var row = function (x, showTo) {
+    var due = x.due ? (over(x) ? "<b style='color:#c0392b'>overdue · " + dmy(x.due) + "</b>" : "due " + dmy(x.due) + (String(x.due).length > 10 ? " " + String(x.due).slice(11, 16) : "")) : "no due date";
+    return "<tr><td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;vertical-align:top'>" + (showTo ? "<b>" + esc(x.toName || nameOf[x.to] || x.to) + "</b><br>" : "") + "<b>" + esc(clean(x.title, 400)) + "</b>" +
+      (x.details ? "<div style='color:#5b6b80;font-size:13px;margin-top:2px;white-space:pre-wrap'>" + esc(String(x.details).trim().slice(0, 600)) + "</div>" : "") + "</td>" +
+      "<td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;white-space:nowrap;vertical-align:top;font-size:13px'>" + due + "<br><span style='color:" + (priC[x.pri] || "#5b6b80") + "'>" + esc(x.pri || "Normal") + "</span> · " + (Number(x.pct) || 0) + "%" +
+      (x.created ? "<br><span style='color:#8a96a6'>given " + dmy(x.created) + "</span>" : "") + "</td></tr>";
+  };
+  var table = function (L, showTo) { return "<table style='border-collapse:collapse;width:100%;font-size:14px;margin:4px 0 12px'>" + L.map(function (x) { return row(x, showTo); }).join("") + "</table>"; };
+  var sortL = function (L) { return L.sort(function (a, b) { return (over(b) - over(a)) || d10(a.due || "9999").localeCompare(d10(b.due || "9999")); }); };
+  var people = {}; W.forEach(function (x) { var k = String(x.to).toLowerCase(); (people[k] = people[k] || []).push(x); });
+  var files = {}; F.forEach(function (x) { var e = String(((x.stages || {})[x.stage] || {}).email || "").toLowerCase(); if (/@/.test(e)) (files[e] = files[e] || []).push(x); });
+  var who = Object.keys(people).concat(Object.keys(files)).filter(function (e, i, a) { return a.indexOf(e) === i && e !== md && /@/.test(e); });
+  var left = 0; try { left = MailApp.getRemainingDailyQuota(); } catch (e) { left = 999; }
+  var personal = left - 25 >= who.length, n = 0;
+  if (personal) who.forEach(function (e) {
+    var L = people[e] || [], FL = files[e] || [], by = {};
+    L.forEach(function (x) { var g = x.fromName || nameOf[String(x.from).toLowerCase()] || x.from; (by[g] = by[g] || []).push(x); });
+    var nOver = L.filter(over).length;
+    var html = "<p>Good morning " + esc(nameOf[e] || (L[0] && L[0].toName) || "") + ",</p><p style='font-size:15px'>Work given to you that is still open: <b>" + L.length + "</b>" + (nOver ? " · <b style='color:#c0392b'>" + nOver + " overdue</b>" : "") + (FL.length ? " · files waiting for you: <b>" + FL.length + "</b>" : "") + "</p>" +
+      Object.keys(by).sort().map(function (g) { return "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>Given by " + esc(g) + " (" + by[g].length + ")</h3>" + table(sortL(by[g]), false); }).join("") +
+      (FL.length ? "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>📁 Maker → Checker → Reviewer - your turn (" + FL.length + ")</h3><ul style='padding-left:18px'>" + FL.map(function (x) { return "<li><b>" + esc(clean(x.title, 200)) + "</b> <span style='color:#5b6b80'>" + esc(x.no || "") + " · you are " + esc(x.stage) + " · from " + esc(x.byName || x.createdBy || "") + "</span></li>"; }).join("") + "</ul>" : "") +
+      btn(SITE + "#work", "Open My work", "#E26A0C") + (FL.length ? btn(SITE + "#wf185", "Open my files", "#02315B") : "") + "<p style='color:#6b7686;font-size:12px'>Update % or mark Completed in the ERP - the person who gave the work sees it.</p>";
+    try { mail(e, "Your work today: " + L.length + " given to you" + (nOver ? " · " + nOver + " overdue" : "") + (FL.length ? " · " + FL.length + " file(s)" : ""), html); n++; } catch (er) { }
+  });
+  /* Management summary - who gave what to whom */
+  if (W.length || F.length) {
+    var byTo = {}; W.forEach(function (x) { var k = x.toName || nameOf[String(x.to).toLowerCase()] || x.to; (byTo[k] = byTo[k] || []).push(x); });
+    var nOv = W.filter(over).length;
+    var sum = "<p>Dear Sir,</p><p>Work given on the Work Board and still open: <b>" + W.length + "</b>" + (nOv ? " · <b style='color:#c0392b'>" + nOv + " overdue</b>" : "") + " · open files (Maker → Checker → Reviewer): <b>" + F.length + "</b>.</p>" +
+      (personal ? "<p style='color:#1e8e3e'>Each person got their own list this morning (" + n + " mails).</p>" : "<p style='color:#c0392b'>Personal mails NOT sent today - Gmail quota left was only " + left + ".</p>") +
+      Object.keys(byTo).sort().map(function (k) { return "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>" + esc(k) + " (" + byTo[k].length + ")</h3><table style='border-collapse:collapse;width:100%;font-size:14px'>" + sortL(byTo[k]).map(function (x) { return row(x, false).replace("<tr>", "<tr><td style='padding:7px 10px;border-bottom:1px solid #e3e8ef;white-space:nowrap;vertical-align:top;color:#5b6b80;font-size:13px'>from " + esc(x.fromName || nameOf[String(x.from).toLowerCase()] || x.from) + "</td>"); }).join("") + "</table>"; }).join("") +
+      (F.length ? "<h3 style='margin:14px 0 2px;color:#02315B;font-size:15px'>📁 Files in Maker → Checker → Reviewer</h3><ul style='padding-left:18px'>" + F.map(function (x) { var st = (x.stages || {})[x.stage] || {}; return "<li><b>" + esc(clean(x.title, 200)) + "</b> <span style='color:#5b6b80'>" + esc(x.no || "") + " · with " + esc(x.stage) + " " + esc(st.person || st.dept || st.email || "") + "</span></li>"; }).join("") + "</ul>" : "") +
+      btn(link62("work"), "Open Work Board", "#02315B");
+    try { mail(md, "Work given - open " + W.length + (nOv ? " · " + nOv + " overdue" : "") + " · " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM"), sum); } catch (e) { }
+  }
+  P.setProperty("WG261_DAY", t);
+  log("automation", "work-given", n + " personal mails · " + W.length + " open work · " + F.length + " files" + (personal ? "" : " · quota low (" + left + ")"));
+  return n;
+}
+function workGiven261Now() { return workGiven261(true); }
+
+/* =============== p266: 🟠 Copper rate - pulled by itself, mailed every working morning ===============
+   · LME copper Official Settlement (cash, US$ / tonne) from the Westmetall LME table, × today's US$→₹ rate = LME in ₹ / kg.
+   · India market copper ₹ / kg (MCX-linked public rate page; second page as fallback).
+   All rates are BASE values WITHOUT GST (GST on copper 18 % is shown separately).
+   cu266Job runs every hour: keeps the latest in Script property CU266 (the app reads it for the Copper sensitivity ladder),
+   mails sales@ + riveratap the first run after 9 AM IST each day (Mon-Sat), and again the same day whenever LME or the India
+   rate moves 1 % or more from the last mailed value. Script properties: CU266_TO (mail list), CU266_OFF = 1 stops the mails. */
+function cu266To() { return String(props().getProperty("CU266_TO") || "sales@rivera.co.in,riveratap1507@gmail.com"); }
+function cu266N(x) { var v = Number(String(x == null ? "" : x).replace(/[^\d.]/g, "")); return isFinite(v) ? v : 0; }
+function cu266Get(url) { var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36", "Accept-Language": "en" } }); if (r.getResponseCode() !== 200) throw url.split("/")[2] + " answered " + r.getResponseCode(); return r.getContentText(); }
+function cu266Lme() {
+  var h = cu266Get("https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash"), rows = [], re = /<tr[^>]*>([\s\S]*?)<\/tr>/gi, m;
+  while ((m = re.exec(h)) && rows.length < 12) {
+    var c = []; m[1].replace(/<td[^>]*>([\s\S]*?)<\/td>/gi, function (_, t) { c.push(t.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim()); });
+    if (c.length >= 3 && /\d{4}/.test(c[0]) && cu266N(c[1]) > 1000) rows.push({ date: c[0], cash: cu266N(c[1]), m3: cu266N(c[2]), stock: cu266N(c[3]) });
+  }
+  if (!rows.length) throw "LME table not found";
+  return { date: rows[0].date, cash: rows[0].cash, m3: rows[0].m3, stock: rows[0].stock, prev: rows[1] ? rows[1].cash : 0 };
+}
+function cu266Usd() {
+  try { var j = JSON.parse(cu266Get("https://open.er-api.com/v6/latest/USD")); if (j.rates && j.rates.INR) return Number(j.rates.INR); } catch (e) { }
+  var j2 = JSON.parse(cu266Get("https://api.frankfurter.app/latest?from=USD&to=INR")); return Number(j2.rates.INR);
+}
+function cu266India() {
+  var S = [["https://lemonn.co.in/copper-rates", /copper rate today in india is\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)\s*per\s*kg/i, "lemonn.co.in (MCX-linked)"],
+           ["https://www.bankbazaar.com/commodity-price/copper-price.html", /today.?s copper price is\s*(?:₹|rs\.?)\s*([\d,]+(?:\.\d+)?)\s*per\s*kg/i, "bankbazaar.com"]];
+  for (var i = 0; i < S.length; i++) { try { var t = cu266Get(S[i][0]).replace(/<[^>]+>/g, " ").replace(/&#8377;|&#x20b9;/gi, "₹").replace(/\s+/g, " "), m = t.match(S[i][1]); if (m && cu266N(m[1]) > 300 && cu266N(m[1]) < 5000) return { kg: cu266N(m[1]), src: S[i][2] }; } catch (e) { } }
+  return null;
+}
+/* p272: BME / Mumbai local copper rates (₹/kg) by grade - Copper cathode (LME++), CC rod, armature, cable scrap, strip, ACR coil… - from the
+   Mumbai local price table on mtlexs.com (today's column; if the market is "Closed" today, the last open day). */
+function cu266Bme() {
+  var h = cu266Get("https://mtlexs.com/todays-metal-prices/"), best = null;
+  var dt = function (t) { t = String(t || "").trim(); var m = t.match(/^(\d{1,2})[-\/.](\d{1,2}|[A-Za-z]{3})[-\/.](\d{4})$/); if (!m) return 0; var mo = /\d/.test(m[2]) ? Number(m[2]) - 1 : "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(m[2].toLowerCase()) / 3; return new Date(Number(m[3]), mo, Number(m[1])).getTime(); };
+  var txt = function (x) { return x.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim(); };
+  (h.match(/<table[\s\S]*?<\/table>/gi) || []).forEach(function (tb) {
+    var rows = (tb.match(/<tr[\s\S]*?<\/tr>/gi) || []).map(function (tr) { return (tr.match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) || []).map(txt); });
+    var hi = rows.findIndex(function (r) { return r.filter(function (c) { return dt(c); }).length >= 2; }); if (hi < 0) return;
+    var head = rows[hi], cols = head.map(function (c, i) { return { i: i, t: dt(c), d: c }; }).filter(function (c) { return c.t; }).sort(function (x, y) { return y.t - x.t; });
+    var items = [];
+    rows.slice(hi + 1).forEach(function (r) {
+      var name = r[0] || ""; if (!/copper|cc ?r?od|ccr|cathod|armature|acr|electrolytic/i.test(name) || /nickel|zinc|lead|alumin|brass|tin\b/i.test(name)) return;
+      for (var k = 0; k < cols.length; k++) { var v = cu266N(r[cols[k].i]); if (v > 100 && v < 5000 && !/closed/i.test(r[cols[k].i])) { items.push({ name: name, rate: v, date: cols[k].d }); return; } }
+    });
+    if (items.length && (!best || cols[0].t > best.t)) best = { t: cols[0].t, date: cols[0].d, items: items };
+  });
+  if (!best) throw "Mumbai table not found";
+  return { date: best.date, items: best.items, src: "mtlexs.com - Mumbai local prices" };
+}
+function cu266Fetch() {
+  var P = props(), old = {}; try { old = JSON.parse(P.getProperty("CU266") || "{}"); } catch (e) { }
+  var L = null, usd = 0, ind = null, err = [];
+  try { L = cu266Lme(); } catch (e) { err.push("LME: " + e); }
+  try { usd = cu266Usd(); } catch (e) { err.push("US$: " + e); }
+  try { ind = cu266India(); } catch (e) { err.push("India: " + e); }
+  var bme = null; try { bme = cu266Bme(); } catch (e) { err.push("BME: " + e); }
+  var o = { at: new Date().toISOString(), lme: L || old.lme || null, usd: usd || old.usd || 0, india: ind || old.india || null, bme: bme || old.bme || null, err: err.join(" · "), gst: 18 };
+  o.lmeKg = o.lme && o.usd ? Math.round(o.lme.cash * o.usd / 1000 * 100) / 100 : 0;
+  o.lmeKgPrev = o.lme && o.lme.prev && o.usd ? Math.round(o.lme.prev * o.usd / 1000 * 100) / 100 : 0;
+  o.mailed = old.mailed || null;
+  var hist = old.hist || [], day = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  hist = hist.filter(function (x) { return x.d !== day; }); hist.push({ d: day, lmeKg: o.lmeKg, india: o.india ? o.india.kg : 0, usd: o.usd }); o.hist = hist.slice(-30);
+  P.setProperty("CU266", JSON.stringify(o));
+  return o;
+}
+function cu266Mail(o, why) {
+  var f = function (v, d) { return v ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: d == null ? 2 : d }) : "-"; };
+  var ch = function (a, b) { if (!a || !b) return ""; var p = (a - b) / b * 100; return ' <span style="color:' + (p >= 0 ? "#b42318" : "#17784a") + '">' + (p >= 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(2) + "%</span>"; };
+  var last = o.mailed || {}, ik = o.india ? o.india.kg : 0;
+  var rows = [["LME copper cash settlement" + (o.lme ? " (" + o.lme.date + ")" : ""), o.lme ? "US$ " + f(o.lme.cash) + " / tonne" + ch(o.lme.cash, o.lme.prev) : "-"],
+    ["LME 3-month", o.lme && o.lme.m3 ? "US$ " + f(o.lme.m3) + " / tonne" : "-"],
+    ["US$ → ₹", o.usd ? "₹ " + f(o.usd, 4) : "-"],
+    ["<b>LME in ₹ / kg (base, without GST)</b>", "<b>₹ " + f(o.lmeKg) + "</b>" + ch(o.lmeKg, last.lmeKg || o.lmeKgPrev)],
+    ["<b>India market ₹ / kg (base, without GST)</b>" + (o.india ? '<br><span style="font-size:11px;color:#888">' + o.india.src + "</span>" : ""), ik ? "<b>₹ " + f(ik) + "</b>" + ch(ik, last.india) : "-"],
+    ["With 18 % GST (India rate)", ik ? "₹ " + f(ik * 1.18) : "-"]];
+  if (o.bme && o.bme.items) { rows.push(["<b>BME / Mumbai local (" + o.bme.date + ")</b>", ""]); o.bme.items.forEach(function (x) { var p0 = ((last.bme || {})[x.name]) || 0; rows.push(["&nbsp;&nbsp;" + x.name, "₹ " + f(x.rate) + " / kg" + ch(x.rate, p0)]); }); }
+  var html = "<p>Good morning,</p><p>Today's copper rate" + (why ? " - <b>" + why + "</b>" : "") + ":</p><table cellpadding=\"7\" style=\"border-collapse:collapse;border:1px solid #dde3ea\">" +
+    rows.map(function (r, i) { return '<tr style="background:' + (i % 2 ? "#fff" : "#f5f8fc") + '"><td style="border:1px solid #dde3ea">' + r[0] + '</td><td style="border:1px solid #dde3ea;text-align:right">' + r[1] + "</td></tr>"; }).join("") + "</table>" +
+    "<p>Quote workings use the base rate (without GST). The Copper sensitivity &amp; negotiation ladder in the ERP shows these rates live.</p>" + (o.err ? '<p style="color:#888;font-size:12px">Note: ' + o.err + "</p>" : "");
+  var cat = ((o.bme && o.bme.items) || []).filter(function (x) { return /cathod/i.test(x.name); })[0];
+  mail(cu266To(), "Copper rate " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM") + ": LME ₹" + f(o.lmeKg, 0) + "/kg" + (cat ? " · BME cathode ₹" + f(cat.rate, 0) + "/kg" : "") + (ik ? " · India ₹" + f(ik, 0) + "/kg" : "") + (why ? " (" + why + ")" : ""), html);
+  var bm = {}; ((o.bme && o.bme.items) || []).forEach(function (x) { bm[x.name] = x.rate; });
+  o.mailed = { at: new Date().toISOString(), day: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), lmeKg: o.lmeKg, india: ik, bme: bm };
+  props().setProperty("CU266", JSON.stringify(o));
+}
+function cu266Job() {
+  try {
+    var o = cu266Fetch(), P = props(), now = new Date(), h = Number(Utilities.formatDate(now, "Asia/Kolkata", "H")), dow = Utilities.formatDate(now, "Asia/Kolkata", "u"), day = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
+    log("automation", "cu266", "LME ₹" + o.lmeKg + "/kg · India ₹" + (o.india ? o.india.kg : "-") + (o.err ? " · " + o.err : ""));
+    if (P.getProperty("CU266_OFF") === "1" || dow === "7" || h < 9 || h > 19 || (!o.lmeKg && !o.india)) return o;
+    var m = o.mailed || {};
+    if (m.day !== day) { cu266Mail(o, ""); return o; }
+    var mv = function (a, b) { return a && b && Math.abs(a - b) / b >= 0.01; };
+    var bmc = function (B) { var x = ((B && B.items) || []).filter(function (i) { return /cathod/i.test(i.name); })[0]; return x ? x.rate : 0; };
+    if (mv(o.lmeKg, m.lmeKg) || mv(o.india ? o.india.kg : 0, m.india) || mv(bmc(o.bme), (m.bme || {})[(((o.bme && o.bme.items) || []).filter(function (i) { return /cathod/i.test(i.name); })[0] || {}).name])) cu266Mail(o, "rate updated");
+    return o;
+  } catch (e) { log("automation", "cu266-error", String(e)); }
+}
+function cu266Install() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "cu266Job") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("cu266Job").timeBased().everyHours(1).create();
+}
+function cu266Api(me, d) {
+  try { if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "cu266Job"; })) cu266Install(); } catch (e) { }   /* timer installs itself the first time anyone opens the ladder */
+  var o = null; try { o = JSON.parse(props().getProperty("CU266") || "null"); } catch (e) { }
+  if (d.op === "refresh" || !o || Date.now() - new Date(o.at).getTime() > 3 * 36e5) o = cu266Fetch();
+  return { ok: true, cu: o };
+}
+/** Run once in the editor: first copper fetch + hourly timer (mail goes from 9 AM) */
+function cu266Now() { cu266Install(); var o = cu266Fetch(); Logger.log(JSON.stringify(o)); return o; }
+
+/* =============== p267: 🚗 Vehicle papers - mail Finance + Management BEFORE they expire ===============
+   Reads Management ▸ Vehicles (fixed assets with category "Vehicle"): Insurance, FC, PUC, Road tax, Permit dates.
+   Runs inside hrDates71 (8:30 AM daily). Mails when a paper is due in 30, 15, 7, 3, 2, 1 days, on the due day, and every day
+   for 7 days after it expired (until the new date is typed). To: Script property VEH_TO (default finance@ + riveratap). */
+var VK267 = [["insExp", "Insurance"], ["fcExp", "FC (fitness)"], ["pucExp", "PUC"], ["taxExp", "Road tax"], ["permitExp", "Permit"]];
+function vehDue267() {
+  var t0 = new Date(Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd") + "T00:00:00+05:30").getTime(), hit = [], seen = {};
+  rows62("fa").forEach(function (a) {
+    if (!/vehicle|car|bike|truck|van|lorry|two.?wheeler/i.test(String(a.category || "") + " " + String(a.type || "")) || /scrap|sold|disposed/i.test(String(a.status || ""))) return;
+    var key = String(a.regNo || a.name || a.id).replace(/\s/g, "").toUpperCase(); if (seen[key]) return; seen[key] = 1;
+    VK267.forEach(function (k) {
+      var d = String(a[k[0]] || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      var days = Math.round((new Date(d + "T00:00:00+05:30").getTime() - t0) / 864e5);
+      if ([30, 15, 7, 3, 2, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -7)) hit.push({ v: a, paper: k[1], date: d, days: days });
+    });
+  });
+  if (!hit.length) return 0;
+  hit.sort(function (x, y) { return x.days - y.days; });
+  var dmy = function (d) { return d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4); };
+  var rows = hit.map(function (h) { var c = h.days < 0 ? "#b42318" : h.days <= 3 ? "#c2410c" : h.days <= 7 ? "#b45309" : "#02315B";
+    return "<tr><td style='border:1px solid #dde3ea;padding:6px'><b>" + esc(h.v.regNo || h.v.name || "") + "</b>" + (h.v.name && h.v.regNo ? "<br><span style='color:#888;font-size:12px'>" + esc(h.v.name) + "</span>" : "") + "</td><td style='border:1px solid #dde3ea;padding:6px'>" + h.paper + "</td><td style='border:1px solid #dde3ea;padding:6px'>" + dmy(h.date) +
+      "</td><td style='border:1px solid #dde3ea;padding:6px;color:" + c + "'><b>" + (h.days < 0 ? "EXPIRED " + (-h.days) + " day" + (h.days < -1 ? "s" : "") + " ago" : h.days === 0 ? "Expires TODAY" : "in " + h.days + " day" + (h.days > 1 ? "s" : "")) + "</b></td></tr>"; }).join("");
+  var html = "<p>These vehicle papers must be renewed" + (hit.some(function (h) { return h.days < 0; }) ? " - <b style='color:#b42318'>some have already expired, the vehicle must not be used until renewed</b>" : "") + ":</p>" +
+    "<table style='border-collapse:collapse'><tr style='background:#02315B;color:#fff'><th style='padding:6px'>Vehicle</th><th style='padding:6px'>Paper</th><th style='padding:6px'>Valid till</th><th style='padding:6px'>Status</th></tr>" + rows + "</table>" +
+    "<p>After renewing, open <b>Management ▸ Vehicles</b>, type the new date and upload the new copy - the reminder stops by itself.</p>";
+  var to = String(props().getProperty("VEH_TO") || "finance@rivera.co.in,riveratap1507@gmail.com");
+  mail(to, "🚗 Vehicle papers to renew: " + hit.length + " (" + esc(hit[0].v.regNo || hit[0].v.name || "") + " " + hit[0].paper + (hit[0].days < 0 ? " expired" : hit[0].days === 0 ? " today" : " in " + hit[0].days + " d") + ")", html);
+  log("automation", "veh267", hit.length + " vehicle papers mailed");
+  return hit.length;
+}
+
+/* =============== p268: 📈 Sales - evening leads report (6:45 PM, Mon-Sat) ===============
+   Management (riveratap, Script property LEADEVE_TO) gets ONE mail: per salesperson - new leads added today, calls / visits /
+   mails / WhatsApp logged today, follow-ups that were due today: done or missed, and the full list.
+   Each salesperson gets their own mail: what they did today + follow-ups they missed + tomorrow's follow-ups. */
+function leadEve268Install() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "leadEve268") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("leadEve268").timeBased().atHour(18).nearMinute(45).everyDays(1).inTimezone("Asia/Kolkata").create();
+}
+function leadEve268(force) {
+  var now = new Date(), day = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd"), P = props();
+  if (!force && (Utilities.formatDate(now, "Asia/Kolkata", "u") === "7" || P.getProperty("LEADEVE268_LAST") === day)) return { ok: true, skip: true };
+  var tom = Utilities.formatDate(new Date(now.getTime() + 864e5), "Asia/Kolkata", "yyyy-MM-dd");
+  var ist = function (iso) { try { return Utilities.formatDate(new Date(iso), "Asia/Kolkata", "yyyy-MM-dd"); } catch (e) { return ""; } };
+  var names = {}; try { users().getDataRange().getValues().slice(1).forEach(function (r) { names[String(r[0]).toLowerCase()] = r[1]; }); } catch (e) { }
+  var nm = function (e) { return names[String(e || "").toLowerCase()] || String(e || "-").split("@")[0]; };
+  var P1 = {}, per = function (e) { e = String(e || "unassigned").toLowerCase(); return P1[e] = P1[e] || { email: e, added: [], acts: [], done: [], missed: [], tomorrow: [], gen: 0 }; };
+  rows62("lead").forEach(function (l) {
+    var log = l.log || [], created = String(l.created || "").slice(0, 10) || (log[0] ? ist(log[0].at) : "");
+    if (created === day) per(l.owner || l.by).added.push(l);
+    var todayActs = log.filter(function (g) { return ist(g.at) === day; });
+    todayActs.forEach(function (g) { per(g.by || l.owner).acts.push({ l: l, g: g }); });
+    if (["won", "lost"].indexOf(String(l.stage || "")) >= 0) return;
+    var nx = String(l.next || "").slice(0, 10);
+    if (nx && nx <= day) { if (todayActs.length) per(l.owner).done.push(l); else per(l.owner).missed.push(l); }
+    else if (nx === tom) per(l.owner).tomorrow.push(l);
+  });
+  try { rows62("lg191").forEach(function (x) { if (!x.cfg && ist(x.foundAt) === day) per(x.owner).gen++; }); } catch (e) { }
+  var people = Object.keys(P1).map(function (k) { return P1[k]; }).filter(function (p) { return p.added.length || p.acts.length || p.done.length || p.missed.length || p.tomorrow.length || p.gen; });
+  people.sort(function (a, b) { return (b.added.length + b.acts.length) - (a.added.length + a.acts.length); });
+  var td = "style='border:1px solid #dde3ea;padding:5px 8px'", th = "style='padding:6px 8px;background:#02315B;color:#fff;text-align:left'";
+  var cnt = function (L) { var c = {}; L.forEach(function (a) { var t = a.g.type || "Note"; c[t] = (c[t] || 0) + 1; }); return Object.keys(c).map(function (k) { return c[k] + " " + k; }).join(", ") || "-"; };
+  var lname = function (l) { return esc(l.company || "-") + (l.city ? " <span style='color:#888'>(" + esc(l.city) + ")</span>" : ""); };
+  var detail = function (p) {
+    var h = "";
+    if (p.added.length) h += "<p style='margin:10px 0 4px'><b>🆕 New leads (" + p.added.length + ")</b></p><ul style='margin:0'>" + p.added.map(function (l) { return "<li>" + lname(l) + (l.need ? " - " + esc(String(l.need).slice(0, 90)) : "") + (l.source ? " · " + esc(l.source) : "") + (l.value ? " · ₹" + Number(l.value).toLocaleString("en-IN") : "") + "</li>"; }).join("") + "</ul>";
+    if (p.acts.length) h += "<p style='margin:10px 0 4px'><b>📞 Follow-ups done (" + p.acts.length + ")</b></p><ul style='margin:0'>" + p.acts.map(function (a) { return "<li>" + esc(a.g.type || "Note") + " · " + lname(a.l) + " - " + esc(String(a.g.text || "").slice(0, 140)) + "</li>"; }).join("") + "</ul>";
+    if (p.missed.length) h += "<p style='margin:10px 0 4px;color:#b42318'><b>⚠ Follow-ups due, NOT done (" + p.missed.length + ")</b></p><ul style='margin:0'>" + p.missed.map(function (l) { return "<li>" + lname(l) + " - due " + esc(String(l.next).slice(0, 10)) + (l.nextNote ? " · " + esc(String(l.nextNote).slice(0, 80)) : "") + (l.phone ? " · " + esc(l.phone) : "") + "</li>"; }).join("") + "</ul>";
+    if (p.tomorrow.length) h += "<p style='margin:10px 0 4px'><b>📅 Tomorrow (" + p.tomorrow.length + ")</b></p><ul style='margin:0'>" + p.tomorrow.map(function (l) { return "<li>" + lname(l) + (l.nextNote ? " - " + esc(String(l.nextNote).slice(0, 80)) : "") + "</li>"; }).join("") + "</ul>";
+    if (p.gen) h += "<p style='margin:10px 0 4px'>🔎 Lead Gen: " + p.gen + " new companies found</p>";
+    return h;
+  };
+  var tot = function (k) { return people.reduce(function (n, p) { return n + (k === "gen" ? p.gen : p[k].length); }, 0); };
+  var table = "<table style='border-collapse:collapse;font-size:13px'><tr><th " + th + ">Salesperson</th><th " + th + ">New leads</th><th " + th + ">Follow-ups done</th><th " + th + ">Due, not done</th><th " + th + ">Tomorrow</th></tr>" +
+    people.map(function (p) { return "<tr><td " + td + "><b>" + esc(nm(p.email)) + "</b></td><td " + td + ">" + p.added.length + "</td><td " + td + ">" + p.acts.length + " <span style='color:#888'>(" + cnt(p.acts) + ")</span></td><td " + td + (p.missed.length ? " ><b style='color:#b42318'>" + p.missed.length + "</b>" : ">0") + "</td><td " + td + ">" + p.tomorrow.length + "</td></tr>"; }).join("") +
+    "<tr style='background:#f5f8fc'><td " + td + "><b>Total</b></td><td " + td + "><b>" + tot("added") + "</b></td><td " + td + "><b>" + tot("acts") + "</b></td><td " + td + "><b>" + tot("missed") + "</b></td><td " + td + "><b>" + tot("tomorrow") + "</b></td></tr></table>";
+  var dd = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy");
+  var mg = String(P.getProperty("LEADEVE_TO") || MGMT184);
+  mail(mg, "📈 Sales today " + dd + ": " + tot("added") + " new leads · " + tot("acts") + " follow-ups done · " + tot("missed") + " missed",
+    "<p>Today's sales activity (" + dd + "):</p>" + (people.length ? table + people.map(function (p) { return "<h3 style='margin:22px 0 4px;color:#E8711A'>" + esc(nm(p.email)) + "</h3>" + detail(p); }).join("") : "<p><b>No leads added and no follow-ups logged today.</b></p>"));
+  var sent = 1;
+  people.forEach(function (p) {
+    if (!/@/.test(p.email) || p.email === mg) return;
+    try { mail(p.email, "Your sales day " + dd + ": " + p.added.length + " new leads · " + p.acts.length + " follow-ups" + (p.missed.length ? " · " + p.missed.length + " missed" : ""),
+      "<p>Hi " + esc(nm(p.email)) + ",</p><p>Your sales activity today:</p>" + detail(p) + (p.missed.length ? "<p><b>Please call the missed ones first thing tomorrow and log it in the lead.</b></p>" : "")); sent++; } catch (e) { }
+  });
+  P.setProperty("LEADEVE268_LAST", day); log("automation", "leadeve268", sent + " mails · " + tot("added") + " new · " + tot("acts") + " acts");
+  return { ok: true, mails: sent };
+}
+
+/* =============== p269: quotation mails and their automatic follow-ups always CC info@ + Management (riveratap),
+   go from sales@rivera.co.in when the Gmail account has it under "Send mail as" (else Reply-To sales@), follow-ups after 2, 5 and 9 days.
+   Script property QUOTE_CC to change the CC list. =============== */
+function cc269() { return mails184(props().getProperty("QUOTE_CC") || "info@rivera.co.in,riveratap1507@gmail.com"); }
+function from269(o) { try { var fr = salesFrom257(); if (alias257(fr)) o.from = fr; o.replyTo = fr; } catch (e) { } return o; }
+
+/* =============== p271: 🗄 Synology inside the ERP - each department's NAS folder opens IN the app (no browser login):
+   list, open, download, upload / replace, new folder, rename, delete. Every change is made on the Synology at once,
+   and anything changed on the Synology shows here the next time the folder is opened (it is read live).
+   The server talks to the NAS through QuickConnect with one DSM login kept in Script properties:
+     NAS_URL  (default https://rivera123.sg4.quickconnect.to)   NAS_USER   NAS_PASS   (make a DSM user "erp" with read/write on the shares)
+     NAS_MAP  optional JSON  {"sales":"Sales", ...}  = which share each login sees (by the part of the email before @).
+   Admin / Management see every share. Files up to 20 MB open / upload through the app. Every write is logged. =============== */
+var NAS271_MAP = { sales: ["Sales", "CRM"], crm: ["CRM", "Sales", "Marketing"], purchase: ["Purchase"], hr: ["HR", "Daily Work Updates"], finance: ["Finance"], accounts: ["Finance"], production: ["Production"], quality: ["Quality", "IMS-RCM"], inventory: ["Inventory", "Dispatch"], store: ["Inventory"], operations: ["Operation", "Dispatch"], marketing: ["Marketing"], it: ["IT"], dispatch: ["Dispatch"], legal: ["Legal Compaliance"], gm: ["Management", "Production", "Operation"] };
+function nas271Url() { return String(props().getProperty("NAS_URL") || "https://rivera123.sg4.quickconnect.to").replace(/\/+$/, ""); }
+function nas271Sid(fresh) {
+  var C = CacheService.getScriptCache(), sid = fresh ? null : C.get("NAS271_SID"); if (sid) return sid;
+  var P = props(), u = P.getProperty("NAS_USER"), pw = P.getProperty("NAS_PASS");
+  if (!u || !pw) throw "Synology login not set yet - Admin: add NAS_USER and NAS_PASS in Script properties";
+  var r = UrlFetchApp.fetch(nas271Url() + "/webapi/entry.cgi?api=SYNO.API.Auth&version=6&method=login&session=FileStation&format=sid&account=" + encodeURIComponent(u) + "&passwd=" + encodeURIComponent(pw), { muteHttpExceptions: true, followRedirects: true });
+  var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) { throw "Synology did not answer (" + r.getResponseCode() + ") - is the NAS on?"; }
+  if (!j.success) throw "Synology login failed (code " + (j.error && j.error.code) + ") - check NAS_USER / NAS_PASS";
+  C.put("NAS271_SID", j.data.sid, 1200); return j.data.sid;
+}
+function nas271Call(q, opt, retry) {
+  var url = nas271Url() + "/webapi/entry.cgi?" + q + "&_sid=" + encodeURIComponent(nas271Sid(retry));
+  var r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true, followRedirects: true }, opt || {}));
+  var ct = String(r.getHeaders()["Content-Type"] || r.getHeaders()["content-type"] || "");
+  if (/json/i.test(ct) || /^\s*\{/.test(r.getContentText().slice(0, 5))) {
+    var j = JSON.parse(r.getContentText());
+    if (!j.success && j.error && [105, 106, 107, 119].indexOf(j.error.code) >= 0 && !retry) return nas271Call(q, opt, true);
+    if (!j.success) throw "Synology error " + (j.error && j.error.code) + (j.error && j.error.errors ? " " + JSON.stringify(j.error.errors).slice(0, 120) : "");
+    return j.data || {};
+  }
+  return r;   /* a file (download) */
+}
+function nas271Shares(me) {
+  var all = (nas271Call("api=SYNO.FileStation.List&version=2&method=list_share").shares || []).map(function (s) { return s.name; }).filter(function (n) { return !/^(#|docker|ActiveBackup|EmailBackup|Old Server|homes?$|web$|NetBackup)/i.test(n); });
+  var em = String(me.email || "").toLowerCase(), boss = me.role === "admin" || em === ADMIN || em === MGMT184 || em === String(Session.getEffectiveUser().getEmail()).toLowerCase();
+  if (boss) return all;
+  var map = NAS271_MAP; try { map = Object.assign({}, NAS271_MAP, JSON.parse(props().getProperty("NAS_MAP") || "{}")); } catch (e) { }
+  var mine = [].concat(map[em.split("@")[0]] || []);
+  return all.filter(function (n) { return mine.some(function (m) { return String(m).toLowerCase() === n.toLowerCase(); }); });
+}
+function nas271Ok(me, path, write) {
+  var share = String(path || "").split("/")[1] || ""; if (!share || /\.\./.test(path)) throw "Bad folder";
+  if (nas271Shares(me).map(function (x) { return x.toLowerCase(); }).indexOf(share.toLowerCase()) < 0) throw "You do not have this Synology folder";
+  if (write && (me.role === "viewer" || me.access === "view")) throw "View-only login";
+}
+function nas271(me, d) {
+  var op = String(d.op || "shares"), path = String(d.path || "");
+  if (op === "shares") return { ok: true, shares: nas271Shares(me) };
+  if (op === "list") {
+    nas271Ok(me, path);
+    var o = nas271Call("api=SYNO.FileStation.List&version=2&method=list&limit=2000&sort_by=name&additional=" + encodeURIComponent('["size","time"]') + "&folder_path=" + encodeURIComponent(path));
+    return { ok: true, path: path, files: (o.files || []).map(function (f) { return { name: f.name, path: f.path, dir: !!f.isdir, size: (f.additional && f.additional.size) || 0, mtime: ((f.additional && f.additional.time && f.additional.time.mtime) || 0) * 1000 }; }) };
+  }
+  if (op === "get") {
+    nas271Ok(me, path);
+    var r = nas271Call("api=SYNO.FileStation.Download&version=2&method=download&mode=download&path=" + encodeURIComponent(JSON.stringify([path])));
+    var b = r.getBlob(); if (b.getBytes().length > 20 * 1048576) throw "This file is over 20 MB - open it on a PC with the Synology drive";
+    return { ok: true, name: path.split("/").pop(), type: b.getContentType() || "application/octet-stream", b64: Utilities.base64Encode(b.getBytes()) };
+  }
+  nas271Ok(me, path, true);
+  var folder = path.replace(/\/[^\/]*$/, ""), name = path.split("/").pop();
+  if (op === "put") {
+    if (String(d.b64 || "").length > 28e6) throw "File too large (20 MB at most here)";
+    var blob = Utilities.newBlob(Utilities.base64Decode(String(d.b64 || "")), d.type || "application/octet-stream", clean(d.name || "file", 200));
+    nas271Call("api=SYNO.FileStation.Upload&version=2&method=upload", { method: "post", payload: { path: path, create_parents: "true", overwrite: "true", file: blob } });
+    log(me.email, "nas271-put", path + "/" + blob.getName()); return { ok: true };
+  }
+  if (op === "mkdir") { nas271Call("api=SYNO.FileStation.CreateFolder&version=2&method=create&folder_path=" + encodeURIComponent(JSON.stringify([folder])) + "&name=" + encodeURIComponent(JSON.stringify([clean(d.name || "New folder", 120)]))); log(me.email, "nas271-mkdir", folder + "/" + d.name); return { ok: true }; }
+  if (op === "rename") { nas271Call("api=SYNO.FileStation.Rename&version=2&method=rename&path=" + encodeURIComponent(JSON.stringify([path])) + "&name=" + encodeURIComponent(JSON.stringify([clean(d.name || name, 200)]))); log(me.email, "nas271-rename", path + " → " + d.name); return { ok: true }; }
+  if (op === "delete") {
+    var t = nas271Call("api=SYNO.FileStation.Delete&version=2&method=start&recursive=true&path=" + encodeURIComponent(JSON.stringify([path])));
+    for (var i = 0; i < 20; i++) { Utilities.sleep(700); var st = nas271Call("api=SYNO.FileStation.Delete&version=2&method=status&taskid=" + encodeURIComponent(t.taskid)); if (st.finished) break; }
+    log(me.email, "nas271-delete", path); return { ok: true };
+  }
+  throw "Unknown action";
+}
+/** Admin: run once after adding NAS_USER / NAS_PASS - checks the Synology login and lists the shares */
+function nas271Test() { var o = nas271Shares({ email: ADMIN, role: "admin" }); Logger.log(JSON.stringify(o)); return o; }
+/** Admin: checks that Google can reach the Synology through QuickConnect (no login needed) */
+function nas271Ping() { var r = UrlFetchApp.fetch(nas271Url() + "/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth,SYNO.FileStation.List", { muteHttpExceptions: true, followRedirects: true }); var o = { code: r.getResponseCode(), body: r.getContentText().slice(0, 300) }; Logger.log(JSON.stringify(o)); return o; }
+
+/* =============== p273: 💍 Jewel loans - read live from Synology  Finance ▸ Index ▸ Jewel Loan details.xlsx
+   (Name · Loan Account No · L.R.Date · Loan Close Dt · Loan type · Bank · Branch · ROI), loan cards from Finance ▸ JEWEL LOAN.
+   Shown in the ERP under All files ▸ Loans & EMI ▸ 💍 Jewel loans. Change a date in the Excel on the Synology → the app and the
+   mails follow by themselves. Mail to Finance + Management (Script property LOAN_TO) 30, 15, 7, 3, 2, 1 days before the close
+   date, on the day, and every day for 15 days after it (until the new date is typed). Runs inside hrDates71 (8:30 AM). =============== */
+var LOAN273_XL = "/Finance/Index/Jewel Loan details.xlsx", LOAN273_DIR = "/Finance/JEWEL LOAN";
+function xl273(blob) {
+  var parts = Utilities.unzip(blob.setContentType("application/zip")), F = {};
+  parts.forEach(function (b) { F[b.getName()] = b; });
+  var txt = function (n) { return F[n] ? F[n].getDataAsString("UTF-8") : ""; };
+  var dec = function (x) { return String(x || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&"); };
+  var ss = (txt("xl/sharedStrings.xml").match(/<si>[\s\S]*?<\/si>/g) || []).map(function (si) { return dec((si.match(/<t[^>]*>[\s\S]*?<\/t>/g) || []).map(function (t) { return t.replace(/<[^>]+>/g, ""); }).join("")); });
+  var sheet = txt("xl/worksheets/sheet1.xml"), rows = [];
+  (sheet.match(/<row[^>]*>[\s\S]*?<\/row>/g) || []).forEach(function (r) {
+    var o = {}; (r.match(/<c [^>]*?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(function (c) {
+      var ref = (c.match(/ r="([A-Z]+)\d+"/) || [])[1], t = (c.match(/ t="(\w+)"/) || [])[1], v = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1], is = (c.match(/<t[^>]*>([\s\S]*?)<\/t>/) || [])[1];
+      if (!ref) return; o[ref] = t === "s" ? ss[Number(v)] : t === "inlineStr" ? dec(is) : dec(v);
+    }); rows.push(o);
+  });
+  return rows;
+}
+function xlDate273(v) {
+  if (v == null || v === "") return ""; var n = Number(v);
+  if (isFinite(n) && n > 20000 && n < 80000) return Utilities.formatDate(new Date(Date.UTC(1899, 11, 30) + n * 864e5), "UTC", "yyyy-MM-dd");
+  var m = String(v).match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/); if (m) { var y = Number(m[3]); if (y < 100) y += 2000; return y + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2); }
+  return "";
+}
+function mask273(a) { a = String(a || "").replace(/\s/g, ""); return a.length > 4 ? "••••" + a.slice(-4) : a; }
+function loan273Read() {
+  var P = props();
+  try {
+    var r = nas271Call("api=SYNO.FileStation.Download&version=2&method=download&mode=download&path=" + encodeURIComponent(JSON.stringify([LOAN273_XL])));
+    var rows = xl273(r.getBlob()), hi = rows.findIndex(function (o) { return Object.keys(o).some(function (k) { return /loan close/i.test(o[k]); }); });
+    if (hi < 0) throw "Header row (Loan Close Dt) not found in the Excel";
+    var H = rows[hi], col = function (re) { return Object.keys(H).filter(function (k) { return re.test(H[k]); })[0]; };
+    var C = { name: col(/^name/i), acct: col(/account/i), lr: col(/l\.?r\.?\s*date|loan date|pledge/i), close: col(/close/i), type: col(/type/i), bank: col(/^bank$/i), branch: col(/branch/i), roi: col(/roi|rate/i) };
+    var L = rows.slice(hi + 1).filter(function (o) { return o[C.name] && o[C.close]; }).map(function (o) {
+      var roi = Number(o[C.roi]); return { name: String(o[C.name]).trim(), acct: mask273(o[C.acct]), lrDate: xlDate273(o[C.lr]), close: xlDate273(o[C.close]), type: String(o[C.type] || "").trim(), bank: String(o[C.bank] || "").trim(), branch: String(o[C.branch] || "").trim(), roi: roi ? (roi < 1 ? Math.round(roi * 10000) / 100 : roi) : "" };
+    });
+    var files = []; try { files = (nas271Call("api=SYNO.FileStation.List&version=2&method=list&limit=500&folder_path=" + encodeURIComponent(LOAN273_DIR)).files || []).filter(function (f) { return !f.isdir; }).map(function (f) { return { name: f.name, path: f.path }; }); } catch (e) { }
+    var o = { at: new Date().toISOString(), loans: L, files: files, xl: LOAN273_XL };
+    P.setProperty("LOAN273", JSON.stringify(o)); return o;
+  } catch (e) {
+    var old = null; try { old = JSON.parse(P.getProperty("LOAN273") || "null"); } catch (x) { }
+    if (old) { old.err = String(e); return old; } throw e;
+  }
+}
+function loan273Api(me, d) {
+  var em = String(me.email || "").toLowerCase();
+  if (!(me.role === "admin" || em === ADMIN || em === MGMT184 || /^(finance|accounts|crm)@/.test(em))) throw "Only Finance / Management";
+  var o = null; try { o = JSON.parse(props().getProperty("LOAN273") || "null"); } catch (e) { }
+  if (d.op === "refresh" || !o || Date.now() - new Date(o.at).getTime() > 6 * 36e5) o = loan273Read();
+  return { ok: true, data: o };
+}
+function loanDue273() {
+  var o = loan273Read(), t0 = new Date(Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd") + "T00:00:00Z").getTime(), hit = [];
+  (o.loans || []).forEach(function (l) { if (!l.close) return; var days = Math.round((new Date(l.close + "T00:00:00Z").getTime() - t0) / 864e5); if ([30, 15, 7, 3, 2, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -15)) { l.days = days; hit.push(l); } });
+  if (!hit.length) return 0;
+  hit.sort(function (a, b) { return a.days - b.days; });
+  var dmy = function (d) { return d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "-"; }, td = "style='border:1px solid #dde3ea;padding:6px'";
+  var html = "<p>These <b>jewel loans</b> reach their close date - renew or close them in time" + (hit.some(function (l) { return l.days < 0; }) ? " - <b style='color:#b42318'>some are already past the close date (penal interest / auction risk)</b>" : "") + ":</p>" +
+    "<table style='border-collapse:collapse'><tr style='background:#02315B;color:#fff'><th style='padding:6px'>Name</th><th style='padding:6px'>Bank · branch</th><th style='padding:6px'>Loan a/c</th><th style='padding:6px'>Loan date</th><th style='padding:6px'>Close date</th><th style='padding:6px'>Status</th></tr>" +
+    hit.map(function (l) { var c = l.days < 0 ? "#b42318" : l.days <= 3 ? "#c2410c" : l.days <= 7 ? "#b45309" : "#02315B"; return "<tr><td " + td + "><b>" + esc(l.name) + "</b></td><td " + td + ">" + esc(l.bank) + (l.branch ? " · " + esc(l.branch) : "") + "</td><td " + td + ">" + esc(l.acct) + "</td><td " + td + ">" + dmy(l.lrDate) + "</td><td " + td + ">" + dmy(l.close) + "</td><td " + td + " style='color:" + c + "'><b>" + (l.days < 0 ? "PAST by " + (-l.days) + " day" + (l.days < -1 ? "s" : "") : l.days === 0 ? "Closes TODAY" : "in " + l.days + " day" + (l.days > 1 ? "s" : "")) + "</b></td></tr>"; }).join("") + "</table>" +
+    "<p>After renewing, type the new <b>Loan Close Dt</b> in <b>Synology ▸ Finance ▸ Index ▸ Jewel Loan details.xlsx</b> (or open it from the ERP: All files ▸ Loans & EMI ▸ 💍 Jewel loans) - the reminder stops by itself.</p>";
+  mail(String(props().getProperty("LOAN_TO") || "finance@rivera.co.in,riveratap1507@gmail.com"), "💍 Jewel loans to renew: " + hit.length + " (" + esc(hit[0].name) + " " + esc(hit[0].bank) + (hit[0].days < 0 ? " past close date" : hit[0].days === 0 ? " closes today" : " in " + hit[0].days + " d") + ")", html);
+  log("automation", "loan273", hit.length + " jewel loans mailed");
+  return hit.length;
+}
+/** Admin: run once to check - reads the Jewel Loan Excel from the Synology and logs the loans with their close dates */
+function loan273Test() { var o = loan273Read(); Logger.log(JSON.stringify(o.loans.map(function (l) { return [l.name, l.bank, l.close]; }))); return o; }

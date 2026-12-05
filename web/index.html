@@ -1132,7 +1132,7 @@ function calc(w) {
   const perKg = kgTotal ? quoted / kgTotal : 0;
   const cost = basicTotal + wkit + fixture + freight + special;
   const margin = quotedTotal ? (quotedTotal - cost) / quotedTotal * 100 : 0;
-  const gstAmt = quotedTotal * num(w.gst) / 100;
+  const gstAmt = w.currency && w.currency !== "INR" ? 0 : quotedTotal * num(w.gst) / 100;   /* p266: export quotations are zero-rated - no GST */
   const fx = w.currency === "INR" ? 1 : (num(w.fx) || 1);
   const band = SETTINGS.ratecard.band?.[rcKey(w.type)] || [0, 0];
   const bandState = !perKg ? "na" : perKg < band[0] ? "low" : perKg > band[1] ? "high" : "ok";
@@ -1980,13 +1980,31 @@ function drawIns() {
   $("#insPreset").onclick = () => { w.insTable = [{ desc: "RR / VPI tape (main wall)", qty: 7, price: 500 }, { desc: "PGMP", qty: 2, price: 200 }, { desc: "Conducting tape (CT)", qty: 1, price: 2500 }, { desc: "Semi-conducting / stress grading (SC)", qty: 0.6, price: 6500 }, { desc: "Others (mica putty, silicon, release film)", qty: 1, price: 3500 }]; el.dataset.n = -1; drawIns(); updateW(); };
   $("#insUse").onclick = () => { const t = w.insTable.reduce((s, it) => s + num(it.qty) * num(it.price), 0) * (1 + num(w.insTransport) / 100); let r = w.rows.find(r => r.kind === "insulation"); if (!r) { r = { kind: "insulation", desc: "Insulation", mode: "fixed", value: 0 }; w.rows.splice(1, 0, r); } r.mode = "fixed"; r.value = Math.round(t); drawWRows(); updateW(); toast("Insulation set to ₹" + fmt(r.value, "INR", 0) + " per coil"); };
 }
+/* p266: 🟠 live copper rate (LME + India, base value without GST) pulled by the server every hour - shown above the ladder, one tap to use it */
+let CU266 = null, CU266P = null;
+function cu266Load(force) { if (CU266P && !force) return CU266P; CU266P = (typeof AUTH !== "undefined" && AUTH.call ? AUTH.call("cu266", force ? { op: "refresh" } : {}) : Promise.reject(new Error("offline"))).then(j => { CU266 = j.cu || null; return CU266; }).catch(() => null); return CU266P; }
+function cu266Strip() {
+  const o = CU266; if (!o) return `<div class="muted small" style="margin-bottom:10px">Live copper rate: loading…</div>`;
+  const ik = o.india?.kg || 0, f = v => v ? "₹" + fmt(v, "INR", 0) : "—";
+  return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#fff7ef;border:1px solid #f6d6b5">
+    <b>🟠 Live copper (base, no GST)</b>
+    <span class="chip">LME ${f(o.lmeKg)}/kg${o.lme ? ` <span class="muted small">· US$${fmt(o.lme.cash, "INR", 0)}/t · ${esc(o.lme.date)}</span>` : ""}</span>
+    <span class="chip">India ${f(ik)}/kg</span>
+    ${(o.bme?.items || []).length ? `<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b class="small">BME / Mumbai ${esc(o.bme.date || "")}:</b>${o.bme.items.map(x => `<button class="btn sm ghost" type="button" data-cu266="${x.rate}" title="Use ${esc(x.name)} in the workings">${esc(x.name)} ₹${fmt(x.rate, "INR", 0)}</button>`).join("")}</div>` : ""}
+    <span class="muted small">US$ ₹${o.usd ? o.usd.toFixed(2) : "—"} · ${new Date(o.at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</span>
+    ${o.lmeKg ? `<button class="btn sm" type="button" data-cu266="${o.lmeKg}">Use LME ₹/kg</button>` : ""}${ik ? `<button class="btn sm" type="button" data-cu266="${ik}">Use India ₹/kg</button>` : ""}<button class="btn sm ghost" type="button" id="cu266g" title="The copper rate typed in the workings includes 18 % GST - take it out so the workings and the export use the base value">Copper rate has GST → base (÷1.18)</button><button class="btn sm ghost" type="button" id="cu266r" title="Fetch again now">↻</button></div>`;
+}
 function drawSens(c) {
   const w = STATE.work, el = $("#sens"); if (!el) return;
-  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price);
+  if (!CU266) cu266Load().then(o => { if (o && $("#sens")) drawSens(calc(STATE.work)); });
+  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price) || Math.round(CU266?.india?.kg || CU266?.lmeKg || 0);
   const at = rate => { const ww = clone(w); ww.override = null; ww.rows.forEach(r => { if (r.mode === "kg") r.price = rate; }); return calc(ww); };
   const steps = [-200, -100, 0, 100, 200].map(d => base + d).filter(v => v > 0);
-  el.innerHTML = `<div class="grid g2"><div><h3 style="margin-bottom:6px">Copper ₹/kg</h3><table class="t"><thead><tr><th class="n">Copper</th><th class="n">Rate/coil</th><th class="n">Job total</th></tr></thead><tbody>${steps.map(s => { const k = at(s); return `<tr${s === base ? ' class="sum"' : ""}><td class="n mono">₹${fmt(s, "INR", 0)}</td><td class="n mono">${fmt(k.quoted, "INR", 0)}</td><td class="n mono">${compactINR(k.quotedTotal)}</td></tr>`; }).join("")}</tbody></table></div>
+  el.innerHTML = cu266Strip() + `<div class="grid g2"><div><h3 style="margin-bottom:6px">Copper ₹/kg</h3><table class="t"><thead><tr><th class="n">Copper</th><th class="n">Rate/coil</th><th class="n">Job total</th></tr></thead><tbody>${steps.map(s => { const k = at(s); return `<tr${s === base ? ' class="sum"' : ""}><td class="n mono">₹${fmt(s, "INR", 0)}</td><td class="n mono">${fmt(k.quoted, "INR", 0)}</td><td class="n mono">${compactINR(k.quotedTotal)}</td></tr>`; }).join("")}</tbody></table></div>
   <div><h3 style="margin-bottom:6px">Negotiation ladder</h3><table class="t"><thead><tr><th class="n">Discount</th><th class="n">Rate/coil</th><th class="n">Margin</th></tr></thead><tbody>${[0, 3, 5, 7.5, 10].map(d => { const q = c.quoted * (1 - d / 100), tot = q * num(w.qty), m = tot ? (tot - c.cost) / tot * 100 : 0; return `<tr><td class="n mono">${d}%</td><td class="n mono">${fmt(q, "INR", 0)}</td><td class="n mono"><span class="chip ${m < 8 ? "bad" : m < 15 ? "warn" : "ok"}">${m.toFixed(1)}%</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
+  el.querySelectorAll("[data-cu266]").forEach(b => b.onclick = () => { const v = Math.round(num(b.dataset.cu266)); const rows = STATE.work.rows.filter(r => r.mode === "kg"); if (!rows.length) { toast("Add the copper row first"); return; } rows.forEach(r => r.price = v); try { drawWRows(); } catch { } updateW(); toast("Copper set to ₹" + fmt(v, "INR", 0) + "/kg (base, without GST)"); });
+  const rg = el.querySelector("#cu266g"); if (rg) rg.onclick = () => { const rows = STATE.work.rows.filter(r => r.mode === "kg" && num(r.price) > 0); if (!rows.length) { toast("No copper rate in the workings yet"); return; } if (!confirm("The copper rate in these workings includes 18 % GST? It will be changed to the base value (rate ÷ 1.18).")) return; rows.forEach(r => r.price = Math.round(num(r.price) / 1.18 * 100) / 100); try { drawWRows(); } catch { } updateW(); toast("Copper now base value without GST"); };
+  const rr = el.querySelector("#cu266r"); if (rr) rr.onclick = () => { rr.disabled = true; cu266Load(true).then(() => drawSens(calc(STATE.work))); };
 }
 async function saveJob() {
   const w = STATE.work; const c = calc(w); const q0 = STATE.quotes.find(q => q.id === w.regId);
@@ -6699,8 +6717,17 @@ function dnd28(v, attr, onDrop) {
 }
 
 /* =============== Leads & follow-ups =============== */
+/* p268: ✏ Edit / 🗑 Remove right on each lead in the CRM list */
+document.addEventListener("click", async e => {
+  const ed = e.target.closest?.("[data-l268e]"), dl = e.target.closest?.("[data-l268d]"); if (!ed && !dl) return;
+  e.stopPropagation(); e.preventDefault();
+  const id = (ed || dl).dataset[ed ? "l268e" : "l268d"], x = all28("lead").find(l => l.id === id); if (!x) return;
+  if (ed) { leadPanel28(x); return; }
+  if (!confirm(`Remove the lead "${x.company || ""}"? This cannot be undone.`)) return;
+  try { await bizDel28(x.id); render(); toast("Lead removed"); } catch (er) { toast(er.message, "bad"); }
+}, true);
 function leadPanel28(src) {
-  const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "lead", stage: "new", owner: me28(), source: "Phone call", next: todayISO() };
+  const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "lead", stage: "new", owner: me28(), source: "Phone call", next: todayISO(), created: new Date().toISOString() };
   const F = [["company", "Customer / company *", "text"], ["contact", "Contact person", "text"], ["phone", "Phone", "tel"], ["email", "Email", "email"], ["city", "City / site", "text"], ["source", "Lead source", "list", LEAD_SRC], ["need", "What they need", "text", null, 1], ["value", "Expected value ₹", "number"], ["stage", "Stage", "select", LEAD_ST], ["owner", "Owner", "select", TEAM28], ["next", "Next follow-up", "date"], ["nextNote", "Next step", "text", null, 1], ["lostWhy", "Lost reason", "select", [["", "—"], ...LOST_WHY]]];
   const D = panel28({
     title: src ? r.company : "New lead", chips: src ? `<span class="chip">${esc(r.no || "")}</span><span class="chip ${r.stage === "won" ? "ok" : r.stage === "lost" ? "bad" : ""}">${esc((LEAD_ST.find(s => s[0] === r.stage) || [])[1] || "")}</span>` : "",
@@ -6735,7 +6762,7 @@ VIEWS.crm = v => {
     const O = L.filter(x => !["won", "lost"].includes(x.stage));
     body = G.map(([g, fn]) => { const R = O.filter(x => (g === "No date set" ? !x.next : x.next && fn(x))); return R.length ? `<section class="panel" style="margin-bottom:12px"><header><h2>${g} <span class="chip ${g === "Late" ? "bad" : g === "Today" ? "warn" : ""}">${R.length}</span></h2></header><div class="body stack" style="gap:8px">${R.map(x => `<div class="fu28"><button type="button" class="fu28-x" data-id="${x.id}"><b>${esc(x.company)}</b><small>${esc(x.nextNote || x.need || "")} · ${esc(who28(x.owner))}${x.next ? " · " + dmy(x.next) : ""}</small></button>${x.phone ? `<a class="btn sm" href="tel:${esc(x.phone)}" aria-label="Call ${esc(x.company)}">${icon("phone28")}</a>` : ""}<button class="btn sm" data-open="${x.id}" type="button">Log</button></div>`).join("")}</div></section>` : ""; }).join("") || `<section class="panel"><div class="empty"><b>No follow-ups</b>Add a next follow-up date on a lead and it shows here.</div></section>`;
   } else if (U.crm === "list") {
-    body = `<section class="panel"><div class="tablewrap"><table class="t"><thead><tr><th>Lead</th><th>Customer</th><th>Need</th><th>Source</th><th>Stage</th><th class="n">Value</th><th>Next</th><th>Owner</th></tr></thead><tbody>${L.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(x => `<tr class="r26" data-id="${x.id}" tabindex="0"><td class="mono" style="font-size:.75rem">${esc(x.no || "")}</td><td><b>${esc(x.company)}</b><div class="small muted">${esc(x.contact || "")} ${esc(x.city || "")}</div></td><td>${esc(String(x.need || "").slice(0, 80))}</td><td>${esc(x.source || "")}</td><td>${esc((LEAD_ST.find(s => s[0] === x.stage) || [])[1] || "")}</td><td class="n">${x.value ? inr28(x.value) : "—"}</td><td>${["won", "lost"].includes(x.stage) ? "—" : dueChip28(x.next)}</td><td>${esc(who28(x.owner))}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No leads yet</td></tr>'}</tbody></table></div></section>`;
+    body = `<section class="panel"><div class="tablewrap"><table class="t"><thead><tr><th>Lead</th><th>Customer</th><th>Need</th><th>Source</th><th>Stage</th><th class="n">Value</th><th>Next</th><th>Owner</th><th></th></tr></thead><tbody>${L.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(x => `<tr class="r26" data-id="${x.id}" tabindex="0"><td class="mono" style="font-size:.75rem">${esc(x.no || "")}</td><td><b>${esc(x.company)}</b><div class="small muted">${esc(x.contact || "")} ${esc(x.city || "")}</div></td><td>${esc(String(x.need || "").slice(0, 80))}</td><td>${esc(x.source || "")}</td><td>${esc((LEAD_ST.find(s => s[0] === x.stage) || [])[1] || "")}</td><td class="n">${x.value ? inr28(x.value) : "—"}</td><td>${["won", "lost"].includes(x.stage) ? "—" : dueChip28(x.next)}</td><td>${esc(who28(x.owner))}</td><td class="n" style="white-space:nowrap"><button type="button" class="btn sm ghost" data-l268e="${x.id}" title="Edit lead">✏ Edit</button> <button type="button" class="btn sm ghost danger" data-l268d="${x.id}" title="Remove lead">🗑</button></td></tr>`).join("") || '<tr><td colspan="9" class="muted">No leads yet</td></tr>'}</tbody></table></div></section>`;
   } else {
     const grp = key => { const m = {}; all.forEach(x => { const k = x[key] || "—"; const g = m[k] ||= { n: 0, won: 0, lost: 0, v: 0, wv: 0 }; g.n++; g.v += Number(x.value) || 0; if (x.stage === "won") { g.won++; g.wv += Number(x.value) || 0; } if (x.stage === "lost") g.lost++; }); return Object.entries(m).sort((a, b) => b[1].n - a[1].n); };
     const tbl = (t, rows, nameFn) => `<section class="panel"><header><h2>${t}</h2></header><div class="tablewrap"><table class="t"><thead><tr><th>${t.split(" ").pop()}</th><th class="n">Leads</th><th class="n">Won</th><th class="n">Lost</th><th class="n">Win rate</th><th class="n">Won value</th></tr></thead><tbody>${rows.map(([k, g]) => `<tr><td>${esc(nameFn ? nameFn(k) : k)}</td><td class="n">${g.n}</td><td class="n">${g.won}</td><td class="n">${g.lost}</td><td class="n">${g.won + g.lost ? Math.round(100 * g.won / (g.won + g.lost)) + "%" : "—"}</td><td class="n">${inr28(g.wv)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No data yet</td></tr>'}</tbody></table></div></section>`;
@@ -7944,7 +7971,7 @@ function cust360_32(c) {
   });
   $$("[data-c3]", D).forEach(b => b.onclick = () => { const [k, i] = b.dataset.c3.split(":"), x = c[k][+i]; ({ q: () => { closeDrawer26(); location.hash = "history"; }, so: () => soPanel31(x), inv: () => invPanel29(x), lead: () => leadPanel28(x), job: () => jobPanel28(x), svc: () => svcPanel29(x), asset: () => assetPanel29(x), amc: () => amcPanel29(x), t: () => { closeDrawer26(); location.hash = "tenders"; } })[k]?.(); });
   const last = c.q.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.quote?.to || {}, ld = c.lead[0] || {};
-  $("#c3lead").onclick = () => leadPanel28({ kind: "lead", stage: "new", owner: me28(), source: "Existing customer", next: todayISO(), company: c.name, contact: ld.contact || last.contact || "", phone: ld.phone || last.phone || "", email: ld.email || last.email || "" });
+  $("#c3lead").onclick = () => leadPanel28({ kind: "lead", stage: "new", owner: me28(), source: "Existing customer", next: todayISO(), created: new Date().toISOString(), company: c.name, contact: ld.contact || last.contact || "", phone: ld.phone || last.phone || "", email: ld.email || last.email || "" });
   $("#c3q").onclick = () => { closeDrawer26(); quickQuote32({ company: c.name, contact: ld.contact || last.contact, phone: ld.phone || last.phone, email: ld.email || last.email, address: last.address, gstin: last.gstin }); };
   $("#c3so").onclick = () => soPanel31({ kind: "so", status: "draft", date: todayISO(), customer: c.name, email: last.email || ld.email || "", phone: last.phone || ld.phone || "", gstin: last.gstin || "", addr: last.address || "", pos: (last.gstin || "").slice(0, 2) || home29(), lines: [{ qty: 1, unit: "Nos", gst: 18, hsn: "8503" }], owner: me28() });
   $("#c3svc").onclick = () => svcPanel29({ kind: "svc", status: "open", type: "Breakdown", pri: "normal", opened: todayISO(), customer: c.name, phone: ld.phone || last.phone || "" });
@@ -20466,7 +20493,7 @@ const SEC144 = [
   ["🛠", "Maintenance", "Generator and machine maintenance charts", [["🛠 Maintenance", "docs133", { dg136: "Maintenance" }]]],
   ["⬆", "Uploaded here", "Files uploaded straight into the ERP", [["⬆ Uploaded here", "docs133", { dg136: "Uploaded here" }]]]];
 const grpN144 = () => { const c = {}; dfAll133().forEach(f => { const g = f.meta?.group || "Uploaded here"; c[g] = (c[g] || 0) + 1; }); return c; };
-const itemsOf144 = S => { const c = grpN144(); return S[3].filter(([, r, p]) => r !== "docs133" || c[p.dg136]); };
+const itemsOf144 = S => { const c = grpN144(); return S[3].filter(([, r, p]) => r !== "docs133" || c[p.dg136] || ["Assets", "Invoices", "Vehicles"].includes(p.dg136)); };   /* p270: Assets / Invoices / Vehicles folders always shown */
 const at144 = () => { const r = STATE.route; for (let s = 0; s < SEC144.length; s++) { const L = itemsOf144(SEC144[s]), i = L.findIndex(([, rr, p]) => rr === r && (rr === "docs133" ? (BIZ.ui.dg136 || "") === p.dg136 : Object.entries(p).every(([k, v]) => BIZ.ui[k] === v))); if (i >= 0) return [s, i, L]; } return null; };
 const go144 = it => { BIZ.ui.ds139 = ""; BIZ.ui.df133q = ""; if (it[1] === "docs133") BIZ.ui.dg136 = it[2].dg136 || ""; else Object.assign(BIZ.ui, it[2]); if (location.hash.slice(1) === it[1]) render(); else location.hash = it[1]; };
 hubBar137 = function (v) {
@@ -25422,18 +25449,29 @@ try {
   async function wfOpen254(src) {
     try { await team62(); } catch { }
     const x = JSON.parse(JSON.stringify(BIZ.rows[src.id] || src)), me = me28(), cur = x.stages?.[x.stage] || {}, mine = x.stage !== "done" && (isMine254(cur, me) || isAdmin28()), i = ST254.findIndex(s => s[0] === x.stage), next = ST254[i + 1];
+    /* p260: who is who - everyone sees Maker, Checker, Reviewer, where it is now, and who gets it after them */
+    const who260 = k => { const st = x.stages?.[k] || {}; return (st.person || "whole " + (st.dept || "-")) + (st.dept && st.person ? " (" + st.dept + ")" : ""); };
+    const myRoles = ST254.filter(([k]) => isMine254(x.stages?.[k], me)).map(s => s[1]);
+    const later = ST254.slice(i + 1), before0 = x.stage === "done" ? ST254 : ST254.slice(0, Math.max(0, i)), orig = JSON.stringify(later.map(([k]) => [x.stages[k]?.dept, x.stages[k]?.person]));
+    const roles260 = () => `<div class="panel" style="padding:8px 12px;margin:8px 0;background:#f7f9fc"><div class="row" style="gap:14px;flex-wrap:wrap">${ST254.map(([k, l], j) => { const st = x.stages?.[k] || {}; return `<div style="min-width:150px"><div class="small muted">${j + 1}. ${l}${st.doneAt ? " ✓ " + dmy(String(st.doneAt).slice(0, 10)) : j === i ? " · now" : ""}</div><b>${esc(who260(k))}</b>${st.due ? `<div class="small muted">due ${dmy(st.due)}</div>` : ""}</div>`; }).join("")}</div>
+      <p class="small" style="margin:6px 0 0">${myRoles.length ? `👤 <b>You are ${esc(myRoles.join(" + "))}</b> · ` : ""}${x.stage === "done" ? `<b style="color:#1e8e3e">✅ Process completed${x.completedAt ? " on " + dmy(String(x.completedAt).slice(0, 10)) : ""}${x.completedByName ? " by " + esc(x.completedByName) : ""}</b>` : `Now with <b>${esc(ST254[i][1])} - ${esc(who260(x.stage))}</b>${next ? ` · next: <b>${esc(next[1])} - ${esc(who260(next[0]))}</b>` : " · last step"}${ST254[i + 2] ? ` · then <b>${esc(ST254[i + 2][1])} - ${esc(who260(ST254[i + 2][0]))}</b>` : ""}`}</p></div>`;
     const draw = () => {
-      const D = panel28({ title: `📁 ${x.title}`, chips: `<span class="chip">${esc(x.no || "")}</span><span class="chip ${x.stage === "done" ? "ok" : "warn"}">${x.stage === "done" ? "Done" : "With " + (ST254[i]?.[1] || "") + " · " + esc(cur.person || "whole " + (cur.dept || ""))}</span>`,
-        body: `${chart254(x)}${x.notes ? `<p>${esc(x.notes)}</p>` : ""}<p class="small muted">Given by ${esc(x.byName || x.createdBy || "")}</p>${where254(x)}<h3 style="margin:10px 0 4px">Files (${(x.files || []).length})</h3>${filesBox254(x, mine)}
-          ${mine ? `<label class="f" style="margin-top:8px">Your note (goes in the mail)<textarea id="wf185m" rows="2"></textarea></label>` : `<p class="small muted">${x.stage === "done" ? "Finished." : "Waiting for " + esc(cur.person || "the " + (cur.dept || "") + " department") + " - only they (and Admin) can move it on."}</p>`}<h3 style="margin:10px 0 4px">History</h3>${timeline28(x.log)}`,
-        foot: mine ? `${i > 0 ? `<button class="btn" type="button" id="wf185b">↩ Send back to Maker</button>` : ""}<span style="flex:1"></span><button class="btn primary" type="button" id="wf185n2">${next ? `✓ Done - Send to ${next[1]}` : "✓ Approve & finish"}</button>` : "" });
+      const D = panel28({ title: `📁 ${x.title}`, chips: `<span class="chip">${esc(x.no || "")}</span><span class="chip ${x.stage === "done" ? "ok" : "warn"}">${x.stage === "done" ? "✅ Process completed" : "With " + (ST254[i]?.[1] || "") + " · " + esc(cur.person || "whole " + (cur.dept || ""))}</span>`,
+        body: `${chart254(x)}${roles260()}${x.notes ? `<p>${esc(x.notes)}</p>` : ""}<p class="small muted">Given by ${esc(x.byName || x.createdBy || "")}</p>${where254(x)}<h3 style="margin:10px 0 4px">Files (${(x.files || []).length})</h3>${filesBox254(x, mine)}
+          ${mine && later.length ? `<h3 style="margin:12px 0 2px">Who gets it next</h3><p class="small muted" style="margin:0">Set or change the ${esc(later.map(s => s[1]).join(" and "))} before you send. Everyone in the flow sees the change and the history keeps it.</p>${later.map(([k, l]) => stageRow254(k, l, x.stages[k] ||= { dept: "MANAGEMENT" })).join("")}` : ""}
+          ${mine ? `<label class="f" style="margin-top:8px">Your note (goes in the mail)<textarea id="wf185m" rows="2"></textarea></label>` : `<p class="small muted">${x.stage === "done" ? "✅ Process completed - nothing more to do." : "Waiting for " + esc(cur.person || "the " + (cur.dept || "") + " department") + " - only they (and Admin) can move it on."}</p>`}<h3 style="margin:10px 0 4px">History</h3>${timeline28(x.log)}`,
+        foot: mine ? `${i > 0 ? `<button class="btn" type="button" id="wf185b">↩ Send back to Maker</button>` : ""}<span style="flex:1"></span><button class="btn primary" type="button" id="wf185n2">${next ? `✓ My part is done - send to ${next[1]}` : "✅ Approve & mark the process completed"}</button>` : "" });
       wireFiles254(D, x, mine, draw);
+      const keepNext = () => later.forEach(([k]) => { const s = x.stages[k], d = $(`[data-wfd="${k}"]`, D); if (!s || !d) return; s.dept = d.value; s.person = $(`[data-wfp="${k}"]`, D).value; s.due = $(`[data-wfu="${k}"]`, D).value; });
+      $$("[data-wfd]", D).forEach(s => s.onchange = () => { keepNext(); x.stages[s.dataset.wfd].person = ""; const n = $("#wf185m", D)?.value; draw(); if (n && $("#wf185m", D)) $("#wf185m", D).value = n; });
       const go = async (btn, to, ret) => { const note = $("#wf185m", D)?.value.trim() || ""; const from = ST254[i][1];
+        if (!ret) { keepNext(); later.forEach(([k]) => fix254(x.stages[k])); const now = JSON.stringify(later.map(([k]) => [x.stages[k]?.dept, x.stages[k]?.person])); if (now !== orig) logAdd28(x, "Changed", "Next steps set by " + (AUTH.user?.name || me) + ": " + later.map(([k, l]) => l + " " + who260(k)).join(" · ")); }
         x.stage = to; x.returned = !!ret; x.lastNote = note; x.lastBy = AUTH.user?.name || me; x.sentAt = new Date().toISOString();
         x.stages[ST254[i][0]].doneAt = ret ? "" : x.sentAt; x.stages[ST254[i][0]].doneBy = ret ? "" : me;
+        if (to === "done") { x.completedAt = x.sentAt; x.completedBy = me; x.completedByName = AUTH.user?.name || me; x.status = "completed"; }
         if (to !== "done") { fix254(x.stages[to]); cover254(x, to); }
-        logAdd28(x, ret ? "Sent back" : to === "done" ? "Finished" : "Sent on", `${from} → ${to === "done" ? "Done" : (ST254.find(s => s[0] === to)[1] + " " + (x.stages[to].person || "whole " + x.stages[to].dept))}${note ? " · " + note : ""}`);
-        if (await save28(btn, x, ret ? "Sent back to the Maker" : to === "done" ? "Finished ✓" : "Sent - mail on its way")) { closeDrawer26(); render(); } };
+        logAdd28(x, ret ? "Sent back" : to === "done" ? "✅ Process completed" : "Sent on", `${from} → ${to === "done" ? "Completed" : (ST254.find(s => s[0] === to)[1] + " " + (x.stages[to].person || "whole " + x.stages[to].dept))}${note ? " · " + note : ""}`);
+        if (await save28(btn, x, ret ? "Sent back to the Maker" : to === "done" ? "✅ Process completed - everyone gets a mail" : "Sent - mail on its way")) { closeDrawer26(); render(); } };
       $("#wf185n2", D) && ($("#wf185n2", D).onclick = e => go(e.target, next ? next[0] : "done", false));
       $("#wf185b", D) && ($("#wf185b", D).onclick = e => { if (!$("#wf185m", D).value.trim()) return toast("Write what to correct", "bad"); go(e.target, "maker", true); });
     };
@@ -25448,14 +25486,15 @@ try {
         if (!W62.team.length) team62().then(() => { if (location.hash.includes("wf185")) render(); }).catch(() => { });
         const me = me28(), U = BIZ.ui, tab = U.wf185 || "to", L = all28("wf185").filter(x => !x.cfg), big = isAdmin28() || (typeof isMD141 === "function" && isMD141()) || canStart254() && (AUTH.user?.role === "management");
         const toMe = toMe254(L, me), byMe = L.filter(x => x.createdBy === me), mineAny = L.filter(x => ST254.some(([k]) => isMine254(x.stages?.[k], me)));
-        const all = big || (typeof window.wfCan185 === "function" && (() => { try { return (all28("wf185").find(c => c.cfg)?.allow || []).includes(me); } catch { return false; } })()) ? L : [...new Set([...toMe, ...byMe, ...mineAny])];
-        const list = { to: toMe, by: byMe, all }[tab] || toMe, T = (k, l, n) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-wft="${k}">${l} <span class="chip">${n}</span></button>`;
+        const all = big || byMe.length /* p290: whoever gives these works sees all of them */ || (typeof window.wfCan185 === "function" && (() => { try { return (all28("wf185").find(c => c.cfg)?.allow || []).includes(me); } catch { return false; } })()) ? L : [...new Set([...toMe, ...byMe, ...mineAny])];
+        const doneL = all.filter(x => x.stage === "done");
+        const list = { to: toMe, by: byMe, all, done: doneL }[tab] || toMe, T =(k, l, n) => `<button class="btn ${tab === k ? "primary" : ""}" type="button" data-wft="${k}">${l} <span class="chip">${n}</span></button>`;
         const late = x => { const d = x.stages?.[x.stage]?.due; return x.stage !== "done" && d && d < todayISO(); };
         const tabs = $$("[data-wft]", v)[0]?.parentElement, body = $("table.t tbody", v);
-        if (tabs) { tabs.innerHTML = `${T("to", "📥 Given to me", toMe.length)}${T("by", "📤 Given by me", byMe.length)}${T("all", "All", all.length)}`; $$("[data-wft]", v).forEach(b => b.onclick = () => { U.wf185 = b.dataset.wft; render(); }); }
+        if (tabs) { tabs.innerHTML = `${T("to", "📥 Given to me", toMe.length)}${T("by", "📤 Given by me", byMe.length)}${T("all", "All", all.length)}${T("done", "✅ Completed", doneL.length)}`; $$("[data-wft]", v).forEach(b => b.onclick = () => { U.wf185 = b.dataset.wft; render(); }); }
         const hd = $("table.t thead tr", v); if (hd && !hd.dataset.p254) { hd.dataset.p254 = 1; hd.children[3] && hd.children[3].insertAdjacentHTML("beforebegin", "<th>With now</th>"); }
         if (body) { body.innerHTML = list.sort((a, b) => String(b.sentAt || b.at).localeCompare(String(a.sentAt || a.at))).map(x => { const st = x.stages?.[x.stage] || {}, mineNow = x.stage !== "done" && isMine254(st, me);
-          return `<tr data-wfr="${esc(x.id)}" style="cursor:pointer${mineNow ? ";background:#fff8f1" : ""}"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.no || "")}${late(x) ? ' · <span class="chip bad">late</span>' : ""}${x.returned && x.stage !== "done" ? ' · <span class="chip warn">sent back</span>' : ""}${mineNow ? ' · <span class="chip warn">your turn</span>' : ""}</div></td><td>${chart254(x)}</td><td class="n">${(x.files || []).length}</td><td class="small">${x.stage === "done" ? "Done ✓" : `<b>${esc(st.person || "Whole " + (st.dept || ""))}</b><div class="muted">${esc(st.dept || "")}</div>`}</td><td class="small">${esc(x.byName || "")}<div class="muted">${dmy(String(x.log?.[0]?.at || x.at || "").slice(0, 10))}</div></td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Nothing here.</td></tr>`;
+          return `<tr data-wfr="${esc(x.id)}" style="cursor:pointer${mineNow ? ";background:#fff8f1" : ""}"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.no || "")}${late(x) ? ' · <span class="chip bad">late</span>' : ""}${x.returned && x.stage !== "done" ? ' · <span class="chip warn">sent back</span>' : ""}${mineNow ? ' · <span class="chip warn">your turn</span>' : ""}</div></td><td>${chart254(x)}</td><td class="n">${(x.files || []).length}</td><td class="small">${x.stage === "done" ? `<b style="color:#1e8e3e">✅ Completed</b><div class="muted">${x.completedAt ? dmy(String(x.completedAt).slice(0, 10)) : ""}${x.completedByName ? " · " + esc(x.completedByName) : ""}</div>` : `<b>${esc(st.person || "Whole " + (st.dept || ""))}</b><div class="muted">${esc(st.dept || "")}${ST254[ST254.findIndex(s => s[0] === x.stage) + 1] ? " · next: " + esc(x.stages?.[ST254[ST254.findIndex(s => s[0] === x.stage) + 1][0]]?.person || "whole " + (x.stages?.[ST254[ST254.findIndex(s => s[0] === x.stage) + 1][0]]?.dept || "")) : ""}</div>`}</td><td class="small">${esc(x.byName || "")}<div class="muted">${dmy(String(x.log?.[0]?.at || x.at || "").slice(0, 10))}</div></td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Nothing here.</td></tr>`;
           $$("[data-wfr]", v).forEach(r => r.onclick = () => wfOpen254(BIZ.rows[r.dataset.wfr])); }
         const nb = $("#wf185new", v); if (nb) nb.onclick = wfNew254;
         const p = $(".topbar p", v); if (p && !p.dataset.p254) { p.dataset.p254 = 1; p.innerHTML += " Pick a person for a step and only that person gets it; leave “whole department” and everyone of that department sees it."; }
@@ -25814,7 +25853,91 @@ try {
   tidy258(); setTimeout(() => { try { tidy258(); render(); } catch { } }, 1500);
 } catch (e) { console.warn("p258", e); }
 
-/* ===================== p259 (was p185, p169) (earlier p156/p78/p89/p128): Tender search — "On this page" summary strip (Tender247-style: total value, EMD, closing in 3 days, strong matches, already tracked;
+/* =============== p259: 🩺 Data health (database plan, step 1) - Admin ▸ Reports ▸ 🩺 Data health. READ ONLY: shows how big the ERP data is
+   (records per type, the spreadsheet's cells vs Google's 10 million limit, files and file books, logins, today's mail quota, the
+   script owner, timers) with green / amber / red marks, and lets you save the report. Nothing in the data is changed. =============== */
+try {
+  const KN259 = { lead: "Leads", job: "Work orders (repair)", po: "Purchase orders / indents", item: "Stock items", move: "Stock entries", task: "Tasks", svc: "Service calls", amc: "AMC", inv: "Invoices", rcpt: "Receipts", exp: "Expenses", bill: "Supplier bills", spay: "Supplier payments", emp: "Employees", att: "Attendance", leave: "Leave", sal: "Salary", so: "Sales orders", dn: "Delivery notes", wk: "Work (Work Board)", wd: "Daily work updates", cr: "Courier", ho: "Handover", lv: "Leave requests", vis: "Visitors", pd: "Attendance punches", wf185: "File workflow", dc: "Documents", rn: "Goods receipt notes", rq: "Requests", ph: "Past purchases", cq: "Comparative quotes", qtr: "Test reports", tqs: "Test sheets", proj: "Projects", asset: "Equipment", nas257: "Synology folders (setting)" };
+  const mb259 = n => (n / 1048576).toFixed(n > 1e8 ? 0 : 1) + " MB";
+  const lvl259 = (v, a, r) => v >= r ? ["bad", "🔴"] : v >= a ? ["warn", "🟠"] : ["ok", "🟢"];
+  const tile259 = (label, value, sub, l) => `<div class="panel" style="padding:10px 14px;min-width:170px;flex:1;border-left:5px solid ${l?.[0] === "bad" ? "#c62828" : l?.[0] === "warn" ? "#E26A0C" : "#1e8e3e"}"><div class="small muted">${esc(label)}</div><div style="font-size:1.35rem;font-weight:700;color:#02315B">${l ? l[1] + " " : ""}${esc(String(value))}</div><div class="small muted">${sub || ""}</div></div>`;
+  function show259(v, h) {
+    const box = $("#dbh259", v); if (!box) return; if (!h) { box.innerHTML = '<p class="muted">Tap “Check now”. It only reads - nothing is changed.</p>'; return; }
+    const R = h.records || {}, F = h.files || {}, B = h.book || {}, cellsPct = B.cells ? Math.round(B.cells / B.limit * 100) : 0;
+    const recL = lvl259(R.total || 0, 20000, 60000), cellL = lvl259(cellsPct, 50, 80), fileL = lvl259(F.bytes || 0, 150e6, 400e6), mailL = h.mailLeft == null ? null : lvl259(-(h.mailLeft), -50, -10);
+    box.innerHTML = `<p class="small muted">Checked ${esc(new Date(h.at).toLocaleString("en-IN"))} · took ${((h.ms || 0) / 1000).toFixed(1)} s · read only</p>
+      <div class="row" style="gap:10px;flex-wrap:wrap;margin:8px 0">
+        ${tile259("Records (all types)", (R.total || 0).toLocaleString("en-IN"), `${mb259(R.bytes || 0)} of text · ${(R.kinds || []).length} types`, recL)}
+        ${tile259("Main spreadsheet cells", cellsPct + "%", `${(B.cells || 0).toLocaleString("en-IN")} of 1,00,00,000 (Google limit)`, cellL)}
+        ${tile259("Files kept in sheets", (F.count || 0).toLocaleString("en-IN"), `${mb259(F.bytes || 0)} · ${F.books || 0} file book(s) · ${F.near8mb || 0} near the 8 MB limit`, fileL)}
+        ${tile259("Mail left today", h.mailLeft ?? "-", esc(h.ownerType || ""), mailL)}
+        ${tile259("Logins", h.users?.total ?? "-", esc(Object.entries(h.users?.byStatus || {}).map(([k, n]) => k + " " + n).join(" · ")))}
+      </div>
+      ${R.nearCellLimit ? `<p class="chip bad">${R.nearCellLimit} record(s) are close to Google's 50,000-letter cell limit - biggest: ${esc(KN259[R.biggest?.kind] || R.biggest?.kind || "")} ${esc(R.biggest?.no || "")} (${(R.biggest?.len || 0).toLocaleString("en-IN")} letters)</p>` : ""}
+      <section class="panel" style="margin-top:10px"><div class="body" style="overflow:auto"><h3 style="margin:0 0 6px">Records by type (biggest first)</h3><table class="t"><thead><tr><th>Type</th><th class="n">Live</th><th class="n">Deleted</th><th class="n">Size</th><th class="n">Biggest one</th><th>Last change</th></tr></thead><tbody>
+        ${(R.kinds || []).map(k => `<tr><td><b>${esc(KN259[k.kind] || k.kind)}</b> <span class="small muted">${esc(k.kind)}</span></td><td class="n">${k.live.toLocaleString("en-IN")}</td><td class="n">${k.del ? k.del.toLocaleString("en-IN") : ""}</td><td class="n">${mb259(k.bytes)}</td><td class="n ${k.maxLen > 40000 ? "bad" : ""}">${k.maxLen.toLocaleString("en-IN")}</td><td class="small">${esc(String(k.last || "").slice(0, 16).replace("T", " "))}</td></tr>`).join("")}</tbody></table></div></section>
+      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-start;margin-top:10px">
+        <section class="panel" style="flex:1;min-width:300px"><div class="body"><h3 style="margin:0 0 6px">Spreadsheet tabs</h3>${B.url ? `<p class="small"><a href="${esc(B.url)}" target="_blank" rel="noopener">${esc(B.name || "Open the spreadsheet")}</a></p>` : ""}<table class="t"><thead><tr><th>Tab</th><th class="n">Rows</th><th class="n">Cells</th></tr></thead><tbody>${(B.tabs || []).slice().sort((a, b) => b.cells - a.cells).map(t => `<tr><td>${esc(t.name)}</td><td class="n">${t.rows.toLocaleString("en-IN")}</td><td class="n">${t.cells.toLocaleString("en-IN")}</td></tr>`).join("")}</tbody></table></div></section>
+        <section class="panel" style="flex:1;min-width:300px"><div class="body"><h3 style="margin:0 0 6px">Files by type</h3><table class="t"><thead><tr><th>Type</th><th class="n">Files</th><th class="n">Size</th></tr></thead><tbody>${(F.kinds || []).map(k => `<tr><td>${esc(k.kind)}</td><td class="n">${k.n.toLocaleString("en-IN")}</td><td class="n">${mb259(k.bytes)}</td></tr>`).join("")}</tbody></table>
+          ${F.largest?.size ? `<p class="small muted">Largest: ${esc(F.largest.name)} (${mb259(F.largest.size)})</p>` : ""}
+          <h3 style="margin:12px 0 6px">Timers</h3><p class="small">${esc(Object.entries(h.triggers || {}).map(([k, n]) => k + (n > 1 ? " ×" + n : "")).join(" · ") || "none")}</p>
+          <p class="small muted">Script owner: ${esc(h.owner || "-")} · ${h.propsCount ?? "-"} script settings</p></div></section>
+      </div>
+      ${["bookErr", "recErr", "fileErr", "userErr", "mailErr", "trigErr"].filter(k => h[k]).map(k => `<p class="chip warn">${esc(k)}: ${esc(h[k])}</p>`).join("")}`;
+  }
+  ROUTES.push(["dbh259", "Data health", "chart"]);
+  { const _a = allowed21; allowed21 = function (r) { if (r === "dbh259") return isAdmin28(); return _a.apply(this, arguments); }; }
+  VIEWS.dbh259 = v => {
+    let last = null; try { last = JSON.parse(localStorage.getItem("rqs.dbh259") || "null"); } catch { }
+    v.innerHTML = top62("Admin", "🩺 Data health", "How big the ERP data is now - step 1 of the database plan. Only reads; nothing is changed.", '<button class="btn primary" type="button" id="dbh259go">🔎 Check now</button><button class="btn" type="button" id="dbh259sv">⬇ Save report</button>') + '<div id="dbh259"></div>';
+    show259(v, last);
+    $("#dbh259go", v).onclick = async e => { const b = e.target; b.disabled = true; b.textContent = "Checking… (up to a minute)"; try { const r = await AUTH.call("dbHealth259", {}, 180000); last = r.h; localStorage.setItem("rqs.dbh259", JSON.stringify(last)); show259(v, last); toast("Data health checked"); } catch (er) { toast("Could not check: " + (er.message || er) + " - is Code.gs (p259) deployed?", "bad"); } b.disabled = false; b.textContent = "🔎 Check now"; };
+    $("#dbh259sv", v).onclick = () => { if (!last) return toast("Check first", "bad"); const blob = new Blob([JSON.stringify(last, null, 2)], { type: "application/json" }); saveFile("Rivera data health " + String(last.at).slice(0, 10) + ".json", blob); };
+  };
+  { const M = MODS32.find(x => x.id === "admin"); if (M) { (M.groups.Reports ||= []).unshift(["🩺 Data health", "dbh259", {}, "How big the ERP data is - records, files, mail quota (read only)"]); try { CARDMOD64.set(M.groups.Reports[0], "admin"); } catch { } } }
+  try { HELP110?.unshift?.([/data health|database|how big|storage size|mail quota/i, "Admin ▸ 🩺 Data health", "dbh259", {}, "Read-only check of how big the ERP data is."]); } catch { }
+} catch (e) { console.warn("p259", e); }
+
+
+/* ============ p262: 💾 Backup to Google Drive (database plan step 2) - card on Admin ▸ 🩺 Data health.
+   Server (Code.gs backup262) copies the ERP spreadsheet (+ files books for "Everything") into Drive "Rivera ERP backups/<date>",
+   checks the Records row count of the copy, keeps the newest 14, daily 02:00 timer. Admin only. Production data is only read. ============ */
+try {
+  const card262 = async (v) => {
+    if (!isAdmin28() || $("#bk262", v)) return;
+    const box = document.createElement("div"); box.id = "bk262"; box.className = "card"; box.style.marginBottom = "12px";
+    const pg = $("#dbh259", v); if (!pg) return; pg.before(box);
+    const draw = (s) => {
+      const L = s?.last, ok = L && L.verified;
+      box.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">
+        <div><b>💾 Backup to Google Drive</b> <span class="muted small">· step 2 of the database plan · only reads the data and makes a copy</span><br>
+        ${L ? `<span class="small">Last backup: <b>${esc(L.folder)}</b> · ${L.n} file(s) · records ${L.recOrig}/${L.recCopy} ${ok ? "🟢 copy checked" : "🔴 copy does NOT match - see mail"} ${L.url ? `· <a href="${esc(L.url)}" target="_blank" rel="noopener">open folder</a>` : ""}</span>` : `<span class="small muted">${s ? "No backup yet." : "Tap ↻ to see backups (needs Code.gs p262 deployed)."}</span>`}<br>
+        <span class="small">${s ? (s.timer ? "⏰ Daily backup 02:00 is <b>on</b> (Sundays: everything)" : "⏰ Daily backup is <b>off</b>") + " · keeps the newest " + s.keep : ""}</span></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button class="btn primary sm" type="button" data-b="main">💾 Back up data now</button>
+          <button class="btn sm" type="button" data-b="all" title="Data + every files book - can take a few minutes">💾 Everything (with files)</button>
+          ${s && !s.timer ? '<button class="btn sm" type="button" data-b="timer">⏰ Turn on daily backup</button>' : ""}
+          <button class="btn sm" type="button" data-b="ref">↻</button></div></div>
+        ${s?.list?.length ? `<details style="margin-top:6px"><summary class="small">All backups (${s.list.length})</summary><div class="small">${s.list.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>`).join(" · ")}</div></details>` : ""}`;
+      $$("button[data-b]", box).forEach(b => b.onclick = () => go(b));
+    };
+    const load = async () => { try { const r = await AUTH.call("backup262", { op: "status" }, 60000); draw(r); } catch (er) { draw(null); } };
+    const go = async (b) => {
+      const k = b.dataset.b; if (k === "ref") return load();
+      if (k === "all" && !confirm("Copy the data AND every files book to Drive? It can take up to 5 minutes. Nothing is changed in the ERP.")) return;
+      b.disabled = true; const t = b.textContent; b.textContent = k === "timer" ? "Turning on…" : "Backing up…";
+      try {
+        if (k === "timer") { await AUTH.call("backup262", { op: "timer" }, 60000); toast("Daily backup at 02:00 is on"); }
+        else { const r = await AUTH.call("backup262", { op: "run", all: k === "all" }, 360000); const x = r.b; toast(x.verified ? `Backup done: ${x.folder} · ${x.files.length} file(s) · copy checked` : "Backup made but the check did NOT match - see mail", x.verified ? "" : "bad"); }
+      } catch (er) { toast("Backup failed: " + (er.message || er) + (/trigger|ScriptApp|permission/i.test(String(er.message || er)) ? " - run backupInstall262 once in the Apps Script editor" : " - is Code.gs (p262) deployed?"), "bad"); }
+      b.disabled = false; b.textContent = t; load();
+    };
+    draw(undefined); load();
+  };
+  const _v262 = VIEWS.dbh259; if (_v262) VIEWS.dbh259 = function (v) { const r = _v262.apply(this, arguments); try { card262(v); } catch (e) { console.warn("p262", e); } return r; };
+  try { HELP110?.unshift?.([/backup|back up|restore/i, "Admin ▸ 🩺 Data health ▸ 💾 Backup", "dbh259", {}, "Copy the ERP data to Google Drive (daily 02:00, or now)."]); } catch { }
+} catch (e) { console.warn("p262", e); }
+/* ===================== p295 (was p259, p185, p169) (earlier p156/p78/p89/p128): Tender search — "On this page" summary strip (Tender247-style: total value, EMD, closing in 3 days, strong matches, already tracked;
    tap "closing in 3 days" to sort by closing) + press "/" on any tender page to jump straight to its search box (speed). Client-side only — no server change ===================== */
 function tdbSum89(B, S) {
   if ($(".s89", B)) return;
@@ -25860,7 +25983,7 @@ button.s89-hot{cursor:pointer;border-color:var(--copper,#E26A0C);background:rgba
 @media (max-width:560px){.s89-i{min-width:calc(50% - 4px)}}
 </style>`);
 
-/* ===================== p260 (was p186, p170) (earlier p157/p79/p90/p129): Tender search — your search words are highlighted in every row (buyer, item, city…) so the right tender is seen at a glance,
+/* ===================== p296 (was p260, p186, p170) (earlier p157/p79/p90/p129): Tender search — your search words are highlighted in every row (buyer, item, city…) so the right tender is seen at a glance,
    and the next page is fetched quietly in the background, so "Next ›" opens instantly (Tender247-style speed). Client-side only — no server change ===================== */
 {
   const esc90 = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -25900,7 +26023,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 mark.m90{background:#fff3c4;color:inherit;padding:0 1px;border-radius:3px;box-shadow:0 0 0 1px #f3d36b inset}
 </style>`);
 
-/* ===================== p261 (was p187, p171) (earlier p158/p80/p91/p130): Tender search speed — a small copy button next to every bid / tender no. (one tap copies it to paste on GeM / CPPP),
+/* ===================== p297 (was p261, p187, p171) (earlier p158/p80/p91/p130): Tender search speed — a small copy button next to every bid / tender no. (one tap copies it to paste on GeM / CPPP),
    and ← / → keys open the Previous / Next page of results (when no box is being typed in). Client-side only — no server change ===================== */
 {
   const copy91 = t => {
@@ -25938,7 +26061,7 @@ button.c91{margin-left:6px;padding:0 5px;border:1px solid var(--line,#e5e7eb);bo
 button.c91:hover{color:var(--copper,#E26A0C);border-color:var(--copper,#E26A0C)}
 </style>`);
 
-/* ===================== p262 (was p188, p172) (earlier p159/p92/p131): Tender pages speed — "‹ ›" page buttons also at the TOP of the results (next to "page x of y"), so the next 50 tenders
+/* ===================== p298 (was p262, p188, p172) (earlier p159/p92/p131): Tender pages speed — "‹ ›" page buttons also at the TOP of the results (next to "page x of y"), so the next 50 tenders
    open without scrolling to the bottom (Tender search and Results & L1 prices), and a round "↑ Top" button on long tender lists. Client-side only — no server change ===================== */
 {
   function pg92(B) {
@@ -25970,7 +26093,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.top92,.pg92{display:none}}
 </style>`);
 
-/* ===================== p263 (was p189, p173) (earlier p160/p132): Tender search — tap the "Closing", "Value" or "Match" column heading to sort by it (tap again to go back to the default order, ▲ / ▼ shows the sort),
+/* ===================== p299 (was p263, p189, p173) (earlier p160/p132): Tender search — tap the "Closing", "Value" or "Match" column heading to sort by it (tap again to go back to the default order, ▲ / ▼ shows the sort),
    and tap the counts on top ("In database", "Live now", "Closed (archive)", "Tenders with results") to show exactly those tenders (Tender247-style, fewer clicks). Client-side only — no server change ===================== */
 {
   const COL106 = { "closing": ["closing", "▲", "Sort by closing date (soonest first)"], "value": ["value", "▼", "Sort by value (highest first)"], "match": ["fit", "▼", "Sort by Rivera match (best first)"] };
@@ -26017,7 +26140,7 @@ th.s106 .s106-a{font-style:normal;margin-left:4px;font-size:.75em;color:var(--mu
 .hero-strip>.h106.on{box-shadow:inset 0 -3px 0 var(--copper,#E26A0C)}
 </style>`);
 
-/* ===================== p264 (was p190, p174) (earlier p161/p133): Tender search — "Not for us" (Tender247-style hide): a small ✕ on every untracked row hides that tender from your list,
+/* ===================== p300 (was p264, p190, p174) (earlier p161/p133): Tender search — "Not for us" (Tender247-style hide): a small ✕ on every untracked row hides that tender from your list,
    so only tenders worth a look stay on screen. A bar on top says how many are hidden on this page, with "Show hidden" and "Bring all back".
    Saved on this device for this login only (nothing is deleted from the database, no server change) ===================== */
 {
@@ -26076,7 +26199,7 @@ tr.h131 button.x131:hover{color:var(--copper,#E26A0C);border-color:var(--copper,
 .b131{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);font-size:.88rem;background:var(--soft,#f4f6f9)}
 </style>`);
 
-/* ===================== p265 (was p191, p175) (earlier p162/p134): Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
+/* ===================== p301 (was p265, p191, p175) (earlier p162/p134): Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
    (type in "Buyer contains" or tap a buyer's name in a row), a small card on top shows that buyer's history from the database —
    tenders, live now, total and average value, first – last, usual items, how many Rivera tracked / won, and the competitors seen there.
    Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
@@ -26116,7 +26239,7 @@ function buyerCard134(B, S) {
 document.head.insertAdjacentHTML("beforeend", `<style>
 .by134-l{padding:10px 16px}.by134 .chip.navy{text-decoration:none;cursor:pointer}
 </style>`);
-/* ===================== p266 (was p192, p176) (earlier p163): Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
+/* ===================== p302 (was p266, p192, p176) (earlier p163): Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
    bidder (tap a competitor anywhere), a small card on top shows bids seen, times L1, awarded, average price, how often they met / beat Rivera,
    Rivera's average price gap against them with a plain pricing hint, their usual items and buyers (tap a buyer → that buyer's tenders).
    Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
@@ -26160,7 +26283,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 
 
 
-/* ===================== p267 (was p193, p177) (earlier p164): Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
+/* ===================== p303 (was p267, p193, p177) (earlier p164): Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
    to follow that buyer. A "My buyers" strip on top of Tender search shows every followed buyer with how many of its tenders are live now — one tap shows only
    that buyer's live tenders. Rows from followed buyers get a copper mark on the left so they stand out. Saved on this device for this login (no server change) ===================== */
 {
@@ -26234,7 +26357,7 @@ table.t tr.fr164>td:first-child{box-shadow:inset 3px 0 0 var(--copper,#E26A0C)}
 @media print{.mb164,button.f164{display:none}}
 </style>`);
 
-/* ===================== p268 (was p194, p178): Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
+/* ===================== p304 (was p268, p194, p178): Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
    right under the quick "Closing" buttons. One tap fills "Value from / to" (tap the lit button again to clear) — no typing of zeros on the phone.
    Uses the existing value filter, so no server change ===================== */
 {
@@ -26269,7 +26392,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.vb178{display:none}}
 </style>`);
 
-/* ===================== p269 (was p195): Tender search — quick "Portal" and "State" buttons (Tender247-style one-tap filters): the 6 portals and 6 states with the most
+/* ===================== p305 (was p269, p195): Tender search — quick "Portal" and "State" buttons (Tender247-style one-tap filters): the 6 portals and 6 states with the most
    tenders for your current search, each with its count (e.g. "GeM 412", "Tamil Nadu 37"). One tap shows only that portal / state, tap the lit one again for all.
    Counts come from the search the app already ran (no extra server call, no server change) ===================== */
 {
@@ -26310,7 +26433,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.pf195{display:none}}
 </style>`);
 
-/* ===================== p270 (was p196): Tender pages speed — keyboard page keys: press "]" for the next 50 tenders and "[" for the previous 50
+/* ===================== p306 (was p270, p196): Tender pages speed — keyboard page keys: press "]" for the next 50 tenders and "[" for the previous 50
    (Tender search and Results & L1 prices), like "/" already jumps to the search box. Ignored while typing in a box. Client-side only ===================== */
 addEventListener("keydown", e => {
   if ((e.key !== "[" && e.key !== "]") || e.ctrlKey || e.metaKey || e.altKey || STATE.route !== "tdb") return;
@@ -26322,7 +26445,7 @@ addEventListener("keydown", e => {
   e.preventDefault(); b.click(); window.scrollTo?.({ top: 0, behavior: "smooth" });
 });
 
-/* ===================== p271: Tender search — "Seen" mark (Tender247-style read / unread): a tender you opened (details panel) gets a small grey
+/* ===================== p307 (was p271): Tender search — "Seen" mark (Tender247-style read / unread): a tender you opened (details panel) gets a small grey
    "Seen" tag and its row turns a little lighter, so new and unread tenders stand out. Saved on this device for this login only (last 4000, 6 months).
    p272: Tender search speed — ↓ / ↑ (or j / k) moves between tender rows, Enter opens the details. Client-side only — no server change ===================== */
 {
@@ -26371,6 +26494,353 @@ table.t tr.r26:focus-visible{outline:2px solid var(--copper,#E26A0C);outline-off
 </style>`);
 
 boot();
+
+
+/* =============== p270: All files - 🧰 Assets folder always there + 🧾 Invoices folder with every invoice and bill
+   (1) Files that came from Synology / were uploaded keep their place, but a file whose Synology path, folder or name says ASSET
+       shows under "Vehicles & assets ▸ Asset registers"; a file that is an invoice / bill shows under "🧾 Invoices".
+       Only the view changes - nothing is moved on the server until someone re-files it.
+   (2) New section 🧾 Invoices: invoice & bill files (Accounts team uploads new bills straight into it) + the ERP's
+       Sales invoices and Supplier bills lists one tap away.
+   (3) Asset registers / Invoices folders show even when empty, so they never "disappear". =============== */
+try {
+  const INV270 = /\b(tax[\s_-]*invoice|invoice|inv[\s_-]?no|bill(?:s)?\b|purchase[\s_-]*bill|debit[\s_-]*note|credit[\s_-]*note)/i, AST270 = /(^|[\/\\\s_-])assets?([\/\\\s_-]|$)|fixed[\s_-]*asset|asset[\s_-]*register/i;
+  const norm270 = L => { (L || []).forEach(f => { const m = f.meta || (f.meta = {}); const g = m.group || ""; if (m.group270) return;
+    if (g && !/^(From Synology|Uploaded here)$/i.test(g)) return;
+    const t = [m.nas, m.folder, m.sub, m.title, f.name].filter(Boolean).join(" / ");
+    if (AST270.test(t)) { m.group270 = g || "-"; m.group = "Assets"; } else if (INV270.test(t) && !/e-?way|quotation|enquiry/i.test(t)) { m.group270 = g || "-"; m.group = "Invoices"; } }); return L; };
+  norm270(DSTORE.list);
+  const _load270 = DSTORE.load.bind(DSTORE); DSTORE.load = async function (force) { const L = await _load270(force); norm270(this.list); return this.list; };
+  if (typeof SEC144 !== "undefined") {
+    if (!SEC144.some(x => x[1] === "Invoices")) { const at = SEC144.findIndex(x => /Accounts & bills/.test(x[1])); SEC144.splice(at >= 0 ? at : SEC144.length - 1, 0, ["🧾", "Invoices", "Every invoice & supplier bill - files (Accounts uploads new bills here) and the ERP lists", [["🧾 Invoice & bill files", "docs133", { dg136: "Invoices" }], ["📒 Sales invoices (ERP)", "accounts", { acc: "inv" }], ["📥 Supplier bills (ERP)", "accounts", { acc: "bill" }]]]); }
+  }
+} catch (e) { console.warn("p270", e); }
+
+/* =============== p271: 🗄 Synology inside the ERP - your department's NAS folders open right here (no browser, no Synology login):
+   open / download / upload / replace / new folder / rename / delete. Changes go straight to the Synology; changes made on the
+   Synology show here when the folder is opened. Server: Code.gs nas271 (QuickConnect, one DSM login kept by Admin). =============== */
+try {
+  const N271 = BIZ.ui.nas271 ||= { path: "", shares: null };
+  const ico271 = (n, d) => d ? "📁" : /\.(pdf)$/i.test(n) ? "📕" : /\.(xlsx?|csv)$/i.test(n) ? "📗" : /\.(docx?)$/i.test(n) ? "📘" : /\.(jpe?g|png|gif|webp|heic)$/i.test(n) ? "🖼" : /\.(mp4|mov|webm|mkv)$/i.test(n) ? "🎬" : /\.(dwg|dxf)$/i.test(n) ? "📐" : /\.(zip|rar|7z)$/i.test(n) ? "🗜" : "📄";
+  const sz271 = b => !b ? "" : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1) + " MB";
+  const b64271 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+  ROUTES.push(["nas271", "Synology folders", "doc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "nas271") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  if (typeof SEC144 !== "undefined" && !SEC144.some(x => x[1] === "Synology (live)")) SEC144.splice(1, 0, ["🗄", "Synology (live)", "Your department's Synology folders - open, upload, rename, delete right here; every change is made on the NAS", [["🗄 Synology folders", "nas271", {}]]]);
+  VIEWS.nas271 = async v => {
+    const path = N271.path || "", parts = path.split("/").filter(Boolean);
+    v.innerHTML = top62("Documents", "🗄 Synology folders", "Live from the Synology - open, upload, rename or delete here and it changes on the NAS at once.") + `<section class="panel"><div class="body" id="n271b"><p class="muted">Opening the Synology…</p></div></section>`;
+    const box = $("#n271b", v);
+    try {
+      let L;
+      if (!path) { const j = await AUTH.call("nas271", { op: "shares" }, 60000); N271.shares = j.shares || []; L = N271.shares.map(n => ({ name: n, path: "/" + n, dir: true })); }
+      else L = (await AUTH.call("nas271", { op: "list", path }, 60000)).files || [];
+      L.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+      const crumbs = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm ghost" data-n271p="">🗄 All my folders</button>${parts.map((p2, i) => `<span class="muted">›</span><button type="button" class="btn sm ghost" data-n271p="/${esc(parts.slice(0, i + 1).join("/"))}">${esc(p2)}</button>`).join("")}</div>`;
+      const tools = path ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="btn sm" style="cursor:pointer">⬆ Upload files<input type="file" multiple hidden id="n271u"></label><button type="button" class="btn sm ghost" id="n271m">＋ New folder</button><button type="button" class="btn sm ghost" id="n271r">↻ Refresh</button><span class="small muted">${L.length} items</span></div>` : "";
+      box.innerHTML = crumbs + tools + (L.length ? `<div style="overflow:auto"><table class="t"><thead><tr><th>Name</th><th class="n">Size</th><th>Changed</th><th></th></tr></thead><tbody>${L.map(f => `<tr><td>${f.dir ? `<button type="button" class="btn sm ghost" style="font-weight:600" data-n271p="${esc(f.path)}">${ico271(f.name, 1)} ${esc(f.name)}</button>` : `<button type="button" class="btn sm ghost" data-n271o="${esc(f.path)}">${ico271(f.name)} ${esc(f.name)}</button>`}</td><td class="n mono small">${f.dir ? "" : sz271(f.size)}</td><td class="small muted">${f.mtime ? new Date(f.mtime).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : ""}</td><td style="white-space:nowrap">${path ? `${f.dir ? "" : `<button type="button" class="btn sm ghost" title="Download" data-n271d="${esc(f.path)}">⬇</button><label class="btn sm ghost" style="cursor:pointer" title="Replace with a new copy">⟳<input type="file" hidden data-n271x="${esc(f.path)}"></label>`}<button type="button" class="btn sm ghost" title="Rename" data-n271n="${esc(f.path)}">✏</button><button type="button" class="btn sm ghost danger" title="Delete" data-n271del="${esc(f.path)}">🗑</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${path ? "This folder is empty" : "No Synology folder is given to your login yet - ask Admin"}</div>`);
+      $$("[data-n271p]", box).forEach(b => b.onclick = () => { N271.path = b.dataset.n271p; render(); });
+      const fetch271 = async p2 => { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], j.name, { type: j.type }); };
+      $$("[data-n271o]", box).forEach(b => b.onclick = async () => { try { const f = await fetch271(b.dataset.n271o), url = URL.createObjectURL(f); window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } });
+      $$("[data-n271d]", box).forEach(b => b.onclick = async () => { try { const f = await fetch271(b.dataset.n271d), a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } catch (e) { toast(e.message, "bad"); } });
+      const up271 = async (files, folder, asName) => { let ok = 0; for (const f of files) { if (f.size > 20 * 1048576) { toast(f.name + ": over 20 MB - copy it on a PC with the Synology drive", "bad"); continue; } toast("Uploading " + f.name + "…"); try { await AUTH.call("nas271", { op: "put", path: folder, name: asName || f.name, type: f.type, b64: await b64271(f) }, 300000); ok++; } catch (e) { toast(f.name + ": " + e.message, "bad"); } } if (ok) toast(ok + " file(s) saved on the Synology"); render(); };
+      const ui = $("#n271u", box); if (ui) ui.onchange = e => up271([...e.target.files], path);
+      $$("[data-n271x]", box).forEach(i => i.onchange = e => { const f = e.target.files[0]; if (!f) return; const p2 = i.dataset.n271x, nm = p2.split("/").pop(); if (!confirm(`Replace "${nm}" on the Synology with "${f.name}"?`)) return; up271([f], p2.replace(/\/[^\/]*$/, ""), nm); });
+      const mk = $("#n271m", box); if (mk) mk.onclick = async () => { const n = (prompt("New folder name") || "").trim(); if (!n) return; try { await AUTH.call("nas271", { op: "mkdir", path: path + "/" + n, name: n }); toast("Folder made on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } };
+      const rf = $("#n271r", box); if (rf) rf.onclick = () => render();
+      $$("[data-n271n]", box).forEach(b => b.onclick = async () => { const p2 = b.dataset.n271n, old = p2.split("/").pop(), n = (prompt("New name", old) || "").trim(); if (!n || n === old) return; try { await AUTH.call("nas271", { op: "rename", path: p2, name: n }); toast("Renamed on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } });
+      $$("[data-n271del]", box).forEach(b => b.onclick = async () => { const p2 = b.dataset.n271del; if (!confirm(`Delete "${p2.split("/").pop()}" from the Synology?\n(Synology's Recycle Bin keeps a copy if it is on.)`)) return; try { await AUTH.call("nas271", { op: "delete", path: p2 }, 120000); toast("Deleted on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } });
+    } catch (e) { box.innerHTML = `<div class="empty"><b>Can't open the Synology</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="n271t">↻ Try again</button></div>`; $("#n271t", box).onclick = () => render(); }
+  };
+} catch (e) { console.warn("p271", e); }
+
+/* =============== p273: 💍 Jewel loans - live from Synology Finance ▸ Index ▸ Jewel Loan details.xlsx (close dates) + loan cards in
+   Finance ▸ JEWEL LOAN. All files ▸ Loans & EMI ▸ 💍 Jewel loans. Mails to Finance + Management before each close date (Code.gs loanDue273). =============== */
+try {
+  ROUTES.push(["loan273", "Jewel loans", "doc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "loan273") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  if (typeof SEC144 !== "undefined") { const sec = SEC144.find(x => x[1] === "Loans & EMI"); if (sec && !sec[3].some(x => x[1] === "loan273")) sec[3].unshift(["💍 Jewel loans (Synology)", "loan273", {}]); }
+  try { HELP110.push([/jewel|gold loan|loan renew/i, "All files ▸ Loans & EMI ▸ Jewel loans", "loan273", {}, "Jewel loan close dates"]); } catch { }
+  const dmy273 = d => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "—";
+  const open273 = async (p2, dl) => { try { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const f = new File([u], j.name, { type: j.type }), url = URL.createObjectURL(f); if (dl) { const a = document.createElement("a"); a.href = url; a.download = j.name; a.click(); } else window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } };
+  VIEWS.loan273 = async (v, again) => {
+    v.innerHTML = top62("Documents", "💍 Jewel loans", "Live from Synology ▸ Finance ▸ Index ▸ Jewel Loan details.xlsx - Finance and Management get a mail 30, 15, 7, 3, 2, 1 days before each close date and every day after it until the new date is typed.") + `<section class="panel"><div class="body" id="l273b"><p class="muted">Reading the Synology…</p></div></section>`;
+    const box = $("#l273b", v);
+    try {
+      const o = (await AUTH.call("loan273", again ? { op: "refresh" } : {}, 120000)).data || {};
+      const t0 = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z").getTime();
+      const L = (o.loans || []).map(l => ({ ...l, days: l.close ? Math.round((new Date(l.close + "T00:00:00Z").getTime() - t0) / 864e5) : null })).sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
+      const st = d => d == null ? `<span class="chip">no date</span>` : d < 0 ? `<span class="chip bad">Past by ${-d} d</span>` : d === 0 ? `<span class="chip bad">Closes today</span>` : d <= 7 ? `<span class="chip warn">in ${d} d</span>` : d <= 30 ? `<span class="chip warn" style="opacity:.8">in ${d} d</span>` : `<span class="chip ok">in ${d} d</span>`;
+      const card = l => { const w = String(l.name || "").toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 4).sort((a, b) => b.length - a.length)[0]; return w ? (o.files || []).filter(f => f.name.toLowerCase().includes(w)) : []; };
+      const soon = L.filter(l => l.days != null && l.days <= 30).length;
+      box.innerHTML = `<div class="hero-strip" style="margin-bottom:12px"><div><span>Jewel loans</span><b>${L.length}</b></div><div><span>Due in 30 days / past</span><b>${soon}</b></div><div><span>Next close date</span><b>${L[0] ? dmy273(L[0].close) : "—"}</b></div><div><span>Read from Synology</span><b style="font-size:14px">${o.at ? new Date(o.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}</b></div></div>`
+        + (o.err ? `<p class="small" style="color:#b42318">Synology not reachable just now - showing the last copy (${esc(o.err)})</p>` : "")
+        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm" id="l273x">📗 Open the Excel (change dates here)</button><button type="button" class="btn sm ghost" id="l273r">↻ Read again from Synology</button><button type="button" class="btn sm ghost" id="l273f">📁 Jewel loan folder</button></div>`
+        + (L.length ? `<div style="overflow:auto"><table class="t"><thead><tr><th>Name</th><th>Bank · branch</th><th>Loan a/c</th><th>Type</th><th>Loan date</th><th>Close date</th><th class="n">ROI %</th><th>Status</th><th>Card</th></tr></thead><tbody>${L.map(l => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.bank)}${l.branch ? `<div class="small muted">${esc(l.branch)}</div>` : ""}</td><td class="mono small">${esc(l.acct)}</td><td class="small">${esc(l.type)}</td><td class="small">${dmy273(l.lrDate)}</td><td><b>${dmy273(l.close)}</b></td><td class="n mono">${l.roi === "" ? "" : esc(l.roi)}</td><td>${st(l.days)}</td><td>${card(l).map(f => `<button type="button" class="btn sm ghost" title="${esc(f.name)}" data-l273o="${esc(f.path)}">📕</button>`).join("")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No loans found in the Excel</div>`)
+        + ((o.files || []).length ? `<h3 style="margin:14px 0 6px">Loan papers on the Synology</h3><div class="row" style="gap:6px;flex-wrap:wrap">${o.files.map(f => `<button type="button" class="btn sm ghost" data-l273o="${esc(f.path)}">📕 ${esc(f.name)}</button>`).join("")}</div>` : "");
+      $("#l273r", box).onclick = () => VIEWS.loan273(v, true);
+      $("#l273x", box).onclick = () => open273(o.xl || "/Finance/Index/Jewel Loan details.xlsx", true);
+      $("#l273f", box).onclick = () => { try { BIZ.ui.nas271 = Object.assign(BIZ.ui.nas271 || {}, { path: "/Finance/JEWEL LOAN" }); } catch { } location.hash = "#nas271"; };
+      $$("[data-l273o]", box).forEach(b => b.onclick = () => open273(b.dataset.l273o));
+    } catch (e) { box.innerHTML = `<div class="empty"><b>Can't read the jewel loans</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="l273t">↻ Try again</button></div>`; $("#l273t", box).onclick = () => VIEWS.loan273(v, true); }
+  };
+} catch (e) { console.warn("p273", e); }
+
+/* =============== p272: 🟫 Roebel bar calculator (Sales) - Rivera's hand sheet, every step shown, and a second way to cross-check.
+   Sheet:  D = (A + 0.3) × C · F = E × (B + 0.3) · I = G − D · J = H − F · K = J ÷ 0.48 (tape layers)
+           N = NCE × 1.41 + 200 · O = CE × 1.41 + 200 · P = (NCE + 0.5) + 2 · Q = CE + 0.5 + 4 · T = slot (bottom copper) length
+           Total length = N + O + P + Q + S + T · Copper weight = length × strip width × strip thickness × strands (C × E) × density
+   Cross-check (2nd way): ERP bar method = (slot + NCE × 1.41 + CE × 1.41) × the same strand section. The difference is shown.
+   Every constant can be changed (⚙ Sheet constants). "Use in quote working" puts the kg into the copper row. =============== */
+try {
+  const RB272K = "rqs.rb272", RB272D = { a: "", b: "", c: "", e: "", g: "", h: "", nce: "", ce: "", r: "", s: 0, qty: "", den: 8.89, k_ins: 0.3, k_tape: 0.48, k_f: 1.41, k_add: 200, k_p1: 0.5, k_p2: 2, k_q1: 0.5, k_q2: 4 };
+  const rbGet = () => { try { return Object.assign({}, RB272D, JSON.parse(localStorage.getItem(RB272K) || "{}")); } catch { return { ...RB272D }; } };
+  const rbSet = o => { try { localStorage.setItem(RB272K, JSON.stringify(o)); } catch { } };
+  const n2 = v => { const x = Number(String(v ?? "").replace(/,/g, "")); return isFinite(x) ? x : 0; };
+  const f2 = (v, d = 2) => (isFinite(v) ? Number(v) : 0).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+  function rbCalc(o) {
+    const A = n2(o.a), B = n2(o.b), C = n2(o.c), E = n2(o.e), G = n2(o.g), H = n2(o.h), L = n2(o.nce), M = n2(o.ce), R = n2(o.r), S = n2(o.s), den = n2(o.den) || 8.89;
+    const ins = n2(o.k_ins), tape = n2(o.k_tape) || 0.48, kf = n2(o.k_f) || 1.41, add = n2(o.k_add);
+    const D = (A + ins) * C, F = E * (B + ins), I = G - D, J = H - F, K = tape ? J / tape : 0;
+    const N = L ? L * kf + add : 0, O = M ? M * kf + add : 0, P = L ? L + n2(o.k_p1) + n2(o.k_p2) : 0, Q = M ? M + n2(o.k_q1) + n2(o.k_q2) : 0, T = R;
+    const len = N + O + P + Q + S + T, strands = C * E, sec = A * B;
+    const kg = len * sec * strands * den / 1e6;
+    const len2 = R + L * kf + M * kf, kg2 = len2 * sec * strands * den / 1e6;
+    const qty = n2(o.qty);
+    return { A, B, C, E, G, H, L, M, R, S, D, F, I, J, K, N, O, P, Q, T, len, strands, sec, kg, len2, kg2, diff: kg2 ? (kg - kg2) / kg2 * 100 : 0, qty, tot: kg * qty, ok: len > 0 && sec > 0 && strands > 0 };
+  }
+  ROUTES.push(["rb272", "Roebel bar calculator", "calc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "rb272") return !!AUTH.user || !AUTH.required?.(); return _al.apply(this, arguments); }; }
+  { const sm = MODS32.find(m => m.id === "sales"); if (sm) { const L = (sm.groups.Transactions ||= []), c = ["Roebel bar calc", "rb272", {}, "Copper weight of a Roebel bar - Rivera sheet + cross-check, tape layers"]; if (!L.some(x => x[1] === "rb272")) { const i = L.findIndex(x => x[1] === "workings"); L.splice(i >= 0 ? i + 1 : L.length, 0, c); } try { CARDMOD64.set(c, "sales"); } catch { } } }
+  try { HELP110.push([/roebel|bar calc|stator bar/i, "Sales ▸ Roebel bar calc", "rb272", {}, "Copper weight of a Roebel bar"]); } catch { }
+  VIEWS.rb272 = v => {
+    const o = rbGet(), R = rbCalc(o);
+    const inp = (k, l, u, ph) => `<label class="f">${l}<input type="number" step="any" inputmode="decimal" data-rb="${k}" value="${esc(o[k] ?? "")}" placeholder="${esc(ph || u || "")}"></label>`;
+    const row = (tag, l, f, val, u, warn) => `<tr${warn ? ' style="color:#b42318"' : ""}><td class="mono"><b>${tag}</b></td><td>${l}</td><td class="mono small muted">${f}</td><td class="n mono"><b>${val}</b></td><td class="small">${u}</td></tr>`;
+    v.innerHTML = top62("Sales", "🟫 Roebel bar calculator", "Rivera's Roebel bar sheet - type the sizes, every step and the copper weight come by themselves, checked a second way.")
+      + `<div class="grid g2" style="gap:14px;align-items:start">
+        <section class="panel"><header><h2>Sizes (mm)</h2></header><div class="body"><div class="fields">
+          ${inp("a", "A · Strip width", "mm")}${inp("b", "B · Strip thickness", "mm")}${inp("c", "C · Conductors (strands across width)", "Nos")}${inp("e", "E · Coil parallel (strands in thickness)", "Nos")}
+          ${inp("g", "G · Bottom (finished bar) width", "mm")}${inp("h", "H · Bottom (finished bar) thickness", "mm")}
+          ${inp("nce", "L · NCE (non-connection end) extension", "mm")}${inp("ce", "M · CE (connection end) extension", "mm")}
+          ${inp("r", "R / T · Slot (bottom copper) length", "mm")}${inp("s", "S · Slot section extra (if any)", "mm", "0")}
+          ${inp("qty", "Qty (bars)", "Nos")}${inp("den", "Copper density", "g/cm³")}</div>
+          <details style="margin-top:10px"><summary class="small">⚙ Sheet constants</summary><div class="fields" style="margin-top:8px">
+            ${inp("k_ins", "Strand insulation allowance (+)", "0.3")}${inp("k_tape", "Tape thickness per layer", "0.48")}${inp("k_f", "End factor (×)", "1.41")}${inp("k_add", "End allowance (+ mm)", "200")}
+            ${inp("k_p1", "P = NCE + …", "0.5")}${inp("k_p2", "P … + …", "2")}${inp("k_q1", "Q = CE + …", "0.5")}${inp("k_q2", "Q … + …", "4")}</div>
+            <button type="button" class="btn sm ghost" id="rb272z" style="margin-top:8px">Reset constants to the sheet</button></details>
+        </div></section>
+        <section class="panel"><header><h2>Copper per bar</h2><span class="chip ${R.ok ? "ok" : ""}">${R.ok ? f2(R.kg, 3) + " kg" : "Fill the sizes"}</span></header><div class="body">
+          <div class="hero-strip" style="margin-bottom:12px"><div><span>Copper / bar</span><b>${R.ok ? f2(R.kg, 3) : "—"} kg</b></div><div><span>Cross-check (ERP bar method)</span><b>${R.ok ? f2(R.kg2, 3) : "—"} kg</b></div><div><span>Difference</span><b style="${Math.abs(R.diff) > 15 ? "color:#ffb4a8" : ""}">${R.ok ? (R.diff >= 0 ? "+" : "") + f2(R.diff, 1) + " %" : "—"}</b></div>${R.qty ? `<div><span>Total for ${R.qty} bars</span><b>${f2(R.tot, 1)} kg</b></div>` : ""}</div>
+          <div style="overflow:auto"><table class="t"><thead><tr><th></th><th>Step</th><th>Formula</th><th class="n">Value</th><th></th></tr></thead><tbody>
+            ${row("D", "Coil width (bare stack)", "(A + " + f2(n2(o.k_ins), 2) + ") × C", f2(R.D), "mm")}
+            ${row("F", "Coil thickness (bare stack)", "E × (B + " + f2(n2(o.k_ins), 2) + ")", f2(R.F), "mm")}
+            ${row("I", "Bar insulation - width", "G − D", f2(R.I), "mm", R.G && R.I < 0)}
+            ${row("J", "Bar insulation - thickness", "H − F", f2(R.J), "mm", R.H && R.J < 0)}
+            ${row("K", "Tape layers", "J ÷ " + f2(n2(o.k_tape) || 0.48, 2), f2(R.K, 1), "layers")}
+            ${row("N", "NCE length", "NCE × " + f2(n2(o.k_f) || 1.41, 2) + " + " + f2(n2(o.k_add), 0), f2(R.N), "mm")}
+            ${row("O", "CE length", "CE × " + f2(n2(o.k_f) || 1.41, 2) + " + " + f2(n2(o.k_add), 0), f2(R.O), "mm")}
+            ${row("P", "NCE extra length", "(NCE + " + f2(n2(o.k_p1), 1) + ") + " + f2(n2(o.k_p2), 1), f2(R.P), "mm")}
+            ${row("Q", "CE extra length", "CE + " + f2(n2(o.k_q1), 1) + " + " + f2(n2(o.k_q2), 1), f2(R.Q), "mm")}
+            ${R.S ? row("S", "Slot section extra", "as typed", f2(R.S), "mm") : ""}
+            ${row("T", "Bottom copper (slot) length", "R", f2(R.T), "mm")}
+            ${row("Σ", "Total length per strand", "N + O + P + Q + S + T", f2(R.len), "mm")}
+            ${row("×", "Strands", "C × E", f2(R.strands, 0), "Nos")}
+            ${row("kg", "Copper weight", "length × A × B × strands × " + f2(n2(o.den) || 8.89, 2) + " ÷ 10⁶", f2(R.kg, 3), "kg / bar")}
+            ${row("✓", "2nd way: ERP bar method", "(R + NCE×1.41 + CE×1.41) × A × B × strands × density", f2(R.kg2, 3), "kg / bar")}
+          </tbody></table></div>
+          ${R.ok && Math.abs(R.diff) > 15 ? `<div class="note warn" style="margin-top:10px">The two ways differ by more than 15 % - check the end extensions (NCE / CE) and the slot length.</div>` : ""}
+          ${(R.G && R.I < 0) || (R.H && R.J < 0) ? `<div class="note warn" style="margin-top:10px">Bottom size is smaller than the copper stack - check G / H.</div>` : ""}
+          <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn primary" id="rb272w" ${R.ok ? "" : "disabled"}>➜ Use ${R.ok ? f2(R.kg, 3) + " kg" : ""} in quote working</button><button type="button" class="btn ghost" id="rb272c">Clear sizes</button></div>
+        </div></section></div>`;
+    $$("[data-rb]", v).forEach(i => i.addEventListener("input", () => { const x = rbGet(); x[i.dataset.rb] = i.value; rbSet(x); clearTimeout(window.__rb272t); window.__rb272t = setTimeout(() => { const y = v.scrollTop, a = document.activeElement?.dataset?.rb; render(); setTimeout(() => { const el = a && document.querySelector(`[data-rb="${a}"]`); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch { } } }, 30); }, 450); }));
+    $("#rb272z", v).onclick = () => { const x = rbGet(); Object.keys(RB272D).filter(k => k.startsWith("k_")).forEach(k => x[k] = RB272D[k]); rbSet(x); render(); };
+    $("#rb272c", v).onclick = () => { if (!confirm("Clear all sizes?")) return; const x = rbGet(); ["a", "b", "c", "e", "g", "h", "nce", "ce", "r", "s", "qty"].forEach(k => x[k] = k === "s" ? 0 : ""); rbSet(x); render(); };
+    $("#rb272w", v).onclick = () => {
+      const R2 = rbCalc(rbGet()); if (!R2.ok) return;
+      if (!STATE.work || STATE.work.type !== "roebel") { if (!STATE.work || confirm("Start a new Roebel bar quote working? (Cancel = put the kg into the working that is open now)")) STATE.work = newWorkings({ type: "roebel" }); }
+      const w = STATE.work, kg = Math.round(R2.kg * 1000) / 1000; let r = w.rows.find(x => x.mode === "kg");
+      if (!r) { r = { kind: "copper", desc: "", mode: "kg", kg: 0, price: SETTINGS.ratecard.copperRate }; w.rows.unshift(r); }
+      r.kg = kg; r.desc = `Copper ${kg}Kg`; if (R2.qty) w.qty = R2.qty; try { saveDrafts(); } catch { } toast("Copper " + kg + " kg per bar put into the quote working"); location.hash = "workings";
+    };
+  };
+} catch (e) { console.warn("p272", e); }
+
+
+/* =============== p290: File workflow - the person who gave it (and Management / Admin) can change it after sending:
+   ✏️ Edit: work name, notes, each step's due date (also department / person of steps not yet done) - everyone in the flow sees the change, history keeps it.
+   🗑 Remove: takes the workflow away (with a reason in the log first).
+   Everyone who is Maker, Checker or Reviewer in a workflow sees it in "All" with every step, date and file. =============== */
+try {
+  const me290 = () => String(me28() || "").toLowerCase();
+  const boss290 = () => { try { return isAdmin28() || (typeof isMD141 === "function" && isMD141()) || AUTH.user?.role === "management"; } catch { return false; } };
+  const owner290 = x => !!x && (boss290() || String(x.createdBy || "").toLowerCase() === me290());
+  const ST290 = [["maker", "Maker"], ["checker", "Checker"], ["reviewer", "Reviewer"]];
+  const D290 = () => [["MANAGEMENT", "riveratap1507@gmail.com"], ["HR", "hr@rivera.co.in"], ["FINANCE", "finance@rivera.co.in"], ["SALES", "sales@rivera.co.in"], ["PURCHASE", "purchase@rivera.co.in"], ["STORE", "inventory@rivera.co.in"], ["PRODUCTION", "production@rivera.co.in"], ["QUALITY", "quality@rivera.co.in"], ["OPERATIONS", "operations@rivera.co.in"], ["IT ADMIN", "crm@rivera.co.in"]]; /* same list as p254 */
+  function wfEdit290(src) {
+    const x = JSON.parse(JSON.stringify(BIZ.rows[src.id] || src)); if (!owner290(x)) return toast("Only the person who gave it (or Management) can change it", "bad");
+    const idx = { maker: 0, checker: 1, reviewer: 2, done: 3 }[x.stage] ?? 0, before = JSON.stringify([x.title, x.notes, ST290.map(([k]) => [x.stages?.[k]?.dept, x.stages?.[k]?.person, x.stages?.[k]?.due])]);
+    const row = ([k, l], j) => { const st = x.stages[k] ||= { dept: "MANAGEMENT" }, open = j >= idx && x.stage !== "done";
+      return `<div class="panel" style="padding:8px 10px;margin:6px 0"><b>${j + 1}. ${l}</b>${j < idx || x.stage === "done" ? ' <span class="chip ok">done</span>' : j === idx ? ' <span class="chip warn">now</span>' : ""}<div class="fields">
+        <label class="f">Department${open ? `<select data-e290d="${k}">${D290().filter(d => k === "reviewer" || d[0] !== "MANAGEMENT").map(d => `<option ${d[0] === st.dept ? "selected" : ""}>${esc(d[0])}</option>`).join("")}</select>` : `<input value="${esc(st.dept || "")}" disabled>`}</label>
+        <label class="f">Person${open ? `<input data-e290p="${k}" value="${esc(st.person || "")}" placeholder="whole department">` : `<input value="${esc(st.person || "")}" disabled>`}</label>
+        <label class="f">Due date<input type="date" data-e290u="${k}" value="${esc(st.due || "")}"></label></div></div>`; };
+    const D = panel28({ title: "✏️ Change file workflow", chips: `<span class="chip">${esc(x.no || "")}</span>`,
+      body: `<label class="f">What is the work *<input id="e290t" value="${esc(x.title || "")}" autocomplete="off"></label><label class="f">Notes<textarea id="e290n" rows="2">${esc(x.notes || "")}</textarea></label>${ST290.map(row).join("")}
+        <p class="small muted">Everyone in the flow sees the change; the history keeps who changed what. Department / person can be changed only for steps not done yet.</p>`,
+      foot: `<button class="btn danger" type="button" id="e290x">🗑 Remove</button><span style="flex:1"></span><button class="btn" type="button" onclick="closeDrawer26()">Cancel</button><button class="btn primary" type="button" id="e290s">💾 Save changes</button>` });
+    $("#e290s", D).onclick = async e => {
+      const t = $("#e290t", D).value.trim(); if (!t) return toast("Write what the work is", "bad");
+      const ch = []; if (t !== x.title) ch.push(`name → ${t}`); x.title = t; const n = $("#e290n", D).value.trim(); if (n !== (x.notes || "")) ch.push("notes"); x.notes = n;
+      ST290.forEach(([k, l]) => { const st = x.stages[k], d = $(`[data-e290d="${k}"]`, D), p = $(`[data-e290p="${k}"]`, D), u = $(`[data-e290u="${k}"]`, D);
+        if (d && d.value !== st.dept) { ch.push(`${l} department ${st.dept || "-"} → ${d.value}`); st.dept = d.value; const DD = D290().find(z => z[0] === d.value); st.email = DD ? DD[1] : st.email; delete st.personEmail; delete st.members; }
+        if (p && p.value.trim() !== (st.person || "")) { ch.push(`${l} person ${st.person || "whole dept"} → ${p.value.trim() || "whole dept"}`); st.person = p.value.trim(); delete st.personEmail; }
+        if (u && u.value !== (st.due || "")) { ch.push(`${l} due ${st.due ? dmy(st.due) : "-"} → ${u.value ? dmy(u.value) : "-"}`); st.due = u.value; } });
+      if (JSON.stringify([x.title, x.notes, ST290.map(([k]) => [x.stages[k]?.dept, x.stages[k]?.person, x.stages[k]?.due])]) === before) return closeDrawer26();
+      logAdd28(x, "Changed", ch.join(" · "));
+      if (await save28(e.target, x, "Changed - everyone in the flow sees it")) { closeDrawer26(); render(); }
+    };
+    $("#e290x", D).onclick = async e => {
+      const why = prompt(`Remove "${x.title}"? Write the reason (it is kept in the log):`); if (why === null) return; if (!why.trim()) return toast("Write the reason", "bad");
+      const b = e.target; b.disabled = true;
+      try { logAdd28(x, "Removed", why.trim()); x.removed290 = { by: me290(), at: new Date().toISOString(), why: why.trim() }; await bizPut28(x); await bizDel28(x.id); toast("Removed"); closeDrawer26(); render(); }
+      catch (er) { b.disabled = false; toast(er.message, "bad"); }
+    };
+  }
+  window.wfEdit290 = wfEdit290;
+  const _v290 = VIEWS.wf185;
+  VIEWS.wf185 = function (v) {
+    const r = _v290.apply(this, arguments);
+    try {
+      const me = me290(), L = all28("wf185").filter(x => !x.cfg);
+      const inFlow = x => String(x.createdBy || "").toLowerCase() === me || ST290.some(([k]) => { const s = x.stages?.[k] || {}; try { return window.wfMine254 ? window.wfMine254(s, me) : String(s.email || "").toLowerCase() === me; } catch { return false; } });
+      /* "All" for a normal login = every workflow they are part of (as giver, Maker, Checker or Reviewer) */
+      const tabAll = $$("[data-wft]", v).find(b => b.dataset.wft === "all"); if (tabAll && !boss290()) { const n = L.filter(inFlow).length; const c = $(".chip", tabAll); if (c) c.textContent = n; }
+      if ((BIZ.ui.wf185 || "to") === "all" && !boss290()) { const body = $("table.t tbody", v), keep = new Set(L.filter(inFlow).map(x => x.id));
+        const have = new Set($$("tr[data-wfr]", v).map(t => t.dataset.wfr)); if ([...keep].some(id => !have.has(id))) { BIZ.ui.wf185_all290 = 1; } }
+      /* edit / remove button for the giver, Management and Admin */
+      const hd = $("table.t thead tr", v); if (hd && !hd.dataset.p290) { hd.dataset.p290 = 1; hd.insertAdjacentHTML("beforeend", "<th></th>"); }
+      $$("tr[data-wfr]", v).forEach(t => { const x = BIZ.rows[t.dataset.wfr]; t.insertAdjacentHTML("beforeend", `<td>${owner290(x) ? `<button class="btn sm ghost" type="button" data-e290="${esc(x.id)}" title="Change dates / remove">✏️</button>` : ""}</td>`); });
+      $$("[data-e290]", v).forEach(b => b.onclick = ev => { ev.stopPropagation(); wfEdit290(BIZ.rows[b.dataset.e290]); });
+      const p = $(".topbar p", v); if (p && !p.dataset.p290) { p.dataset.p290 = 1; p.innerHTML += " The person who gave it can change dates or remove it with ✏️."; }
+    } catch (e) { console.warn("p290 view", e); }
+    return r;
+  };
+} catch (e) { console.warn("p290", e); }
+
+
+/* =============== p291: Management - the "📂 All files" card is back as before (Files · assets & vehicles · banks & passwords · loans · rent ·
+   bond sheets, all in one place), first in Management's 📂 Files group =============== */
+try {
+  const fix291 = () => { const M = MODS32.find(x => x.id === "mgmt"); if (!M) return;
+    const card = ["📂 All files", "docs133", {}, "Files · assets & vehicles · banks & passwords · loans · rent · bond sheets - all in one place"];
+    Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => !(c[1] === "docs133" && !Object.keys(c[2] || {}).length)); });
+    const g = M.groups["📂 Files"] ? "📂 Files" : "Masters"; M.groups[g] = [card, ...(M.groups[g] || [])];
+    try { CARDMOD64.set(card, "mgmt"); } catch { } };
+  fix291(); setTimeout(() => { fix291(); try { if (/^#?(mgmt|home|)$/.test(location.hash.replace(/^#/, ""))) render(); } catch { } }, 1500);
+} catch (e) { console.warn("p291", e); }
+
+
+/* =============== p292: Management (riveratap1507@gmail.com / any Management login) sees every Work Board and Management card -
+   ➕ Assign work, 📤 Given by me, 👥 Team work, Work update, 📁 File workflow … - without Admin ticking each page =============== */
+try {
+  const _mt292 = myTokens34;
+  myTokens34 = function () {
+    const p = _mt292.apply(this, arguments); if (!p) return p;
+    if (!(p.includes("dept.mgmt") || AUTH.user?.role === "management")) return p;
+    const add = [];
+    ["work", "mgmt"].forEach(id => { const M = MODS32.find(m => m.id === id); if (M) Object.values(M.groups).flat().forEach(c => { const t = tok34(c); if (!p.includes(t) && !add.includes(t)) add.push(t); }); });
+    ["wf185", "work.team", "work.given", "work.assign", "work.dash", "work.upd", "work.plan", "work.rem"].forEach(t => { if (!p.includes(t) && !add.includes(t)) add.push(t); });
+    return add.length ? p.concat(add) : p;
+  };
+} catch (e) { console.warn("p292", e); }
+
+
+/* =============== p293: the top drop-down shows only Transactions / Masters / Reports - so Management's 📂 All files (and the other
+   📂 Files cards) also go into Masters, first =============== */
+try {
+  const fix293 = () => { const M = MODS32.find(x => x.id === "mgmt"); if (!M) return;
+    const F = (M.groups["📂 Files"] || []), Ms = (M.groups.Masters ||= []);
+    const all = F.find(c => c[1] === "docs133") || ["📂 All files", "docs133", {}, "Files · assets & vehicles · banks & passwords · loans · rent · bond sheets - all in one place"];
+    const want = [all, ...F.filter(c => c !== all)];
+    M.groups.Masters = [...want, ...Ms.filter(c => !want.some(w => w[1] === c[1] && JSON.stringify(w[2] || {}) === JSON.stringify(c[2] || {})))];
+    delete M.groups["📂 Files"];
+    want.forEach(c => { try { CARDMOD64.set(c, "mgmt"); } catch { } }); };
+  fix293(); setTimeout(() => { fix293(); try { render(); } catch { } }, 1700);
+} catch (e) { console.warn("p293", e); }
+
+
+/* =============== p293: (1) Management ▸ top menu: "📂 All files" sits first in MASTERS (the drop-down shows only Transactions / Masters / Reports);
+   (2) the Management login (riveratap1507@gmail.com / role Management, not Admin) does not see the Production module =============== */
+try {
+  const fix293 = () => { const M = MODS32.find(x => x.id === "mgmt"); if (!M) return;
+    const card = Object.values(M.groups).flat().find(c => c[1] === "docs133" && !Object.keys(c[2] || {}).length) || ["📂 All files", "docs133", {}, "Files · assets & vehicles · banks & passwords · loans · rent · bond sheets - all in one place"];
+    Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => c !== card && !(c[1] === "docs133" && !Object.keys(c[2] || {}).length)); if (!M.groups[g].length && g !== "Masters") delete M.groups[g]; });
+    M.groups.Masters = [card, ...(M.groups.Masters || [])]; try { CARDMOD64.set(card, "mgmt"); } catch { } };
+  fix293(); setTimeout(fix293, 1600); setTimeout(() => { fix293(); try { render(); } catch { } }, 1700);
+  const mgmtOnly293 = () => { try { if (isAdmin28()) return false; return AUTH.user?.role === "management" || me28() === "riveratap1507@gmail.com"; } catch { return false; } };
+  const modOf293 = c => { const M = MODS32.find(m => Object.values(m.groups).some(L => L.includes(c))); return M && M.id; };
+  const _co293 = cardOk32;
+  cardOk32 = function (c) { if (mgmtOnly293() && modOf293(c) === "prod") return false; return _co293.apply(this, arguments); };
+} catch (e) { console.warn("p293", e); }
+
+
+/* p293b: "🗄 Synology files" opens the department's NAS folders right inside the ERP (the live Synology page) - no "connect folder", no going to Synology */
+try {
+  const to293 = () => { MODS32.forEach(m => Object.values(m.groups).forEach(L => L.forEach(c => { if (c[1] === "nas246") { c[1] = "nas271"; c[2] = {}; c[3] = "Your department's Synology folders - open, upload, rename, delete right here"; } }))); };
+  to293(); setTimeout(to293, 1600);
+  if (VIEWS.nas271) { VIEWS.nas246 = function (v) { return VIEWS.nas271.apply(this, arguments); }; const _al = allowed21; allowed21 = function (r) { if (r === "nas246") return !!AUTH.user; return _al.apply(this, arguments); }; }
+} catch (e) { console.warn("p293b", e); }
+
+
+/* =============== p294: 🗄 Synology files - like Synology itself: tap a file and it OPENS INSIDE the ERP (photo, video, audio, PDF, text)
+   with ⬇ Download / ⤢ Full screen / ✕ Close; Download now always saves (also in the Windows app). Office files show a Download card. =============== */
+try {
+  const css294 = document.createElement("style"); css294.textContent = `.pv294{position:fixed;inset:0;background:rgba(10,20,35,.88);z-index:9999;display:flex;flex-direction:column}
+  .pv294 .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;color:#fff;background:#02315B}.pv294 .bar b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
+  .pv294 .bar button{background:#fff;color:#02315B;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer}.pv294 .bar button.x{background:#E8711A;color:#fff}
+  .pv294 .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px}.pv294 img,.pv294 video{max-width:100%;max-height:100%;border-radius:6px;background:#000}
+  .pv294 iframe{width:100%;height:100%;border:0;background:#fff;border-radius:6px}.pv294 pre{background:#fff;color:#111;padding:16px;border-radius:6px;max-width:1000px;width:100%;white-space:pre-wrap;max-height:100%;overflow:auto}
+  .pv294 .card{background:#fff;border-radius:10px;padding:24px;text-align:center;max-width:420px}.pv294 .spin{color:#fff;font-size:1rem}`;
+  document.head.appendChild(css294);
+  const get294 = async p2 => { const j = await AUTH.call("nas271", { op: "get", path: p2 }, 240000); const bin = atob(j.b64 || ""), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], j.name || p2.split("/").pop(), { type: j.type || "" }); };
+  const kind294 = (n, t) => /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(n) || /^image\//.test(t) ? "img" : /\.(mp4|webm|mov|m4v|ogv)$/i.test(n) || /^video\//.test(t) ? "video" : /\.(mp3|wav|m4a|ogg|aac)$/i.test(n) || /^audio\//.test(t) ? "audio" : /\.pdf$/i.test(n) || t === "application/pdf" ? "pdf" : /\.(txt|csv|log|json|xml|md)$/i.test(n) || /^text\//.test(t) ? "text" : "other";
+  const mime294 = (n, t) => (t && t !== "application/octet-stream" ? t : "") || ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", m4v: "video/mp4", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", pdf: "application/pdf", txt: "text/plain", csv: "text/csv" })[String(n).split(".").pop().toLowerCase()] || "application/octet-stream";
+  const save294 = async f => {
+    try { if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: f.name }); const w = await h.createWritable(); await w.write(f); await w.close(); toast("Saved: " + f.name); return; } } catch (e) { if (e?.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); toast("Downloading " + f.name);
+  };
+  const open294 = async (p2, dl) => {
+    const name = p2.split("/").pop(), ov = document.createElement("div"); ov.className = "pv294";
+    ov.innerHTML = `<div class="bar"><b>${esc(name)}</b><button type="button" data-a="dl">⬇ Download</button><button type="button" data-a="fs">⤢ Full screen</button><button type="button" class="x" data-a="x">✕ Close</button></div><div class="stage"><div class="spin">Opening from the Synology…</div></div>`;
+    document.body.appendChild(ov); let file = null, url = "";
+    const close = () => { ov.remove(); if (url) URL.revokeObjectURL(url); document.removeEventListener("keydown", esc294); };
+    const esc294 = e => { if (e.key === "Escape") close(); }; document.addEventListener("keydown", esc294);
+    ov.querySelector('[data-a="x"]').onclick = close;
+    ov.querySelector('[data-a="fs"]').onclick = () => { try { (ov.requestFullscreen || ov.webkitRequestFullscreen).call(ov); } catch { } };
+    ov.querySelector('[data-a="dl"]').onclick = async () => { try { file = file || await get294(p2); save294(file); } catch (e) { toast(e.message, "bad"); } };
+    try {
+      file = await get294(p2); if (dl) { save294(file); close(); return; }
+      const k = kind294(file.name, file.type), st = ov.querySelector(".stage"); url = URL.createObjectURL(new File([file], file.name, { type: mime294(file.name, file.type) }));
+      st.innerHTML = k === "img" ? `<img src="${url}" alt="">` : k === "video" ? `<video src="${url}" controls autoplay playsinline></video>` : k === "audio" ? `<audio src="${url}" controls autoplay></audio>` : k === "pdf" ? `<iframe src="${url}"></iframe>` : k === "text" ? `<pre>${esc(await file.text())}</pre>`
+        : `<div class="card"><div style="font-size:2.4rem">📄</div><b>${esc(file.name)}</b><p class="muted">Word, Excel and other office files open in their own program. Download it and it opens on this computer.</p><button type="button" class="btn primary" id="pv294d">⬇ Download</button></div>`;
+      const d = st.querySelector("#pv294d"); if (d) d.onclick = () => save294(file);
+    } catch (e) { ov.querySelector(".stage").innerHTML = `<div class="card"><b>Could not open this file</b><p class="muted">${esc(e.message || String(e))}</p><p class="small muted">Very big files (over about 40 MB, long videos) can't come through the ERP - open them on the office PC.</p></div>`; }
+  };
+  window.nasOpen294 = open294;
+  if (VIEWS.nas271) {
+    const _v294 = VIEWS.nas271;
+    VIEWS.nas271 = async function (v) {
+      const r = await _v294.apply(this, arguments);
+      try {
+        $$("[data-n271o]", v).forEach(b => b.onclick = () => open294(b.dataset.n271o, false));
+        $$("[data-n271d]", v).forEach(b => b.onclick = () => open294(b.dataset.n271d, true));
+      } catch (e) { console.warn("p294 view", e); }
+      return r;
+    };
+    if (VIEWS.nas246) VIEWS.nas246 = function (v) { return VIEWS.nas271.apply(this, arguments); };
+  }
+} catch (e) { console.warn("p294", e); }
 
 </script>
 </body>
