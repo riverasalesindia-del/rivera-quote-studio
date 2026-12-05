@@ -326,6 +326,7 @@ function installAutomation() {
   try { lgInstall191(); } catch (e) { } /* p191 */
   try { rec201Install(); meetLink201Install(); } catch (e) { } /* p201: recorder every 10 min + morning Meet link mail */
   try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
+  try { cu266Install(); } catch (e) { } /* p266: copper rate every hour + morning mail */
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
 }
@@ -1020,6 +1021,7 @@ function api(d) {
   if (a === "coil189") return coil189(me, d);
   if (a === "lg191") return lg191(me, d); /* p191: Lead Gen - find, research, draft, send, replies */
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
+  if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
   if (a === "dmStop184") return dmStop184(me, d);
@@ -3490,3 +3492,88 @@ function workGiven261(force) {
   return n;
 }
 function workGiven261Now() { return workGiven261(true); }
+
+/* =============== p266: 🟠 Copper rate - pulled by itself, mailed every working morning ===============
+   · LME copper Official Settlement (cash, US$ / tonne) from the Westmetall LME table, × today's US$→₹ rate = LME in ₹ / kg.
+   · India market copper ₹ / kg (MCX-linked public rate page; second page as fallback).
+   All rates are BASE values WITHOUT GST (GST on copper 18 % is shown separately).
+   cu266Job runs every hour: keeps the latest in Script property CU266 (the app reads it for the Copper sensitivity ladder),
+   mails sales@ + riveratap the first run after 9 AM IST each day (Mon-Sat), and again the same day whenever LME or the India
+   rate moves 1 % or more from the last mailed value. Script properties: CU266_TO (mail list), CU266_OFF = 1 stops the mails. */
+function cu266To() { return String(props().getProperty("CU266_TO") || "sales@rivera.co.in,riveratap1507@gmail.com"); }
+function cu266N(x) { var v = Number(String(x == null ? "" : x).replace(/[^\d.]/g, "")); return isFinite(v) ? v : 0; }
+function cu266Get(url) { var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36", "Accept-Language": "en" } }); if (r.getResponseCode() !== 200) throw url.split("/")[2] + " answered " + r.getResponseCode(); return r.getContentText(); }
+function cu266Lme() {
+  var h = cu266Get("https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash"), rows = [], re = /<tr[^>]*>([\s\S]*?)<\/tr>/gi, m;
+  while ((m = re.exec(h)) && rows.length < 12) {
+    var c = []; m[1].replace(/<td[^>]*>([\s\S]*?)<\/td>/gi, function (_, t) { c.push(t.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim()); });
+    if (c.length >= 3 && /\d{4}/.test(c[0]) && cu266N(c[1]) > 1000) rows.push({ date: c[0], cash: cu266N(c[1]), m3: cu266N(c[2]), stock: cu266N(c[3]) });
+  }
+  if (!rows.length) throw "LME table not found";
+  return { date: rows[0].date, cash: rows[0].cash, m3: rows[0].m3, stock: rows[0].stock, prev: rows[1] ? rows[1].cash : 0 };
+}
+function cu266Usd() {
+  try { var j = JSON.parse(cu266Get("https://open.er-api.com/v6/latest/USD")); if (j.rates && j.rates.INR) return Number(j.rates.INR); } catch (e) { }
+  var j2 = JSON.parse(cu266Get("https://api.frankfurter.app/latest?from=USD&to=INR")); return Number(j2.rates.INR);
+}
+function cu266India() {
+  var S = [["https://lemonn.co.in/copper-rates", /copper rate today in india is\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)\s*per\s*kg/i, "lemonn.co.in (MCX-linked)"],
+           ["https://www.bankbazaar.com/commodity-price/copper-price.html", /today.?s copper price is\s*(?:₹|rs\.?)\s*([\d,]+(?:\.\d+)?)\s*per\s*kg/i, "bankbazaar.com"]];
+  for (var i = 0; i < S.length; i++) { try { var t = cu266Get(S[i][0]).replace(/<[^>]+>/g, " ").replace(/&#8377;|&#x20b9;/gi, "₹").replace(/\s+/g, " "), m = t.match(S[i][1]); if (m && cu266N(m[1]) > 300 && cu266N(m[1]) < 5000) return { kg: cu266N(m[1]), src: S[i][2] }; } catch (e) { } }
+  return null;
+}
+function cu266Fetch() {
+  var P = props(), old = {}; try { old = JSON.parse(P.getProperty("CU266") || "{}"); } catch (e) { }
+  var L = null, usd = 0, ind = null, err = [];
+  try { L = cu266Lme(); } catch (e) { err.push("LME: " + e); }
+  try { usd = cu266Usd(); } catch (e) { err.push("US$: " + e); }
+  try { ind = cu266India(); } catch (e) { err.push("India: " + e); }
+  var o = { at: new Date().toISOString(), lme: L || old.lme || null, usd: usd || old.usd || 0, india: ind || old.india || null, err: err.join(" · "), gst: 18 };
+  o.lmeKg = o.lme && o.usd ? Math.round(o.lme.cash * o.usd / 1000 * 100) / 100 : 0;
+  o.lmeKgPrev = o.lme && o.lme.prev && o.usd ? Math.round(o.lme.prev * o.usd / 1000 * 100) / 100 : 0;
+  o.mailed = old.mailed || null;
+  var hist = old.hist || [], day = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  hist = hist.filter(function (x) { return x.d !== day; }); hist.push({ d: day, lmeKg: o.lmeKg, india: o.india ? o.india.kg : 0, usd: o.usd }); o.hist = hist.slice(-30);
+  P.setProperty("CU266", JSON.stringify(o));
+  return o;
+}
+function cu266Mail(o, why) {
+  var f = function (v, d) { return v ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: d == null ? 2 : d }) : "-"; };
+  var ch = function (a, b) { if (!a || !b) return ""; var p = (a - b) / b * 100; return ' <span style="color:' + (p >= 0 ? "#b42318" : "#17784a") + '">' + (p >= 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(2) + "%</span>"; };
+  var last = o.mailed || {}, ik = o.india ? o.india.kg : 0;
+  var rows = [["LME copper cash settlement" + (o.lme ? " (" + o.lme.date + ")" : ""), o.lme ? "US$ " + f(o.lme.cash) + " / tonne" + ch(o.lme.cash, o.lme.prev) : "-"],
+    ["LME 3-month", o.lme && o.lme.m3 ? "US$ " + f(o.lme.m3) + " / tonne" : "-"],
+    ["US$ → ₹", o.usd ? "₹ " + f(o.usd, 4) : "-"],
+    ["<b>LME in ₹ / kg (base, without GST)</b>", "<b>₹ " + f(o.lmeKg) + "</b>" + ch(o.lmeKg, last.lmeKg || o.lmeKgPrev)],
+    ["<b>India market ₹ / kg (base, without GST)</b>" + (o.india ? '<br><span style="font-size:11px;color:#888">' + o.india.src + "</span>" : ""), ik ? "<b>₹ " + f(ik) + "</b>" + ch(ik, last.india) : "-"],
+    ["With 18 % GST (India rate)", ik ? "₹ " + f(ik * 1.18) : "-"]];
+  var html = "<p>Good morning,</p><p>Today's copper rate" + (why ? " - <b>" + why + "</b>" : "") + ":</p><table cellpadding=\"7\" style=\"border-collapse:collapse;border:1px solid #dde3ea\">" +
+    rows.map(function (r, i) { return '<tr style="background:' + (i % 2 ? "#fff" : "#f5f8fc") + '"><td style="border:1px solid #dde3ea">' + r[0] + '</td><td style="border:1px solid #dde3ea;text-align:right">' + r[1] + "</td></tr>"; }).join("") + "</table>" +
+    "<p>Quote workings use the base rate (without GST). The Copper sensitivity &amp; negotiation ladder in the ERP shows these rates live.</p>" + (o.err ? '<p style="color:#888;font-size:12px">Note: ' + o.err + "</p>" : "");
+  mail(cu266To(), "Copper rate " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM") + ": LME ₹" + f(o.lmeKg, 0) + "/kg" + (ik ? " · India ₹" + f(ik, 0) + "/kg" : "") + (why ? " (" + why + ")" : ""), html);
+  o.mailed = { at: new Date().toISOString(), day: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), lmeKg: o.lmeKg, india: ik };
+  props().setProperty("CU266", JSON.stringify(o));
+}
+function cu266Job() {
+  try {
+    var o = cu266Fetch(), P = props(), now = new Date(), h = Number(Utilities.formatDate(now, "Asia/Kolkata", "H")), dow = Utilities.formatDate(now, "Asia/Kolkata", "u"), day = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
+    log("automation", "cu266", "LME ₹" + o.lmeKg + "/kg · India ₹" + (o.india ? o.india.kg : "-") + (o.err ? " · " + o.err : ""));
+    if (P.getProperty("CU266_OFF") === "1" || dow === "7" || h < 9 || h > 19 || (!o.lmeKg && !o.india)) return o;
+    var m = o.mailed || {};
+    if (m.day !== day) { cu266Mail(o, ""); return o; }
+    var mv = function (a, b) { return a && b && Math.abs(a - b) / b >= 0.01; };
+    if (mv(o.lmeKg, m.lmeKg) || mv(o.india ? o.india.kg : 0, m.india)) cu266Mail(o, "rate updated");
+    return o;
+  } catch (e) { log("automation", "cu266-error", String(e)); }
+}
+function cu266Install() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "cu266Job") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("cu266Job").timeBased().everyHours(1).create();
+}
+function cu266Api(me, d) {
+  var o = null; try { o = JSON.parse(props().getProperty("CU266") || "null"); } catch (e) { }
+  if (d.op === "refresh" || !o || Date.now() - new Date(o.at).getTime() > 3 * 36e5) o = cu266Fetch();
+  return { ok: true, cu: o };
+}
+/** Run once in the editor: first copper fetch + hourly timer (mail goes from 9 AM) */
+function cu266Now() { cu266Install(); var o = cu266Fetch(); Logger.log(JSON.stringify(o)); return o; }
