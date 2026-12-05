@@ -20061,8 +20061,6 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .acc134w{overflow:auto;max-height:72vh;border:1px solid #dfe5ee;border-radius:12px;background:#fff}.acc134{border-collapse:separate;border-spacing:0;font-size:.85rem}.acc134 th,.acc134 td{border-bottom:1px solid #eef1f5;padding:6px 8px;text-align:center;background:#fff}.acc134 thead th{position:sticky;top:0;z-index:2;background:#f7f9fc;height:120px;vertical-align:bottom}.acc134 thead th span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:700}.acc134 td:first-child,.acc134 th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:200px}.acc134 thead th:first-child{z-index:3}
 .ac134{width:34px;height:30px;border-radius:8px;border:1px solid #dfe5ee;background:#fff;cursor:pointer;font-size:1rem}.ac134.r{background:#eef4fb;border-color:#8fb3dd}.ac134.w{background:#e3f5ea;border-color:#7cc59a}
 </style>`);
-
-
 /* =============== p135: Management made clear for the MD · vehicles back in Asset due dates (Insurance / FC / PUC / Road tax first,
    expired in red, empty tabs hidden) · Rental shops + rent receipts on one page · upload (any format) on every register,
    filed by topic · bank repository: Rivera's own accounts pre-filled + any-format files · Client data card removed ·
@@ -25939,6 +25937,603 @@ try {
   const _v262 = VIEWS.dbh259; if (_v262) VIEWS.dbh259 = function (v) { const r = _v262.apply(this, arguments); try { card262(v); } catch (e) { console.warn("p262", e); } return r; };
   try { HELP110?.unshift?.([/backup|back up|restore/i, "Admin ▸ 🩺 Data health ▸ 💾 Backup", "dbh259", {}, "Copy the ERP data to Google Drive (daily 02:00, or now)."]); } catch { }
 } catch (e) { console.warn("p262", e); }
+/* ===================== p295 (was p259, p185, p169) (earlier p156/p78/p89/p128): Tender search — "On this page" summary strip (Tender247-style: total value, EMD, closing in 3 days, strong matches, already tracked;
+   tap "closing in 3 days" to sort by closing) + press "/" on any tender page to jump straight to its search box (speed). Client-side only — no server change ===================== */
+function tdbSum89(B, S) {
+  if ($(".s89", B)) return;
+  const body = { ...S.f, page: S.page, size: 50 }, d = S.cache["q:" + JSON.stringify(body)]?.d; if (!d?.rows?.length) return;
+  const tbl = $("table.t", B), head = tbl?.closest("section.panel")?.querySelector("header"); if (!head) return;
+  const today = todayISO(), lim = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10), mine = new Set((STATE.data.tenders || []).map(t => t.bid));
+  let val = 0, emd = 0, soon = 0, strong = 0, trk = 0, live = 0;
+  d.rows.forEach(r => {
+    val += num(r.value) || 0; emd += num(r.emd) || 0;
+    if (r.status === "live") { live++; const c = String(r.closing || "").slice(0, 10); if (c && c >= today && c <= lim) soon++; }
+    if (num(r.fit) >= 75) strong++;
+    if (r.tracked || mine.has(r.bid)) trk++;
+  });
+  const it = (l, v, extra = "") => `<div class="s89-i" ${extra}><span>${l}</span><b>${v}</b></div>`;
+  head.insertAdjacentHTML("afterend", `<div class="s89" role="group" aria-label="On this page">
+    ${it("On this page", d.rows.length + (live && live < d.rows.length ? ` <small>(${live} live)</small>` : ""))}
+    ${it("Total value", tdbMoney(val))}${it("Total EMD", tdbMoney(emd))}
+    ${soon ? `<button type="button" class="s89-i s89-hot" id="s89soon" title="Sort by closing date (soonest first)"><span>Closing in 3 days</span><b>${soon}</b></button>` : it("Closing in 3 days", "0")}
+    ${it("Strong match 75%+", strong)}${it("Already tracked", trk)}</div>`);
+  $("#s89soon", B)?.addEventListener("click", () => { S.f.sort = "closing"; S.page = 1; render(); });
+}
+{
+  const _tdb89 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb89(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { tdbSum89(B, S); } catch (e) { console.warn("p128", e); }
+  };
+  addEventListener("keydown", e => {
+    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target, tag = (t?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable) return;
+    const box = ["#tq", "#rq", "#bq", "#cq"].map(s => $(s)).find(x => x && x.offsetParent !== null);
+    if (!box) return;
+    e.preventDefault(); box.focus(); box.select?.();
+  });
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.s89{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line,#e5e7eb)}
+.s89-i{display:flex;flex-direction:column;gap:2px;min-width:110px;padding:6px 10px;border-radius:10px;background:var(--soft,#f4f6f9);border:1px solid transparent;text-align:left;font:inherit;color:inherit}
+.s89-i span{font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em}.s89-i b{font-size:1rem}.s89-i small{font-weight:400;color:var(--muted,#6b7280)}
+button.s89-hot{cursor:pointer;border-color:var(--copper,#E26A0C);background:rgba(226,106,12,.08)}button.s89-hot b{color:var(--copper,#E26A0C)}
+@media (max-width:560px){.s89-i{min-width:calc(50% - 4px)}}
+</style>`);
+
+/* ===================== p296 (was p260, p186, p170) (earlier p157/p79/p90/p129): Tender search — your search words are highlighted in every row (buyer, item, city…) so the right tender is seen at a glance,
+   and the next page is fetched quietly in the background, so "Next ›" opens instantly (Tender247-style speed). Client-side only — no server change ===================== */
+{
+  const esc90 = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function hl90(B, q) {
+    const words = [...new Set(String(q || "").toLowerCase().split(/[\s,]+/).map(w => w.trim()).filter(w => w.length >= 3))].slice(0, 8);
+    if (!words.length) return;
+    const tb = $("table.t tbody", B); if (!tb || tb.dataset.hl90) return; tb.dataset.hl90 = "1";
+    const re = new RegExp("(" + words.sort((a, b) => b.length - a.length).map(esc90).join("|") + ")", "gi");
+    const tw = document.createTreeWalker(tb, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentElement.closest("button:not(.b41),select,option,input,textarea,.chip,mark") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+    const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
+    nodes.forEach(n => {
+      const t = n.nodeValue; re.lastIndex = 0; if (!re.test(t)) return; re.lastIndex = 0;
+      const fr = document.createDocumentFragment(); let last = 0;
+      t.replace(re, (m, _g, at) => { if (at > last) fr.append(t.slice(last, at)); const k = document.createElement("mark"); k.className = "m90"; k.textContent = m; fr.append(k); last = at + m.length; return m; });
+      if (last < t.length) fr.append(t.slice(last));
+      n.replaceWith(fr);
+    });
+  }
+  function pre90(S) {
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d || !(d.total > d.page * d.size)) return;
+    const body = { ...S.f, page: S.page + 1, size: 50 }, key = "q:" + JSON.stringify(body); if (S.cache[key]) return;
+    clearTimeout(S._p90); S._p90 = setTimeout(async () => {
+      if (S.cache[key] || STATE.route !== "tdb" || S.tab !== "search" || "q:" + JSON.stringify({ ...S.f, page: S.page + 1, size: 50 }) !== key) return;
+      S.cache[key] = { loading: true, at: Date.now() };
+      try { const x = await AUTH.call("tdbQuery", body, 60000); S.cache[key] = { at: Date.now(), d: x }; } catch (e) { delete S.cache[key]; }
+    }, 1500);
+  }
+  const _tdb90 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb90(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { hl90(B, S.f.q); } catch (e) { console.warn("p129 hl", e); }
+    try { pre90(S); } catch (e) { console.warn("p129 pre", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+mark.m90{background:#fff3c4;color:inherit;padding:0 1px;border-radius:3px;box-shadow:0 0 0 1px #f3d36b inset}
+</style>`);
+
+/* ===================== p297 (was p261, p187, p171) (earlier p158/p80/p91/p130): Tender search speed — a small copy button next to every bid / tender no. (one tap copies it to paste on GeM / CPPP),
+   and ← / → keys open the Previous / Next page of results (when no box is being typed in). Client-side only — no server change ===================== */
+{
+  const copy91 = t => {
+    const ok = () => toast("Copied " + t);
+    if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(t).then(ok, () => toast(t));
+    try { const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); ok(); } catch { toast(t); }
+  };
+  function cp91(B, S) {
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const trs = $$("table.t tbody > tr", B); if (trs.length !== d.rows.length) return;
+    trs.forEach((tr, i) => {
+      const r = d.rows[i], td = tr.children[1]; if (!r?.bid || !td || td.querySelector(".c91")) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "c91"; b.title = "Copy " + r.bid; b.setAttribute("aria-label", "Copy bid number " + r.bid); b.textContent = "⧉";
+      b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); copy91(String(r.bid)); });
+      td.appendChild(b);
+    });
+  }
+  const _tdb91 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb91(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { cp91(B, S); } catch (e) { console.warn("p130", e); }
+  };
+  addEventListener("keydown", e => {
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (STATE.route !== "tdb" || TDB().tab !== "search") return;
+    const t = e.target, tag = (t?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable || document.querySelector("dialog[open],.modal.open")) return;
+    const btn = $(e.key === "ArrowLeft" ? "#tpv" : "#tnx"); if (!btn || btn.disabled || btn.offsetParent === null) return;
+    e.preventDefault(); btn.click(); scrollTo({ top: 0 });
+  });
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+button.c91{margin-left:6px;padding:0 5px;border:1px solid var(--line,#e5e7eb);border-radius:6px;background:var(--soft,#f4f6f9);color:var(--muted,#6b7280);font-size:.8rem;line-height:1.4;cursor:pointer;vertical-align:middle}
+button.c91:hover{color:var(--copper,#E26A0C);border-color:var(--copper,#E26A0C)}
+</style>`);
+
+/* ===================== p298 (was p262, p188, p172) (earlier p159/p92/p131): Tender pages speed — "‹ ›" page buttons also at the TOP of the results (next to "page x of y"), so the next 50 tenders
+   open without scrolling to the bottom (Tender search and Results & L1 prices), and a round "↑ Top" button on long tender lists. Client-side only — no server change ===================== */
+{
+  function pg92(B) {
+    [["#tpv", "#tnx"], ["#rpv", "#rnx"]].forEach(([p, n]) => {
+      const pv = $(p, B), nx = $(n, B); if (!pv || !nx) return;
+      const head = pv.closest("section.panel")?.querySelector(":scope > header"); if (!head || $(".pg92", head)) return;
+      head.insertAdjacentHTML("beforeend", `<span class="pg92" role="group" aria-label="Pages"><button type="button" class="btn sm" data-pg92="p" ${pv.disabled ? "disabled" : ""} title="Previous page (←)" aria-label="Previous page">‹</button><button type="button" class="btn sm" data-pg92="n" ${nx.disabled ? "disabled" : ""} title="Next page (→)" aria-label="Next page">›</button></span>`);
+      $$("[data-pg92]", head).forEach(b => b.onclick = () => { const t = $(b.dataset.pg92 === "p" ? p : n, B); if (t && !t.disabled) t.click(); });
+    });
+  }
+  const _tdb92 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb92(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || (S.tab !== "search" && S.tab !== "results") || !AUTH.api || !AUTH.user) return;
+    try { pg92(B); } catch (e) { console.warn("p131", e); }
+  };
+  let top92 = null;
+  const sync92 = () => {
+    if (!top92) { top92 = document.createElement("button"); top92.type = "button"; top92.className = "top92"; top92.title = "Back to top"; top92.setAttribute("aria-label", "Back to top"); top92.textContent = "↑"; top92.onclick = () => scrollTo({ top: 0, behavior: "smooth" }); document.body.appendChild(top92); }
+    top92.classList.toggle("on", STATE.route === "tdb" && scrollY > 700);
+  };
+  addEventListener("scroll", () => { try { sync92(); } catch { } }, { passive: true });
+  const _r92 = render; render = function () { _r92.apply(this, arguments); try { sync92(); } catch { } };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.pg92{display:inline-flex;gap:4px;margin-left:8px}.pg92 .btn{min-width:30px;justify-content:center}
+.top92{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:42px;height:42px;border-radius:50%;border:0;background:var(--copper,#E26A0C);color:#fff;font-size:1.2rem;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;z-index:60;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s,transform .2s}
+.top92.on{opacity:1;pointer-events:auto;transform:none}
+@media print{.top92,.pg92{display:none}}
+</style>`);
+
+/* ===================== p299 (was p263, p189, p173) (earlier p160/p132): Tender search — tap the "Closing", "Value" or "Match" column heading to sort by it (tap again to go back to the default order, ▲ / ▼ shows the sort),
+   and tap the counts on top ("In database", "Live now", "Closed (archive)", "Tenders with results") to show exactly those tenders (Tender247-style, fewer clicks). Client-side only — no server change ===================== */
+{
+  const COL106 = { "closing": ["closing", "▲", "Sort by closing date (soonest first)"], "value": ["value", "▼", "Sort by value (highest first)"], "match": ["fit", "▼", "Sort by Rivera match (best first)"] };
+  function th106(B, S) {
+    const tbl = $("table.t", B); if (!tbl || tbl.dataset.s106) return; tbl.dataset.s106 = "1";
+    $$("thead th", tbl).forEach(th => {
+      const c = COL106[th.textContent.trim().toLowerCase()]; if (!c) return;
+      const [k, arrow, tip] = c, on = S.f.sort === k;
+      th.classList.add("s106"); if (on) th.classList.add("on");
+      th.tabIndex = 0; th.setAttribute("role", "button"); th.title = on ? "Back to the default order" : tip;
+      th.setAttribute("aria-sort", on ? (arrow === "▲" ? "ascending" : "descending") : "none");
+      th.insertAdjacentHTML("beforeend", `<i class="s106-a" aria-hidden="true">${on ? arrow : "↕"}</i>`);
+      const go = () => { S.f.sort = on ? "" : k; S.page = 1; render(); };
+      th.addEventListener("click", go);
+      th.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
+  }
+  const HS106 = { "in database": f => { f.status = "all"; f.hasResult = false; }, "live now": f => { f.status = "live"; f.hasResult = false; },
+    "closed (archive)": f => { f.status = "closed"; f.hasResult = false; }, "tenders with results": f => { f.status = "all"; f.hasResult = true; } };
+  const ON106 = { "in database": f => f.status === "all" && !f.hasResult, "live now": f => f.status === "live" && !f.hasResult, "closed (archive)": f => f.status === "closed" && !f.hasResult, "tenders with results": f => !!f.hasResult };
+  function hs106(B, S) {
+    const hs = B.querySelector(":scope > .hero-strip"); if (!hs || hs.dataset.h106) return; hs.dataset.h106 = "1";
+    [...hs.children].forEach(d => {
+      const l = (d.querySelector("span")?.textContent || "").trim().toLowerCase(), set = HS106[l]; if (!set) return;
+      d.classList.add("h106"); if (ON106[l](S.f)) d.classList.add("on");
+      d.tabIndex = 0; d.setAttribute("role", "button"); d.title = "Show these tenders";
+      const go = () => { set(S.f); S.page = 1; render(); };
+      d.addEventListener("click", go);
+      d.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
+  }
+  const _tdb106 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb106(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { th106(B, S); } catch (e) { console.warn("p132 sort", e); }
+    try { hs106(B, S); } catch (e) { console.warn("p132 strip", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+th.s106{cursor:pointer;user-select:none;white-space:nowrap}th.s106:hover,th.s106:focus-visible{color:var(--copper,#E26A0C);outline:none}
+th.s106 .s106-a{font-style:normal;margin-left:4px;font-size:.75em;color:var(--muted,#6b7280)}th.s106.on,th.s106.on .s106-a{color:var(--copper,#E26A0C)}
+.hero-strip>.h106{cursor:pointer;transition:filter .15s}.hero-strip>.h106:hover{filter:brightness(1.18)}.hero-strip>.h106:focus-visible{outline:2px solid var(--copper,#E26A0C);outline-offset:-2px}
+.hero-strip>.h106.on{box-shadow:inset 0 -3px 0 var(--copper,#E26A0C)}
+</style>`);
+
+/* ===================== p300 (was p264, p190, p174) (earlier p161/p133): Tender search — "Not for us" (Tender247-style hide): a small ✕ on every untracked row hides that tender from your list,
+   so only tenders worth a look stay on screen. A bar on top says how many are hidden on this page, with "Show hidden" and "Bring all back".
+   Saved on this device for this login only (nothing is deleted from the database, no server change) ===================== */
+{
+  const key131 = () => "tdbHide131:" + (AUTH.user?.email || "-");
+  const get131 = () => { try { const o = LS.get(key131(), {}); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const put131 = o => {
+    try {
+      const old = Date.now() - 365 * 864e5, E = Object.entries(o).filter(([, t]) => num(t) > old).sort((a, b) => b[1] - a[1]).slice(0, 3000);
+      LS.set(key131(), Object.fromEntries(E));
+    } catch { }
+  };
+  function hide131(B, S) {
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const tbl = $("table.t", B); if (!tbl || tbl.dataset.h131) return;
+    const trs = $$("tbody > tr", tbl); if (trs.length !== d.rows.length) return;
+    tbl.dataset.h131 = "1";
+    const H = get131(), mine = new Set((STATE.data.tenders || []).map(t => t.bid));
+    let n = 0;
+    trs.forEach((tr, i) => {
+      const r = d.rows[i]; if (!r?.bid) return;
+      const td = tr.lastElementChild; if (!td) return;
+      const tracked = !!(r.tracked || mine.has(r.bid)), hid = !!H[r.bid] && !tracked;
+      if (hid) { n++; tr.classList.add("h131"); }
+      if (tracked) return;
+      const b = document.createElement("button"); b.type = "button"; b.className = "x131";
+      b.textContent = hid ? "↺" : "✕"; b.title = hid ? "Bring this tender back" : "Not for us — hide this tender";
+      b.setAttribute("aria-label", (hid ? "Bring back " : "Hide ") + r.bid);
+      b.addEventListener("click", e => {
+        e.preventDefault(); e.stopPropagation();
+        const o = get131(); if (o[r.bid]) delete o[r.bid]; else o[r.bid] = Date.now(); put131(o);
+        toast(o[r.bid] ? r.bid + " hidden — “Show hidden” on top brings it back" : r.bid + " is back in the list");
+        render();
+      });
+      td.appendChild(b);
+    });
+    tbl.classList.toggle("show131", !!S.show131);
+    const head = tbl.closest("section.panel")?.querySelector("header"), total = Object.keys(H).length;
+    if (!head || (!n && !total) || $(".b131", B)) return;
+    head.insertAdjacentHTML("afterend", `<div class="b131" role="status">${n ? `<b>${n}</b> tender${n > 1 ? "s" : ""} on this page hidden as “not for us”` : `No hidden tenders on this page`}<span class="muted small"> · ${total} hidden in all on this device</span>
+      ${n ? `<button type="button" class="btn sm" id="sh131">${S.show131 ? "Hide them again" : "Show hidden"}</button>` : ""}<button type="button" class="btn sm ghost" id="cl131">Bring all back</button></div>`);
+    $("#sh131", B)?.addEventListener("click", () => { S.show131 = !S.show131; render(); });
+    $("#cl131", B)?.addEventListener("click", () => { if (!confirm(`Bring back all ${total} hidden tenders?`)) return; put131({}); S.show131 = false; toast("All hidden tenders are back"); render(); });
+  }
+  const _tdb131 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb131(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { hide131(B, S); } catch (e) { console.warn("p133", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+table.t tr.h131{display:none}table.t.show131 tr.h131{display:table-row;opacity:.5}table.t.show131 tr.h131:hover{opacity:.85}
+button.x131{margin-left:6px;padding:1px 7px;border:1px solid var(--line,#e5e7eb);border-radius:6px;background:var(--surface,#fff);color:var(--muted,#6b7280);font-size:.8rem;line-height:1.4;cursor:pointer;vertical-align:middle}
+button.x131:hover,button.x131:focus-visible{color:#b42318;border-color:#b42318;outline:none}
+tr.h131 button.x131:hover{color:var(--copper,#E26A0C);border-color:var(--copper,#E26A0C)}
+.b131{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);font-size:.88rem;background:var(--soft,#f4f6f9)}
+</style>`);
+
+/* ===================== p301 (was p265, p191, p175) (earlier p162/p134): Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
+   (type in "Buyer contains" or tap a buyer's name in a row), a small card on top shows that buyer's history from the database —
+   tenders, live now, total and average value, first – last, usual items, how many Rivera tracked / won, and the competitors seen there.
+   Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
+function buyerCard134(B, S) {
+  const org = String(S.f.org || "").trim(); if (org.length < 2 || $(".by134", B)) return;
+  const c = tdbStatsLoad(S), d = c?.d;
+  const panels = $$("section.panel", B), res = panels.find(p => /^\s*([\d,]+ tenders?|Searching)/.test(p.querySelector("header h2")?.textContent || "")) || panels[1];
+  if (!res) return;
+  if (!d) { if (!c?.err) res.insertAdjacentHTML("beforebegin", `<div class="by134 by134-l small muted">Reading ${esc(org)}'s history…</div>`); return; }
+  const lo = org.toLowerCase(), all = (d.buyers || []).filter(b => b.org && b.org !== "(buyer not given)" && b.org.toLowerCase().includes(lo));
+  if (!all.length) return;
+  const exact = all.filter(b => b.org.toLowerCase() === lo), L = (exact.length ? exact : all).slice(0, 6);
+  const sum = k => L.reduce((a, b) => a + (num(b[k]) || 0), 0), n = sum("n"), live = sum("live"), val = sum("value"), trk = sum("tracked"), won = sum("won");
+  const first = L.map(b => b.first).filter(Boolean).sort()[0] || "", last = L.map(b => b.last).filter(Boolean).sort().pop() || "";
+  const items = [...new Set(L.flatMap(b => b.items || []))].slice(0, 5);
+  const comps = (d.competitors || []).filter(x => (x.buyers || []).some(o => String(o).toLowerCase().includes(lo))).sort((a, b) => b.l1 - a.l1 || b.bids - a.bids).slice(0, 5);
+  const it = (l, v) => `<div class="s89-i"><span>${l}</span><b>${v}</b></div>`;
+  res.insertAdjacentHTML("beforebegin", `<section class="panel by134" style="margin-top:16px"><header style="flex-wrap:wrap;gap:8px"><div><h2>Buyer snapshot · ${esc(L.length === 1 ? L[0].org : org)}</h2>
+    <span class="muted small">${L.length > 1 ? `${L.length} buyer names match: ${esc(L.map(b => b.org).join(", "))}` : esc([...(L[0].states || []), ...(L[0].portals || [])].join(", "))}</span></div>
+    <div class="row" style="gap:6px"><button type="button" class="btn sm" id="by134b">All buyers</button><button type="button" class="btn sm" id="by134x">Clear buyer ✕</button></div></header>
+    <div class="s89" style="border-bottom:0">${it("Tenders", n.toLocaleString("en-IN"))}${it("Live now", live || "0")}${it("Total value", tdbMoney(val))}${it("Average value", tdbMoney(n ? val / n : 0))}
+    ${it("First – last", first || last ? `<small>${dmy(first)} – ${dmy(last)}</small>` : "—")}${it("Rivera tracked / won", trk ? `${trk} / ${won}${trk ? ` <small>(${Math.round(won / trk * 100)}% won)</small>` : ""}` : "—")}</div>
+    <div class="body small" style="padding-top:0">${items.length ? `<div><span class="muted">Usually buys:</span> ${items.map(x => `<span class="chip">${esc(x)}</span>`).join(" ")}</div>` : ""}
+    ${comps.length ? `<div style="margin-top:6px"><span class="muted">Competitors seen here:</span> ${comps.map(x => `<a href="#tdb" class="chip navy" data-by134c="${esc(x.name)}" title="${x.bids} bids · L1 ${x.l1} times">${esc(x.name)}${x.l1 ? ` · L1 ×${x.l1}` : ""}</a>`).join(" ")}</div>` : ""}</div></section>`);
+  $("#by134x", B).onclick = () => { S.f.org = ""; S.page = 1; render(); };
+  $("#by134b", B).onclick = () => { S.bq = org; S.tab = "buyers"; render(); };
+  $$("[data-by134c]", B).forEach(a => a.onclick = e => { e.preventDefault(); S.rq = { q: "", bidder: a.dataset.by134c, bid: "", page: 1 }; S.tab = "results"; render(); });
+}
+{
+  const _tdb134 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb134(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { buyerCard134(B, S); } catch (e) { console.warn("p134", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.by134-l{padding:10px 16px}.by134 .chip.navy{text-decoration:none;cursor:pointer}
+</style>`);
+/* ===================== p302 (was p266, p192, p176) (earlier p163): Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
+   bidder (tap a competitor anywhere), a small card on top shows bids seen, times L1, awarded, average price, how often they met / beat Rivera,
+   Rivera's average price gap against them with a plain pricing hint, their usual items and buyers (tap a buyer → that buyer's tenders).
+   Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
+function compCard142(B, S) {
+  const who = String(S.rq?.bidder || "").trim(); if (who.length < 2 || $(".cp142", B)) return;
+  const c = tdbStatsLoad(S), d = c?.d;
+  const panels = $$("section.panel", B), res = panels.find(p => /bidder price|^\s*Loading/.test(p.querySelector("header h2")?.textContent || "")) || panels[2];
+  if (!res) return;
+  if (!d) { if (!c?.err) res.insertAdjacentHTML("beforebegin", `<div class="cp142 by134-l small muted">Reading ${esc(who)}'s history…</div>`); return; }
+  const lo = who.toLowerCase(), all = (d.competitors || []).filter(x => x.name && x.name.toLowerCase().includes(lo));
+  const x = all.find(y => y.name.toLowerCase() === lo) || all[0];
+  if (!x) return;
+  const it = (l, v) => `<div class="s89-i"><span>${l}</span><b>${v}</b></div>`, pct = (a, b) => b ? ` <small>(${Math.round(a / b * 100)}%)</small>` : "";
+  const g = x.avgGap == null ? null : num(x.avgGap);
+  const hint = g == null ? "" : g > 0.5 ? `Rivera was on average <b>${g.toFixed(1)}% higher</b> than ${esc(x.name)} on the same tenders — to beat them, quote about ${Math.ceil(g)}% lower than usual.`
+    : g < -0.5 ? `Rivera was on average <b>${Math.abs(g).toFixed(1)}% lower</b> than ${esc(x.name)} on the same tenders — Rivera's price is already competitive against them.`
+    : `Rivera and ${esc(x.name)} quote almost the same price (within 0.5%) — small price moves decide L1.`;
+  res.insertAdjacentHTML("beforebegin", `<section class="panel by134 cp142" style="margin-top:16px"><header style="flex-wrap:wrap;gap:8px"><div><h2>Competitor snapshot · ${esc(x.name)}</h2>
+    <span class="muted small">${all.length > 1 ? `${all.length} names match: ${esc(all.slice(0, 5).map(y => y.name).join(", "))}${all.length > 5 ? "…" : ""}` : `Last result ${x.last ? dmy(x.last) : "—"}`}</span></div>
+    <div class="row" style="gap:6px"><button type="button" class="btn sm" id="cp142a">All competitors</button><button type="button" class="btn sm" id="cp142x">Clear ✕</button></div></header>
+    <div class="s89" style="border-bottom:0">${it("Bids seen", num(x.bids) || 0)}${it("Times L1", `${num(x.l1) || 0}${pct(num(x.l1), num(x.bids))}`)}${it("Awarded", num(x.won) || 0)}${it("Average price", tdbMoney(x.avgPrice))}
+    ${it("Met Rivera", num(x.vsRivera) || 0)}${it("Beat Rivera", x.vsRivera ? `${num(x.beatRivera) || 0}${pct(num(x.beatRivera), num(x.vsRivera))}` : "—")}</div>
+    <div class="body small" style="padding-top:0">${hint ? `<div class="cp142h">💡 ${hint}</div>` : ""}
+    ${(x.items || []).length ? `<div style="margin-top:6px"><span class="muted">Usually bids for:</span> ${x.items.map(y => `<span class="chip">${esc(y)}</span>`).join(" ")}</div>` : ""}
+    ${(x.buyers || []).length ? `<div style="margin-top:6px"><span class="muted">Seen at buyers:</span> ${x.buyers.map(y => `<a href="#tdb" class="chip navy" data-cp142b="${esc(y)}" title="Show this buyer's tenders">${esc(y)}</a>`).join(" ")}</div>` : ""}</div></section>`);
+  $("#cp142x", B).onclick = () => { S.rq = { q: "", bidder: "", bid: "", page: 1 }; render(); };
+  $("#cp142a", B).onclick = () => { S.cq = who; S.tab = "comp"; render(); };
+  $$("[data-cp142b]", B).forEach(a => a.onclick = e => { e.preventDefault(); S.f.org = a.dataset.cp142b; S.f.status = "all"; S.page = 1; S.tab = "search"; render(); });
+}
+{
+  const _tdb142 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb142(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
+    try { compCard142(B, S); } catch (e) { console.warn("p266", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.cp142h{background:#fffaf2;border:1px solid #f1dfc0;border-radius:10px;padding:8px 10px;margin-top:4px}
+</style>`);
+
+
+
+/* ===================== p303 (was p267, p193, p177) (earlier p164): Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
+   to follow that buyer. A "My buyers" strip on top of Tender search shows every followed buyer with how many of its tenders are live now — one tap shows only
+   that buyer's live tenders. Rows from followed buyers get a copper mark on the left so they stand out. Saved on this device for this login (no server change) ===================== */
+{
+  const key164 = () => "tdbFollow164:" + (AUTH.user?.email || "-");
+  const get164 = () => { try { const a = LS.get(key164(), []); return Array.isArray(a) ? a.filter(x => typeof x === "string" && x.trim()).slice(0, 30) : []; } catch { return []; } };
+  const put164 = a => { try { LS.set(key164(), [...new Set(a)].slice(0, 30)); } catch { } };
+  const has164 = org => { const lo = String(org || "").trim().toLowerCase(); return !!lo && get164().some(x => x.toLowerCase() === lo); };
+  const toggle164 = org => {
+    org = String(org || "").trim(); if (!org) return;
+    const A = get164(), lo = org.toLowerCase(), on = A.some(x => x.toLowerCase() === lo);
+    put164(on ? A.filter(x => x.toLowerCase() !== lo) : [org, ...A]);
+    toast(on ? "Stopped following " + org : "Following " + org + " — see “My buyers” on top of Tender search");
+    render();
+  };
+  const CNT164 = {};
+  const count164 = org => {
+    const c = CNT164[org]; if (c && (c.p || Date.now() - c.at < 300000)) return c;
+    const x = CNT164[org] = { p: AUTH.call("tdbQuery", { q: "", status: "live", org, page: 1, size: 1 }, 45000), n: c?.n, at: c?.at || 0 };
+    x.p.then(d => { x.n = +(d?.total) || 0; }, () => { }).finally(() => { x.p = null; x.at = Date.now(); paint164(org); });
+    return x;
+  };
+  const paint164 = org => $$(".mb164-c").forEach(b => { if (b.dataset.mb164 !== org) return; const n = CNT164[org]?.n, s = $("small", b); if (s) s.textContent = n == null ? "…" : n + " live"; b.classList.toggle("mb164-hot", n > 0); });
+  function strip164(B, S) {
+    const A = get164(); if (!A.length || $(".mb164", B)) return;
+    const fp = $(".fields", B)?.closest("section.panel"); if (!fp) return;
+    const after = $(".fc41", B) || fp, cur = String(S.f.org || "").trim().toLowerCase();
+    after.insertAdjacentHTML("afterend", `<div class="mb164" role="group" aria-label="My buyers"><span>★ My buyers</span>${A.map(o => `<button type="button" class="chip mb164-c${o.toLowerCase() === cur ? " on" : ""}" data-mb164="${esc(o)}" title="Show only ${esc(o)}'s live tenders">${esc(o.length > 38 ? o.slice(0, 36) + "…" : o)} <small>…</small></button>`).join("")}</div>`);
+    $$("[data-mb164]", B).forEach((b, i) => {
+      b.onclick = () => { const o = b.dataset.mb164; if (String(S.f.org || "").trim().toLowerCase() === o.toLowerCase()) S.f.org = ""; else { S.f.org = o; S.f.status = "live"; } S.page = 1; render(); };
+      if (i < 12) { count164(b.dataset.mb164); paint164(b.dataset.mb164); } else $("small", b).textContent = "";
+    });
+  }
+  function rows164(B, S) {
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const tbl = $("table.t", B); if (!tbl || tbl.dataset.f164) return;
+    const trs = $$("tbody > tr", tbl); if (trs.length !== d.rows.length) return;
+    tbl.dataset.f164 = "1";
+    trs.forEach((tr, i) => {
+      const r = d.rows[i], td = tr.children[2]; if (!r?.org || !td || td.querySelector(".f164")) return;
+      const on = has164(r.org); tr.classList.toggle("fr164", on);
+      const b = document.createElement("button"); b.type = "button"; b.className = "f164" + (on ? " on" : "");
+      b.textContent = on ? "★" : "☆"; b.title = on ? "Following this buyer — tap to stop" : "Follow this buyer (My buyers)";
+      b.setAttribute("aria-label", (on ? "Stop following " : "Follow ") + r.org); b.setAttribute("aria-pressed", String(on));
+      b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggle164(r.org); });
+      td.appendChild(b);
+    });
+  }
+  function card164(B, S) {
+    const card = $("section.by134", B), org = String(S.f.org || "").trim(); if (!card || !org || $("#f164c", card)) return;
+    const box = $("#by134x", card)?.parentElement; if (!box) return;
+    const on = has164(org);
+    box.insertAdjacentHTML("afterbegin", `<button type="button" class="btn sm${on ? " primary" : ""}" id="f164c" aria-pressed="${on}">${on ? "★ Following" : "☆ Follow buyer"}</button>`);
+    $("#f164c", card).onclick = () => toggle164(org);
+  }
+  const _tdb164 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb164(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { strip164(B, S); rows164(B, S); card164(B, S); } catch (e) { console.warn("p267", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.mb164{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0 0}.mb164>span{font-size:.76rem;color:var(--copper,#E26A0C);text-transform:uppercase;letter-spacing:.05em;margin-right:4px;font-weight:600}
+.mb164-c{cursor:pointer;font:inherit;font-size:.8rem;border:1px solid var(--line,#e5e7eb);display:inline-flex;align-items:center;gap:6px}.mb164-c small{color:var(--muted,#6b7280);font-size:.72rem}
+.mb164-c.mb164-hot small{color:var(--copper,#E26A0C);font-weight:600}.mb164-c.on{border-color:var(--copper,#E26A0C);background:rgba(226,106,12,.08)}
+.mb164-c:hover,.mb164-c:focus-visible{border-color:var(--copper,#E26A0C);outline:none}
+button.f164{margin-left:6px;padding:0 4px;border:0;background:none;color:var(--muted,#6b7280);font-size:.95rem;line-height:1.2;cursor:pointer;vertical-align:middle}
+button.f164.on,button.f164:hover,button.f164:focus-visible{color:var(--copper,#E26A0C);outline:none}
+table.t tr.fr164>td:first-child{box-shadow:inset 3px 0 0 var(--copper,#E26A0C)}
+@media (max-width:600px){.mb164{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.mb164>*{flex:none}}
+@media print{.mb164,button.f164{display:none}}
+</style>`);
+
+/* ===================== p304 (was p268, p194, p178): Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
+   right under the quick "Closing" buttons. One tap fills "Value from / to" (tap the lit button again to clear) — no typing of zeros on the phone.
+   Uses the existing value filter, so no server change ===================== */
+{
+  const VB178 = [["s", "Under ₹5 L", "", "500000"], ["m", "₹5 – 25 L", "500000", "2500000"], ["l", "₹25 L – 1 Cr", "2500000", "10000000"], ["x", "Over ₹1 Cr", "10000000", ""]];
+  const rs178 = v => ("₹" + tdbMoney(v)).replace(/^₹\s*₹/, "₹");
+  const on178 = f => (VB178.find(([, , a, b]) => String(f.vmin || "") === a && String(f.vmax || "") === b) || [""])[0];
+  function vb178(B, S) {
+    const panel = $(".fields", B)?.closest(".body"); if (!panel || $(".vb178", panel)) return;
+    const f = S.f, on = on178(f), any = !num(f.vmin) && !num(f.vmax);
+    const html = `<div class="qc29 vb178" role="group" aria-label="Quick tender value"><span>Value</span>
+      <button type="button" class="btn sm ${any ? "primary" : ""}" data-vb178="" aria-pressed="${any}">Any</button>
+      ${VB178.map(([k, l]) => `<button type="button" class="btn sm ${on === k ? "primary" : ""}" data-vb178="${k}" aria-pressed="${on === k}">${l}</button>`).join("")}
+      ${!any && !on ? `<span class="small muted" style="text-transform:none;letter-spacing:0">own range: ${num(f.vmin) ? rs178(f.vmin) : "0"} – ${num(f.vmax) ? rs178(f.vmax) : "any"}</span>` : ""}</div>`;
+    const qc = $(".qc29", panel);
+    qc ? qc.insertAdjacentHTML("afterend", html) : panel.insertAdjacentHTML("afterbegin", html);
+    $$("[data-vb178]", panel).forEach(b => b.onclick = () => {
+      const q = VB178.find(x => x[0] === b.dataset.vb178);
+      if (!q || on === q[0]) { f.vmin = ""; f.vmax = ""; } else { f.vmin = q[2]; f.vmax = q[3]; }
+      S.page = 1; render();
+    });
+  }
+  const _tdb178 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb178(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { vb178(B, S); } catch (e) { console.warn("p268", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.vb178{margin-top:-4px}
+@media (max-width:600px){.vb178{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.vb178>*{flex:none}}
+@media print{.vb178{display:none}}
+</style>`);
+
+/* ===================== p305 (was p269, p195): Tender search — quick "Portal" and "State" buttons (Tender247-style one-tap filters): the 6 portals and 6 states with the most
+   tenders for your current search, each with its count (e.g. "GeM 412", "Tamil Nadu 37"). One tap shows only that portal / state, tap the lit one again for all.
+   Counts come from the search the app already ran (no extra server call, no server change) ===================== */
+{
+  const FAC195 = {};
+  const key195 = f => { const { portal, state, ...rest } = f; return JSON.stringify(rest); };
+  const short195 = s => { s = String(s || ""); return s.length > 22 ? s.slice(0, 20) + "…" : s; };
+  function qf195(B, S) {
+    const panel = $(".fields", B)?.closest(".body"); if (!panel || $(".pf195", panel)) return;
+    const f = S.f, d = S.cache["q:" + JSON.stringify({ ...f, page: S.page, size: 50 })]?.d, k = key195(f);
+    if (d?.facets) { const m = FAC195[k] ||= {}; if (!f.portal) m.portal = d.facets.portal || []; if (!f.state) m.state = d.facets.state || []; }
+    const mem = FAC195[k] || {};
+    const row = (fk, label) => {
+      const cur = String(f[fk] || ""); let L = (mem[fk] || []).filter(x => Array.isArray(x) && x[0]).slice(0, 6);
+      if (cur && !L.some(x => x[0] === cur)) L = [[cur, ""], ...L.slice(0, 5)];
+      if (!L.length || (L.length === 1 && !cur)) return "";
+      return `<div class="qc29 pf195" role="group" aria-label="Quick ${label.toLowerCase()}"><span>${label}</span>
+        <button type="button" class="btn sm ${!cur ? "primary" : ""}" data-pf195="${fk}" data-v="" aria-pressed="${!cur}">All</button>
+        ${L.map(([v, n]) => `<button type="button" class="btn sm ${cur === v ? "primary" : ""}" data-pf195="${fk}" data-v="${esc(v)}" aria-pressed="${cur === v}" title="${esc(v)}">${esc(short195(v))}${n !== "" && n != null ? ` <small>${(+n || 0).toLocaleString("en-IN")}</small>` : ""}</button>`).join("")}</div>`;
+    };
+    const html = row("portal", "Portal") + row("state", "State"); if (!html) return;
+    const after = $$(".vb178, .qc29", panel).pop();
+    after ? after.insertAdjacentHTML("afterend", html) : panel.insertAdjacentHTML("afterbegin", html);
+    $$("[data-pf195]", panel).forEach(b => b.onclick = () => {
+      const fk = b.dataset.pf195, v = b.dataset.v;
+      f[fk] = !v || f[fk] === v ? "" : v; S.page = 1; render();
+    });
+  }
+  const _tdb195 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb195(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { qf195(B, S); } catch (e) { console.warn("p269", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.pf195{margin-top:-4px}.pf195 small{opacity:.7;font-weight:400;margin-left:2px}
+@media (max-width:600px){.pf195{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.pf195>*{flex:none}}
+@media print{.pf195{display:none}}
+</style>`);
+
+/* ===================== p306 (was p270, p196): Tender pages speed — keyboard page keys: press "]" for the next 50 tenders and "[" for the previous 50
+   (Tender search and Results & L1 prices), like "/" already jumps to the search box. Ignored while typing in a box. Client-side only ===================== */
+addEventListener("keydown", e => {
+  if ((e.key !== "[" && e.key !== "]") || e.ctrlKey || e.metaKey || e.altKey || STATE.route !== "tdb") return;
+  const t = e.target, tag = (t?.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable) return;
+  const ids = e.key === "]" ? ["#tnx", "#rnx"] : ["#tpv", "#rpv"];
+  const b = ids.map(s => $(s)).find(x => x && !x.disabled && x.offsetParent !== null);
+  if (!b) return;
+  e.preventDefault(); b.click(); window.scrollTo?.({ top: 0, behavior: "smooth" });
+});
+
+/* ===================== p307 (was p271): Tender search — "Seen" mark (Tender247-style read / unread): a tender you opened (details panel) gets a small grey
+   "Seen" tag and its row turns a little lighter, so new and unread tenders stand out. Saved on this device for this login only (last 4000, 6 months).
+   p272: Tender search speed — ↓ / ↑ (or j / k) moves between tender rows, Enter opens the details. Client-side only — no server change ===================== */
+{
+  const key271 = () => "tdbSeen271:" + (AUTH.user?.email || "-");
+  const get271 = () => { try { const o = LS.get(key271(), {}); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const put271 = o => { try { const old = Date.now() - 183 * 864e5; LS.set(key271(), Object.fromEntries(Object.entries(o).filter(([, t]) => num(t) > old).sort((a, b) => b[1] - a[1]).slice(0, 4000))); } catch { } };
+  const _drawer271 = drawer26;
+  drawer26 = function (r) {
+    try { if (r?.bid) { const o = get271(); if (!o[r.bid]) { o[r.bid] = Date.now(); put271(o); } const tr = $$("#view table.t tbody tr").find(t => t.dataset.b271 === r.bid); tr && mark271(tr); } } catch (e) { console.warn("p271 seen", e); }
+    return _drawer271.apply(this, arguments);
+  };
+  function mark271(tr) {
+    if (tr.classList.contains("s271")) return; tr.classList.add("s271");
+    const td = tr.children[0]; if (td && !$(".t271", td)) td.insertAdjacentHTML("beforeend", `<br><span class="t271" title="You opened this tender before">Seen</span>`);
+  }
+  function seen271(B, S) {
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const tbl = $("table.t", B); if (!tbl || tbl.dataset.s271) return;
+    const trs = $$("tbody > tr", tbl); if (trs.length !== d.rows.length) return;
+    tbl.dataset.s271 = "1"; const O = get271();
+    trs.forEach((tr, i) => { const bid = d.rows[i]?.bid; if (!bid) return; tr.dataset.b271 = bid; if (O[bid]) mark271(tr); });
+  }
+  const _tdb271 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb271(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { seen271(B, S); } catch (e) { console.warn("p271", e); }
+  };
+  /* p272: arrow keys between rows */
+  addEventListener("keydown", e => {
+    if (STATE.route !== "tdb" || e.ctrlKey || e.metaKey || e.altKey || !["ArrowDown", "ArrowUp", "j", "k"].includes(e.key)) return;
+    const t = e.target, tag = (t?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable || $("#dr26")) return;
+    const rows = $$("#view table.t tbody tr.r26").filter(r => r.offsetParent !== null); if (!rows.length) return;
+    const i = rows.indexOf(t?.closest?.("tr")), down = e.key === "ArrowDown" || e.key === "j";
+    if (i < 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) return; // arrows only scroll the page until a row is picked
+    const n = i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + (down ? 1 : -1)));
+    e.preventDefault(); rows[n].focus(); rows[n].scrollIntoView?.({ block: "nearest" });
+  });
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+table.t tr.s271>td{color:color-mix(in srgb,currentColor 72%,transparent)}
+.t271{display:inline-block;margin-top:2px;padding:0 6px;border-radius:9px;background:var(--sunk,#eef1f5);color:var(--muted,#6b7280);font-size:.68rem;font-weight:600;letter-spacing:.03em;vertical-align:middle}
+table.t tr.r26:focus-visible{outline:2px solid var(--copper,#E26A0C);outline-offset:-2px}
+@media print{.t271{display:none}}
+</style>`);
+
+/* ===================== p308: Tender search — "Not seen yet" (Tender247-style unread filter): the "On this page" strip shows how many tenders on this page
+   you have not opened yet; tap it to see ONLY those (tap again to show all). "Mark page seen" marks every tender on this page as seen in one tap,
+   so tomorrow only the new ones stand out. Uses the same "Seen" list as p307 (this device, this login). Client-side only — no server change ===================== */
+{
+  const key308 = () => "tdbSeen271:" + (AUTH.user?.email || "-");
+  const get308 = () => { try { const o = LS.get(key308(), {}); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
+  const put308 = o => { try { const old = Date.now() - 183 * 864e5; LS.set(key308(), Object.fromEntries(Object.entries(o).filter(([, t]) => num(t) > old).sort((a, b) => b[1] - a[1]).slice(0, 4000))); } catch { } };
+  function unseen308(B, S) {
+    const tbl = $("table.t", B); if (!tbl || !tbl.dataset.s271 || tbl.dataset.u308) return;
+    const trs = $$("tbody > tr[data-b271]", tbl); if (!trs.length) return;
+    tbl.dataset.u308 = "1";
+    const fresh = trs.filter(t => !t.classList.contains("s271")).length, on = !!S.unseen308 && fresh > 0;
+    if (S.unseen308 && !fresh) S.unseen308 = false;
+    tbl.classList.toggle("u308", on); trs.forEach(t => t.classList.toggle("h308", t.classList.contains("s271")));
+    const html = `<div class="u308-bar" role="group" aria-label="Seen / not seen">
+      <button type="button" class="s89-i u308-b ${on ? "on" : ""}" id="u308t" aria-pressed="${on}" title="${on ? "Show every tender on this page" : "Show only the tenders you have not opened yet"}" ${fresh ? "" : "disabled"}><span>${on ? "Showing not seen only" : "Not seen yet"}</span><b>${fresh}${on ? ' <small>· show all</small>' : ""}</b></button>
+      ${fresh ? `<button type="button" class="btn sm ghost" id="u308m" title="Mark every tender on this page as seen">✓ Mark page seen</button>` : ""}</div>`;
+    const strip = $(".s89", B);
+    if (strip) strip.insertAdjacentHTML("beforeend", html);
+    else { const head = tbl.closest("section.panel")?.querySelector("header"); if (!head) return; head.insertAdjacentHTML("afterend", `<div class="s89">${html}</div>`); }
+    $("#u308t", B)?.addEventListener("click", () => { S.unseen308 = !S.unseen308; render(); });
+    $("#u308m", B)?.addEventListener("click", () => {
+      const o = get308(), now = Date.now(); let n = 0;
+      trs.forEach(t => { const b = t.dataset.b271; if (b && !o[b]) { o[b] = now; n++; } });
+      put308(o); S.unseen308 = false; toast(`${n} tender${n === 1 ? "" : "s"} marked as seen`); render();
+    });
+  }
+  const _tdb308 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb308(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { unseen308(B, S); } catch (e) { console.warn("p308", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.u308-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button.u308-b{cursor:pointer;border-color:var(--line,#e5e7eb)}button.u308-b:disabled{cursor:default;opacity:.6}
+button.u308-b.on{border-color:var(--navy,#02315B);background:rgba(2,49,91,.08)}button.u308-b b small{font-weight:400;color:var(--muted,#6b7280)}
+table.t.u308 tbody tr.h308{display:none}
+@media print{.u308-bar{display:none}table.t.u308 tbody tr.h308{display:table-row}}
+</style>`);
 
 boot();
 
