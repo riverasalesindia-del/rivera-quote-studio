@@ -1774,17 +1774,21 @@ function workMorning62() {
   });
   log("automation", "work-morning", n + " mails");
 }
-/* 10:45 — Management: everyone's plan for today with From–To time, and who has not written one */
+/* p258 (owner 05-12-2026: "management mail-la from time to time poga kudathu"): a work line is shown with the HOURS chosen in the
+   app (i.hrs), never as From - To. Old lines that only have From / To are turned into hours. */
+function wkMin258(i) { if (!i) return 0; if (Number(i.hrs) > 0) return Math.round(Number(i.hrs) * 60); var a = String(i.from || i.pfrom || ""), b = String(i.to && /^\d\d:\d\d/.test(String(i.to)) ? i.to : i.pto || ""); if (!/^\d\d:\d\d/.test(a) || !/^\d\d:\d\d/.test(b)) return 0; return Math.max(0, (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5)))); }
+function wkHrs258(m) { if (!(m > 0)) return ""; var h = Math.round(m / 15) / 4; return (h === 0.25 ? "15 min" : h === 0.5 ? "½ h" : String(h).replace(/\.5$/, "½").replace(/\.25$/, "¼").replace(/\.75$/, "¾") + " h"); }
+/* 10:45 — Management: everyone's plan for today with the hours, and who has not written one */
 function workPlans62() {
   if (!workday62()) return;
   var t = todayIST(), md = md62(), P = rows62("wk").filter(function (x) { return x.src === "plan" && x.day === t && x.status !== "cancelled"; });
   /* work given by someone that the person put in today's Work update with a time */
-  rows62("wd").filter(function (w) { return w.day === t; }).forEach(function (w) { (w.items || []).forEach(function (i) { if (i.title && !P.some(function (x) { return x.id === i.wk || (x.to === w.who && x.title === i.title); })) P.push({ id: i.wk || "", title: i.title, pfrom: i.from, pto: i.to, to: w.who }); }); });
+  rows62("wd").filter(function (w) { return w.day === t; }).forEach(function (w) { (w.items || []).forEach(function (i) { if (i.title && !P.some(function (x) { return x.id === i.wk || (x.to === w.who && x.title === i.title); })) P.push({ id: i.wk || "", title: i.title, pfrom: i.from, pto: i.to, hrs: i.hrs, to: w.who }); }); });
   var team = team62().filter(function (u) { return u.email !== md; });
   var miss = team.filter(function (u) { return !P.some(function (x) { return x.to === u.email; }); });
   var sec = team.filter(function (u) { return P.some(function (x) { return x.to === u.email; }); }).map(function (u) {
     var L = P.filter(function (x) { return x.to === u.email; }).sort(function (a, b) { return String(a.pfrom || "").localeCompare(String(b.pfrom || "")); });
-    return "<h3 style='margin:14px 0 4px;color:#02315B'>" + esc(u.name) + "</h3><table style='border-collapse:collapse;width:100%;font-size:13.5px'>" + L.map(function (x) { return "<tr><td style='padding:4px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap;color:#5d6878'>" + esc((x.pfrom || "--") + " - " + (x.pto || "--")) + "</td><td style='padding:4px 8px;border-bottom:1px solid #eef1f5'>" + esc(x.title) + "</td></tr>"; }).join("") + "</table>";
+    return "<h3 style='margin:14px 0 4px;color:#02315B'>" + esc(u.name) + "</h3><table style='border-collapse:collapse;width:100%;font-size:13.5px'>" + L.map(function (x) { return "<tr><td style='padding:4px 8px;border-bottom:1px solid #eef1f5'>" + esc(x.title) + "</td><td style='padding:4px 8px;border-bottom:1px solid #eef1f5;white-space:nowrap;color:#5d6878;text-align:right'>" + esc(wkHrs258(wkMin258(x))) + "</td></tr>"; }).join("") + "</table>";
   }).join("");
   var html = "<p>Dear Sir,</p><p>Today's work plans: <b>" + (team.length - miss.length) + " of " + team.length + "</b> sent.</p>" + (miss.length ? "<p style='color:#c0392b'>Not written yet: <b>" + miss.map(function (u) { return esc(u.name); }).join(", ") + "</b></p>" : "") + (sec || "<p>No plans yet.</p>") + btn(link62("work"), "Open Work Board", "#02315B");
   try { mail(md, "Today's work plans - " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM") + " (" + (team.length - miss.length) + "/" + team.length + ")", html); } catch (e) { }
@@ -1795,7 +1799,7 @@ function workRemind62() {
   if (!workday62()) return;
   try { evSchedule251(); } catch (e251) { } /* p251 */
   var t = todayIST(), done = rows62("wd").filter(function (x) { return x.day === t && x.submittedAt; }).map(function (x) { return x.who; }), n = 0;
-  team62().forEach(function (u) { if (u.email === md62() || done.indexOf(u.email) >= 0) return; try { mail(u.email, "Reminder: send today's work update", "<p>Hi " + esc(u.name) + ",</p><p>Please send today's daily work update before <b>6:30 PM</b>. Every work needs a From and To time.</p>" + btn(SITE + "#plan", "Open my Work update", "#E26A0C")); n++; } catch (e) { } });
+  team62().forEach(function (u) { if (u.email === md62() || done.indexOf(u.email) >= 0) return; try { mail(u.email, "Reminder: send today's work update", "<p>Hi " + esc(u.name) + ",</p><p>Please send today's daily work update before <b>6:30 PM</b>. For each work, just choose the hours you spent.</p>" + btn(SITE + "#plan", "Open my Work update", "#E26A0C")); n++; } catch (e) { } });
   log("automation", "work-remind", n + " reminders");
 }
 /* 18:35 — one clean report to Management: who sent the update, every work with its time, work completed today, overdue work */
@@ -2243,12 +2247,12 @@ function wdMail162(kind, data, before, r, me, mails) {
   if (String(props().getProperty("WD_MAIL162") || "1") === "0") return;
   var to = mgmtTo162(); if (!/@/.test(to)) return;
   var ST = { done: ["Completed", "#1e8e3e"], progress: ["In progress", "#1a73e8"], pending: ["Pending", "#E26A0C"] }, mins = 0, nd = 0;
-  var it = (data.items || []).map(function (i, k) { var a = String(i.from || ""), b = String(i.to || ""), m = a && b ? (Number(b.slice(0, 2)) * 60 + Number(b.slice(3, 5))) - (Number(a.slice(0, 2)) * 60 + Number(a.slice(3, 5))) : 0; if (m > 0) mins += m; if (i.state === "done") nd++; var s = ST[i.state] || ["", "#555"];
-    return "<tr><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + (k + 1) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + esc(i.title) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(a && b ? t12_295(a) + " – " + t12_295(b) : a ? t12_295(a) : "") + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;color:" + s[1] + ";font-weight:bold'>" + s[0] + (i.state !== "done" && i.pct ? " · " + Number(i.pct) + "%" : "") + "</td></tr>"; }).join("");
+  var it = (data.items || []).map(function (i, k) { var m = wkMin258(i); if (m > 0) mins += m; if (i.state === "done") nd++; var s = ST[i.state] || ["", "#555"];
+    return "<tr><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + (k + 1) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef'>" + esc(i.title) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;white-space:nowrap'>" + esc(wkHrs258(m)) + "</td><td style='padding:5px 8px;border-bottom:1px solid #e3e8ef;color:" + s[1] + ";font-weight:bold'>" + s[0] + (i.state !== "done" && i.pct ? " · " + Number(i.pct) + "%" : "") + "</td></tr>"; }).join("");
   var who = data.whoName || me.name || me.email;
   var html = "<p>Dear Sir,</p><p><b>" + esc(who) + "</b> sent today's work update (" + esc(dmyS(data.day || todayIST())) + ").</p>"
-    + "<table style='border-collapse:separate;margin:6px 0 10px'><tr><td style='padding:9px 14px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Works</div><div style='font-size:18px;font-weight:bold'>" + (data.items || []).length + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#1e8e3e;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Completed</div><div style='font-size:18px;font-weight:bold'>" + nd + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#E8711A;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>From – To</div><div style='font-size:18px;font-weight:bold'>" + span295(data.items) + "</div></td></tr></table>"
-    + "<table style='border-collapse:collapse;font-size:13px;width:100%'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Work</th><th style='padding:5px 8px;text-align:left'>Time</th><th style='padding:5px 8px;text-align:left'>Status</th></tr>" + it + "</table>"
+    + "<table style='border-collapse:separate;margin:6px 0 10px'><tr><td style='padding:9px 14px;background:#02315B;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Works</div><div style='font-size:18px;font-weight:bold'>" + (data.items || []).length + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#1e8e3e;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Completed</div><div style='font-size:18px;font-weight:bold'>" + nd + "</div></td><td style='width:8px'></td><td style='padding:9px 14px;background:#E8711A;color:#fff;border-radius:8px'><div style='font-size:11px;opacity:.8'>Hours</div><div style='font-size:18px;font-weight:bold'>" + (wkHrs258(mins) || "—") + "</div></td></tr></table>"
+    + "<table style='border-collapse:collapse;font-size:13px;width:100%'><tr style='background:#02315B;color:#fff'><th style='padding:5px 8px;text-align:left'>#</th><th style='padding:5px 8px;text-align:left'>Work</th><th style='padding:5px 8px;text-align:left'>Hours</th><th style='padding:5px 8px;text-align:left'>Status</th></tr>" + it + "</table>"
     + (data.remarks ? "<p><b>Remarks:</b> " + esc(data.remarks) + "</p>" : "") + btn(link62("work"), "Open Work Board", "#02315B");
   mails.push([to, "Work update - " + clean(who, 50) + (data.floor ? " (" + clean(data.floor, 30) + ")" : "") + " - " + dmyS(data.day || todayIST()), html]);
 }
@@ -2979,6 +2983,27 @@ function lgFind191(me, d) {
   log(me.email, "lg191-find", area + " · " + type + (kw ? " · " + kw : "") + " → " + saved.length + " new");
   return { ok: true, found: E.length, added: saved.length, dupProspect: dupP, dupCrm: dupC, noName: noName, recs: saved };
 }
+/* p270: Sales ▸ Find clients ▸ "🤖 More like this" - Gemini lists Indian companies doing the same kind of work as the one typed,
+   that run HT/LT motors, generators or alternators (possible coil / rewinding buyers). Shown in the app as AI suggestions to check;
+   nothing is saved or mailed. Cached 6 h per question so repeated taps cost nothing. */
+function lgLike270(me, d) {
+  var key = props().getProperty("GEMINI_KEY"); if (!key) throw "🤖 needs the free Gemini key - Admin adds GEMINI_KEY in Apps Script ▸ Project settings ▸ Script properties. The ready list below works without it.";
+  var like = clean(d.like || "Larsen & Toubro", 80), ck = "lk270_" + Utilities.base64EncodeWebSafe(like.toLowerCase()).slice(0, 200), C = CacheService.getScriptCache(), hit = C.get(ck);
+  if (hit) return { ok: true, list: JSON.parse(hit), cached: true };
+  var prompt = "List 15 real companies or organisations in India that do the same kind of work as \"" + like + "\" (or are in that industry / place) AND run many HT/LT electric motors, generators, alternators or transformers - so they could buy motor / generator coils or rewinding from a coil manufacturer in Erode, Tamil Nadu.\n"
+    + "Prefer well-known, currently operating companies; include a few in Tamil Nadu / South India if they fit. Do not invent companies, phone numbers or e-mails. If unsure about the website, leave it empty.\n"
+    + "Return JSON: {\"list\":[{\"name\":\"...\",\"city\":\"head office or main plant city\",\"web\":\"official domain or empty\",\"why\":\"one line: what they run and why they may need coils\"}]}";
+  var model = props().getProperty("LG191_MODEL") || "gemini-2.5-flash";
+  var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }) });
+  if (r.getResponseCode() !== 200) throw "AI did not answer (" + r.getResponseCode() + ") - try again in a minute";
+  var txt = ((((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content || {}).parts || [{}])[0].text || "{}", j = {};
+  try { j = JSON.parse(txt); } catch (e) { throw "AI answer was not readable - try again"; }
+  var list = (j.list || []).slice(0, 20).map(function (x) { return { name: clean(x.name || "", 120), city: clean(x.city || "", 60), web: clean(String(x.web || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), 80), why: clean(x.why || "", 240) }; }).filter(function (x) { return x.name; });
+  try { C.put(ck, JSON.stringify(list), 21600); } catch (e) { }
+  log(me.email, "lg270-like", like + " → " + list.length);
+  return { ok: true, list: list };
+}
 function lgGet191(url) {
   try { var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { "User-Agent": "Mozilla/5.0 (compatible; RiveraERP-LeadFinder/1.0)" } }); if (r.getResponseCode() >= 400) return null; return r.getContentText().slice(0, 400000); } catch (e) { return null; }
 }
@@ -3098,6 +3123,7 @@ function lg191(me, d) {
   if (op === "ai") return lgAi191(me, d);
   if (op === "send") return lgSend191(me, d);
   if (op === "replies") return lgReplies191();
+  if (op === "like") return lgLike270(me, d);   /* p270: Find clients v2 - "more companies like L&T" */
   if (op === "pause" || op === "cap") {
     if (["admin", "management"].indexOf(me.role) < 0 && String(me.email).toLowerCase() !== ADMIN) throw "Only Management / Admin can change this";
     if (op === "pause") props().setProperty("LG191_PAUSE", d.on ? "1" : "0"); else props().setProperty("LG191_CAP", String(Math.max(1, Math.min(100, Number(d.cap) || 20))));
