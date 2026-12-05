@@ -1474,6 +1474,17 @@ function mails62(kind, x, before, r, me, mails) {
     var md = md62();
     if (x.status === "done" && (!before || before.status !== "done") && /@/.test(x.from || "") && x.from !== me.email && x.from !== md && x.src !== "plan" && x.src !== "courier")
       mails.push([x.from, "Completed: " + clean(x.title, 110), "<p><b>" + nm + "</b> completed the work you gave:</p><p><b>" + esc(x.title) + "</b></p>" + btn(link62("work"), "Open", "#1e8e3e")]);
+    /* p297: a reply / status change on given work goes back to the other side at once (e.g. IT ▸ Admin answers → Accounts gets it) */
+    try {
+      var nb = (before && before.log || []).length, NL = (x.log || []).slice(nb).filter(function (l) { return l && l.by === me.email && ["Reply", "Accepted", "In progress", "Pending", "Progress", "Rejected", "Reopened"].indexOf(l.type) >= 0; });
+      if (before && NL.length && x.src !== "plan" && x.src !== "courier") {
+        var other = me.email === x.to ? x.from : me.email === x.from ? x.to : "";
+        if (/@/.test(other || "") && other !== me.email && !(x.status === "done" && before.status !== "done" && other === x.from)) {
+          var lt = NL[NL.length - 1];
+          mails.push([other, (lt.type === "Reply" ? "Reply on work: " : lt.type + ": ") + clean(x.title, 100), "<p><b>" + nm + "</b> " + (lt.type === "Reply" ? "replied on" : "updated") + " the work <b>" + esc(x.title) + "</b>:</p>" + NL.map(function (l) { return "<p style='border-left:3px solid #E8711A;padding-left:8px'><b>" + esc(l.type) + "</b>" + (l.text ? " - " + esc(l.text) : "") + "</p>"; }).join("") + "<p>Status: <b>" + esc(x.status || "") + "</b> · " + (Number(x.pct) || 0) + "%</p>" + btn(link62("work"), "Open the work", "#02315B")]);
+        }
+      }
+    } catch (e297) { }
   }
   if (kind === "rm" && x.ap117) {
     /* Work Board ▸ Approval: Management decides → the person gets a mail; the person answers a question → Management gets a mail */
@@ -3082,6 +3093,7 @@ function lg191(me, d) {
   if (op === "state") { var P = props(), all = rows62("lg191").filter(function (x) { return !x.cfg; }); return { ok: true, paused: P.getProperty("LG191_PAUSE") === "1", cap: Number(P.getProperty("LG191_CAP")) || 20, sentToday: lgSentToday191(all), ai: !!P.getProperty("GEMINI_KEY") }; }
   lgOk191(me);
   if (op === "find") return lgFind191(me, d);
+  if (op === "seed297") return lgSeed297(me, d); /* p297: companies like L&T-MHI */
   if (op === "research") return lgResearch191(me, d);
   if (op === "ai") return lgAi191(me, d);
   if (op === "send") return lgSend191(me, d);
@@ -3582,12 +3594,14 @@ function cu266Mail(o, why) {
   var f = function (v, d) { return v ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: d == null ? 2 : d }) : "-"; };
   var ch = function (a, b) { if (!a || !b) return ""; var p = (a - b) / b * 100; return ' <span style="color:' + (p >= 0 ? "#b42318" : "#17784a") + '">' + (p >= 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(2) + "%</span>"; };
   var last = o.mailed || {}, ik = o.india ? o.india.kg : 0;
-  var rows = [["LME copper cash settlement" + (o.lme ? " (" + o.lme.date + ")" : ""), o.lme ? "US$ " + f(o.lme.cash) + " / tonne" + ch(o.lme.cash, o.lme.prev) : "-"],
+  var qc = (o.bme && o.bme.items || []).filter(function (x) { return /cathod/i.test(x.name); })[0], qk = qc ? qc.rate : ik || o.lmeKg, qs = qc ? "BME / Mumbai " + qc.name : ik ? "India rate" : "LME × US$"; /* p297: one rate for quotations */
+  var rows = [["<b style='color:#E8711A'>RATE FOR QUOTATIONS (base, without GST)</b><br><span style='font-size:11px;color:#888'>" + qs + " · GST 18 % is added only on the invoice</span>", "<b style='color:#E8711A;font-size:16px'>₹ " + f(qk, 0) + " / kg</b>"],
+    ["LME copper cash settlement" + (o.lme ? " (" + o.lme.date + ")" : ""), o.lme ? "US$ " + f(o.lme.cash) + " / tonne" + ch(o.lme.cash, o.lme.prev) : "-"],
     ["LME 3-month", o.lme && o.lme.m3 ? "US$ " + f(o.lme.m3) + " / tonne" : "-"],
     ["US$ → ₹", o.usd ? "₹ " + f(o.usd, 4) : "-"],
     ["<b>LME in ₹ / kg (base, without GST)</b>", "<b>₹ " + f(o.lmeKg) + "</b>" + ch(o.lmeKg, last.lmeKg || o.lmeKgPrev)],
     ["<b>India market ₹ / kg (base, without GST)</b>" + (o.india ? '<br><span style="font-size:11px;color:#888">' + o.india.src + "</span>" : ""), ik ? "<b>₹ " + f(ik) + "</b>" + ch(ik, last.india) : "-"],
-    ["With 18 % GST (India rate)", ik ? "₹ " + f(ik * 1.18) : "-"]];
+    ["With 18 % GST (quotation rate) - for reference only", qk ? "₹ " + f(qk * 1.18) : "-"]];
   if (o.bme && o.bme.items) { rows.push(["<b>BME / Mumbai local (" + o.bme.date + ")</b>", ""]); o.bme.items.forEach(function (x) { var p0 = ((last.bme || {})[x.name]) || 0; rows.push(["&nbsp;&nbsp;" + x.name, "₹ " + f(x.rate) + " / kg" + ch(x.rate, p0)]); }); }
   var html = "<p>Good morning,</p><p>Today's copper rate" + (why ? " - <b>" + why + "</b>" : "") + ":</p><table cellpadding=\"7\" style=\"border-collapse:collapse;border:1px solid #dde3ea\">" +
     rows.map(function (r, i) { return '<tr style="background:' + (i % 2 ? "#fff" : "#f5f8fc") + '"><td style="border:1px solid #dde3ea">' + r[0] + '</td><td style="border:1px solid #dde3ea;text-align:right">' + r[1] + "</td></tr>"; }).join("") + "</table>" +
@@ -3904,4 +3918,57 @@ function dueCheck296() {
   try { var V = rows62("fa").filter(function (x) { return x.insExp || x.fcExp || x.pucExp || x.taxExp || x.permitExp; }); Logger.log("Vehicles with expiry dates: " + V.length); } catch (e) { Logger.log("Vehicles: " + e); }
   try { var C = rows62("dc").filter(function (c) { return c.reg116 === "ccert" && c.renew && c.expiry && !c.del; }); Logger.log("Certificates with renewal date: " + C.length); } catch (e) { }
   if (T.indexOf("hrDates71") < 0) { ScriptApp.newTrigger("hrDates71").timeBased().atHour(8).nearMinute(30).everyDays(1).inTimezone("Asia/Kolkata").create(); Logger.log("hrDates71 timer created"); }
+}
+
+/* =============== p297: 🎯 Companies like L&T-MHI (lmtg.in - turbine generators for power plants) → Lead Gen prospects.
+   Same kind of work Rivera does for them: generator / motor stator coils, Roebel bars, rewinding, insulation. Groups: generator &
+   turbine makers, hydro makers, motor makers, power utilities, captive power (steel, cement, metals). Each one then goes through the
+   normal Lead Gen steps: 🔎 Research (reads their own website, keeps only e-mails PUBLISHED there) → ✍ draft → approve → send
+   (daily cap, never twice, "reply stop" line) → replies watched every day. Nothing is mailed without approval. =============== */
+var LG297 = [
+  ["Generator & turbine makers", "Turbine generators, large motors - coils, Roebel bars, rewinding sub-contract", [
+    ["L&T-MHI Power Turbine Generators", "lmtg.in", "Hazira, Gujarat"], ["BHEL", "bhel.com", "New Delhi"], ["Toshiba JSW Power Systems", "", "Chennai"], ["Siemens Energy India", "siemens-energy.com", "Mumbai"],
+    ["GE Vernova (GE Power India)", "gevernova.com", "Noida"], ["Triveni Turbine", "triveniturbines.com", "Bengaluru"], ["TD Power Systems", "tdps.co.in", "Bengaluru"], ["Hitachi Energy India", "hitachienergy.com", "Bengaluru"],
+    ["Thermax", "thermaxglobal.com", "Pune"], ["Isgec Heavy Engineering", "isgec.com", "Noida"], ["Doosan Power Systems India", "", "Chennai"]]],
+  ["Hydro generator makers", "Hydro generator stator / rotor coils, refurbishment", [
+    ["Andritz Hydro India", "andritz.com", "Faridabad"], ["Voith Hydro India", "voith.com", "Noida"], ["Flovel Energy", "flovel.net", "Faridabad"]]],
+  ["Motor & generator makers", "HT motor coils, rewinding sub-contract", [
+    ["CG Power and Industrial Solutions", "cgglobal.com", "Mumbai"], ["Kirloskar Electric", "kirloskar-electric.com", "Bengaluru"], ["WEG India", "weg.net", "Hosur"], ["ABB India", "new.abb.com", "Bengaluru"], ["Bharat Bijlee", "bharatbijlee.com", "Mumbai"]]],
+  ["Power utilities", "Generator overhaul, stator rewinding, spare coils for running units", [
+    ["NTPC", "ntpc.co.in", "New Delhi"], ["NHPC", "nhpcindia.com", "Faridabad"], ["NLC India", "nlcindia.in", "Neyveli"], ["Adani Power", "adanipower.com", "Ahmedabad"], ["Tata Power", "tatapower.com", "Mumbai"],
+    ["JSW Energy", "jsw.in", "Mumbai"], ["Torrent Power", "torrentpower.com", "Ahmedabad"], ["CESC", "cesc.co.in", "Kolkata"], ["SJVN", "sjvn.nic.in", "Shimla"], ["THDC India", "thdc.co.in", "Rishikesh"],
+    ["Mahagenco", "mahagenco.in", "Mumbai"], ["APGENCO", "apgenco.gov.in", "Vijayawada"], ["Damodar Valley Corporation", "dvc.gov.in", "Kolkata"], ["TNPGCL (TANGEDCO)", "", "Chennai"]]],
+  ["Captive power - steel, cement, metals", "Captive power plant generators and big HT motors", [
+    ["JSW Steel", "jsw.in", "Mumbai"], ["SAIL", "sail.co.in", "New Delhi"], ["Tata Steel", "tatasteel.com", "Jamshedpur"], ["UltraTech Cement", "ultratechcement.com", "Mumbai"], ["Hindalco", "hindalco.com", "Mumbai"], ["Vedanta", "vedantalimited.com", "Mumbai"]]]
+];
+function lgSeed297(me, d) {
+  var have = rows62("lg191").filter(function (x) { return !x.cfg; }), seen = {}, crm = {};
+  have.forEach(function (x) { seen[lgNorm191(x.name)] = 1; });
+  rows62("lead").forEach(function (l) { crm[lgNorm191(l.company)] = 1; });
+  var kw = lgCfg191().kw || LG191_KW, add = [], dup = 0, inCrm = 0;
+  LG297.forEach(function (g) { g[2].forEach(function (c) {
+    var nk = lgNorm191(c[0]); if (seen[nk]) { dup++; return; } if (crm[nk]) { inCrm++; return; }
+    var site = c[1] ? "https://www." + c[1].replace(/^www\./, "") : "";
+    var p = { kind: "lg191", name: c[0], category: g[0], city: c[2], area: c[2], type: "like-lmtg", address: "", phone: "", website: site, email: "", emailSrc: "", operator: "", osm: "", srcUrl: site || "https://www.lmtg.in/",
+      status: "new", owner: String(me.email).toLowerCase(), foundAt: new Date().toISOString(), why297: g[1] };
+    lgAddEv191(p, site || "https://www.lmtg.in/", "Added as a company like L&T-MHI (" + g[0] + "): " + g[1]);
+    var sc = lgScore191(p, kw); p.score = Math.max(sc.score, 70); p.scoreWhy = (sc.why ? sc.why + " · " : "") + "same field as L&T-MHI";
+    seen[nk] = 1; add.push(p);
+  }); });
+  var saved = add.length ? recPut({ recs: add }, { email: me.email, name: me.name, role: "admin" }).recs : [];
+  log(me.email, "lg297-seed", saved.length + " new, " + dup + " already there, " + inCrm + " already enquiries");
+  return { ok: true, added: saved.length, dup: dup, inCrm: inCrm, recs: saved };
+}
+/** p297 Admin: run once - checks every automatic mail (timers, who gets what) and logs it */
+function checkAll297() {
+  var P = props(), T = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  Logger.log("Timers: " + T.join(", "));
+  try { dueCheck296(); } catch (e) { Logger.log("dueCheck296: " + e); }
+  Logger.log("Evening leads report → " + (P.getProperty("LEADEVE_TO") || MGMT184) + " + each salesperson · last " + (P.getProperty("LEADEVE268_LAST") || "-"));
+  try { Logger.log("Quotation mails CC → " + cc269()); } catch (e) { Logger.log("cc269: " + e); }
+  Logger.log("Follow-up days → " + (P.getProperty("FU184_DAYS") || "2,5,9"));
+  Logger.log("Copper mail → " + (P.getProperty("CU266_TO") || "sales@ + riveratap"));
+  try { var o = JSON.parse(P.getProperty("CU266") || "{}"), qc = (o.bme && o.bme.items || []).filter(function (x) { return /cathod/i.test(x.name); })[0]; Logger.log("Copper: LME ₹" + o.lmeKg + "/kg · India ₹" + (o.india && o.india.kg) + " · BME cathode ₹" + (qc && qc.rate) + " (" + (o.bme && o.bme.date) + ") · at " + o.at); } catch (e) { }
+  Logger.log("Meeting recorder live: " + (P.getProperty("MEET_LIVE") === "1" ? "YES" : "PREVIEW (only crm@)"));
+  Logger.log("Lead Gen paused: " + (P.getProperty("LG191_PAUSE") === "1") + " · cap " + (P.getProperty("LG191_CAP") || 20));
 }

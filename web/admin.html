@@ -1984,11 +1984,15 @@ function drawIns() {
 /* p266: 🟠 live copper rate (LME + India, base value without GST) pulled by the server every hour - shown above the ladder, one tap to use it */
 let CU266 = null, CU266P = null;
 function cu266Load(force) { if (CU266P && !force) return CU266P; CU266P = (typeof AUTH !== "undefined" && AUTH.call ? AUTH.call("cu266", force ? { op: "refresh" } : {}) : Promise.reject(new Error("offline"))).then(j => { CU266 = j.cu || null; return CU266; }).catch(() => null); return CU266P; }
+/* p297: ONE copper rate for quotations, base value without GST: Mumbai (BME) Copper cathode LME++ - the real Indian market price for
+   cathode, ex-GST; if BME is not there: India rate (world spot in ₹), then LME × US$. LME and India stay as reference only. */
+function cuQuote297(o) { if (!o) return { kg: 0, src: "" }; const c = (o.bme?.items || []).find(x => /cathod/i.test(x.name)); if (c?.rate) return { kg: Math.round(c.rate), src: "BME / Mumbai " + c.name + (o.bme.date ? " (" + o.bme.date + ")" : "") }; if (o.india?.kg) return { kg: Math.round(o.india.kg), src: "India rate (world spot in ₹)" }; if (o.lmeKg) return { kg: Math.round(o.lmeKg), src: "LME cash × US$" }; return { kg: 0, src: "" }; }
 function cu266Strip() {
   const o = CU266; if (!o) return `<div class="muted small" style="margin-bottom:10px">Live copper rate: loading…</div>`;
-  const ik = o.india?.kg || 0, f = v => v ? "₹" + fmt(v, "INR", 0) : "—";
+  const ik = o.india?.kg || 0, f = v => v ? "₹" + fmt(v, "INR", 0) : "—", Q = cuQuote297(o);
   return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#fff7ef;border:1px solid #f6d6b5">
-    <b>🟠 Live copper (base, no GST)</b>
+    ${Q.kg ? `<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:1.05rem">Rate for the quotation: ₹${fmt(Q.kg, "INR", 0)}/kg</b><span class="chip ok">base value · no GST</span><span class="small muted">${esc(Q.src)} · with 18 % GST it would be ₹${fmt(Math.round(Q.kg * 1.18), "INR", 0)}/kg (GST is added only on the invoice)</span><button class="btn sm primary" type="button" data-cu266="${Q.kg}">Use ₹${fmt(Q.kg, "INR", 0)}/kg</button></div>` : ""}
+    <b>🟠 Other copper rates (all base, no GST)</b>
     <span class="chip">LME ${f(o.lmeKg)}/kg${o.lme ? ` <span class="muted small">· US$${fmt(o.lme.cash, "INR", 0)}/t · ${esc(o.lme.date)}</span>` : ""}</span>
     <span class="chip">India ${f(ik)}/kg</span>
     ${(o.bme?.items || []).length ? `<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b class="small">BME / Mumbai ${esc(o.bme.date || "")}:</b>${o.bme.items.map(x => `<button class="btn sm ghost" type="button" data-cu266="${x.rate}" title="Use ${esc(x.name)} in the workings">${esc(x.name)} ₹${fmt(x.rate, "INR", 0)}</button>`).join("")}</div>` : ""}
@@ -1998,7 +2002,7 @@ function cu266Strip() {
 function drawSens(c) {
   const w = STATE.work, el = $("#sens"); if (!el) return;
   if (!CU266) cu266Load().then(o => { if (o && $("#sens")) drawSens(calc(STATE.work)); });
-  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price) || Math.round(CU266?.india?.kg || CU266?.lmeKg || 0);
+  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price) || Math.round(cuQuote297(CU266).kg || 0);
   const at = rate => { const ww = clone(w); ww.override = null; ww.rows.forEach(r => { if (r.mode === "kg") r.price = rate; }); return calc(ww); };
   const steps = [-200, -100, 0, 100, 200].map(d => base + d).filter(v => v > 0);
   el.innerHTML = cu266Strip() + `<div class="grid g2"><div><h3 style="margin-bottom:6px">Copper ₹/kg</h3><table class="t"><thead><tr><th class="n">Copper</th><th class="n">Rate/coil</th><th class="n">Job total</th></tr></thead><tbody>${steps.map(s => { const k = at(s); return `<tr${s === base ? ' class="sum"' : ""}><td class="n mono">₹${fmt(s, "INR", 0)}</td><td class="n mono">${fmt(k.quoted, "INR", 0)}</td><td class="n mono">${compactINR(k.quotedTotal)}</td></tr>`; }).join("")}</tbody></table></div>
@@ -26319,6 +26323,83 @@ try {
     if (VIEWS.nas246) VIEWS.nas246 = function (v) { return VIEWS.nas271.apply(this, arguments); };
   }
 } catch (e) { console.warn("p294", e); }
+
+/* =============== p296: 🏭 Floor work update (Production) - pick the floor, everybody's name shows, tap a name and type that
+   person's work with From – To time, Submit. The mail to Management carries only those From – To times. A person can be moved
+   to another floor from here (Production / HR / Management). Server: Code.gs fw296. =============== */
+try {
+  const F296 = BIZ.ui.fw296 ||= { floor: "", who: null };
+  ROUTES.push(["fw296", "Floor work update", "work"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "fw296") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  { const c = ["🏭 Floor work update", "fw296", {}, "Pick the floor, tap each person's name, type their work with From – To time"];
+    ["prod", "hr", "mgmt", "work"].forEach(id => { const m = MODS32.find(x => x.id === id); if (!m) return; const L = (m.groups.Transactions ||= []); if (!L.some(x => x[1] === "fw296")) { const cc = [...c]; L.unshift(cc); try { CARDMOD64.set(cc, id); } catch { } } }); }
+  try { HELP110.unshift([/floor|shop floor|worker.*update|work update.*worker/i, "Production ▸ Floor work update", "fw296", {}, "Each person's work with From – To time"]); } catch { }
+  const t12 = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); if (!m) return t || ""; const h = +m[1]; return ((h % 12) || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
+  let cache296 = null;
+  VIEWS.fw296 = async (v, again) => {
+    v.innerHTML = top62("Production", "🏭 Floor work update", "Pick the floor → tap a name → type the work with From – To time → Submit. Management gets the mail with the From – To time.") + `<section class="panel"><div class="body" id="fw296b"><p class="muted">Loading people…</p></div></section>`;
+    const box = $("#fw296b", v);
+    try {
+      if (again || !cache296 || Date.now() - cache296.t > 60000) cache296 = { t: Date.now(), d: await AUTH.call("fw296", {}, 60000) };
+      const D = cache296.d, P = D.people || [], floors = [...new Set(P.map(p => p.floor))].sort();
+      if (!F296.floor || !floors.includes(F296.floor)) F296.floor = floors[0] || "";
+      const here = P.filter(p => p.floor === F296.floor), done = D.done || {};
+      const nDone = here.filter(p => done["emp:" + p.id]).length;
+      let html = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${floors.map(f => `<button type="button" class="btn sm ${f === F296.floor ? "primary" : "ghost"}" data-fw296f="${esc(f)}">${esc(f)} <span class="small">(${P.filter(p => p.floor === f).length})</span></button>`).join("")}<button type="button" class="btn sm ghost" id="fw296r">↻</button></div>`
+        + `<p class="small muted">${esc(F296.floor)} · ${here.length} people · <b>${nDone}</b> sent today</p>`
+        + `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">${here.map(p => { const ok = done["emp:" + p.id]; return `<button type="button" class="btn" style="justify-content:flex-start;text-align:left;padding:10px;${ok ? "background:#e7f6ec;border-color:#1e8e3e" : ""}" data-fw296p="${esc(p.id)}"><div><b>${esc(p.name)}</b><div class="small muted">${esc(p.desig || p.dept || "")}</div><div class="small" style="color:${ok ? "#1e8e3e" : "#b45309"}">${ok ? "✓ sent" : "not sent yet"}</div></div></button>`; }).join("") || `<div class="empty">Nobody on this floor</div>`}</div>`;
+      box.innerHTML = html;
+      $$("[data-fw296f]", box).forEach(b => b.onclick = () => { F296.floor = b.dataset.fw296f; VIEWS.fw296(v); });
+      $("#fw296r", box).onclick = () => VIEWS.fw296(v, true);
+      $$("[data-fw296p]", box).forEach(b => b.onclick = () => form296(v, P.find(p => String(p.id) === b.dataset.fw296p), floors));
+    } catch (e) { box.innerHTML = `<div class="empty"><b>Can't load the people</b><p class="muted">${esc(e.message)}</p><p class="small muted">If this says "Unknown action", the server needs the new version (Admin).</p><button type="button" class="btn sm" id="fw296t">↻ Try again</button></div>`; $("#fw296t", box).onclick = () => VIEWS.fw296(v, true); }
+  };
+  function form296(v, p, floors) {
+    if (!p) return; const who = "emp:" + p.id, day = todayISO();
+    const old = all28("wd").find(x => x.who === who && x.day === day);
+    const I = (old?.items?.length ? old.items : [{ title: "", from: "", to: "", state: "done" }]).map(i => ({ ...i }));
+    const draw = () => {
+      v.innerHTML = top62("Production", "🏭 " + p.name, `${esc(p.floor)} · ${esc(p.desig || p.dept || "")} · today's work with From – To time`, `<button type="button" class="btn ghost" id="fw296back">← All names</button>`)
+        + `<section class="panel"><div class="body"><div style="overflow:auto"><table class="t"><thead><tr><th>#</th><th>Work</th><th>From</th><th>To</th><th>Status</th><th></th></tr></thead><tbody>${I.map((i, k) => `<tr><td>${k + 1}</td><td><input data-k="${k}" data-f="title" value="${esc(i.title || "")}" placeholder="What work" style="min-width:220px"></td><td><input type="time" data-k="${k}" data-f="from" value="${esc(i.from || "")}"></td><td><input type="time" data-k="${k}" data-f="to" value="${esc(i.to || "")}"></td><td><select data-k="${k}" data-f="state">${[["done", "Completed"], ["progress", "In progress"], ["pending", "Pending"]].map(([a, b]) => `<option value="${a}" ${i.state === a ? "selected" : ""}>${b}</option>`).join("")}</select></td><td><button type="button" class="btn sm ghost danger" data-del="${k}">✕</button></td></tr>`).join("")}</tbody></table></div>
+          <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm ghost" id="fw296add">＋ Add work</button>
+          <label class="f" style="margin-left:auto">Floor <select id="fw296fl">${[...new Set([...floors, p.floor])].map(f => `<option ${f === p.floor ? "selected" : ""}>${esc(f)}</option>`).join("")}<option value="__new">＋ New floor…</option></select></label></div>
+          <label class="f" style="margin-top:10px">Remarks<input id="fw296rm" value="${esc(old?.remarks || "")}"></label>
+          <div class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn primary" id="fw296s">✓ Submit for ${esc(p.name)}</button><span class="small muted">${old?.submittedAt ? "Sent at " + new Date(old.submittedAt).toLocaleTimeString("en-IN", { timeStyle: "short" }) + " - submit again to change" : ""}</span></div></div></section>`;
+      $$("[data-k]", v).forEach(i => i.oninput = i.onchange = () => { I[+i.dataset.k][i.dataset.f] = i.value; });
+      $$("[data-del]", v).forEach(b => b.onclick = () => { I.splice(+b.dataset.del, 1); if (!I.length) I.push({ title: "", from: "", to: "", state: "done" }); draw(); });
+      $("#fw296add", v).onclick = () => { const last = I[I.length - 1]; I.push({ title: "", from: last?.to || "", to: "", state: "done" }); draw(); };
+      $("#fw296back", v).onclick = () => VIEWS.fw296(v);
+      $("#fw296fl", v).onchange = async e => { let f = e.target.value; if (f === "__new") f = (prompt("New floor name (e.g. Winding floor)") || "").trim(); if (!f) return draw(); try { await AUTH.call("fw296", { op: "floor", id: p.id, floor: f }); p.floor = f; cache296 = null; toast(p.name + " moved to " + f); } catch (er) { toast(er.message, "bad"); } draw(); };
+      $("#fw296s", v).onclick = async e => {
+        const L = I.filter(i => String(i.title || "").trim()).map(i => ({ title: i.title.trim(), from: i.from || "", to: i.to || "", state: i.state || "done", pct: i.state === "done" ? 100 : 0, wk: i.wk || "" }));
+        if (!L.length) return toast("Type at least one work", "bad");
+        const bad = L.find(i => !i.from || !i.to); if (bad) return toast(`Give From and To time for "${bad.title}"`, "bad");
+        const r = { ...(old || { kind: "wd" }), who, whoName: p.name, floor: p.floor, emp: p.id, enteredBy: me28(), day, items: L, remarks: $("#fw296rm", v).value.trim(), submittedAt: now62(), plannedAt: old?.plannedAt || now62() };
+        const out = await save28(e.target, r, "Sent for " + p.name + " (" + t12(L[0].from) + " – " + t12(L[L.length - 1].to) + ")");
+        if (out) { cache296 = null; VIEWS.fw296(v, true); }
+      };
+    };
+    draw();
+  }
+} catch (e) { console.warn("p296", e); }
+
+/* =============== p297: every department (Accounts, HR, Sales…) can ➕ Assign work to anyone (e.g. Accounts → IT / Admin) and
+   sees it in 📤 Given by me; the reply comes back to the giver by mail (Code.gs p297) and in Given by me. =============== */
+try {
+  const _mt297 = myTokens34;
+  myTokens34 = function () { const p = _mt297.apply(this, arguments); if (!p) return p; const add = ["work.assign", "work.given", "work.mine", "work.upd", "work.plan", "fw296"].filter(t => !p.includes(t)); return add.length ? p.concat(add) : p; };
+  MODS32.forEach(m => { if (["work", "floor", "cash", "bp", "av"].includes(m.id)) return; const L = (m.groups.Transactions ||= []);
+    [["📤 Given by me", "work", { w62: "given" }, "Work you gave - their reply and progress"], ["➕ Assign work", "work", { w62: "assign" }, "Give work to anyone (IT, Admin, HR…) - they get a mail, their reply comes back to you"]].forEach(c => { if (!L.some(x => x[1] === c[1] && x[2]?.w62 === c[2].w62)) { const cc = [...c]; L.push(cc); try { CARDMOD64.set(cc, m.id); } catch { } } }); });
+} catch (e) { console.warn("p297", e); }
+
+/* =============== p297b: Sales ▸ Find clients / Lead Gen - "⭐ Companies like L&T-MHI" adds 39 power-generation companies
+   (generator & turbine makers, hydro, motor makers, power utilities, captive power) as Lead Gen prospects; then Research → draft →
+   approve → automatic mail with the normal Lead Gen safety (cap, never twice, reply-stop, replies watched). =============== */
+try {
+  const banner297 = v => { const t = $(".topbar", v); if (!t || $("#lg297", v)) return; t.insertAdjacentHTML("afterend", `<div class="note" id="lg297" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>⭐ Companies like L&T-MHI</b> (lmtg.in - turbine generators). BHEL, Toshiba JSW, Siemens Energy, GE Vernova, Triveni, Andritz, Voith, NTPC, NHPC, NLC, Adani, Tata Power, JSW, steel & cement captive plants… - the same coil / Roebel bar / rewinding work. Add them to Lead Gen, then 🔎 Research → ✍ draft → approve → the mail goes by itself.</div><button type="button" class="btn sm primary" id="lg297b">⭐ Add these companies</button></div>`);
+    $("#lg297b", v).onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Adding…"; try { const r = await AUTH.call("lg191", { op: "seed297" }, 120000); (r.recs || []).forEach(x => { if (x?.id) BIZ.rows[x.id] = x; }); toast(`${r.added} companies added to Lead Gen` + (r.dup ? ` · ${r.dup} were already there` : "") + (r.inCrm ? ` · ${r.inCrm} already enquiries` : "")); location.hash = "lg191"; render(); } catch (er) { toast(er.message, "bad"); b.disabled = false; b.textContent = "⭐ Add these companies"; } }; };
+  ["find124", "lg191"].forEach(k => { const _v = VIEWS[k]; if (!_v) return; VIEWS[k] = function (v) { const r = _v.apply(this, arguments); const go = () => { try { banner297(v); } catch { } }; if (r && r.then) r.then(go); else go(); setTimeout(go, 400); return r; }; });
+} catch (e) { console.warn("p297b", e); }
 
 </script>
 </body>
