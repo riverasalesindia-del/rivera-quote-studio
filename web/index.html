@@ -26651,6 +26651,60 @@ try {
 /* p300: 🏭 Floor work update (tap a person's name, update their work) is in Production only - not in HR, Management or Work Board */
 try { const fix300 = () => ["hr", "mgmt", "work"].forEach(id => { const m = MODS32.find(x => x.id === id); if (m) Object.keys(m.groups).forEach(g => { m.groups[g] = m.groups[g].filter(c => c[1] !== "fw296"); }); }); fix300(); setTimeout(fix300, 1600); } catch (e) { console.warn("p300", e); }
 
+/* =============== p301a: 🟠 copper - Base Metal Price (BMP) the way the wire suppliers (BIC / Hindalco / Sterlite) work it:
+   (LME cash + premium + transaction cost) US$/t × RBI TT selling rate × multiplying factor ÷ 1000 + C&F/handling = BMP ₹/kg (no GST).
+   Conductor rate = BMP + fabrication (value addition) for the size / class. Numbers are editable (⚙) and kept on this device. =============== */
+try {
+  const BMPD301 = { prem: 180, txn: 10, tt: 0, mf: 1.0375, cf: 6.65, fab: 97 };
+  const bmpCfg301 = () => { try { return { ...BMPD301, ...JSON.parse(localStorage.getItem("rqs.bmp301") || "{}") }; } catch { return { ...BMPD301 }; } };
+  const FAB301 = [["8.0 × 2.2 / 8.5 × 2.3 · Class F", 97], ["4.61 × 3.3 / 5.05 × 3.15 · Class F", 102], ["8.0 × 2.2 / 8.5 × 2.3 · Class H", 117], ["4.61 × 3.3 / 5.05 × 3.15 · Class H", 127]];
+  window.bmp301 = (o, c) => { c = c || bmpCfg301(); const lme = +o?.lme?.cash || 0, tt = +c.tt || +o?.usd || 0; if (!lme || !tt) return null; const usd = lme + +c.prem + +c.txn, inr = usd * tt, kg = inr * +c.mf / 1000 + +c.cf; return { lme, usd, tt, inr, kg: Math.round(kg * 100) / 100, cond: Math.round((kg + +c.fab) * 100) / 100, c }; };
+  const _s301 = cu266Strip;
+  cu266Strip = function () {
+    const out = _s301.apply(this, arguments), o = CU266, B = o && bmp301(o); if (!B) return out;
+    const c = B.c, f2 = v => fmt(v, "INR", 2);
+    const box = `<div class="bmp301" style="flex-basis:100%;margin-top:4px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #f0c89c">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>🧮 BMP (supplier formula, LME based): ₹${f2(B.kg)}/kg</b><button class="btn sm" type="button" data-cu266="${Math.round(B.kg)}">Use BMP ₹${fmt(Math.round(B.kg), "INR", 0)}/kg</button>
+        <b style="margin-left:6px">Conductor (BMP + fabrication ₹${fmt(c.fab, "INR", 0)}): ₹${f2(B.cond)}/kg</b><button class="btn sm" type="button" data-cu266="${Math.round(B.cond)}">Use ₹${fmt(Math.round(B.cond), "INR", 0)}/kg</button>
+        <button class="btn sm ghost" type="button" id="bmp301t">⚙ Working</button></div>
+      <div id="bmp301w" style="display:${BIZ.ui.bmp301 ? "block" : "none"};margin-top:8px"><table class="t" style="max-width:640px"><tbody>
+        <tr><td>LME cash ${esc(o.lme?.date || "")}</td><td class="n mono">US$ ${fmt(B.lme, "INR", 2)}</td><td class="small muted">per tonne · live</td></tr>
+        <tr><td>(+) Premium</td><td class="n"><input data-b301="prem" type="number" step="any" value="${c.prem}" style="width:90px"></td><td class="small muted">US$</td></tr>
+        <tr><td>(+) Transaction cost (Hindalco / Sterlite)</td><td class="n"><input data-b301="txn" type="number" step="any" value="${c.txn}" style="width:90px"></td><td class="small muted">US$</td></tr>
+        <tr class="sum"><td>= US$ / tonne</td><td class="n mono">US$ ${fmt(B.usd, "INR", 2)}</td><td></td></tr>
+        <tr><td>(×) RBI TT selling rate</td><td class="n"><input data-b301="tt" type="number" step="any" value="${c.tt || ""}" placeholder="${o.usd ? o.usd.toFixed(2) : ""}" style="width:90px"></td><td class="small muted">empty = today's US$ ₹${o.usd ? o.usd.toFixed(2) : "—"}</td></tr>
+        <tr><td>= ₹ / tonne</td><td class="n mono">₹${f2(B.inr)}</td><td></td></tr>
+        <tr><td>(×) Multiplying factor</td><td class="n"><input data-b301="mf" type="number" step="any" value="${c.mf}" style="width:90px"></td><td class="small muted">÷ 1000 → per kg</td></tr>
+        <tr><td>(+) C&amp;F + depot handling</td><td class="n"><input data-b301="cf" type="number" step="any" value="${c.cf}" style="width:90px"></td><td class="small muted">₹/kg</td></tr>
+        <tr class="sum"><td><b>Base Metal Price (BMP)</b></td><td class="n mono"><b>₹${f2(B.kg)}</b></td><td class="small muted">per kg, without GST</td></tr>
+        <tr><td>(+) Fabrication / value addition</td><td class="n"><input data-b301="fab" type="number" step="any" value="${c.fab}" style="width:90px"></td><td><select id="bmp301f" class="small"><option value="">Size / class…</option>${FAB301.map(([n, v]) => `<option value="${v}">${esc(n)} - ₹${v}</option>`).join("")}</select></td></tr>
+        <tr class="sum"><td><b>Conductor rate</b></td><td class="n mono"><b>₹${f2(B.cond)}</b></td><td class="small muted">with 18 % GST ₹${f2(B.cond * 1.18)}</td></tr>
+      </tbody></table><div class="small muted" style="margin-top:4px">Same working as the BIC quotation (01 Jul 2026: LME 13,170 + 180 + 10 = 13,360 × ₹95.40 × 1.0375 ÷ 1000 + 6.65 = ₹1,328.99/kg). <button class="btn sm ghost" type="button" id="bmp301d">Reset</button></div></div></div>`;
+    const i = out.lastIndexOf("</div>"); return out.slice(0, i) + box + out.slice(i);
+  };
+  document.addEventListener("click", e => {
+    const t = e.target.closest?.("#bmp301t,#bmp301d"); if (!t) return;
+    if (t.id === "bmp301t") { BIZ.ui.bmp301 = !BIZ.ui.bmp301; const w = document.getElementById("bmp301w"); if (w) w.style.display = BIZ.ui.bmp301 ? "block" : "none"; return; }
+    try { localStorage.removeItem("rqs.bmp301"); } catch { } try { drawSens(calc(STATE.work)); } catch { }
+  });
+  document.addEventListener("change", e => {
+    const t = e.target; if (!t?.matches) return;
+    if (t.matches("[data-b301],#bmp301f")) { const c = bmpCfg301(); if (t.id === "bmp301f") { if (!t.value) return; c.fab = +t.value; } else c[t.dataset.b301] = t.value === "" ? 0 : +t.value; try { localStorage.setItem("rqs.bmp301", JSON.stringify(c)); } catch { } BIZ.ui.bmp301 = true; try { drawSens(calc(STATE.work)); } catch { } }
+  });
+} catch (e) { console.warn("p301a", e); }
+
+
+/* p301c: LME is the default copper rate for quotation work - the supplier (BIC) Base Metal Price worked from LME cash
+   (see p301a). BME / India stay as other rates you can tap. */
+try {
+  const _q301c = cuQuote297;
+  cuQuote297 = function (o) {
+    try { const B = o && window.bmp301 && window.bmp301(o); if (B && B.kg) return { kg: Math.round(B.kg), src: "LME based - BIC working: (LME US$" + fmt(B.lme, "INR", 0) + " + premium + txn) × ₹" + (+B.tt).toFixed(2) + " × " + B.c.mf + " ÷ 1000 + ₹" + B.c.cf + (o.lme?.date ? " (" + o.lme.date + ")" : "") }; } catch (e) { }
+    if (o?.lmeKg) return { kg: Math.round(o.lmeKg), src: "LME cash × US$" };
+    return _q301c.apply(this, arguments);
+  };
+} catch (e) { console.warn("p301c", e); }
+
 </script>
 </body>
 </html>
