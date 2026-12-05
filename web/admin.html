@@ -1990,6 +1990,7 @@ function cu266Strip() {
     <b>🟠 Live copper (base, no GST)</b>
     <span class="chip">LME ${f(o.lmeKg)}/kg${o.lme ? ` <span class="muted small">· US$${fmt(o.lme.cash, "INR", 0)}/t · ${esc(o.lme.date)}</span>` : ""}</span>
     <span class="chip">India ${f(ik)}/kg</span>
+    ${(o.bme?.items || []).length ? `<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b class="small">BME / Mumbai ${esc(o.bme.date || "")}:</b>${o.bme.items.map(x => `<button class="btn sm ghost" type="button" data-cu266="${x.rate}" title="Use ${esc(x.name)} in the workings">${esc(x.name)} ₹${fmt(x.rate, "INR", 0)}</button>`).join("")}</div>` : ""}
     <span class="muted small">US$ ₹${o.usd ? o.usd.toFixed(2) : "—"} · ${new Date(o.at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</span>
     ${o.lmeKg ? `<button class="btn sm" type="button" data-cu266="${o.lmeKg}">Use LME ₹/kg</button>` : ""}${ik ? `<button class="btn sm" type="button" data-cu266="${ik}">Use India ₹/kg</button>` : ""}<button class="btn sm ghost" type="button" id="cu266g" title="The copper rate typed in the workings includes 18 % GST - take it out so the workings and the export use the base value">Copper rate has GST → base (÷1.18)</button><button class="btn sm ghost" type="button" id="cu266r" title="Fetch again now">↻</button></div>`;
 }
@@ -25999,6 +26000,86 @@ try {
     } catch (e) { box.innerHTML = `<div class="empty"><b>Can't open the Synology</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="n271t">↻ Try again</button></div>`; $("#n271t", box).onclick = () => render(); }
   };
 } catch (e) { console.warn("p271", e); }
+
+/* =============== p272: 🟫 Roebel bar calculator (Sales) - Rivera's hand sheet, every step shown, and a second way to cross-check.
+   Sheet:  D = (A + 0.3) × C · F = E × (B + 0.3) · I = G − D · J = H − F · K = J ÷ 0.48 (tape layers)
+           N = NCE × 1.41 + 200 · O = CE × 1.41 + 200 · P = (NCE + 0.5) + 2 · Q = CE + 0.5 + 4 · T = slot (bottom copper) length
+           Total length = N + O + P + Q + S + T · Copper weight = length × strip width × strip thickness × strands (C × E) × density
+   Cross-check (2nd way): ERP bar method = (slot + NCE × 1.41 + CE × 1.41) × the same strand section. The difference is shown.
+   Every constant can be changed (⚙ Sheet constants). "Use in quote working" puts the kg into the copper row. =============== */
+try {
+  const RB272K = "rqs.rb272", RB272D = { a: "", b: "", c: "", e: "", g: "", h: "", nce: "", ce: "", r: "", s: 0, qty: "", den: 8.89, k_ins: 0.3, k_tape: 0.48, k_f: 1.41, k_add: 200, k_p1: 0.5, k_p2: 2, k_q1: 0.5, k_q2: 4 };
+  const rbGet = () => { try { return Object.assign({}, RB272D, JSON.parse(localStorage.getItem(RB272K) || "{}")); } catch { return { ...RB272D }; } };
+  const rbSet = o => { try { localStorage.setItem(RB272K, JSON.stringify(o)); } catch { } };
+  const n2 = v => { const x = Number(String(v ?? "").replace(/,/g, "")); return isFinite(x) ? x : 0; };
+  const f2 = (v, d = 2) => (isFinite(v) ? Number(v) : 0).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+  function rbCalc(o) {
+    const A = n2(o.a), B = n2(o.b), C = n2(o.c), E = n2(o.e), G = n2(o.g), H = n2(o.h), L = n2(o.nce), M = n2(o.ce), R = n2(o.r), S = n2(o.s), den = n2(o.den) || 8.89;
+    const ins = n2(o.k_ins), tape = n2(o.k_tape) || 0.48, kf = n2(o.k_f) || 1.41, add = n2(o.k_add);
+    const D = (A + ins) * C, F = E * (B + ins), I = G - D, J = H - F, K = tape ? J / tape : 0;
+    const N = L ? L * kf + add : 0, O = M ? M * kf + add : 0, P = L ? L + n2(o.k_p1) + n2(o.k_p2) : 0, Q = M ? M + n2(o.k_q1) + n2(o.k_q2) : 0, T = R;
+    const len = N + O + P + Q + S + T, strands = C * E, sec = A * B;
+    const kg = len * sec * strands * den / 1e6;
+    const len2 = R + L * kf + M * kf, kg2 = len2 * sec * strands * den / 1e6;
+    const qty = n2(o.qty);
+    return { A, B, C, E, G, H, L, M, R, S, D, F, I, J, K, N, O, P, Q, T, len, strands, sec, kg, len2, kg2, diff: kg2 ? (kg - kg2) / kg2 * 100 : 0, qty, tot: kg * qty, ok: len > 0 && sec > 0 && strands > 0 };
+  }
+  ROUTES.push(["rb272", "Roebel bar calculator", "calc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "rb272") return !!AUTH.user || !AUTH.required?.(); return _al.apply(this, arguments); }; }
+  { const sm = MODS32.find(m => m.id === "sales"); if (sm) { const L = (sm.groups.Transactions ||= []), c = ["Roebel bar calc", "rb272", {}, "Copper weight of a Roebel bar - Rivera sheet + cross-check, tape layers"]; if (!L.some(x => x[1] === "rb272")) { const i = L.findIndex(x => x[1] === "workings"); L.splice(i >= 0 ? i + 1 : L.length, 0, c); } try { CARDMOD64.set(c, "sales"); } catch { } } }
+  try { HELP110.push([/roebel|bar calc|stator bar/i, "Sales ▸ Roebel bar calc", "rb272", {}, "Copper weight of a Roebel bar"]); } catch { }
+  VIEWS.rb272 = v => {
+    const o = rbGet(), R = rbCalc(o);
+    const inp = (k, l, u, ph) => `<label class="f">${l}<input type="number" step="any" inputmode="decimal" data-rb="${k}" value="${esc(o[k] ?? "")}" placeholder="${esc(ph || u || "")}"></label>`;
+    const row = (tag, l, f, val, u, warn) => `<tr${warn ? ' style="color:#b42318"' : ""}><td class="mono"><b>${tag}</b></td><td>${l}</td><td class="mono small muted">${f}</td><td class="n mono"><b>${val}</b></td><td class="small">${u}</td></tr>`;
+    v.innerHTML = top62("Sales", "🟫 Roebel bar calculator", "Rivera's Roebel bar sheet - type the sizes, every step and the copper weight come by themselves, checked a second way.")
+      + `<div class="grid g2" style="gap:14px;align-items:start">
+        <section class="panel"><header><h2>Sizes (mm)</h2></header><div class="body"><div class="fields">
+          ${inp("a", "A · Strip width", "mm")}${inp("b", "B · Strip thickness", "mm")}${inp("c", "C · Conductors (strands across width)", "Nos")}${inp("e", "E · Coil parallel (strands in thickness)", "Nos")}
+          ${inp("g", "G · Bottom (finished bar) width", "mm")}${inp("h", "H · Bottom (finished bar) thickness", "mm")}
+          ${inp("nce", "L · NCE (non-connection end) extension", "mm")}${inp("ce", "M · CE (connection end) extension", "mm")}
+          ${inp("r", "R / T · Slot (bottom copper) length", "mm")}${inp("s", "S · Slot section extra (if any)", "mm", "0")}
+          ${inp("qty", "Qty (bars)", "Nos")}${inp("den", "Copper density", "g/cm³")}</div>
+          <details style="margin-top:10px"><summary class="small">⚙ Sheet constants</summary><div class="fields" style="margin-top:8px">
+            ${inp("k_ins", "Strand insulation allowance (+)", "0.3")}${inp("k_tape", "Tape thickness per layer", "0.48")}${inp("k_f", "End factor (×)", "1.41")}${inp("k_add", "End allowance (+ mm)", "200")}
+            ${inp("k_p1", "P = NCE + …", "0.5")}${inp("k_p2", "P … + …", "2")}${inp("k_q1", "Q = CE + …", "0.5")}${inp("k_q2", "Q … + …", "4")}</div>
+            <button type="button" class="btn sm ghost" id="rb272z" style="margin-top:8px">Reset constants to the sheet</button></details>
+        </div></section>
+        <section class="panel"><header><h2>Copper per bar</h2><span class="chip ${R.ok ? "ok" : ""}">${R.ok ? f2(R.kg, 3) + " kg" : "Fill the sizes"}</span></header><div class="body">
+          <div class="hero-strip" style="margin-bottom:12px"><div><span>Copper / bar</span><b>${R.ok ? f2(R.kg, 3) : "—"} kg</b></div><div><span>Cross-check (ERP bar method)</span><b>${R.ok ? f2(R.kg2, 3) : "—"} kg</b></div><div><span>Difference</span><b style="${Math.abs(R.diff) > 15 ? "color:#ffb4a8" : ""}">${R.ok ? (R.diff >= 0 ? "+" : "") + f2(R.diff, 1) + " %" : "—"}</b></div>${R.qty ? `<div><span>Total for ${R.qty} bars</span><b>${f2(R.tot, 1)} kg</b></div>` : ""}</div>
+          <div style="overflow:auto"><table class="t"><thead><tr><th></th><th>Step</th><th>Formula</th><th class="n">Value</th><th></th></tr></thead><tbody>
+            ${row("D", "Coil width (bare stack)", "(A + " + f2(n2(o.k_ins), 2) + ") × C", f2(R.D), "mm")}
+            ${row("F", "Coil thickness (bare stack)", "E × (B + " + f2(n2(o.k_ins), 2) + ")", f2(R.F), "mm")}
+            ${row("I", "Bar insulation - width", "G − D", f2(R.I), "mm", R.G && R.I < 0)}
+            ${row("J", "Bar insulation - thickness", "H − F", f2(R.J), "mm", R.H && R.J < 0)}
+            ${row("K", "Tape layers", "J ÷ " + f2(n2(o.k_tape) || 0.48, 2), f2(R.K, 1), "layers")}
+            ${row("N", "NCE length", "NCE × " + f2(n2(o.k_f) || 1.41, 2) + " + " + f2(n2(o.k_add), 0), f2(R.N), "mm")}
+            ${row("O", "CE length", "CE × " + f2(n2(o.k_f) || 1.41, 2) + " + " + f2(n2(o.k_add), 0), f2(R.O), "mm")}
+            ${row("P", "NCE extra length", "(NCE + " + f2(n2(o.k_p1), 1) + ") + " + f2(n2(o.k_p2), 1), f2(R.P), "mm")}
+            ${row("Q", "CE extra length", "CE + " + f2(n2(o.k_q1), 1) + " + " + f2(n2(o.k_q2), 1), f2(R.Q), "mm")}
+            ${R.S ? row("S", "Slot section extra", "as typed", f2(R.S), "mm") : ""}
+            ${row("T", "Bottom copper (slot) length", "R", f2(R.T), "mm")}
+            ${row("Σ", "Total length per strand", "N + O + P + Q + S + T", f2(R.len), "mm")}
+            ${row("×", "Strands", "C × E", f2(R.strands, 0), "Nos")}
+            ${row("kg", "Copper weight", "length × A × B × strands × " + f2(n2(o.den) || 8.89, 2) + " ÷ 10⁶", f2(R.kg, 3), "kg / bar")}
+            ${row("✓", "2nd way: ERP bar method", "(R + NCE×1.41 + CE×1.41) × A × B × strands × density", f2(R.kg2, 3), "kg / bar")}
+          </tbody></table></div>
+          ${R.ok && Math.abs(R.diff) > 15 ? `<div class="note warn" style="margin-top:10px">The two ways differ by more than 15 % - check the end extensions (NCE / CE) and the slot length.</div>` : ""}
+          ${(R.G && R.I < 0) || (R.H && R.J < 0) ? `<div class="note warn" style="margin-top:10px">Bottom size is smaller than the copper stack - check G / H.</div>` : ""}
+          <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn primary" id="rb272w" ${R.ok ? "" : "disabled"}>➜ Use ${R.ok ? f2(R.kg, 3) + " kg" : ""} in quote working</button><button type="button" class="btn ghost" id="rb272c">Clear sizes</button></div>
+        </div></section></div>`;
+    $$("[data-rb]", v).forEach(i => i.addEventListener("input", () => { const x = rbGet(); x[i.dataset.rb] = i.value; rbSet(x); clearTimeout(window.__rb272t); window.__rb272t = setTimeout(() => { const y = v.scrollTop, a = document.activeElement?.dataset?.rb; render(); setTimeout(() => { const el = a && document.querySelector(`[data-rb="${a}"]`); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch { } } }, 30); }, 450); }));
+    $("#rb272z", v).onclick = () => { const x = rbGet(); Object.keys(RB272D).filter(k => k.startsWith("k_")).forEach(k => x[k] = RB272D[k]); rbSet(x); render(); };
+    $("#rb272c", v).onclick = () => { if (!confirm("Clear all sizes?")) return; const x = rbGet(); ["a", "b", "c", "e", "g", "h", "nce", "ce", "r", "s", "qty"].forEach(k => x[k] = k === "s" ? 0 : ""); rbSet(x); render(); };
+    $("#rb272w", v).onclick = () => {
+      const R2 = rbCalc(rbGet()); if (!R2.ok) return;
+      if (!STATE.work || STATE.work.type !== "roebel") { if (!STATE.work || confirm("Start a new Roebel bar quote working? (Cancel = put the kg into the working that is open now)")) STATE.work = newWorkings({ type: "roebel" }); }
+      const w = STATE.work, kg = Math.round(R2.kg * 1000) / 1000; let r = w.rows.find(x => x.mode === "kg");
+      if (!r) { r = { kind: "copper", desc: "", mode: "kg", kg: 0, price: SETTINGS.ratecard.copperRate }; w.rows.unshift(r); }
+      r.kg = kg; r.desc = `Copper ${kg}Kg`; if (R2.qty) w.qty = R2.qty; try { saveDrafts(); } catch { } toast("Copper " + kg + " kg per bar put into the quote working"); location.hash = "workings";
+    };
+  };
+} catch (e) { console.warn("p272", e); }
 </script>
 </body>
 </html>
