@@ -1132,7 +1132,7 @@ function calc(w) {
   const perKg = kgTotal ? quoted / kgTotal : 0;
   const cost = basicTotal + wkit + fixture + freight + special;
   const margin = quotedTotal ? (quotedTotal - cost) / quotedTotal * 100 : 0;
-  const gstAmt = quotedTotal * num(w.gst) / 100;
+  const gstAmt = w.currency && w.currency !== "INR" ? 0 : quotedTotal * num(w.gst) / 100;   /* p266: export quotations are zero-rated - no GST */
   const fx = w.currency === "INR" ? 1 : (num(w.fx) || 1);
   const band = SETTINGS.ratecard.band?.[rcKey(w.type)] || [0, 0];
   const bandState = !perKg ? "na" : perKg < band[0] ? "low" : perKg > band[1] ? "high" : "ok";
@@ -1980,13 +1980,30 @@ function drawIns() {
   $("#insPreset").onclick = () => { w.insTable = [{ desc: "RR / VPI tape (main wall)", qty: 7, price: 500 }, { desc: "PGMP", qty: 2, price: 200 }, { desc: "Conducting tape (CT)", qty: 1, price: 2500 }, { desc: "Semi-conducting / stress grading (SC)", qty: 0.6, price: 6500 }, { desc: "Others (mica putty, silicon, release film)", qty: 1, price: 3500 }]; el.dataset.n = -1; drawIns(); updateW(); };
   $("#insUse").onclick = () => { const t = w.insTable.reduce((s, it) => s + num(it.qty) * num(it.price), 0) * (1 + num(w.insTransport) / 100); let r = w.rows.find(r => r.kind === "insulation"); if (!r) { r = { kind: "insulation", desc: "Insulation", mode: "fixed", value: 0 }; w.rows.splice(1, 0, r); } r.mode = "fixed"; r.value = Math.round(t); drawWRows(); updateW(); toast("Insulation set to ₹" + fmt(r.value, "INR", 0) + " per coil"); };
 }
+/* p266: 🟠 live copper rate (LME + India, base value without GST) pulled by the server every hour - shown above the ladder, one tap to use it */
+let CU266 = null, CU266P = null;
+function cu266Load(force) { if (CU266P && !force) return CU266P; CU266P = (typeof AUTH !== "undefined" && AUTH.call ? AUTH.call("cu266", force ? { op: "refresh" } : {}) : Promise.reject(new Error("offline"))).then(j => { CU266 = j.cu || null; return CU266; }).catch(() => null); return CU266P; }
+function cu266Strip() {
+  const o = CU266; if (!o) return `<div class="muted small" style="margin-bottom:10px">Live copper rate: loading…</div>`;
+  const ik = o.india?.kg || 0, f = v => v ? "₹" + fmt(v, "INR", 0) : "—";
+  return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#fff7ef;border:1px solid #f6d6b5">
+    <b>🟠 Live copper (base, no GST)</b>
+    <span class="chip">LME ${f(o.lmeKg)}/kg${o.lme ? ` <span class="muted small">· US$${fmt(o.lme.cash, "INR", 0)}/t · ${esc(o.lme.date)}</span>` : ""}</span>
+    <span class="chip">India ${f(ik)}/kg</span>
+    <span class="muted small">US$ ₹${o.usd ? o.usd.toFixed(2) : "—"} · ${new Date(o.at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</span>
+    ${o.lmeKg ? `<button class="btn sm" type="button" data-cu266="${o.lmeKg}">Use LME ₹/kg</button>` : ""}${ik ? `<button class="btn sm" type="button" data-cu266="${ik}">Use India ₹/kg</button>` : ""}<button class="btn sm ghost" type="button" id="cu266g" title="The copper rate typed in the workings includes 18 % GST - take it out so the workings and the export use the base value">Copper rate has GST → base (÷1.18)</button><button class="btn sm ghost" type="button" id="cu266r" title="Fetch again now">↻</button></div>`;
+}
 function drawSens(c) {
   const w = STATE.work, el = $("#sens"); if (!el) return;
-  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price);
+  if (!CU266) cu266Load().then(o => { if (o && $("#sens")) drawSens(calc(STATE.work)); });
+  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price) || Math.round(CU266?.india?.kg || CU266?.lmeKg || 0);
   const at = rate => { const ww = clone(w); ww.override = null; ww.rows.forEach(r => { if (r.mode === "kg") r.price = rate; }); return calc(ww); };
   const steps = [-200, -100, 0, 100, 200].map(d => base + d).filter(v => v > 0);
-  el.innerHTML = `<div class="grid g2"><div><h3 style="margin-bottom:6px">Copper ₹/kg</h3><table class="t"><thead><tr><th class="n">Copper</th><th class="n">Rate/coil</th><th class="n">Job total</th></tr></thead><tbody>${steps.map(s => { const k = at(s); return `<tr${s === base ? ' class="sum"' : ""}><td class="n mono">₹${fmt(s, "INR", 0)}</td><td class="n mono">${fmt(k.quoted, "INR", 0)}</td><td class="n mono">${compactINR(k.quotedTotal)}</td></tr>`; }).join("")}</tbody></table></div>
+  el.innerHTML = cu266Strip() + `<div class="grid g2"><div><h3 style="margin-bottom:6px">Copper ₹/kg</h3><table class="t"><thead><tr><th class="n">Copper</th><th class="n">Rate/coil</th><th class="n">Job total</th></tr></thead><tbody>${steps.map(s => { const k = at(s); return `<tr${s === base ? ' class="sum"' : ""}><td class="n mono">₹${fmt(s, "INR", 0)}</td><td class="n mono">${fmt(k.quoted, "INR", 0)}</td><td class="n mono">${compactINR(k.quotedTotal)}</td></tr>`; }).join("")}</tbody></table></div>
   <div><h3 style="margin-bottom:6px">Negotiation ladder</h3><table class="t"><thead><tr><th class="n">Discount</th><th class="n">Rate/coil</th><th class="n">Margin</th></tr></thead><tbody>${[0, 3, 5, 7.5, 10].map(d => { const q = c.quoted * (1 - d / 100), tot = q * num(w.qty), m = tot ? (tot - c.cost) / tot * 100 : 0; return `<tr><td class="n mono">${d}%</td><td class="n mono">${fmt(q, "INR", 0)}</td><td class="n mono"><span class="chip ${m < 8 ? "bad" : m < 15 ? "warn" : "ok"}">${m.toFixed(1)}%</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
+  el.querySelectorAll("[data-cu266]").forEach(b => b.onclick = () => { const v = Math.round(num(b.dataset.cu266)); const rows = STATE.work.rows.filter(r => r.mode === "kg"); if (!rows.length) { toast("Add the copper row first"); return; } rows.forEach(r => r.price = v); try { drawWRows(); } catch { } updateW(); toast("Copper set to ₹" + fmt(v, "INR", 0) + "/kg (base, without GST)"); });
+  const rg = el.querySelector("#cu266g"); if (rg) rg.onclick = () => { const rows = STATE.work.rows.filter(r => r.mode === "kg" && num(r.price) > 0); if (!rows.length) { toast("No copper rate in the workings yet"); return; } if (!confirm("The copper rate in these workings includes 18 % GST? It will be changed to the base value (rate ÷ 1.18).")) return; rows.forEach(r => r.price = Math.round(num(r.price) / 1.18 * 100) / 100); try { drawWRows(); } catch { } updateW(); toast("Copper now base value without GST"); };
+  const rr = el.querySelector("#cu266r"); if (rr) rr.onclick = () => { rr.disabled = true; cu266Load(true).then(() => drawSens(calc(STATE.work))); };
 }
 async function saveJob() {
   const w = STATE.work; const c = calc(w); const q0 = STATE.quotes.find(q => q.id === w.regId);
@@ -6699,8 +6716,17 @@ function dnd28(v, attr, onDrop) {
 }
 
 /* =============== Leads & follow-ups =============== */
+/* p268: ✏ Edit / 🗑 Remove right on each lead in the CRM list */
+document.addEventListener("click", async e => {
+  const ed = e.target.closest?.("[data-l268e]"), dl = e.target.closest?.("[data-l268d]"); if (!ed && !dl) return;
+  e.stopPropagation(); e.preventDefault();
+  const id = (ed || dl).dataset[ed ? "l268e" : "l268d"], x = all28("lead").find(l => l.id === id); if (!x) return;
+  if (ed) { leadPanel28(x); return; }
+  if (!confirm(`Remove the lead "${x.company || ""}"? This cannot be undone.`)) return;
+  try { await bizDel28(x.id); render(); toast("Lead removed"); } catch (er) { toast(er.message, "bad"); }
+}, true);
 function leadPanel28(src) {
-  const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "lead", stage: "new", owner: me28(), source: "Phone call", next: todayISO() };
+  const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "lead", stage: "new", owner: me28(), source: "Phone call", next: todayISO(), created: new Date().toISOString() };
   const F = [["company", "Customer / company *", "text"], ["contact", "Contact person", "text"], ["phone", "Phone", "tel"], ["email", "Email", "email"], ["city", "City / site", "text"], ["source", "Lead source", "list", LEAD_SRC], ["need", "What they need", "text", null, 1], ["value", "Expected value ₹", "number"], ["stage", "Stage", "select", LEAD_ST], ["owner", "Owner", "select", TEAM28], ["next", "Next follow-up", "date"], ["nextNote", "Next step", "text", null, 1], ["lostWhy", "Lost reason", "select", [["", "—"], ...LOST_WHY]]];
   const D = panel28({
     title: src ? r.company : "New lead", chips: src ? `<span class="chip">${esc(r.no || "")}</span><span class="chip ${r.stage === "won" ? "ok" : r.stage === "lost" ? "bad" : ""}">${esc((LEAD_ST.find(s => s[0] === r.stage) || [])[1] || "")}</span>` : "",
@@ -6735,7 +6761,7 @@ VIEWS.crm = v => {
     const O = L.filter(x => !["won", "lost"].includes(x.stage));
     body = G.map(([g, fn]) => { const R = O.filter(x => (g === "No date set" ? !x.next : x.next && fn(x))); return R.length ? `<section class="panel" style="margin-bottom:12px"><header><h2>${g} <span class="chip ${g === "Late" ? "bad" : g === "Today" ? "warn" : ""}">${R.length}</span></h2></header><div class="body stack" style="gap:8px">${R.map(x => `<div class="fu28"><button type="button" class="fu28-x" data-id="${x.id}"><b>${esc(x.company)}</b><small>${esc(x.nextNote || x.need || "")} · ${esc(who28(x.owner))}${x.next ? " · " + dmy(x.next) : ""}</small></button>${x.phone ? `<a class="btn sm" href="tel:${esc(x.phone)}" aria-label="Call ${esc(x.company)}">${icon("phone28")}</a>` : ""}<button class="btn sm" data-open="${x.id}" type="button">Log</button></div>`).join("")}</div></section>` : ""; }).join("") || `<section class="panel"><div class="empty"><b>No follow-ups</b>Add a next follow-up date on a lead and it shows here.</div></section>`;
   } else if (U.crm === "list") {
-    body = `<section class="panel"><div class="tablewrap"><table class="t"><thead><tr><th>Lead</th><th>Customer</th><th>Need</th><th>Source</th><th>Stage</th><th class="n">Value</th><th>Next</th><th>Owner</th></tr></thead><tbody>${L.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(x => `<tr class="r26" data-id="${x.id}" tabindex="0"><td class="mono" style="font-size:.75rem">${esc(x.no || "")}</td><td><b>${esc(x.company)}</b><div class="small muted">${esc(x.contact || "")} ${esc(x.city || "")}</div></td><td>${esc(String(x.need || "").slice(0, 80))}</td><td>${esc(x.source || "")}</td><td>${esc((LEAD_ST.find(s => s[0] === x.stage) || [])[1] || "")}</td><td class="n">${x.value ? inr28(x.value) : "—"}</td><td>${["won", "lost"].includes(x.stage) ? "—" : dueChip28(x.next)}</td><td>${esc(who28(x.owner))}</td></tr>`).join("") || '<tr><td colspan="8" class="muted">No leads yet</td></tr>'}</tbody></table></div></section>`;
+    body = `<section class="panel"><div class="tablewrap"><table class="t"><thead><tr><th>Lead</th><th>Customer</th><th>Need</th><th>Source</th><th>Stage</th><th class="n">Value</th><th>Next</th><th>Owner</th><th></th></tr></thead><tbody>${L.sort((a, b) => String(b.at).localeCompare(String(a.at))).map(x => `<tr class="r26" data-id="${x.id}" tabindex="0"><td class="mono" style="font-size:.75rem">${esc(x.no || "")}</td><td><b>${esc(x.company)}</b><div class="small muted">${esc(x.contact || "")} ${esc(x.city || "")}</div></td><td>${esc(String(x.need || "").slice(0, 80))}</td><td>${esc(x.source || "")}</td><td>${esc((LEAD_ST.find(s => s[0] === x.stage) || [])[1] || "")}</td><td class="n">${x.value ? inr28(x.value) : "—"}</td><td>${["won", "lost"].includes(x.stage) ? "—" : dueChip28(x.next)}</td><td>${esc(who28(x.owner))}</td><td class="n" style="white-space:nowrap"><button type="button" class="btn sm ghost" data-l268e="${x.id}" title="Edit lead">✏ Edit</button> <button type="button" class="btn sm ghost danger" data-l268d="${x.id}" title="Remove lead">🗑</button></td></tr>`).join("") || '<tr><td colspan="9" class="muted">No leads yet</td></tr>'}</tbody></table></div></section>`;
   } else {
     const grp = key => { const m = {}; all.forEach(x => { const k = x[key] || "—"; const g = m[k] ||= { n: 0, won: 0, lost: 0, v: 0, wv: 0 }; g.n++; g.v += Number(x.value) || 0; if (x.stage === "won") { g.won++; g.wv += Number(x.value) || 0; } if (x.stage === "lost") g.lost++; }); return Object.entries(m).sort((a, b) => b[1].n - a[1].n); };
     const tbl = (t, rows, nameFn) => `<section class="panel"><header><h2>${t}</h2></header><div class="tablewrap"><table class="t"><thead><tr><th>${t.split(" ").pop()}</th><th class="n">Leads</th><th class="n">Won</th><th class="n">Lost</th><th class="n">Win rate</th><th class="n">Won value</th></tr></thead><tbody>${rows.map(([k, g]) => `<tr><td>${esc(nameFn ? nameFn(k) : k)}</td><td class="n">${g.n}</td><td class="n">${g.won}</td><td class="n">${g.lost}</td><td class="n">${g.won + g.lost ? Math.round(100 * g.won / (g.won + g.lost)) + "%" : "—"}</td><td class="n">${inr28(g.wv)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No data yet</td></tr>'}</tbody></table></div></section>`;
@@ -7944,7 +7970,7 @@ function cust360_32(c) {
   });
   $$("[data-c3]", D).forEach(b => b.onclick = () => { const [k, i] = b.dataset.c3.split(":"), x = c[k][+i]; ({ q: () => { closeDrawer26(); location.hash = "history"; }, so: () => soPanel31(x), inv: () => invPanel29(x), lead: () => leadPanel28(x), job: () => jobPanel28(x), svc: () => svcPanel29(x), asset: () => assetPanel29(x), amc: () => amcPanel29(x), t: () => { closeDrawer26(); location.hash = "tenders"; } })[k]?.(); });
   const last = c.q.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]?.quote?.to || {}, ld = c.lead[0] || {};
-  $("#c3lead").onclick = () => leadPanel28({ kind: "lead", stage: "new", owner: me28(), source: "Existing customer", next: todayISO(), company: c.name, contact: ld.contact || last.contact || "", phone: ld.phone || last.phone || "", email: ld.email || last.email || "" });
+  $("#c3lead").onclick = () => leadPanel28({ kind: "lead", stage: "new", owner: me28(), source: "Existing customer", next: todayISO(), created: new Date().toISOString(), company: c.name, contact: ld.contact || last.contact || "", phone: ld.phone || last.phone || "", email: ld.email || last.email || "" });
   $("#c3q").onclick = () => { closeDrawer26(); quickQuote32({ company: c.name, contact: ld.contact || last.contact, phone: ld.phone || last.phone, email: ld.email || last.email, address: last.address, gstin: last.gstin }); };
   $("#c3so").onclick = () => soPanel31({ kind: "so", status: "draft", date: todayISO(), customer: c.name, email: last.email || ld.email || "", phone: last.phone || ld.phone || "", gstin: last.gstin || "", addr: last.address || "", pos: (last.gstin || "").slice(0, 2) || home29(), lines: [{ qty: 1, unit: "Nos", gst: 18, hsn: "8503" }], owner: me28() });
   $("#c3svc").onclick = () => svcPanel29({ kind: "svc", status: "open", type: "Breakdown", pri: "normal", opened: todayISO(), customer: c.name, phone: ld.phone || last.phone || "" });
@@ -20468,7 +20494,7 @@ const SEC144 = [
   ["🛠", "Maintenance", "Generator and machine maintenance charts", [["🛠 Maintenance", "docs133", { dg136: "Maintenance" }]]],
   ["⬆", "Uploaded here", "Files uploaded straight into the ERP", [["⬆ Uploaded here", "docs133", { dg136: "Uploaded here" }]]]];
 const grpN144 = () => { const c = {}; dfAll133().forEach(f => { const g = f.meta?.group || "Uploaded here"; c[g] = (c[g] || 0) + 1; }); return c; };
-const itemsOf144 = S => { const c = grpN144(); return S[3].filter(([, r, p]) => r !== "docs133" || c[p.dg136]); };
+const itemsOf144 = S => { const c = grpN144(); return S[3].filter(([, r, p]) => r !== "docs133" || c[p.dg136] || ["Assets", "Invoices", "Vehicles"].includes(p.dg136)); };   /* p270: Assets / Invoices / Vehicles folders always shown */
 const at144 = () => { const r = STATE.route; for (let s = 0; s < SEC144.length; s++) { const L = itemsOf144(SEC144[s]), i = L.findIndex(([, rr, p]) => rr === r && (rr === "docs133" ? (BIZ.ui.dg136 || "") === p.dg136 : Object.entries(p).every(([k, v]) => BIZ.ui[k] === v))); if (i >= 0) return [s, i, L]; } return null; };
 const go144 = it => { BIZ.ui.ds139 = ""; BIZ.ui.df133q = ""; if (it[1] === "docs133") BIZ.ui.dg136 = it[2].dg136 || ""; else Object.assign(BIZ.ui, it[2]); if (location.hash.slice(1) === it[1]) render(); else location.hash = it[1]; };
 hubBar137 = function (v) {
@@ -25915,6 +25941,64 @@ try {
 
 boot();
 
+
+/* =============== p270: All files - 🧰 Assets folder always there + 🧾 Invoices folder with every invoice and bill
+   (1) Files that came from Synology / were uploaded keep their place, but a file whose Synology path, folder or name says ASSET
+       shows under "Vehicles & assets ▸ Asset registers"; a file that is an invoice / bill shows under "🧾 Invoices".
+       Only the view changes - nothing is moved on the server until someone re-files it.
+   (2) New section 🧾 Invoices: invoice & bill files (Accounts team uploads new bills straight into it) + the ERP's
+       Sales invoices and Supplier bills lists one tap away.
+   (3) Asset registers / Invoices folders show even when empty, so they never "disappear". =============== */
+try {
+  const INV270 = /\b(tax[\s_-]*invoice|invoice|inv[\s_-]?no|bill(?:s)?\b|purchase[\s_-]*bill|debit[\s_-]*note|credit[\s_-]*note)/i, AST270 = /(^|[\/\\\s_-])assets?([\/\\\s_-]|$)|fixed[\s_-]*asset|asset[\s_-]*register/i;
+  const norm270 = L => { (L || []).forEach(f => { const m = f.meta || (f.meta = {}); const g = m.group || ""; if (m.group270) return;
+    if (g && !/^(From Synology|Uploaded here)$/i.test(g)) return;
+    const t = [m.nas, m.folder, m.sub, m.title, f.name].filter(Boolean).join(" / ");
+    if (AST270.test(t)) { m.group270 = g || "-"; m.group = "Assets"; } else if (INV270.test(t) && !/e-?way|quotation|enquiry/i.test(t)) { m.group270 = g || "-"; m.group = "Invoices"; } }); return L; };
+  norm270(DSTORE.list);
+  const _load270 = DSTORE.load.bind(DSTORE); DSTORE.load = async function (force) { const L = await _load270(force); norm270(this.list); return this.list; };
+  if (typeof SEC144 !== "undefined") {
+    if (!SEC144.some(x => x[1] === "Invoices")) { const at = SEC144.findIndex(x => /Accounts & bills/.test(x[1])); SEC144.splice(at >= 0 ? at : SEC144.length - 1, 0, ["🧾", "Invoices", "Every invoice & supplier bill - files (Accounts uploads new bills here) and the ERP lists", [["🧾 Invoice & bill files", "docs133", { dg136: "Invoices" }], ["📒 Sales invoices (ERP)", "accounts", { acc: "inv" }], ["📥 Supplier bills (ERP)", "accounts", { acc: "bill" }]]]); }
+  }
+} catch (e) { console.warn("p270", e); }
+
+/* =============== p271: 🗄 Synology inside the ERP - your department's NAS folders open right here (no browser, no Synology login):
+   open / download / upload / replace / new folder / rename / delete. Changes go straight to the Synology; changes made on the
+   Synology show here when the folder is opened. Server: Code.gs nas271 (QuickConnect, one DSM login kept by Admin). =============== */
+try {
+  const N271 = BIZ.ui.nas271 ||= { path: "", shares: null };
+  const ico271 = (n, d) => d ? "📁" : /\.(pdf)$/i.test(n) ? "📕" : /\.(xlsx?|csv)$/i.test(n) ? "📗" : /\.(docx?)$/i.test(n) ? "📘" : /\.(jpe?g|png|gif|webp|heic)$/i.test(n) ? "🖼" : /\.(mp4|mov|webm|mkv)$/i.test(n) ? "🎬" : /\.(dwg|dxf)$/i.test(n) ? "📐" : /\.(zip|rar|7z)$/i.test(n) ? "🗜" : "📄";
+  const sz271 = b => !b ? "" : b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : (b / 1048576).toFixed(1) + " MB";
+  const b64271 = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+  ROUTES.push(["nas271", "Synology folders", "doc"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "nas271") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  if (typeof SEC144 !== "undefined" && !SEC144.some(x => x[1] === "Synology (live)")) SEC144.splice(1, 0, ["🗄", "Synology (live)", "Your department's Synology folders - open, upload, rename, delete right here; every change is made on the NAS", [["🗄 Synology folders", "nas271", {}]]]);
+  VIEWS.nas271 = async v => {
+    const path = N271.path || "", parts = path.split("/").filter(Boolean);
+    v.innerHTML = top62("Documents", "🗄 Synology folders", "Live from the Synology - open, upload, rename or delete here and it changes on the NAS at once.") + `<section class="panel"><div class="body" id="n271b"><p class="muted">Opening the Synology…</p></div></section>`;
+    const box = $("#n271b", v);
+    try {
+      let L;
+      if (!path) { const j = await AUTH.call("nas271", { op: "shares" }, 60000); N271.shares = j.shares || []; L = N271.shares.map(n => ({ name: n, path: "/" + n, dir: true })); }
+      else L = (await AUTH.call("nas271", { op: "list", path }, 60000)).files || [];
+      L.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name));
+      const crumbs = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm ghost" data-n271p="">🗄 All my folders</button>${parts.map((p2, i) => `<span class="muted">›</span><button type="button" class="btn sm ghost" data-n271p="/${esc(parts.slice(0, i + 1).join("/"))}">${esc(p2)}</button>`).join("")}</div>`;
+      const tools = path ? `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="btn sm" style="cursor:pointer">⬆ Upload files<input type="file" multiple hidden id="n271u"></label><button type="button" class="btn sm ghost" id="n271m">＋ New folder</button><button type="button" class="btn sm ghost" id="n271r">↻ Refresh</button><span class="small muted">${L.length} items</span></div>` : "";
+      box.innerHTML = crumbs + tools + (L.length ? `<div style="overflow:auto"><table class="t"><thead><tr><th>Name</th><th class="n">Size</th><th>Changed</th><th></th></tr></thead><tbody>${L.map(f => `<tr><td>${f.dir ? `<button type="button" class="btn sm ghost" style="font-weight:600" data-n271p="${esc(f.path)}">${ico271(f.name, 1)} ${esc(f.name)}</button>` : `<button type="button" class="btn sm ghost" data-n271o="${esc(f.path)}">${ico271(f.name)} ${esc(f.name)}</button>`}</td><td class="n mono small">${f.dir ? "" : sz271(f.size)}</td><td class="small muted">${f.mtime ? new Date(f.mtime).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : ""}</td><td style="white-space:nowrap">${path ? `${f.dir ? "" : `<button type="button" class="btn sm ghost" title="Download" data-n271d="${esc(f.path)}">⬇</button><label class="btn sm ghost" style="cursor:pointer" title="Replace with a new copy">⟳<input type="file" hidden data-n271x="${esc(f.path)}"></label>`}<button type="button" class="btn sm ghost" title="Rename" data-n271n="${esc(f.path)}">✏</button><button type="button" class="btn sm ghost danger" title="Delete" data-n271del="${esc(f.path)}">🗑</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${path ? "This folder is empty" : "No Synology folder is given to your login yet - ask Admin"}</div>`);
+      $$("[data-n271p]", box).forEach(b => b.onclick = () => { N271.path = b.dataset.n271p; render(); });
+      const fetch271 = async p2 => { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], j.name, { type: j.type }); };
+      $$("[data-n271o]", box).forEach(b => b.onclick = async () => { try { const f = await fetch271(b.dataset.n271o), url = URL.createObjectURL(f); window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } });
+      $$("[data-n271d]", box).forEach(b => b.onclick = async () => { try { const f = await fetch271(b.dataset.n271d), a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } catch (e) { toast(e.message, "bad"); } });
+      const up271 = async (files, folder, asName) => { let ok = 0; for (const f of files) { if (f.size > 20 * 1048576) { toast(f.name + ": over 20 MB - copy it on a PC with the Synology drive", "bad"); continue; } toast("Uploading " + f.name + "…"); try { await AUTH.call("nas271", { op: "put", path: folder, name: asName || f.name, type: f.type, b64: await b64271(f) }, 300000); ok++; } catch (e) { toast(f.name + ": " + e.message, "bad"); } } if (ok) toast(ok + " file(s) saved on the Synology"); render(); };
+      const ui = $("#n271u", box); if (ui) ui.onchange = e => up271([...e.target.files], path);
+      $$("[data-n271x]", box).forEach(i => i.onchange = e => { const f = e.target.files[0]; if (!f) return; const p2 = i.dataset.n271x, nm = p2.split("/").pop(); if (!confirm(`Replace "${nm}" on the Synology with "${f.name}"?`)) return; up271([f], p2.replace(/\/[^\/]*$/, ""), nm); });
+      const mk = $("#n271m", box); if (mk) mk.onclick = async () => { const n = (prompt("New folder name") || "").trim(); if (!n) return; try { await AUTH.call("nas271", { op: "mkdir", path: path + "/" + n, name: n }); toast("Folder made on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } };
+      const rf = $("#n271r", box); if (rf) rf.onclick = () => render();
+      $$("[data-n271n]", box).forEach(b => b.onclick = async () => { const p2 = b.dataset.n271n, old = p2.split("/").pop(), n = (prompt("New name", old) || "").trim(); if (!n || n === old) return; try { await AUTH.call("nas271", { op: "rename", path: p2, name: n }); toast("Renamed on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } });
+      $$("[data-n271del]", box).forEach(b => b.onclick = async () => { const p2 = b.dataset.n271del; if (!confirm(`Delete "${p2.split("/").pop()}" from the Synology?\n(Synology's Recycle Bin keeps a copy if it is on.)`)) return; try { await AUTH.call("nas271", { op: "delete", path: p2 }, 120000); toast("Deleted on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } });
+    } catch (e) { box.innerHTML = `<div class="empty"><b>Can't open the Synology</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="n271t">↻ Try again</button></div>`; $("#n271t", box).onclick = () => render(); }
+  };
+} catch (e) { console.warn("p271", e); }
 </script>
 </body>
 </html>

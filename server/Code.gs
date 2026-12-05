@@ -326,6 +326,8 @@ function installAutomation() {
   try { lgInstall191(); } catch (e) { } /* p191 */
   try { rec201Install(); meetLink201Install(); } catch (e) { } /* p201: recorder every 10 min + morning Meet link mail */
   try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
+  try { cu266Install(); } catch (e) { } /* p266: copper rate every hour + morning mail */
+  try { leadEve268Install(); } catch (e) { } /* p268: 6:45 PM sales leads report */
   props().setProperty("AUTO_ON", new Date().toISOString());
   return { ok: true };
 }
@@ -1020,6 +1022,8 @@ function api(d) {
   if (a === "coil189") return coil189(me, d);
   if (a === "lg191") return lg191(me, d); /* p191: Lead Gen - find, research, draft, send, replies */
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
+  if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
+  if (a === "nas271") return nas271(me, d); /* p271: 🗄 Synology department folders live inside the ERP */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
   if (a === "dmStop184") return dmStop184(me, d);
@@ -1695,6 +1699,7 @@ function hrDates71() {
   try { docExpiry233(); } catch (e233) { log("automation", "doc-expiry-error", String(e233)); }   /* p233 */
   try { workGiven261(); } catch (e261) { log("automation", "work-given-error", String(e261)); }   /* p261: daily "work given to you" mails */
   try { pfEsiDue233(); } catch (e233b) { log("automation", "pf-esi-due-error", String(e233b)); }   /* p233 */
+  try { vehDue267(); } catch (e267) { log("automation", "veh-due-error", String(e267)); }   /* p267: vehicle papers before expiry */
   var md = Utilities.formatDate(new Date(), "Asia/Kolkata", "MM-dd"), E = rows62("emp").filter(function (e) { return e.status !== "left"; });
   var b = E.filter(function (e) { return String(e.dob || "").slice(5, 10) === md; }), a = E.filter(function (e) { return e.marital === "Married" && String(e.marDate || "").slice(5, 10) === md; });
   if (!b.length && !a.length) return;
@@ -2527,8 +2532,8 @@ function docMail184(me, d) {
   else if (d.html) { if (String(d.html).length > 3e6) throw "Too large"; att = Utilities.newBlob(String(d.html), "text/html", name + ".html").getAs("application/pdf").setName(name + ".pdf"); }
   else throw "The PDF is missing";
   var subject = clean(d.subject || (T + " " + no), 200), text = String(d.text || "").slice(0, 8000);
-  var ccAll = cc.concat([String(me.email).toLowerCase()]).filter(function (e, i, a) { return /@/.test(e) && a.indexOf(e) === i && to.indexOf(e) < 0; });
-  var msg = GmailApp.createDraft(to.join(","), subject, text, { htmlBody: html184(text), cc: ccAll.join(","), attachments: [att], name: clean(me.name || "Rivera", 60) + " - Rivera Coil Manufacturing" }).send();
+  var ccAll = cc.concat([String(me.email).toLowerCase()]).concat(type === "quote" ? cc269() : []).filter(function (e, i, a) { return /@/.test(e) && a.indexOf(e) === i && to.indexOf(e) < 0; });
+  var msg = GmailApp.createDraft(to.join(","), subject, text, from269({ htmlBody: html184(text), cc: ccAll.join(","), attachments: [att], name: clean(me.name || "Rivera", 60) + " - Rivera Coil Manufacturing" })).send();
   var now = new Date().toISOString(), fu = type === "quote" && d.followUp !== false && props().getProperty("FU184_OFF") !== "1";
   var rec = { kind: "dm184", type: type, refKind: clean(d.refKind || type, 20), refId: clean(d.refId || "", 80), refNo: no, party: party, contact: clean(d.contact || "", 80), to: to, cc: ccAll, subject: subject, file: name + ".pdf",
     thread: msg.getThread().getId(), msgId: msg.getId(), sentAt: now, sentBy: String(me.email).toLowerCase(), sentName: me.name || me.email, follow: fu, fuCount: 0, status: fu ? "waiting" : "sent" };
@@ -2547,13 +2552,14 @@ function dmStop184(me, d) {
 }
 function fuText184(r, n) {
   var dear = "Dear " + (r.contact || "Sir / Madam") + ",", sent = dmyS(String(r.sentAt || "").slice(0, 10)), sign = "With best regards,\n" + (r.sentName || "") + "\nRivera Coil Manufacturing (I) Pvt Ltd";
+  if (n >= 2) return dear + "\n\nWe are writing once more about our quotation " + r.refNo + " dated " + sent + " (attached for your reference).\n\nWe understand you may be busy. If the requirement is still active, we would be happy to discuss the specification, delivery schedule or price, and if needed we can arrange a call or a visit at your convenience. If the enquiry has been closed or awarded, a short reply would help us update our records.\n\nThank you for considering Rivera Coil Manufacturing.\n\n" + sign;
   return n === 0
     ? dear + "\n\nGreetings from Rivera Coil Manufacturing.\n\nWe hope you had a chance to review our quotation " + r.refNo + " sent on " + sent + ". We are attaching it again for your ready reference.\n\nIf you need any clarification on the technical or commercial terms, or would like us to revise the offer to suit your requirement, we will be happy to assist.\n\nWe look forward to hearing from you.\n\n" + sign
     : dear + "\n\nThis is a gentle reminder regarding our quotation " + r.refNo + " sent on " + sent + " (attached again).\n\nIf the requirement is still open, we would be glad to take it forward. If it has changed or is on hold, a short note from you would help us plan accordingly.\n\nThank you for your time, and we remain at your service.\n\n" + sign;
 }
 function fu184() {
   var P = props(); if (P.getProperty("FU184_OFF") === "1") return { ok: true, off: true };
-  var days = String(P.getProperty("FU184_DAYS") || "2,5").split(",").map(Number).filter(function (n) { return n > 0; });
+  var days = String(P.getProperty("FU184_DAYS") || "2,5,9").split(",").map(Number).filter(function (n) { return n > 0; });
   var now = Date.now(), sunday = Utilities.formatDate(new Date(), "Asia/Kolkata", "u") === "7", me0 = String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
   var sys = { email: "automation@rivera", name: "Quotation follow-up (auto)", role: "admin", status: "approved" };
   var L = rows62("dm184").filter(function (r) { return r.follow && r.status === "waiting" && r.thread; }).slice(0, 60), upd = [], res = { checked: L.length, replied: 0, followUps: 0, noReply: 0 };
@@ -2577,7 +2583,9 @@ function fu184() {
       if (sunday || now < at + days[n] * 864e5) return;
       var att = []; try { att = GmailApp.getMessageById(r.msgId).getAttachments(); } catch (e) { }
       var tx = fuText184(r, n), su = /^re:/i.test(r.subject) ? r.subject : "Re: " + r.subject;
-      GmailApp.createDraft(r.to.join(","), su, tx, { htmlBody: html184(tx), cc: (r.cc || []).join(","), attachments: att, name: clean(r.sentName || "Rivera", 60) + " - Rivera Coil Manufacturing" }).send();
+      var cc2 = (r.cc || []).concat(cc269()).filter(function (e, i, A) { return /@/.test(e) && A.indexOf(e) === i && (r.to || []).indexOf(e) < 0; });
+      var dr = GmailApp.createDraft(r.to.join(","), su, tx, from269({ htmlBody: html184(tx), cc: cc2.join(","), attachments: att, name: clean(r.sentName || "Rivera", 60) + " - Rivera Coil Manufacturing" }));
+      dr.send();
       r.fuCount = n + 1; r.lastFu = new Date().toISOString(); upd.push(r); res.followUps++;
     } catch (e) { log("automation", "fu184-error", r.refNo + " " + String(e)); }
   });
@@ -3490,3 +3498,264 @@ function workGiven261(force) {
   return n;
 }
 function workGiven261Now() { return workGiven261(true); }
+
+/* =============== p266: 🟠 Copper rate - pulled by itself, mailed every working morning ===============
+   · LME copper Official Settlement (cash, US$ / tonne) from the Westmetall LME table, × today's US$→₹ rate = LME in ₹ / kg.
+   · India market copper ₹ / kg (MCX-linked public rate page; second page as fallback).
+   All rates are BASE values WITHOUT GST (GST on copper 18 % is shown separately).
+   cu266Job runs every hour: keeps the latest in Script property CU266 (the app reads it for the Copper sensitivity ladder),
+   mails sales@ + riveratap the first run after 9 AM IST each day (Mon-Sat), and again the same day whenever LME or the India
+   rate moves 1 % or more from the last mailed value. Script properties: CU266_TO (mail list), CU266_OFF = 1 stops the mails. */
+function cu266To() { return String(props().getProperty("CU266_TO") || "sales@rivera.co.in,riveratap1507@gmail.com"); }
+function cu266N(x) { var v = Number(String(x == null ? "" : x).replace(/[^\d.]/g, "")); return isFinite(v) ? v : 0; }
+function cu266Get(url) { var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36", "Accept-Language": "en" } }); if (r.getResponseCode() !== 200) throw url.split("/")[2] + " answered " + r.getResponseCode(); return r.getContentText(); }
+function cu266Lme() {
+  var h = cu266Get("https://www.westmetall.com/en/markdaten.php?action=table&field=LME_Cu_cash"), rows = [], re = /<tr[^>]*>([\s\S]*?)<\/tr>/gi, m;
+  while ((m = re.exec(h)) && rows.length < 12) {
+    var c = []; m[1].replace(/<td[^>]*>([\s\S]*?)<\/td>/gi, function (_, t) { c.push(t.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").trim()); });
+    if (c.length >= 3 && /\d{4}/.test(c[0]) && cu266N(c[1]) > 1000) rows.push({ date: c[0], cash: cu266N(c[1]), m3: cu266N(c[2]), stock: cu266N(c[3]) });
+  }
+  if (!rows.length) throw "LME table not found";
+  return { date: rows[0].date, cash: rows[0].cash, m3: rows[0].m3, stock: rows[0].stock, prev: rows[1] ? rows[1].cash : 0 };
+}
+function cu266Usd() {
+  try { var j = JSON.parse(cu266Get("https://open.er-api.com/v6/latest/USD")); if (j.rates && j.rates.INR) return Number(j.rates.INR); } catch (e) { }
+  var j2 = JSON.parse(cu266Get("https://api.frankfurter.app/latest?from=USD&to=INR")); return Number(j2.rates.INR);
+}
+function cu266India() {
+  var S = [["https://lemonn.co.in/copper-rates", /copper rate today in india is\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)\s*per\s*kg/i, "lemonn.co.in (MCX-linked)"],
+           ["https://www.bankbazaar.com/commodity-price/copper-price.html", /today.?s copper price is\s*(?:₹|rs\.?)\s*([\d,]+(?:\.\d+)?)\s*per\s*kg/i, "bankbazaar.com"]];
+  for (var i = 0; i < S.length; i++) { try { var t = cu266Get(S[i][0]).replace(/<[^>]+>/g, " ").replace(/&#8377;|&#x20b9;/gi, "₹").replace(/\s+/g, " "), m = t.match(S[i][1]); if (m && cu266N(m[1]) > 300 && cu266N(m[1]) < 5000) return { kg: cu266N(m[1]), src: S[i][2] }; } catch (e) { } }
+  return null;
+}
+function cu266Fetch() {
+  var P = props(), old = {}; try { old = JSON.parse(P.getProperty("CU266") || "{}"); } catch (e) { }
+  var L = null, usd = 0, ind = null, err = [];
+  try { L = cu266Lme(); } catch (e) { err.push("LME: " + e); }
+  try { usd = cu266Usd(); } catch (e) { err.push("US$: " + e); }
+  try { ind = cu266India(); } catch (e) { err.push("India: " + e); }
+  var o = { at: new Date().toISOString(), lme: L || old.lme || null, usd: usd || old.usd || 0, india: ind || old.india || null, err: err.join(" · "), gst: 18 };
+  o.lmeKg = o.lme && o.usd ? Math.round(o.lme.cash * o.usd / 1000 * 100) / 100 : 0;
+  o.lmeKgPrev = o.lme && o.lme.prev && o.usd ? Math.round(o.lme.prev * o.usd / 1000 * 100) / 100 : 0;
+  o.mailed = old.mailed || null;
+  var hist = old.hist || [], day = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  hist = hist.filter(function (x) { return x.d !== day; }); hist.push({ d: day, lmeKg: o.lmeKg, india: o.india ? o.india.kg : 0, usd: o.usd }); o.hist = hist.slice(-30);
+  P.setProperty("CU266", JSON.stringify(o));
+  return o;
+}
+function cu266Mail(o, why) {
+  var f = function (v, d) { return v ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: d == null ? 2 : d, minimumFractionDigits: d == null ? 2 : d }) : "-"; };
+  var ch = function (a, b) { if (!a || !b) return ""; var p = (a - b) / b * 100; return ' <span style="color:' + (p >= 0 ? "#b42318" : "#17784a") + '">' + (p >= 0 ? "▲ " : "▼ ") + Math.abs(p).toFixed(2) + "%</span>"; };
+  var last = o.mailed || {}, ik = o.india ? o.india.kg : 0;
+  var rows = [["LME copper cash settlement" + (o.lme ? " (" + o.lme.date + ")" : ""), o.lme ? "US$ " + f(o.lme.cash) + " / tonne" + ch(o.lme.cash, o.lme.prev) : "-"],
+    ["LME 3-month", o.lme && o.lme.m3 ? "US$ " + f(o.lme.m3) + " / tonne" : "-"],
+    ["US$ → ₹", o.usd ? "₹ " + f(o.usd, 4) : "-"],
+    ["<b>LME in ₹ / kg (base, without GST)</b>", "<b>₹ " + f(o.lmeKg) + "</b>" + ch(o.lmeKg, last.lmeKg || o.lmeKgPrev)],
+    ["<b>India market ₹ / kg (base, without GST)</b>" + (o.india ? '<br><span style="font-size:11px;color:#888">' + o.india.src + "</span>" : ""), ik ? "<b>₹ " + f(ik) + "</b>" + ch(ik, last.india) : "-"],
+    ["With 18 % GST (India rate)", ik ? "₹ " + f(ik * 1.18) : "-"]];
+  var html = "<p>Good morning,</p><p>Today's copper rate" + (why ? " - <b>" + why + "</b>" : "") + ":</p><table cellpadding=\"7\" style=\"border-collapse:collapse;border:1px solid #dde3ea\">" +
+    rows.map(function (r, i) { return '<tr style="background:' + (i % 2 ? "#fff" : "#f5f8fc") + '"><td style="border:1px solid #dde3ea">' + r[0] + '</td><td style="border:1px solid #dde3ea;text-align:right">' + r[1] + "</td></tr>"; }).join("") + "</table>" +
+    "<p>Quote workings use the base rate (without GST). The Copper sensitivity &amp; negotiation ladder in the ERP shows these rates live.</p>" + (o.err ? '<p style="color:#888;font-size:12px">Note: ' + o.err + "</p>" : "");
+  mail(cu266To(), "Copper rate " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM") + ": LME ₹" + f(o.lmeKg, 0) + "/kg" + (ik ? " · India ₹" + f(ik, 0) + "/kg" : "") + (why ? " (" + why + ")" : ""), html);
+  o.mailed = { at: new Date().toISOString(), day: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), lmeKg: o.lmeKg, india: ik };
+  props().setProperty("CU266", JSON.stringify(o));
+}
+function cu266Job() {
+  try {
+    var o = cu266Fetch(), P = props(), now = new Date(), h = Number(Utilities.formatDate(now, "Asia/Kolkata", "H")), dow = Utilities.formatDate(now, "Asia/Kolkata", "u"), day = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");
+    log("automation", "cu266", "LME ₹" + o.lmeKg + "/kg · India ₹" + (o.india ? o.india.kg : "-") + (o.err ? " · " + o.err : ""));
+    if (P.getProperty("CU266_OFF") === "1" || dow === "7" || h < 9 || h > 19 || (!o.lmeKg && !o.india)) return o;
+    var m = o.mailed || {};
+    if (m.day !== day) { cu266Mail(o, ""); return o; }
+    var mv = function (a, b) { return a && b && Math.abs(a - b) / b >= 0.01; };
+    if (mv(o.lmeKg, m.lmeKg) || mv(o.india ? o.india.kg : 0, m.india)) cu266Mail(o, "rate updated");
+    return o;
+  } catch (e) { log("automation", "cu266-error", String(e)); }
+}
+function cu266Install() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "cu266Job") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("cu266Job").timeBased().everyHours(1).create();
+}
+function cu266Api(me, d) {
+  try { if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "cu266Job"; })) cu266Install(); } catch (e) { }   /* timer installs itself the first time anyone opens the ladder */
+  var o = null; try { o = JSON.parse(props().getProperty("CU266") || "null"); } catch (e) { }
+  if (d.op === "refresh" || !o || Date.now() - new Date(o.at).getTime() > 3 * 36e5) o = cu266Fetch();
+  return { ok: true, cu: o };
+}
+/** Run once in the editor: first copper fetch + hourly timer (mail goes from 9 AM) */
+function cu266Now() { cu266Install(); var o = cu266Fetch(); Logger.log(JSON.stringify(o)); return o; }
+
+/* =============== p267: 🚗 Vehicle papers - mail Finance + Management BEFORE they expire ===============
+   Reads Management ▸ Vehicles (fixed assets with category "Vehicle"): Insurance, FC, PUC, Road tax, Permit dates.
+   Runs inside hrDates71 (8:30 AM daily). Mails when a paper is due in 30, 15, 7, 3, 2, 1 days, on the due day, and every day
+   for 7 days after it expired (until the new date is typed). To: Script property VEH_TO (default finance@ + riveratap). */
+var VK267 = [["insExp", "Insurance"], ["fcExp", "FC (fitness)"], ["pucExp", "PUC"], ["taxExp", "Road tax"], ["permitExp", "Permit"]];
+function vehDue267() {
+  var t0 = new Date(Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd") + "T00:00:00+05:30").getTime(), hit = [], seen = {};
+  rows62("fa").forEach(function (a) {
+    if (!/vehicle|car|bike|truck|van|lorry|two.?wheeler/i.test(String(a.category || "") + " " + String(a.type || "")) || /scrap|sold|disposed/i.test(String(a.status || ""))) return;
+    var key = String(a.regNo || a.name || a.id).replace(/\s/g, "").toUpperCase(); if (seen[key]) return; seen[key] = 1;
+    VK267.forEach(function (k) {
+      var d = String(a[k[0]] || "").slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      var days = Math.round((new Date(d + "T00:00:00+05:30").getTime() - t0) / 864e5);
+      if ([30, 15, 7, 3, 2, 1, 0].indexOf(days) >= 0 || (days < 0 && days >= -7)) hit.push({ v: a, paper: k[1], date: d, days: days });
+    });
+  });
+  if (!hit.length) return 0;
+  hit.sort(function (x, y) { return x.days - y.days; });
+  var dmy = function (d) { return d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4); };
+  var rows = hit.map(function (h) { var c = h.days < 0 ? "#b42318" : h.days <= 3 ? "#c2410c" : h.days <= 7 ? "#b45309" : "#02315B";
+    return "<tr><td style='border:1px solid #dde3ea;padding:6px'><b>" + esc(h.v.regNo || h.v.name || "") + "</b>" + (h.v.name && h.v.regNo ? "<br><span style='color:#888;font-size:12px'>" + esc(h.v.name) + "</span>" : "") + "</td><td style='border:1px solid #dde3ea;padding:6px'>" + h.paper + "</td><td style='border:1px solid #dde3ea;padding:6px'>" + dmy(h.date) +
+      "</td><td style='border:1px solid #dde3ea;padding:6px;color:" + c + "'><b>" + (h.days < 0 ? "EXPIRED " + (-h.days) + " day" + (h.days < -1 ? "s" : "") + " ago" : h.days === 0 ? "Expires TODAY" : "in " + h.days + " day" + (h.days > 1 ? "s" : "")) + "</b></td></tr>"; }).join("");
+  var html = "<p>These vehicle papers must be renewed" + (hit.some(function (h) { return h.days < 0; }) ? " - <b style='color:#b42318'>some have already expired, the vehicle must not be used until renewed</b>" : "") + ":</p>" +
+    "<table style='border-collapse:collapse'><tr style='background:#02315B;color:#fff'><th style='padding:6px'>Vehicle</th><th style='padding:6px'>Paper</th><th style='padding:6px'>Valid till</th><th style='padding:6px'>Status</th></tr>" + rows + "</table>" +
+    "<p>After renewing, open <b>Management ▸ Vehicles</b>, type the new date and upload the new copy - the reminder stops by itself.</p>";
+  var to = String(props().getProperty("VEH_TO") || "finance@rivera.co.in,riveratap1507@gmail.com");
+  mail(to, "🚗 Vehicle papers to renew: " + hit.length + " (" + esc(hit[0].v.regNo || hit[0].v.name || "") + " " + hit[0].paper + (hit[0].days < 0 ? " expired" : hit[0].days === 0 ? " today" : " in " + hit[0].days + " d") + ")", html);
+  log("automation", "veh267", hit.length + " vehicle papers mailed");
+  return hit.length;
+}
+
+/* =============== p268: 📈 Sales - evening leads report (6:45 PM, Mon-Sat) ===============
+   Management (riveratap, Script property LEADEVE_TO) gets ONE mail: per salesperson - new leads added today, calls / visits /
+   mails / WhatsApp logged today, follow-ups that were due today: done or missed, and the full list.
+   Each salesperson gets their own mail: what they did today + follow-ups they missed + tomorrow's follow-ups. */
+function leadEve268Install() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === "leadEve268") ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger("leadEve268").timeBased().atHour(18).nearMinute(45).everyDays(1).inTimezone("Asia/Kolkata").create();
+}
+function leadEve268(force) {
+  var now = new Date(), day = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd"), P = props();
+  if (!force && (Utilities.formatDate(now, "Asia/Kolkata", "u") === "7" || P.getProperty("LEADEVE268_LAST") === day)) return { ok: true, skip: true };
+  var tom = Utilities.formatDate(new Date(now.getTime() + 864e5), "Asia/Kolkata", "yyyy-MM-dd");
+  var ist = function (iso) { try { return Utilities.formatDate(new Date(iso), "Asia/Kolkata", "yyyy-MM-dd"); } catch (e) { return ""; } };
+  var names = {}; try { users().getDataRange().getValues().slice(1).forEach(function (r) { names[String(r[0]).toLowerCase()] = r[1]; }); } catch (e) { }
+  var nm = function (e) { return names[String(e || "").toLowerCase()] || String(e || "-").split("@")[0]; };
+  var P1 = {}, per = function (e) { e = String(e || "unassigned").toLowerCase(); return P1[e] = P1[e] || { email: e, added: [], acts: [], done: [], missed: [], tomorrow: [], gen: 0 }; };
+  rows62("lead").forEach(function (l) {
+    var log = l.log || [], created = String(l.created || "").slice(0, 10) || (log[0] ? ist(log[0].at) : "");
+    if (created === day) per(l.owner || l.by).added.push(l);
+    var todayActs = log.filter(function (g) { return ist(g.at) === day; });
+    todayActs.forEach(function (g) { per(g.by || l.owner).acts.push({ l: l, g: g }); });
+    if (["won", "lost"].indexOf(String(l.stage || "")) >= 0) return;
+    var nx = String(l.next || "").slice(0, 10);
+    if (nx && nx <= day) { if (todayActs.length) per(l.owner).done.push(l); else per(l.owner).missed.push(l); }
+    else if (nx === tom) per(l.owner).tomorrow.push(l);
+  });
+  try { rows62("lg191").forEach(function (x) { if (!x.cfg && ist(x.foundAt) === day) per(x.owner).gen++; }); } catch (e) { }
+  var people = Object.keys(P1).map(function (k) { return P1[k]; }).filter(function (p) { return p.added.length || p.acts.length || p.done.length || p.missed.length || p.tomorrow.length || p.gen; });
+  people.sort(function (a, b) { return (b.added.length + b.acts.length) - (a.added.length + a.acts.length); });
+  var td = "style='border:1px solid #dde3ea;padding:5px 8px'", th = "style='padding:6px 8px;background:#02315B;color:#fff;text-align:left'";
+  var cnt = function (L) { var c = {}; L.forEach(function (a) { var t = a.g.type || "Note"; c[t] = (c[t] || 0) + 1; }); return Object.keys(c).map(function (k) { return c[k] + " " + k; }).join(", ") || "-"; };
+  var lname = function (l) { return esc(l.company || "-") + (l.city ? " <span style='color:#888'>(" + esc(l.city) + ")</span>" : ""); };
+  var detail = function (p) {
+    var h = "";
+    if (p.added.length) h += "<p style='margin:10px 0 4px'><b>🆕 New leads (" + p.added.length + ")</b></p><ul style='margin:0'>" + p.added.map(function (l) { return "<li>" + lname(l) + (l.need ? " - " + esc(String(l.need).slice(0, 90)) : "") + (l.source ? " · " + esc(l.source) : "") + (l.value ? " · ₹" + Number(l.value).toLocaleString("en-IN") : "") + "</li>"; }).join("") + "</ul>";
+    if (p.acts.length) h += "<p style='margin:10px 0 4px'><b>📞 Follow-ups done (" + p.acts.length + ")</b></p><ul style='margin:0'>" + p.acts.map(function (a) { return "<li>" + esc(a.g.type || "Note") + " · " + lname(a.l) + " - " + esc(String(a.g.text || "").slice(0, 140)) + "</li>"; }).join("") + "</ul>";
+    if (p.missed.length) h += "<p style='margin:10px 0 4px;color:#b42318'><b>⚠ Follow-ups due, NOT done (" + p.missed.length + ")</b></p><ul style='margin:0'>" + p.missed.map(function (l) { return "<li>" + lname(l) + " - due " + esc(String(l.next).slice(0, 10)) + (l.nextNote ? " · " + esc(String(l.nextNote).slice(0, 80)) : "") + (l.phone ? " · " + esc(l.phone) : "") + "</li>"; }).join("") + "</ul>";
+    if (p.tomorrow.length) h += "<p style='margin:10px 0 4px'><b>📅 Tomorrow (" + p.tomorrow.length + ")</b></p><ul style='margin:0'>" + p.tomorrow.map(function (l) { return "<li>" + lname(l) + (l.nextNote ? " - " + esc(String(l.nextNote).slice(0, 80)) : "") + "</li>"; }).join("") + "</ul>";
+    if (p.gen) h += "<p style='margin:10px 0 4px'>🔎 Lead Gen: " + p.gen + " new companies found</p>";
+    return h;
+  };
+  var tot = function (k) { return people.reduce(function (n, p) { return n + (k === "gen" ? p.gen : p[k].length); }, 0); };
+  var table = "<table style='border-collapse:collapse;font-size:13px'><tr><th " + th + ">Salesperson</th><th " + th + ">New leads</th><th " + th + ">Follow-ups done</th><th " + th + ">Due, not done</th><th " + th + ">Tomorrow</th></tr>" +
+    people.map(function (p) { return "<tr><td " + td + "><b>" + esc(nm(p.email)) + "</b></td><td " + td + ">" + p.added.length + "</td><td " + td + ">" + p.acts.length + " <span style='color:#888'>(" + cnt(p.acts) + ")</span></td><td " + td + (p.missed.length ? " ><b style='color:#b42318'>" + p.missed.length + "</b>" : ">0") + "</td><td " + td + ">" + p.tomorrow.length + "</td></tr>"; }).join("") +
+    "<tr style='background:#f5f8fc'><td " + td + "><b>Total</b></td><td " + td + "><b>" + tot("added") + "</b></td><td " + td + "><b>" + tot("acts") + "</b></td><td " + td + "><b>" + tot("missed") + "</b></td><td " + td + "><b>" + tot("tomorrow") + "</b></td></tr></table>";
+  var dd = Utilities.formatDate(now, "Asia/Kolkata", "dd MMM yyyy");
+  var mg = String(P.getProperty("LEADEVE_TO") || MGMT184);
+  mail(mg, "📈 Sales today " + dd + ": " + tot("added") + " new leads · " + tot("acts") + " follow-ups done · " + tot("missed") + " missed",
+    "<p>Today's sales activity (" + dd + "):</p>" + (people.length ? table + people.map(function (p) { return "<h3 style='margin:22px 0 4px;color:#E8711A'>" + esc(nm(p.email)) + "</h3>" + detail(p); }).join("") : "<p><b>No leads added and no follow-ups logged today.</b></p>"));
+  var sent = 1;
+  people.forEach(function (p) {
+    if (!/@/.test(p.email) || p.email === mg) return;
+    try { mail(p.email, "Your sales day " + dd + ": " + p.added.length + " new leads · " + p.acts.length + " follow-ups" + (p.missed.length ? " · " + p.missed.length + " missed" : ""),
+      "<p>Hi " + esc(nm(p.email)) + ",</p><p>Your sales activity today:</p>" + detail(p) + (p.missed.length ? "<p><b>Please call the missed ones first thing tomorrow and log it in the lead.</b></p>" : "")); sent++; } catch (e) { }
+  });
+  P.setProperty("LEADEVE268_LAST", day); log("automation", "leadeve268", sent + " mails · " + tot("added") + " new · " + tot("acts") + " acts");
+  return { ok: true, mails: sent };
+}
+
+/* =============== p269: quotation mails and their automatic follow-ups always CC info@ + Management (riveratap),
+   go from sales@rivera.co.in when the Gmail account has it under "Send mail as" (else Reply-To sales@), follow-ups after 2, 5 and 9 days.
+   Script property QUOTE_CC to change the CC list. =============== */
+function cc269() { return mails184(props().getProperty("QUOTE_CC") || "info@rivera.co.in,riveratap1507@gmail.com"); }
+function from269(o) { try { var fr = salesFrom257(); if (alias257(fr)) o.from = fr; o.replyTo = fr; } catch (e) { } return o; }
+
+/* =============== p271: 🗄 Synology inside the ERP - each department's NAS folder opens IN the app (no browser login):
+   list, open, download, upload / replace, new folder, rename, delete. Every change is made on the Synology at once,
+   and anything changed on the Synology shows here the next time the folder is opened (it is read live).
+   The server talks to the NAS through QuickConnect with one DSM login kept in Script properties:
+     NAS_URL  (default https://rivera123.sg4.quickconnect.to)   NAS_USER   NAS_PASS   (make a DSM user "erp" with read/write on the shares)
+     NAS_MAP  optional JSON  {"sales":"Sales", ...}  = which share each login sees (by the part of the email before @).
+   Admin / Management see every share. Files up to 20 MB open / upload through the app. Every write is logged. =============== */
+var NAS271_MAP = { sales: ["Sales", "CRM"], crm: ["CRM", "Sales", "Marketing"], purchase: ["Purchase"], hr: ["HR", "Daily Work Updates"], finance: ["Finance"], accounts: ["Finance"], production: ["Production"], quality: ["Quality", "IMS-RCM"], inventory: ["Inventory", "Dispatch"], store: ["Inventory"], operations: ["Operation", "Dispatch"], marketing: ["Marketing"], it: ["IT"], dispatch: ["Dispatch"], legal: ["Legal Compaliance"], gm: ["Management", "Production", "Operation"] };
+function nas271Url() { return String(props().getProperty("NAS_URL") || "https://rivera123.sg4.quickconnect.to").replace(/\/+$/, ""); }
+function nas271Sid(fresh) {
+  var C = CacheService.getScriptCache(), sid = fresh ? null : C.get("NAS271_SID"); if (sid) return sid;
+  var P = props(), u = P.getProperty("NAS_USER"), pw = P.getProperty("NAS_PASS");
+  if (!u || !pw) throw "Synology login not set yet - Admin: add NAS_USER and NAS_PASS in Script properties";
+  var r = UrlFetchApp.fetch(nas271Url() + "/webapi/entry.cgi?api=SYNO.API.Auth&version=6&method=login&session=FileStation&format=sid&account=" + encodeURIComponent(u) + "&passwd=" + encodeURIComponent(pw), { muteHttpExceptions: true, followRedirects: true });
+  var j = {}; try { j = JSON.parse(r.getContentText()); } catch (e) { throw "Synology did not answer (" + r.getResponseCode() + ") - is the NAS on?"; }
+  if (!j.success) throw "Synology login failed (code " + (j.error && j.error.code) + ") - check NAS_USER / NAS_PASS";
+  C.put("NAS271_SID", j.data.sid, 1200); return j.data.sid;
+}
+function nas271Call(q, opt, retry) {
+  var url = nas271Url() + "/webapi/entry.cgi?" + q + "&_sid=" + encodeURIComponent(nas271Sid(retry));
+  var r = UrlFetchApp.fetch(url, Object.assign({ muteHttpExceptions: true, followRedirects: true }, opt || {}));
+  var ct = String(r.getHeaders()["Content-Type"] || r.getHeaders()["content-type"] || "");
+  if (/json/i.test(ct) || /^\s*\{/.test(r.getContentText().slice(0, 5))) {
+    var j = JSON.parse(r.getContentText());
+    if (!j.success && j.error && [105, 106, 107, 119].indexOf(j.error.code) >= 0 && !retry) return nas271Call(q, opt, true);
+    if (!j.success) throw "Synology error " + (j.error && j.error.code) + (j.error && j.error.errors ? " " + JSON.stringify(j.error.errors).slice(0, 120) : "");
+    return j.data || {};
+  }
+  return r;   /* a file (download) */
+}
+function nas271Shares(me) {
+  var all = (nas271Call("api=SYNO.FileStation.List&version=2&method=list_share").shares || []).map(function (s) { return s.name; }).filter(function (n) { return !/^(#|docker|ActiveBackup|EmailBackup|Old Server|homes?$|web$|NetBackup)/i.test(n); });
+  var em = String(me.email || "").toLowerCase(), boss = me.role === "admin" || em === ADMIN || em === MGMT184 || em === String(Session.getEffectiveUser().getEmail()).toLowerCase();
+  if (boss) return all;
+  var map = NAS271_MAP; try { map = Object.assign({}, NAS271_MAP, JSON.parse(props().getProperty("NAS_MAP") || "{}")); } catch (e) { }
+  var mine = [].concat(map[em.split("@")[0]] || []);
+  return all.filter(function (n) { return mine.some(function (m) { return String(m).toLowerCase() === n.toLowerCase(); }); });
+}
+function nas271Ok(me, path, write) {
+  var share = String(path || "").split("/")[1] || ""; if (!share || /\.\./.test(path)) throw "Bad folder";
+  if (nas271Shares(me).map(function (x) { return x.toLowerCase(); }).indexOf(share.toLowerCase()) < 0) throw "You do not have this Synology folder";
+  if (write && (me.role === "viewer" || me.access === "view")) throw "View-only login";
+}
+function nas271(me, d) {
+  var op = String(d.op || "shares"), path = String(d.path || "");
+  if (op === "shares") return { ok: true, shares: nas271Shares(me) };
+  if (op === "list") {
+    nas271Ok(me, path);
+    var o = nas271Call("api=SYNO.FileStation.List&version=2&method=list&limit=2000&sort_by=name&additional=" + encodeURIComponent('["size","time"]') + "&folder_path=" + encodeURIComponent(path));
+    return { ok: true, path: path, files: (o.files || []).map(function (f) { return { name: f.name, path: f.path, dir: !!f.isdir, size: (f.additional && f.additional.size) || 0, mtime: ((f.additional && f.additional.time && f.additional.time.mtime) || 0) * 1000 }; }) };
+  }
+  if (op === "get") {
+    nas271Ok(me, path);
+    var r = nas271Call("api=SYNO.FileStation.Download&version=2&method=download&mode=download&path=" + encodeURIComponent(JSON.stringify([path])));
+    var b = r.getBlob(); if (b.getBytes().length > 20 * 1048576) throw "This file is over 20 MB - open it on a PC with the Synology drive";
+    return { ok: true, name: path.split("/").pop(), type: b.getContentType() || "application/octet-stream", b64: Utilities.base64Encode(b.getBytes()) };
+  }
+  nas271Ok(me, path, true);
+  var folder = path.replace(/\/[^\/]*$/, ""), name = path.split("/").pop();
+  if (op === "put") {
+    if (String(d.b64 || "").length > 28e6) throw "File too large (20 MB at most here)";
+    var blob = Utilities.newBlob(Utilities.base64Decode(String(d.b64 || "")), d.type || "application/octet-stream", clean(d.name || "file", 200));
+    nas271Call("api=SYNO.FileStation.Upload&version=2&method=upload", { method: "post", payload: { path: path, create_parents: "true", overwrite: "true", file: blob } });
+    log(me.email, "nas271-put", path + "/" + blob.getName()); return { ok: true };
+  }
+  if (op === "mkdir") { nas271Call("api=SYNO.FileStation.CreateFolder&version=2&method=create&folder_path=" + encodeURIComponent(JSON.stringify([folder])) + "&name=" + encodeURIComponent(JSON.stringify([clean(d.name || "New folder", 120)]))); log(me.email, "nas271-mkdir", folder + "/" + d.name); return { ok: true }; }
+  if (op === "rename") { nas271Call("api=SYNO.FileStation.Rename&version=2&method=rename&path=" + encodeURIComponent(JSON.stringify([path])) + "&name=" + encodeURIComponent(JSON.stringify([clean(d.name || name, 200)]))); log(me.email, "nas271-rename", path + " → " + d.name); return { ok: true }; }
+  if (op === "delete") {
+    var t = nas271Call("api=SYNO.FileStation.Delete&version=2&method=start&recursive=true&path=" + encodeURIComponent(JSON.stringify([path])));
+    for (var i = 0; i < 20; i++) { Utilities.sleep(700); var st = nas271Call("api=SYNO.FileStation.Delete&version=2&method=status&taskid=" + encodeURIComponent(t.taskid)); if (st.finished) break; }
+    log(me.email, "nas271-delete", path); return { ok: true };
+  }
+  throw "Unknown action";
+}
+/** Admin: run once after adding NAS_USER / NAS_PASS - checks the Synology login and lists the shares */
+function nas271Test() { var o = nas271Shares({ email: ADMIN, role: "admin" }); Logger.log(JSON.stringify(o)); return o; }
+/** Admin: checks that Google can reach the Synology through QuickConnect (no login needed) */
+function nas271Ping() { var r = UrlFetchApp.fetch(nas271Url() + "/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=SYNO.API.Auth,SYNO.FileStation.List", { muteHttpExceptions: true, followRedirects: true }); var o = { code: r.getResponseCode(), body: r.getContentText().slice(0, 300) }; Logger.log(JSON.stringify(o)); return o; }
