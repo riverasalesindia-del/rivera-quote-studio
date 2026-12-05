@@ -26239,6 +26239,56 @@ try {
   if (VIEWS.nas271) { VIEWS.nas246 = function (v) { return VIEWS.nas271.apply(this, arguments); }; const _al = allowed21; allowed21 = function (r) { if (r === "nas246") return !!AUTH.user; return _al.apply(this, arguments); }; }
 } catch (e) { console.warn("p293b", e); }
 
+
+/* =============== p294: 🗄 Synology files - like Synology itself: tap a file and it OPENS INSIDE the ERP (photo, video, audio, PDF, text)
+   with ⬇ Download / ⤢ Full screen / ✕ Close; Download now always saves (also in the Windows app). Office files show a Download card. =============== */
+try {
+  const css294 = document.createElement("style"); css294.textContent = `.pv294{position:fixed;inset:0;background:rgba(10,20,35,.88);z-index:9999;display:flex;flex-direction:column}
+  .pv294 .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;color:#fff;background:#02315B}.pv294 .bar b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem}
+  .pv294 .bar button{background:#fff;color:#02315B;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer}.pv294 .bar button.x{background:#E8711A;color:#fff}
+  .pv294 .stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px}.pv294 img,.pv294 video{max-width:100%;max-height:100%;border-radius:6px;background:#000}
+  .pv294 iframe{width:100%;height:100%;border:0;background:#fff;border-radius:6px}.pv294 pre{background:#fff;color:#111;padding:16px;border-radius:6px;max-width:1000px;width:100%;white-space:pre-wrap;max-height:100%;overflow:auto}
+  .pv294 .card{background:#fff;border-radius:10px;padding:24px;text-align:center;max-width:420px}.pv294 .spin{color:#fff;font-size:1rem}`;
+  document.head.appendChild(css294);
+  const get294 = async p2 => { const j = await AUTH.call("nas271", { op: "get", path: p2 }, 240000); const bin = atob(j.b64 || ""), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], j.name || p2.split("/").pop(), { type: j.type || "" }); };
+  const kind294 = (n, t) => /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(n) || /^image\//.test(t) ? "img" : /\.(mp4|webm|mov|m4v|ogv)$/i.test(n) || /^video\//.test(t) ? "video" : /\.(mp3|wav|m4a|ogg|aac)$/i.test(n) || /^audio\//.test(t) ? "audio" : /\.pdf$/i.test(n) || t === "application/pdf" ? "pdf" : /\.(txt|csv|log|json|xml|md)$/i.test(n) || /^text\//.test(t) ? "text" : "other";
+  const mime294 = (n, t) => (t && t !== "application/octet-stream" ? t : "") || ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", m4v: "video/mp4", mp3: "audio/mpeg", wav: "audio/wav", m4a: "audio/mp4", pdf: "application/pdf", txt: "text/plain", csv: "text/csv" })[String(n).split(".").pop().toLowerCase()] || "application/octet-stream";
+  const save294 = async f => {
+    try { if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: f.name }); const w = await h.createWritable(); await w.write(f); await w.close(); toast("Saved: " + f.name); return; } } catch (e) { if (e?.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); toast("Downloading " + f.name);
+  };
+  const open294 = async (p2, dl) => {
+    const name = p2.split("/").pop(), ov = document.createElement("div"); ov.className = "pv294";
+    ov.innerHTML = `<div class="bar"><b>${esc(name)}</b><button type="button" data-a="dl">⬇ Download</button><button type="button" data-a="fs">⤢ Full screen</button><button type="button" class="x" data-a="x">✕ Close</button></div><div class="stage"><div class="spin">Opening from the Synology…</div></div>`;
+    document.body.appendChild(ov); let file = null, url = "";
+    const close = () => { ov.remove(); if (url) URL.revokeObjectURL(url); document.removeEventListener("keydown", esc294); };
+    const esc294 = e => { if (e.key === "Escape") close(); }; document.addEventListener("keydown", esc294);
+    ov.querySelector('[data-a="x"]').onclick = close;
+    ov.querySelector('[data-a="fs"]').onclick = () => { try { (ov.requestFullscreen || ov.webkitRequestFullscreen).call(ov); } catch { } };
+    ov.querySelector('[data-a="dl"]').onclick = async () => { try { file = file || await get294(p2); save294(file); } catch (e) { toast(e.message, "bad"); } };
+    try {
+      file = await get294(p2); if (dl) { save294(file); close(); return; }
+      const k = kind294(file.name, file.type), st = ov.querySelector(".stage"); url = URL.createObjectURL(new File([file], file.name, { type: mime294(file.name, file.type) }));
+      st.innerHTML = k === "img" ? `<img src="${url}" alt="">` : k === "video" ? `<video src="${url}" controls autoplay playsinline></video>` : k === "audio" ? `<audio src="${url}" controls autoplay></audio>` : k === "pdf" ? `<iframe src="${url}"></iframe>` : k === "text" ? `<pre>${esc(await file.text())}</pre>`
+        : `<div class="card"><div style="font-size:2.4rem">📄</div><b>${esc(file.name)}</b><p class="muted">Word, Excel and other office files open in their own program. Download it and it opens on this computer.</p><button type="button" class="btn primary" id="pv294d">⬇ Download</button></div>`;
+      const d = st.querySelector("#pv294d"); if (d) d.onclick = () => save294(file);
+    } catch (e) { ov.querySelector(".stage").innerHTML = `<div class="card"><b>Could not open this file</b><p class="muted">${esc(e.message || String(e))}</p><p class="small muted">Very big files (over about 40 MB, long videos) can't come through the ERP - open them on the office PC.</p></div>`; }
+  };
+  window.nasOpen294 = open294;
+  if (VIEWS.nas271) {
+    const _v294 = VIEWS.nas271;
+    VIEWS.nas271 = async function (v) {
+      const r = await _v294.apply(this, arguments);
+      try {
+        $$("[data-n271o]", v).forEach(b => b.onclick = () => open294(b.dataset.n271o, false));
+        $$("[data-n271d]", v).forEach(b => b.onclick = () => open294(b.dataset.n271d, true));
+      } catch (e) { console.warn("p294 view", e); }
+      return r;
+    };
+    if (VIEWS.nas246) VIEWS.nas246 = function (v) { return VIEWS.nas271.apply(this, arguments); };
+  }
+} catch (e) { console.warn("p294", e); }
+
 </script>
 </body>
 </html>
