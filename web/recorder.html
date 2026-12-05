@@ -69,6 +69,11 @@ input[type=text],input[type=email],input[type=password],input[type=search]{displ
         <button class="b" id="mark" style="background:#02A9F0">★ Important</button>
       </div>
       <div class="marks" id="marks"></div>
+      <div class="row" id="vrow" style="margin-top:14px">
+        <label class="b" style="background:#E8711A;cursor:pointer" title="Opens the phone camera - the video is uploaded when you stop">📹 Record video<input id="vcam" type="file" accept="video/*" capture="environment" hidden></label>
+        <label class="b ghost" style="cursor:pointer" title="A video or audio file already on this phone / PC">📁 Upload video / audio<input id="vfile" type="file" accept="video/*,audio/*" hidden></label>
+      </div>
+      <div class="sub" id="vprog" style="margin-top:8px"></div>
     </div>
   </div>
 
@@ -183,7 +188,45 @@ const DB = () => new Promise((ok, no) => { const r = indexedDB.open("rivera-reco
 const tx = async (mode, fn) => { const d = await DB(); return new Promise((ok, no) => { const t = d.transaction("rec", mode), s = t.objectStore("rec"), r = fn(s); t.oncomplete = () => ok(r?.result); t.onerror = () => no(t.error); }); };
 const dbPut = it => tx("readwrite", s => s.put(it)), dbDel = id => tx("readwrite", s => s.delete(id)), dbAll = () => tx("readonly", s => s.getAll());
 const b64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
+/* ---- p263: 🎥 video / audio FILE - phone camera or a file; big files go up in 8 MB pieces and resume after a network drop ---- */
+const mediaSecs = f => new Promise(ok => { try { const v = document.createElement(/^audio/.test(f.type) ? "audio" : "video"), u = URL.createObjectURL(f); let done = false; const end = s => { if (done) return; done = true; URL.revokeObjectURL(u); ok(Math.round(s) || 0); }; v.preload = "metadata"; v.onloadedmetadata = () => end(isFinite(v.duration) ? v.duration : 0); v.onerror = () => end(0); setTimeout(() => end(0), 8000); v.src = u; } catch { ok(0); } });
+const guessMime = f => f.type || ({ mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", "3gp": "video/3gpp", mkv: "video/x-matroska", m4a: "audio/mp4", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac" })[(f.name.split(".").pop() || "").toLowerCase()] || "";
+async function pickedFile(inp) {
+  const f = inp.files[0]; inp.value = ""; if (!f) return;
+  if (!$("#ok201").checked) { alert("Before uploading, tell everyone the meeting was recorded, then tick the box under Meeting details."); $("#ok201").focus(); return; }
+  const mime = guessMime(f); if (!/^(video|audio)\//.test(mime)) { alert("Pick a video or audio file."); return; }
+  if (f.size > 2 * 1024 ** 3) { alert("This file is over 2 GB. Trim the video or upload it in parts."); return; }
+  setState("Reading the file…");
+  const s = await mediaSecs(f);
+  const item = { id: (crypto.randomUUID?.() || String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 32).toLowerCase(), at: Date.now(), title: $("#title").value.trim() || ((/^video/.test(mime) ? "Video " : "Recording ") + new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })), people: PICK.slice(), secs: s, mime, marks: [], blob: f, name: f.name, big: true };
+  try { await dbPut(item); } catch { }
+  $("#title").value = ""; PICK = []; drawChips(); $("#ok201").checked = false;
+  await upload(item);
+}
+$("#vcam").onchange = e => pickedFile(e.target); $("#vfile").onchange = e => pickedFile(e.target);
+async function uploadBig(it) {
+  const size = it.blob.size, MB = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0);
+  let j = await call("rec201", { op: "vstart", id: it.id, title: it.title, people: it.people, secs: it.secs, mime: it.mime, size, name: it.name || "", marks: it.marks, ok201: true });
+  if (j.already) return;
+  let off = j.next || 0, piece = j.piece || 8388608, fails = 0;
+  while (off < size) {
+    const part = it.blob.slice(off, Math.min(size, off + piece));
+    const pct = Math.floor(off / size * 100); setState("Uploading " + pct + "% (" + MB(off) + " of " + MB(size) + " MB) - keep this page open"); $("#vprog").textContent = "⬆ " + it.title + " · " + pct + "%";
+    try { j = await call("rec201", { op: "vchunk", id: it.id, off, b64: await b64(part) }); off = j.done ? size : j.next; fails = 0; }
+    catch (e) {
+      if (++fails > 4) throw e;
+      await new Promise(r => setTimeout(r, 3000 * fails));
+      try { const st = await call("rec201", { op: "vstat", id: it.id }); if (st.done) { off = size; break; } off = st.next; } catch { }
+    }
+  }
+  $("#vprog").textContent = "";
+}
 async function upload(it) {
+  if (it.big || it.blob.size > 30 * 1048576) {
+    try { await uploadBig(it); await dbDel(it.id).catch(() => { }); setState("✓ Uploaded. Notes come by mail in about 20-40 minutes (video takes longer)."); loadList(); }
+    catch (e) { $("#vprog").textContent = ""; setState("Not uploaded yet - press Upload now under Waiting to upload. " + e.message); }
+    drawPend(); return;
+  }
   try {
     setState("Uploading " + mm(it.secs) + " (" + Math.round(it.blob.size / 1024) + " KB)…");
     await call("rec201", { op: "up", id: it.id, title: it.title, people: it.people, secs: it.secs, mime: it.mime, marks: it.marks, ok201: true, b64: await b64(it.blob) });
