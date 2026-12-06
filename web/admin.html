@@ -26550,6 +26550,57 @@ table.t.u308 tbody tr.h308{display:none}
 @media print{.u308-bar{display:none}table.t.u308 tbody tr.h308{display:table-row}}
 </style>`);
 
+/* ===================== p320: Tender search speed — "‹ Previous · 3 of 12 · Next ›" inside the tender details panel (Tender247-style flip-through):
+   read one tender, tap Next (or press → / ←) and the next tender on the list opens in the same panel — no closing and re-opening.
+   It follows the list on screen (hidden "Not for us" tenders are skipped; with "Not seen yet" on, only those). Client-side only — no server change ===================== */
+{
+  const list320 = () => {
+    if (STATE.route !== "tdb") return [];
+    const S = TDB(); if (S.tab !== "search") return [];
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d, rows = d?.rows || [];
+    const tbl = $("#tdbBody table.t"), trs = tbl ? $$("tbody > tr", tbl) : [];
+    if (!rows.length || trs.length !== rows.length) return rows;
+    return rows.filter((r, i) => getComputedStyle(trs[i]).display !== "none");
+  };
+  const go320 = (L, i) => {
+    const r = L[i]; if (!r) return;
+    drawer26(r);
+    const tr = $$("#tdbBody table.t tbody tr").find(t => t.dataset.b271 === r.bid);
+    tr?.scrollIntoView?.({ block: "nearest" });
+  };
+  const _drawer320 = drawer26;
+  drawer26 = function (r) {
+    const out = _drawer320.apply(this, arguments);
+    try {
+      const D = $("#dr26"), L = list320(), i = r?.bid ? L.findIndex(x => x.bid === r.bid) : -1;
+      if (D && i >= 0 && L.length > 1 && !$(".n320", D)) {
+        const x = $("#dr26x", D);
+        x?.insertAdjacentHTML("beforebegin", `<div class="n320" role="group" aria-label="Move through the list">
+          <button type="button" class="btn sm ghost" id="n320p" ${i ? "" : "disabled"} title="Previous tender (←)" aria-label="Previous tender">‹</button>
+          <span class="small muted">${i + 1} of ${L.length}</span>
+          <button type="button" class="btn sm ghost" id="n320n" ${i < L.length - 1 ? "" : "disabled"} title="Next tender (→)" aria-label="Next tender">›</button></div>`);
+        D.dataset.i320 = i;
+        $("#n320p", D)?.addEventListener("click", () => go320(L, i - 1));
+        $("#n320n", D)?.addEventListener("click", () => go320(L, i + 1));
+      }
+    } catch (e) { console.warn("p320", e); }
+    return out;
+  };
+  addEventListener("keydown", e => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const D = $("#dr26"); if (!D || D.dataset.i320 == null) return;
+    const t = e.target, tag = (t?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable) return;
+    const b = $(e.key === "ArrowRight" ? "#n320n" : "#n320p", D); if (!b || b.disabled) return;
+    e.preventDefault(); b.click();
+  });
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.n320{display:flex;align-items:center;gap:4px;margin-left:auto;white-space:nowrap}
+.n320 .btn{min-width:32px;font-size:1.05rem;line-height:1}
+@media print{.n320{display:none}}
+</style>`);
+
 boot();
 
 
