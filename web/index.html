@@ -356,6 +356,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--sunk)}
 <input type="file" id="importPick" hidden accept=".json">
 <script>window.__RIVERA_LINKS__ = {"site":"https://riverasalesindia-del.github.io/rivera-quote-studio/","apk":"https://github.com/riverasalesindia-del/rivera-quote-studio/releases/latest/download/RiveraQuoteStudio.apk","win":"https://github.com/riverasalesindia-del/rivera-quote-studio/releases/latest/download/RiveraQuoteStudio-Setup.exe","winPortable":"https://github.com/riverasalesindia-del/rivera-quote-studio/releases/latest/download/RiveraQuoteStudio-Portable.exe"};window.__RIVERA_AUTH__ = {"api":"https://script.google.com/macros/s/AKfycbyQ2QR_G9qbU7KaCBVa6gO9w0hRkVeaSiqqCNOVAjQaVolGdUmgfy0FWQis14vo_By3/exec"};</script>
 <script>
+/* p298: in a sandboxed preview (file viewer) the browser refuses to change the address - keep going instead of stopping with a blank page */
+try { ["replaceState", "pushState"].forEach(k => { const f = history[k].bind(history); history[k] = function () { try { return f.apply(null, arguments); } catch (e) { console.warn("history." + k + " blocked here", e.message); } }; }); } catch { }
+
 "use strict";
 /* ========= Rivera ERP — core ========= */
 const LIBS = {
@@ -363,7 +366,8 @@ const LIBS = {
   pdflib: "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js",
   pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs",
   pdfjsWorker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs",
-  sheetjs: "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+  sheetjs: "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+  mammoth: "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"
 };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -1983,11 +1987,15 @@ function drawIns() {
 /* p266: 🟠 live copper rate (LME + India, base value without GST) pulled by the server every hour - shown above the ladder, one tap to use it */
 let CU266 = null, CU266P = null;
 function cu266Load(force) { if (CU266P && !force) return CU266P; CU266P = (typeof AUTH !== "undefined" && AUTH.call ? AUTH.call("cu266", force ? { op: "refresh" } : {}) : Promise.reject(new Error("offline"))).then(j => { CU266 = j.cu || null; return CU266; }).catch(() => null); return CU266P; }
+/* p297: ONE copper rate for quotations, base value without GST: Mumbai (BME) Copper cathode LME++ - the real Indian market price for
+   cathode, ex-GST; if BME is not there: India rate (world spot in ₹), then LME × US$. LME and India stay as reference only. */
+function cuQuote297(o) { if (!o) return { kg: 0, src: "" }; const c = (o.bme?.items || []).find(x => /cathod/i.test(x.name)); if (c?.rate) return { kg: Math.round(c.rate), src: "BME / Mumbai " + c.name + (o.bme.date ? " (" + o.bme.date + ")" : "") }; if (o.india?.kg) return { kg: Math.round(o.india.kg), src: "India rate (world spot in ₹)" }; if (o.lmeKg) return { kg: Math.round(o.lmeKg), src: "LME cash × US$" }; return { kg: 0, src: "" }; }
 function cu266Strip() {
   const o = CU266; if (!o) return `<div class="muted small" style="margin-bottom:10px">Live copper rate: loading…</div>`;
-  const ik = o.india?.kg || 0, f = v => v ? "₹" + fmt(v, "INR", 0) : "—";
+  const ik = o.india?.kg || 0, f = v => v ? "₹" + fmt(v, "INR", 0) : "—", Q = cuQuote297(o);
   return `<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px 12px;border-radius:10px;background:#fff7ef;border:1px solid #f6d6b5">
-    <b>🟠 Live copper (base, no GST)</b>
+    ${Q.kg ? `<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:1.05rem">Rate for the quotation: ₹${fmt(Q.kg, "INR", 0)}/kg</b><span class="chip ok">base value · no GST</span><span class="small muted">${esc(Q.src)} · with 18 % GST it would be ₹${fmt(Math.round(Q.kg * 1.18), "INR", 0)}/kg (GST is added only on the invoice)</span><button class="btn sm primary" type="button" data-cu266="${Q.kg}">Use ₹${fmt(Q.kg, "INR", 0)}/kg</button></div>` : ""}
+    <b>🟠 Other copper rates (all base, no GST)</b>
     <span class="chip">LME ${f(o.lmeKg)}/kg${o.lme ? ` <span class="muted small">· US$${fmt(o.lme.cash, "INR", 0)}/t · ${esc(o.lme.date)}</span>` : ""}</span>
     <span class="chip">India ${f(ik)}/kg</span>
     ${(o.bme?.items || []).length ? `<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b class="small">BME / Mumbai ${esc(o.bme.date || "")}:</b>${o.bme.items.map(x => `<button class="btn sm ghost" type="button" data-cu266="${x.rate}" title="Use ${esc(x.name)} in the workings">${esc(x.name)} ₹${fmt(x.rate, "INR", 0)}</button>`).join("")}</div>` : ""}
@@ -1997,7 +2005,7 @@ function cu266Strip() {
 function drawSens(c) {
   const w = STATE.work, el = $("#sens"); if (!el) return;
   if (!CU266) cu266Load().then(o => { if (o && $("#sens")) drawSens(calc(STATE.work)); });
-  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price) || Math.round(CU266?.india?.kg || CU266?.lmeKg || 0);
+  const cuRow = w.rows.find(r => r.mode === "kg"); const base = num(cuRow?.price) || Math.round(cuQuote297(CU266).kg || 0);
   const at = rate => { const ww = clone(w); ww.override = null; ww.rows.forEach(r => { if (r.mode === "kg") r.price = rate; }); return calc(ww); };
   const steps = [-200, -100, 0, 100, 200].map(d => base + d).filter(v => v > 0);
   el.innerHTML = cu266Strip() + `<div class="grid g2"><div><h3 style="margin-bottom:6px">Copper ₹/kg</h3><table class="t"><thead><tr><th class="n">Copper</th><th class="n">Rate/coil</th><th class="n">Job total</th></tr></thead><tbody>${steps.map(s => { const k = at(s); return `<tr${s === base ? ' class="sum"' : ""}><td class="n mono">₹${fmt(s, "INR", 0)}</td><td class="n mono">${fmt(k.quoted, "INR", 0)}</td><td class="n mono">${compactINR(k.quotedTotal)}</td></tr>`; }).join("")}</tbody></table></div>
@@ -10814,6 +10822,10 @@ const pg62 = t => { const P = AUTH.user?.pages; return adm62() || (Array.isArray
 const nm62 = e => (W62.team.find(u => u.email === e) || {}).name || who28(e);
 const now62 = () => new Date().toISOString();
 const hm62 = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+/* p258: a work line's time is shown as HOURS only (never From - To); old lines with only From / To are turned into hours */
+const wkMin258 = i => !i ? 0 : +i.hrs > 0 ? Math.round(+i.hrs * 60) : (/^\d\d:\d\d/.test(i.from || i.pfrom || "") && /^\d\d:\d\d/.test(/^\d\d:/.test(i.to || "") ? i.to : i.pto || "")) ? mins62(i.from || i.pfrom, /^\d\d:/.test(i.to || "") ? i.to : i.pto) : 0;
+const HRS258 = [0.25, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8];
+const t2m258 = s => /^\d\d:\d\d/.test(s || "") ? +s.slice(0, 2) * 60 + +s.slice(3, 5) : 0, m2t258 = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
 const mins62 = (a, b) => { if (!a || !b) return 0; const m = (+b.slice(0, 2) * 60 + +b.slice(3, 5)) - (+a.slice(0, 2) * 60 + +a.slice(3, 5)); return m > 0 ? m : 0; };
 const dur62 = m => m ? `${Math.floor(m / 60) ? Math.floor(m / 60) + "h " : ""}${m % 60 ? (m % 60) + "m" : ""}`.trim() : "";
 const dmy62 = s => s ? new Date(String(s).slice(0, 10) + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "";
@@ -10989,7 +11001,7 @@ async function dayPdf62(day = todayISO()) {
     const ev = K.filter(x => x.to === u.email).flatMap(x => (x.log || []).filter(l => String(l.at).slice(0, 10) === day).map(l => ({ ...l, title: x.title, no: x.no }))).sort((a, b) => String(a.at).localeCompare(String(b.at)));
     const du = D.find(x => x.who === u.email);
     if (!ev.length && !du) return "";
-    return `<h2>${esc(u.name)}</h2>${du ? `<table><tr><th>Work</th><th>From</th><th>To</th><th>Time</th><th>Status</th></tr>${du.items.map(i => `<tr><td>${esc(i.title)}</td><td>${esc(i.from)}</td><td>${esc(i.to)}</td><td>${dur62(mins62(i.from, i.to))}</td><td>${{ done: "Completed", progress: "In progress", pending: "Pending" }[i.state] || ""}</td></tr>`).join("")}</table>${du.remarks ? `<p><i>Remarks: ${esc(du.remarks)}</i></p>` : ""}` : "<p><i>Daily update not sent.</i></p>"}
+    return `<h2>${esc(u.name)}</h2>${du ? `<table><tr><th>Work</th><th>Hours</th><th>Status</th></tr>${du.items.map(i => `<tr><td>${esc(i.title)}</td><td>${dur62(wkMin258(i))}</td><td>${{ done: "Completed", progress: "In progress", pending: "Pending" }[i.state] || ""}</td></tr>`).join("")}</table>${du.remarks ? `<p><i>Remarks: ${esc(du.remarks)}</i></p>` : ""}` : "<p><i>Daily update not sent.</i></p>"}
       ${ev.length ? `<table><tr><th>Time</th><th>Work</th><th>What</th><th>By</th></tr>${ev.map(l => `<tr><td>${new Date(l.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</td><td>${esc(l.no || "")} ${esc(l.title)}</td><td>${esc(l.type)}${l.text ? " - " + esc(l.text) : ""}</td><td>${esc(nm62(l.by))}</td></tr>`).join("")}</table>` : ""}`;
   }).join("");
   printHtml28("Today's work " + day, `${await lhImg62()}<h1>Today's work - ${dmy62(day)}</h1><p>Every work assigned and updated today, with the time${all ? "" : " (" + esc(nm62(me)) + ")"}.</p>${sec || "<p>No work was assigned or updated on this day.</p>"}`);
@@ -11582,33 +11594,35 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 /* ---------- Worklist (today's plan) with From / To time ---------- */
 const plnDraft64 = () => (W62.pl64 ||= []);
 plan62 = function () {
-  const P = planToday62().sort((a, b) => String(a.pfrom || "").localeCompare(String(b.pfrom || ""))), D = plnDraft64(), last = [...P.map(x => x.pto), ...D.map(x => x.to)].filter(Boolean).sort().pop() || "";
-  return `<section class="panel"><div class="body"><p class="small muted" style="margin-top:0">Write what you will do today - every work with its <b>From</b> and <b>To</b> time. Management sees the plans at 10:45; in the evening the Daily update is filled from here.</p>
-    ${P.length ? `<div class="stack" style="gap:6px;margin-bottom:12px">${P.map(x => `<div class="pl62" data-pid="${x.id}"><span class="chip navy" style="white-space:nowrap">${esc(x.pfrom || "--:--")} - ${esc(x.pto || "--:--")}</span><span class="pl62-t">${esc(x.title)}</span><span class="chip">${x.pct || 0}%</span>${x.status !== "done" ? `<button type="button" class="btn sm" data-pe="${x.id}" title="Edit">✏️</button><button type="button" class="btn sm" data-pd="${x.id}" title="Remove">🗑️</button>` : '<span class="chip ok">Completed</span>'}</div>`).join("")}</div>` : ""}
-    ${D.length ? `<div class="stack" style="gap:6px;margin-bottom:8px">${D.map((x, i) => `<div class="pl62" style="border-style:dashed"><span class="chip warn" style="white-space:nowrap">${esc(x.from)} - ${esc(x.to)}</span><span class="pl62-t">${esc(x.title)}</span><button type="button" class="btn sm" data-px="${i}" title="Remove">🗑️</button></div>`).join("")}</div>` : ""}
-    <div class="du62-add" style="margin-top:0;border-top:0;padding-top:0"><input id="pl64t" placeholder="Work you will do…" maxlength="200"><label>From<input type="time" id="pl64f" value="${esc(last)}"></label><label>To<input type="time" id="pl64to"></label><button type="button" class="btn sm" id="pl64a">+ Add</button></div>
+  const P = planToday62().sort((a, b) => String(a.pfrom || "").localeCompare(String(b.pfrom || ""))), D = plnDraft64();
+  const tot = P.reduce((a, x) => a + wkMin258(x), 0) + D.reduce((a, x) => a + Math.round((+x.hrs || 0) * 60), 0);
+  return `<section class="panel"><div class="body"><p class="small muted" style="margin-top:0">Write what you will do today - for every work just choose the <b>hours</b>. Management sees the plans at 10:45; in the evening the Daily update is filled from here.${tot ? ` <b style="color:#02315B">Total ${dur62(tot)}</b>` : ""}</p>
+    ${P.length ? `<div class="stack" style="gap:6px;margin-bottom:12px">${P.map(x => `<div class="pl62" data-pid="${x.id}"><span class="chip navy" style="white-space:nowrap">${dur62(wkMin258(x)) || "--"}</span><span class="pl62-t">${esc(x.title)}</span><span class="chip">${x.pct || 0}%</span>${x.status !== "done" ? `<button type="button" class="btn sm" data-pe="${x.id}" title="Edit">✏️</button><button type="button" class="btn sm" data-pd="${x.id}" title="Remove">🗑️</button>` : '<span class="chip ok">Completed</span>'}</div>`).join("")}</div>` : ""}
+    ${D.length ? `<div class="stack" style="gap:6px;margin-bottom:8px">${D.map((x, i) => `<div class="pl62" style="border-style:dashed"><span class="chip warn" style="white-space:nowrap">${dur62(Math.round((+x.hrs || 0) * 60))}</span><span class="pl62-t">${esc(x.title)}</span><button type="button" class="btn sm" data-px="${i}" title="Remove">🗑️</button></div>`).join("")}</div>` : ""}
+    <div class="du62-add" style="margin-top:0;border-top:0;padding-top:0"><input id="pl64t" placeholder="Work you will do…" maxlength="200"><label>Hours<select id="pl64h" style="height:40px;border:1.5px solid #dfe5ee;border-radius:8px;padding:0 10px;font:inherit;font-weight:700;color:#0b2a57">${HRS258.map(h => `<option value="${h}" ${h === 1 ? "selected" : ""}>${dur62(h * 60)}</option>`).join("")}</select></label><button type="button" class="btn sm" id="pl64a">+ Add</button></div>
     <button type="button" class="btn primary block" id="pl62s" style="margin-top:10px;background:#7b3fa0">${P.length ? "Add to today's worklist" : "Send today's worklist"}${D.length ? ` (${D.length})` : ""}</button></div></section>`;
 };
 wirePlan62 = function (v) {
   const s = $("#pl62s", v); if (!s) return; const D = plnDraft64();
-  const add = () => { const t = $("#pl64t", v).value.trim(), f = $("#pl64f", v).value, to = $("#pl64to", v).value; if (!t) { $("#pl64t", v).focus(); return false; } if (!f || !to) { toast("Add the From and To time for this work", "bad"); (f ? $("#pl64to", v) : $("#pl64f", v)).focus(); return false; } if (to <= f) { toast('"To" time must be after "From" time', "bad"); return false; } D.push({ title: t, from: f, to }); render(); setTimeout(() => $("#pl64t")?.focus(), 50); return true; };
+  const add = () => { const t = $("#pl64t", v).value.trim(), h = +$("#pl64h", v).value || 1; if (!t) { $("#pl64t", v).focus(); return false; } D.push({ title: t, hrs: h }); render(); setTimeout(() => $("#pl64t")?.focus(), 50); return true; };
   $("#pl64a", v).onclick = add; $("#pl64t", v).onkeydown = e => { if (e.key === "Enter") add(); };
   $$("[data-px]", v).forEach(b => b.onclick = () => { D.splice(+b.dataset.px, 1); render(); });
   s.onclick = async () => {
     if ($("#pl64t", v).value.trim() && !add()) return;
-    if (!D.length) return toast("Add at least one work with From and To time", "bad");
-    const recs = D.map(x => ({ kind: "wk", title: x.title, pfrom: x.from, pto: x.to, from: me28(), fromName: AUTH.user?.name || "", to: me28(), toName: AUTH.user?.name || "", src: "plan", day: todayISO(), status: "accepted", pct: 0, created: now62() }));
+    if (!D.length) return toast("Add at least one work with its hours", "bad");
+    let c = Math.max(540, ...planToday62().map(x => t2m258(x.pto)));
+    const recs = D.map(x => { const h = +x.hrs || (x.from && x.to ? mins62(x.from, x.to) / 60 : 1), pf = m2t258(Math.min(c, 1430)); c = Math.min(c + h * 60, 1439); return { kind: "wk", title: x.title, hrs: h, pfrom: pf, pto: m2t258(c), from: me28(), fromName: AUTH.user?.name || "", to: me28(), toName: AUTH.user?.name || "", src: "plan", day: todayISO(), status: "accepted", pct: 0, created: now62() }; });
     if (await save28(s, recs, `Today's worklist saved (${recs.length})`)) { W62.pl64 = []; render(); }
   };
-  $$("[data-pe]", v).forEach(b => b.onclick = () => { const x = BIZ.rows[b.dataset.pe], row = b.closest(".pl62"); row.innerHTML = `<input type="time" class="pe64f" value="${esc(x.pfrom || "")}"><input type="time" class="pe64t" value="${esc(x.pto || "")}"><input class="pl62-i" maxlength="200" value="${esc(x.title)}"><button type="button" class="btn sm primary">Save</button>`; const i = $(".pl62-i", row); i.focus();
-    const go = async () => { const t = i.value.trim(), f = $(".pe64f", row).value, to = $(".pe64t", row).value; if (!t) return; if (!f || !to || to <= f) return toast("From and To time are needed (To after From)", "bad"); const r = { ...x, title: t, pfrom: f, pto: to }; logAdd28(r, "Edited", `${f}-${to} ${t}`); if (await save28(null, r, "Worklist updated")) render(); };
+  $$("[data-pe]", v).forEach(b => b.onclick = () => { const x = BIZ.rows[b.dataset.pe], row = b.closest(".pl62"); const cur = wkMin258(x) / 60; row.innerHTML = `<select class="pe64h" style="height:36px;border:1.5px solid #dfe5ee;border-radius:8px;font:inherit;font-weight:700">${[...new Set([...HRS258, ...(cur > 0 ? [cur] : [])])].sort((a, b) => a - b).map(h => `<option value="${h}" ${h === (cur || 1) ? "selected" : ""}>${dur62(Math.round(h * 60))}</option>`).join("")}</select><input class="pl62-i" maxlength="200" value="${esc(x.title)}"><button type="button" class="btn sm primary">Save</button>`; const i = $(".pl62-i", row); i.focus();
+    const go = async () => { const t = i.value.trim(), h = +$(".pe64h", row).value || 1; if (!t) return; const f = /^\d\d:\d\d/.test(x.pfrom || "") ? x.pfrom : "09:00"; const r = { ...x, title: t, hrs: h, pfrom: f, pto: m2t258(Math.min(t2m258(f) + h * 60, 1439)) }; logAdd28(r, "Edited", `${dur62(Math.round(h * 60))} ${t}`); if (await save28(null, r, "Worklist updated")) render(); };
     $("button", row).onclick = go; i.onkeydown = e => { if (e.key === "Enter") go(); }; });
   $$("[data-pd]", v).forEach(b => b.onclick = async () => { if (false && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Remove?"; return; } const r = { ...BIZ.rows[b.dataset.pd], status: "cancelled" }; logAdd28(r, "Removed", "from today's worklist"); if (await save28(null, r, "Removed")) render(); });
 };
 duItems62 = function () {
   const d = duMine62(); if (d && d.items) return JSON.parse(JSON.stringify(d.items));
   if (W62.draft?.day === todayISO()) return W62.draft.items;
-  return planToday62().sort((a, b) => String(a.pfrom || "").localeCompare(String(b.pfrom || ""))).map(x => ({ title: x.title, state: x.status === "done" ? "done" : "progress", from: x.pfrom || "", to: x.pto || "", wk: x.id }));
+  return planToday62().sort((a, b) => String(a.pfrom || "").localeCompare(String(b.pfrom || ""))).map(x => ({ title: x.title, state: x.status === "done" ? "done" : "progress", from: x.pfrom || "", to: x.pto || "", hrs: +x.hrs || (wkMin258(x) / 60) || 0, wk: x.id }));
 };
 /* the morning mail's button opens #plan → Work Board ▸ Worklist */
 ROUTES.push(["plan", "Worklist", "check28"]); if (typeof ALWAYS34 !== "undefined") ALWAYS34.push("plan");
@@ -11817,7 +11831,7 @@ function updItems65() {
   const d = updMine65(); let items;
   if (d?.items?.length) items = JSON.parse(JSON.stringify(d.items));
   else {
-    const plan = planToday62().map(x => ({ title: x.title, state: x.status === "done" ? "done" : x.status === "pending" ? "pending" : "progress", pct: +x.pct || 0, from: x.pfrom || "", to: x.pto || "", wk: x.id }));
+    const plan = planToday62().map(x => ({ title: x.title, state: x.status === "done" ? "done" : x.status === "pending" ? "pending" : "progress", pct: +x.pct || 0, from: x.pfrom || "", to: x.pto || "", hrs: +x.hrs || (wkMin258(x) / 60) || 0, wk: x.id }));
     const given = myWk62().filter(x => x.src !== "plan" && !["done", "cancelled"].includes(x.status) && !plan.some(p => p.wk === x.id)).map(x => ({ title: x.title, state: x.status === "done" ? "done" : x.status === "pending" ? "pending" : "progress", pct: +x.pct || 0, from: "", to: "", wk: x.id, given: nm62(x.from) }));
     items = [...plan, ...given];
   }
@@ -11836,7 +11850,7 @@ function upd65() {
     <label class="f" style="margin-top:10px">Remarks (optional)<textarea id="u65r" rows="2">${esc(W62.u65.remarks || "")}</textarea></label>
     <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn" id="u65p" style="flex:1;border-color:#7b3fa0;color:#7b3fa0">💾 Save plan (morning)</button><button type="button" class="btn primary" id="u65s" style="flex:1">${sent ? "Update and send again" : "📤 Send work update (evening)"}</button><button type="button" class="btn" id="u65pdf">📄 PDF</button></div>
     <p class="small muted">Morning: add each work with From and To time and tap Save plan - Management sees all plans at 10:45. Evening: mark Completed / In progress / Pending and tap Send - Management gets one report with the PDF at 6:35 PM.</p></div></section>
-    ${H.length || tv ? `<section class="panel"><header><h2>Earlier days</h2>${tv ? `<select id="h66" aria-label="Whose updates">${[...new Map(all28("wd").map(x => [x.who, x.whoName || nm62(x.who)])).entries(), [me28(), AUTH.user?.name || "Me"]].filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([e, n]) => `<option value="${esc(e)}" ${e === hw ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}<span class="small muted">${H.length} day${H.length === 1 ? "" : "s"}</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Date</th><th>Work</th><th>Time</th><th>Status</th></tr></thead><tbody>${H.slice(0, 60).map(h => h.items.map((i, k) => `<tr>${k === 0 ? `<td rowspan="${h.items.length}" style="vertical-align:top;white-space:nowrap"><b>${esc(dmy62(h.day))}</b> <button type="button" class="btn sm" data-eday="${h.id}" title="Edit this day" aria-label="Edit this day">✏️</button>${h.late ? '<div class="small" style="color:#c0392b">late</div>' : ""}</td>` : ""}<td>${esc(i.title)}</td><td style="white-space:nowrap">${esc(i.from || "")}${i.to ? " - " + esc(i.to) : ""}</td><td>${{ done: "Completed", progress: "In progress", pending: "Pending" }[i.state] || esc(i.state || "")}${i.pct != null && i.state !== "done" ? ` <span class="chip" style="background:${pcol62(i.pct)};color:#fff">${+i.pct || 0}%</span>` : ""}</td></tr>`).join("")).join("")}</tbody></table></div></section>` : ""}`;
+    ${H.length || tv ? `<section class="panel"><header><h2>Earlier days</h2>${tv ? `<select id="h66" aria-label="Whose updates">${[...new Map(all28("wd").map(x => [x.who, x.whoName || nm62(x.who)])).entries(), [me28(), AUTH.user?.name || "Me"]].filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([e, n]) => `<option value="${esc(e)}" ${e === hw ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>` : ""}<span class="small muted">${H.length} day${H.length === 1 ? "" : "s"}</span></header><div class="body" style="overflow:auto"><table class="t"><thead><tr><th>Date</th><th>Work</th><th>Time</th><th>Status</th></tr></thead><tbody>${H.slice(0, 60).map(h => h.items.map((i, k) => `<tr>${k === 0 ? `<td rowspan="${h.items.length}" style="vertical-align:top;white-space:nowrap"><b>${esc(dmy62(h.day))}</b> <button type="button" class="btn sm" data-eday="${h.id}" title="Edit this day" aria-label="Edit this day">✏️</button>${h.late ? '<div class="small" style="color:#c0392b">late</div>' : ""}</td>` : ""}<td>${esc(i.title)}</td><td style="white-space:nowrap">${dur62(wkMin258(i))}</td><td>${{ done: "Completed", progress: "In progress", pending: "Pending" }[i.state] || esc(i.state || "")}${i.pct != null && i.state !== "done" ? ` <span class="chip" style="background:${pcol62(i.pct)};color:#fff">${+i.pct || 0}%</span>` : ""}</td></tr>`).join("")).join("")}</tbody></table></div></section>` : ""}`;
 }
 function keep65() {
   clearTimeout(W62.k65); W62.k65 = setTimeout(async () => { const S = W62.u65; if (!S || !S.items.length) return; const old = updMine65();
@@ -11868,7 +11882,7 @@ function wireUpd65(v) {
     if (!check()) return;
     const recs = [];
     /* every row is a work on today's plan (so Management sees it at 10:45); a row from work given by someone keeps its own record */
-    I.forEach(i => { if (i.wk && BIZ.rows[i.wk]) { const w = { ...BIZ.rows[i.wk] }, ch = w.src === "plan" && (w.pfrom !== i.from || w.pto !== i.to || w.title !== i.title); if (ch) Object.assign(w, { pfrom: i.from, pto: i.to, title: i.title }); const pc = +i.pct || 0, pch = (+w.pct || 0) !== pc; if (pch) w.pct = pc; if (send && w.status !== i.state && !(i.state === "progress" && w.status === "accepted")) { w.status = i.state; if (i.state === "done") { w.pct = 100; w.doneAt = now62(); } logAdd28(w, "Work update", `${i.state} ${pc}%`); recs.push(w); } else if (ch || pch) { if (pch) logAdd28(w, "Progress", pc + "%"); recs.push(w); } }
+    I.forEach(i => { if (i.wk && BIZ.rows[i.wk]) { const w = { ...BIZ.rows[i.wk] }, ch = w.src === "plan" && (w.pfrom !== i.from || w.pto !== i.to || w.title !== i.title); if (ch) Object.assign(w, { pfrom: i.from, pto: i.to, hrs: +i.hrs || w.hrs || 0, title: i.title }); const pc = +i.pct || 0, pch = (+w.pct || 0) !== pc; if (pch) w.pct = pc; if (send && w.status !== i.state && !(i.state === "progress" && w.status === "accepted")) { w.status = i.state; if (i.state === "done") { w.pct = 100; w.doneAt = now62(); } logAdd28(w, "Work update", `${i.state} ${pc}%`); recs.push(w); } else if (ch || pch) { if (pch) logAdd28(w, "Progress", pc + "%"); recs.push(w); } }
       else { const w = { kind: "wk", title: i.title, pfrom: i.from, pto: i.to, from: me28(), fromName: AUTH.user?.name || "", to: me28(), toName: AUTH.user?.name || "", src: "plan", day: todayISO(), status: send && i.state === "done" ? "done" : "accepted", pct: +i.pct || 0, created: now62(), _tmp: Math.random().toString(36).slice(2) }; i._tmp = w._tmp; recs.push(w); } });
     const old = updMine65(), wd = { ...(old || { kind: "wd" }), who: me28(), whoName: AUTH.user?.name || "", day: todayISO(), items: I.map(i => ({ title: i.title, state: i.state, pct: +i.pct || 0, from: i.from, to: i.to, wk: i.wk || "" })), remarks: (S.remarks || "").trim(), plannedAt: old?.plannedAt || now62() };
     if (send) { wd.submittedAt = now62(); wd.late = hm62() > "18:30"; }
@@ -12056,7 +12070,7 @@ updItems65 = function () {
   let items;
   if (d?.items?.length) items = JSON.parse(JSON.stringify(d.items)).map(i => ({ ...i, carried: i.carried ?? open.some(o => o.title === i.title), since: i.since || (open.some(o => o.title === i.title) ? since(i.title) : "") }));
   else {
-    const plan = planToday62().map(x => ({ title: x.title, state: x.status === "done" ? "done" : x.status === "pending" ? "pending" : "progress", pct: +x.pct || 0, from: x.pfrom || "", to: x.pto || "", wk: x.id }));
+    const plan = planToday62().map(x => ({ title: x.title, state: x.status === "done" ? "done" : x.status === "pending" ? "pending" : "progress", pct: +x.pct || 0, from: x.pfrom || "", to: x.pto || "", hrs: +x.hrs || (wkMin258(x) / 60) || 0, wk: x.id }));
     const given = myWk62().filter(x => x.src !== "plan" && !["done", "cancelled"].includes(x.status) && !plan.some(p => p.wk === x.id)).map(x => ({ title: x.title, state: x.status === "pending" ? "pending" : "progress", pct: +x.pct || 0, from: "", to: "", wk: x.id, given: nm62(x.from), due: x.due || "" }));
     const car = open.filter(o => !plan.some(p => p.title === o.title) && !given.some(g => g.title === o.title)).map(o => ({ title: o.title, state: "pending", pct: +o.pct || 0, from: "", to: "", wk: o.wk || "", carried: true, since: since(o.title) }));
     items = [...given, ...car, ...plan];
@@ -12100,7 +12114,7 @@ upd65 = function () {
         <div class="o68-muted o68-hint">From and To time is needed for every work. "To" of one task fills "From" of the next.</div></form></div>
     <div class="o68-card"><div class="o68-h">Remarks <span class="o68-muted" style="font-weight:400">(optional)</span></div><textarea id="u65r" maxlength="2000" placeholder="Problems, material needed, help required...">${esc(S.remarks || "")}</textarea><div class="o68-muted" id="u65k" style="margin-top:6px">Everything you type is kept</div></div>
     ${H.L.length || H.tv ? `<div class="o68-card"><div class="o68-h" style="justify-content:space-between">My history ${H.tv ? `<select id="h66" aria-label="Whose updates">${[...new Map(all28("wd").map(x => [x.who, x.whoName || nm62(x.who)])).entries(), [me28(), AUTH.user?.name || "Me"]].filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i).sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([e, nm]) => `<option value="${esc(e)}" ${e === H.hw ? "selected" : ""}>${esc(nm)}</option>`).join("")}</select>` : ""}</div>
-      ${H.L.slice(0, 40).map(h => `<div class="o68-hist"><div class="o68-hd"><b>${esc(dmy62(h.day))}</b>${h.submittedAt ? ` · sent ${esc(tAt68(h.submittedAt))}` : " · not sent"}${h.late ? ' <span style="color:#c0392b">late</span>' : ""}<button type="button" class="o68-x" data-eday="${h.id}" title="Edit this day">✎</button></div><ul>${h.items.map(i => `<li><span class="o68-dot ${i.state}"></span>${esc(i.title)}${i.from ? ` <small>${esc(i.from)}${i.to ? "–" + esc(i.to) : ""}</small>` : ""}${i.state !== "done" && i.pct != null ? ` <small style="color:${pcol62(i.pct)};font-weight:800">${+i.pct || 0}%</small>` : ""}</li>`).join("")}</ul>${h.remarks ? `<div class="o68-muted">Remarks: ${esc(h.remarks)}</div>` : ""}</div>`).join("") || '<div class="o68-empty">No earlier updates.</div>'}</div>` : ""}
+      ${H.L.slice(0, 40).map(h => `<div class="o68-hist"><div class="o68-hd"><b>${esc(dmy62(h.day))}</b>${h.submittedAt ? ` · sent ${esc(tAt68(h.submittedAt))}` : " · not sent"}${h.late ? ' <span style="color:#c0392b">late</span>' : ""}<button type="button" class="o68-x" data-eday="${h.id}" title="Edit this day">✎</button></div><ul>${h.items.map(i => `<li><span class="o68-dot ${i.state}"></span>${esc(i.title)}${wkMin258(i) ? ` <small>${dur62(wkMin258(i))}</small>` : ""}${i.state !== "done" && i.pct != null ? ` <small style="color:${pcol62(i.pct)};font-weight:800">${+i.pct || 0}%</small>` : ""}</li>`).join("")}</ul>${h.remarks ? `<div class="o68-muted">Remarks: ${esc(h.remarks)}</div>` : ""}</div>`).join("") || '<div class="o68-empty">No earlier updates.</div>'}</div>` : ""}
     <div class="o68-bar"><div class="o68-barrow"><div class="o68-sum"><span>Completed <b>${vis.filter(i => i.state === "done").length}</b></span><span>In progress <b>${vis.filter(i => i.state === "progress").length}</b></span><span>Pending <b>${vis.filter(i => i.state === "pending").length}</b></span><span>Time <b>${dur62(tot) || "0h"}</b></span></div>
       <button class="o68-btn ghost" id="u65pdf" type="button" title="Today's work PDF">PDF</button><button class="o68-btn or" id="u65s" type="button">${sent ? (dirty ? "Send changes" : "Update submission") : "Submit update"}</button></div></div>
   </div>`;
@@ -12133,7 +12147,7 @@ wireUpd65 = function (v) {
     if (first) { render(); const el = $(`[data-n="${I.indexOf(first)}"]`); el?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el?.querySelector(first.from ? '[data-f="to"]' : '[data-f="from"]')?.focus(), 350); return toast(first.from && first.to ? '"To" time must be after "From" time' : `Add From and To time for "${first.title.slice(0, 40)}"`, "bad"); }
     const recs = [];
     I.forEach(i => { const w = i.wk && BIZ.rows[i.wk] ? { ...BIZ.rows[i.wk] } : null; if (!w) return; const st = i.state === "dropped" ? w.status : i.state, pc = i.state === "done" ? 100 : +i.pct || 0; let c = false;
-      if ((+w.pct || 0) !== pc) { w.pct = pc; c = true; } if (w.src === "plan" && (w.pfrom !== i.from || w.pto !== i.to || w.title !== i.title)) { Object.assign(w, { pfrom: i.from, pto: i.to, title: i.title }); c = true; }
+      if ((+w.pct || 0) !== pc) { w.pct = pc; c = true; } if (w.src === "plan" && (w.pfrom !== i.from || w.pto !== i.to || w.title !== i.title)) { Object.assign(w, { pfrom: i.from, pto: i.to, hrs: +i.hrs || w.hrs || 0, title: i.title }); c = true; }
       if (w.status !== st && !(st === "progress" && w.status === "accepted")) { w.status = st; if (st === "done") w.doneAt = now62(); logAdd28(w, "Work update", `${st} ${pc}%`); c = true; } if (c) recs.push(w); });
     const old = updMine65(), wd = { ...(old || { kind: "wd" }), who: me28(), whoName: AUTH.user?.name || "", day: todayISO(), items: I.filter(i => i.state !== "dropped").map(i => ({ title: i.title, state: i.state, pct: i.state === "done" ? 100 : +i.pct || 0, from: i.from || "", to: i.to || "", wk: i.wk || "", ...(i.carried ? { carried: true, since: i.since || "" } : {}), ...(i.given ? { given: i.given } : {}) })), remarks: (S.remarks || "").trim(), submittedAt: now62(), late: hm62() > CLOSE68, plannedAt: old?.plannedAt || now62() };
     if (await save28(e.target, [...recs, wd], "Update sent. Thank you!")) { W62.u65 = null; render(); scrollTo(0, 0); }
@@ -24959,7 +24973,8 @@ try {
         <h3 style="margin:12px 0 4px">Next look</h3><div class="fields"><label class="f">Date<input type="date" id="lg191d" value="${esc(p.recheck?.due || "")}"></label><label class="f">Why (shown to the owner)<input id="lg191w" maxlength="160" value="${esc(p.recheck?.why || "")}" placeholder="e.g. Plant shutdown in March - ask again in Feb"></label></div>
         <h3 style="margin:12px 0 4px">What we know - and where it came from</h3><div class="small">${(p.evidence || []).slice().reverse().map(e => `<div style="padding:4px 0;border-bottom:1px solid #eef2f7">${esc(e.text)}<div class="muted">${dmy(String(e.at || "").slice(0, 10))} · ${/^https?:/.test(e.src || "") ? `<a href="${esc(e.src)}" target="_blank" rel="noopener">source</a>` : esc(e.src || "")}</div></div>`).join("") || '<span class="muted">Nothing yet.</span>'}</div>
         ${p.leadId ? `<p class="small">➡️ Moved to CRM lead <b>${esc(p.leadNo || "")}</b></p>` : ""}`,
-      foot: can ? `<button type="button" class="btn" id="lg191r">🌐 Read website</button>${p.leadId ? "" : '<button type="button" class="btn" id="lg191l">➕ To CRM lead</button>'}<button type="button" class="btn ghost" id="lg191x">🚫 Do not contact</button><span style="flex:1"></span><button type="button" class="btn" id="lg191v">Save</button>${!p.sentAt && !blocked ? '<button type="button" class="btn primary" id="lg191p">✓ Approve to send</button>' : ""}` : '<span class="small muted">View only</span>' });
+      foot: can ? `<button type="button" class="btn" id="lg191r">🌐 Read website</button>${p.leadId ? "" : '<button type="button" class="btn" id="lg191l">➕ To CRM lead</button>'}<button type="button" class="btn ghost" id="lg191x">🚫 Do not contact</button><button type="button" class="btn ghost danger" id="lg300d" title="Remove this business from Lead Gen">🗑 Remove</button><span style="flex:1"></span><button type="button" class="btn" id="lg191v">Save</button>${!p.sentAt && !blocked ? '<button type="button" class="btn primary" id="lg191p">✓ Approve to send</button>' : ""}` : '<span class="small muted">View only</span>' });
+    { const rm = $("#lg300d", D); if (rm) rm.onclick = async () => { if (!confirm(`Remove "${p.name}" from Lead Gen?`)) return; try { await bizDel28(p.id); closeDrawer26(); render(); toast("Removed"); } catch (er) { toast(er.message || String(er), "bad"); } }; } /* p300 */
     const keep = () => { const e = $("#lg191e", D).value.trim().toLowerCase(); if (e !== (p.email || "")) { if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { toast("Check the e-mail", "bad"); return false; } p.email = e; p.emailSrc = ""; p.emailBy = AUTH.user?.name || me28(); if (e) logAdd28(p, "E-mail", `added by ${p.emailBy}`); p.evidence = [...(p.evidence || []), { at: new Date().toISOString(), src: "added by " + p.emailBy, text: e ? "E-mail typed in by " + p.emailBy + ": " + e : "E-mail removed" }]; }
       p.subject = $("#lg191j", D).value.trim(); p.body = $("#lg191b", D).value.trim(); p.status = $("#lg191s", D).value;
       const due = $("#lg191d", D).value, why = $("#lg191w", D).value.trim(); p.recheck = due ? { due, why: why || "Look again" } : null;
@@ -25937,7 +25952,7 @@ try {
   const _v262 = VIEWS.dbh259; if (_v262) VIEWS.dbh259 = function (v) { const r = _v262.apply(this, arguments); try { card262(v); } catch (e) { console.warn("p262", e); } return r; };
   try { HELP110?.unshift?.([/backup|back up|restore/i, "Admin ▸ 🩺 Data health ▸ 💾 Backup", "dbh259", {}, "Copy the ERP data to Google Drive (daily 02:00, or now)."]); } catch { }
 } catch (e) { console.warn("p262", e); }
-/* ===================== p295 (was p259, p185, p169) (earlier p156/p78/p89/p128): Tender search — "On this page" summary strip (Tender247-style: total value, EMD, closing in 3 days, strong matches, already tracked;
+/* ===================== p306 (was p295, p259, p185, p169) (earlier p156/p78/p89/p128): Tender search — "On this page" summary strip (Tender247-style: total value, EMD, closing in 3 days, strong matches, already tracked;
    tap "closing in 3 days" to sort by closing) + press "/" on any tender page to jump straight to its search box (speed). Client-side only — no server change ===================== */
 function tdbSum89(B, S) {
   if ($(".s89", B)) return;
@@ -25983,7 +25998,7 @@ button.s89-hot{cursor:pointer;border-color:var(--copper,#E26A0C);background:rgba
 @media (max-width:560px){.s89-i{min-width:calc(50% - 4px)}}
 </style>`);
 
-/* ===================== p296 (was p260, p186, p170) (earlier p157/p79/p90/p129): Tender search — your search words are highlighted in every row (buyer, item, city…) so the right tender is seen at a glance,
+/* ===================== p307 (was p296, p260, p186, p170) (earlier p157/p79/p90/p129): Tender search — your search words are highlighted in every row (buyer, item, city…) so the right tender is seen at a glance,
    and the next page is fetched quietly in the background, so "Next ›" opens instantly (Tender247-style speed). Client-side only — no server change ===================== */
 {
   const esc90 = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -26023,7 +26038,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 mark.m90{background:#fff3c4;color:inherit;padding:0 1px;border-radius:3px;box-shadow:0 0 0 1px #f3d36b inset}
 </style>`);
 
-/* ===================== p297 (was p261, p187, p171) (earlier p158/p80/p91/p130): Tender search speed — a small copy button next to every bid / tender no. (one tap copies it to paste on GeM / CPPP),
+/* ===================== p308 (was p297, p261, p187, p171) (earlier p158/p80/p91/p130): Tender search speed — a small copy button next to every bid / tender no. (one tap copies it to paste on GeM / CPPP),
    and ← / → keys open the Previous / Next page of results (when no box is being typed in). Client-side only — no server change ===================== */
 {
   const copy91 = t => {
@@ -26061,7 +26076,7 @@ button.c91{margin-left:6px;padding:0 5px;border:1px solid var(--line,#e5e7eb);bo
 button.c91:hover{color:var(--copper,#E26A0C);border-color:var(--copper,#E26A0C)}
 </style>`);
 
-/* ===================== p298 (was p262, p188, p172) (earlier p159/p92/p131): Tender pages speed — "‹ ›" page buttons also at the TOP of the results (next to "page x of y"), so the next 50 tenders
+/* ===================== p309 (was p298, p262, p188, p172) (earlier p159/p92/p131): Tender pages speed — "‹ ›" page buttons also at the TOP of the results (next to "page x of y"), so the next 50 tenders
    open without scrolling to the bottom (Tender search and Results & L1 prices), and a round "↑ Top" button on long tender lists. Client-side only — no server change ===================== */
 {
   function pg92(B) {
@@ -26093,7 +26108,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.top92,.pg92{display:none}}
 </style>`);
 
-/* ===================== p299 (was p263, p189, p173) (earlier p160/p132): Tender search — tap the "Closing", "Value" or "Match" column heading to sort by it (tap again to go back to the default order, ▲ / ▼ shows the sort),
+/* ===================== p310 (was p299, p263, p189, p173) (earlier p160/p132): Tender search — tap the "Closing", "Value" or "Match" column heading to sort by it (tap again to go back to the default order, ▲ / ▼ shows the sort),
    and tap the counts on top ("In database", "Live now", "Closed (archive)", "Tenders with results") to show exactly those tenders (Tender247-style, fewer clicks). Client-side only — no server change ===================== */
 {
   const COL106 = { "closing": ["closing", "▲", "Sort by closing date (soonest first)"], "value": ["value", "▼", "Sort by value (highest first)"], "match": ["fit", "▼", "Sort by Rivera match (best first)"] };
@@ -26140,7 +26155,7 @@ th.s106 .s106-a{font-style:normal;margin-left:4px;font-size:.75em;color:var(--mu
 .hero-strip>.h106.on{box-shadow:inset 0 -3px 0 var(--copper,#E26A0C)}
 </style>`);
 
-/* ===================== p300 (was p264, p190, p174) (earlier p161/p133): Tender search — "Not for us" (Tender247-style hide): a small ✕ on every untracked row hides that tender from your list,
+/* ===================== p311 (was p300, p264, p190, p174) (earlier p161/p133): Tender search — "Not for us" (Tender247-style hide): a small ✕ on every untracked row hides that tender from your list,
    so only tenders worth a look stay on screen. A bar on top says how many are hidden on this page, with "Show hidden" and "Bring all back".
    Saved on this device for this login only (nothing is deleted from the database, no server change) ===================== */
 {
@@ -26199,7 +26214,7 @@ tr.h131 button.x131:hover{color:var(--copper,#E26A0C);border-color:var(--copper,
 .b131{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);font-size:.88rem;background:var(--soft,#f4f6f9)}
 </style>`);
 
-/* ===================== p301 (was p265, p191, p175) (earlier p162/p134): Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
+/* ===================== p312 (was p301, p265, p191, p175) (earlier p162/p134): Tender search — buyer snapshot (Tender247-style buyer analysis): when the list is filtered to one buyer
    (type in "Buyer contains" or tap a buyer's name in a row), a small card on top shows that buyer's history from the database —
    tenders, live now, total and average value, first – last, usual items, how many Rivera tracked / won, and the competitors seen there.
    Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
@@ -26239,7 +26254,7 @@ function buyerCard134(B, S) {
 document.head.insertAdjacentHTML("beforeend", `<style>
 .by134-l{padding:10px 16px}.by134 .chip.navy{text-decoration:none;cursor:pointer}
 </style>`);
-/* ===================== p302 (was p266, p192, p176) (earlier p163): Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
+/* ===================== p313 (was p302, p266, p192, p176) (earlier p163): Results & L1 prices — competitor snapshot (Tender247-style competitor analysis): when the results are filtered to one
    bidder (tap a competitor anywhere), a small card on top shows bids seen, times L1, awarded, average price, how often they met / beat Rivera,
    Rivera's average price gap against them with a plain pricing hint, their usual items and buyers (tap a buyer → that buyer's tenders).
    Uses the same Buyers & Competitors numbers already on the server (tdbStats) — no server change ===================== */
@@ -26283,7 +26298,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 
 
 
-/* ===================== p303 (was p267, p193, p177) (earlier p164): Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
+/* ===================== p314 (was p303, p267, p193, p177) (earlier p164): Tender search — "My buyers" (Tender247-style buyer watchlist): tap ☆ next to any buyer's name (or "Follow buyer" on the buyer snapshot)
    to follow that buyer. A "My buyers" strip on top of Tender search shows every followed buyer with how many of its tenders are live now — one tap shows only
    that buyer's live tenders. Rows from followed buyers get a copper mark on the left so they stand out. Saved on this device for this login (no server change) ===================== */
 {
@@ -26357,7 +26372,7 @@ table.t tr.fr164>td:first-child{box-shadow:inset 3px 0 0 var(--copper,#E26A0C)}
 @media print{.mb164,button.f164{display:none}}
 </style>`);
 
-/* ===================== p304 (was p268, p194, p178): Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
+/* ===================== p315 (was p304, p268, p194, p178): Tender search — quick "Value" buttons (Tender247-style value range): Any · Under ₹5 L · ₹5–25 L · ₹25 L–1 Cr · Over ₹1 Cr,
    right under the quick "Closing" buttons. One tap fills "Value from / to" (tap the lit button again to clear) — no typing of zeros on the phone.
    Uses the existing value filter, so no server change ===================== */
 {
@@ -26392,7 +26407,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.vb178{display:none}}
 </style>`);
 
-/* ===================== p305 (was p269, p195): Tender search — quick "Portal" and "State" buttons (Tender247-style one-tap filters): the 6 portals and 6 states with the most
+/* ===================== p316 (was p305, p269, p195): Tender search — quick "Portal" and "State" buttons (Tender247-style one-tap filters): the 6 portals and 6 states with the most
    tenders for your current search, each with its count (e.g. "GeM 412", "Tamil Nadu 37"). One tap shows only that portal / state, tap the lit one again for all.
    Counts come from the search the app already ran (no extra server call, no server change) ===================== */
 {
@@ -26433,7 +26448,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.pf195{display:none}}
 </style>`);
 
-/* ===================== p306 (was p270, p196): Tender pages speed — keyboard page keys: press "]" for the next 50 tenders and "[" for the previous 50
+/* ===================== p317 (was p306, p270, p196): Tender pages speed — keyboard page keys: press "]" for the next 50 tenders and "[" for the previous 50
    (Tender search and Results & L1 prices), like "/" already jumps to the search box. Ignored while typing in a box. Client-side only ===================== */
 addEventListener("keydown", e => {
   if ((e.key !== "[" && e.key !== "]") || e.ctrlKey || e.metaKey || e.altKey || STATE.route !== "tdb") return;
@@ -26445,7 +26460,7 @@ addEventListener("keydown", e => {
   e.preventDefault(); b.click(); window.scrollTo?.({ top: 0, behavior: "smooth" });
 });
 
-/* ===================== p307 (was p271): Tender search — "Seen" mark (Tender247-style read / unread): a tender you opened (details panel) gets a small grey
+/* ===================== p318 (was p307, p271): Tender search — "Seen" mark (Tender247-style read / unread): a tender you opened (details panel) gets a small grey
    "Seen" tag and its row turns a little lighter, so new and unread tenders stand out. Saved on this device for this login only (last 4000, 6 months).
    p272: Tender search speed — ↓ / ↑ (or j / k) moves between tender rows, Enter opens the details. Client-side only — no server change ===================== */
 {
@@ -26493,9 +26508,9 @@ table.t tr.r26:focus-visible{outline:2px solid var(--copper,#E26A0C);outline-off
 @media print{.t271{display:none}}
 </style>`);
 
-/* ===================== p308: Tender search — "Not seen yet" (Tender247-style unread filter): the "On this page" strip shows how many tenders on this page
+/* ===================== p319 (was p308): Tender search — "Not seen yet" (Tender247-style unread filter): the "On this page" strip shows how many tenders on this page
    you have not opened yet; tap it to see ONLY those (tap again to show all). "Mark page seen" marks every tender on this page as seen in one tap,
-   so tomorrow only the new ones stand out. Uses the same "Seen" list as p307 (this device, this login). Client-side only — no server change ===================== */
+   so tomorrow only the new ones stand out. Uses the same "Seen" list as p318 (this device, this login). Client-side only — no server change ===================== */
 {
   const key308 = () => "tdbSeen271:" + (AUTH.user?.email || "-");
   const get308 = () => { try { const o = LS.get(key308(), {}); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch { return {}; } };
@@ -26524,7 +26539,7 @@ table.t tr.r26:focus-visible{outline:2px solid var(--copper,#E26A0C);outline-off
   VIEWS.tdb = v => {
     _tdb308(v);
     const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
-    try { unseen308(B, S); } catch (e) { console.warn("p308", e); }
+    try { unseen308(B, S); } catch (e) { console.warn("p319", e); }
   };
 }
 document.head.insertAdjacentHTML("beforeend", `<style>
@@ -26604,7 +26619,7 @@ try {
   if (typeof SEC144 !== "undefined") { const sec = SEC144.find(x => x[1] === "Loans & EMI"); if (sec && !sec[3].some(x => x[1] === "loan273")) sec[3].unshift(["💍 Jewel loans (Synology)", "loan273", {}]); }
   try { HELP110.push([/jewel|gold loan|loan renew/i, "All files ▸ Loans & EMI ▸ Jewel loans", "loan273", {}, "Jewel loan close dates"]); } catch { }
   const dmy273 = d => d ? d.slice(8, 10) + "-" + d.slice(5, 7) + "-" + d.slice(0, 4) : "—";
-  const open273 = async (p2, dl) => { try { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const f = new File([u], j.name, { type: j.type }), url = URL.createObjectURL(f); if (dl) { const a = document.createElement("a"); a.href = url; a.download = j.name; a.click(); } else window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } };
+  const open273 = async (p2, dl) => { if (window.nasOpen294) return window.nasOpen294(p2, !!dl); try { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const f = new File([u], j.name, { type: j.type }), url = URL.createObjectURL(f); if (dl) { const a = document.createElement("a"); a.href = url; a.download = j.name; a.click(); } else window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } };
   VIEWS.loan273 = async (v, again) => {
     v.innerHTML = top62("Documents", "💍 Jewel loans", "Live from Synology ▸ Finance ▸ Index ▸ Jewel Loan details.xlsx - Finance and Management get a mail 30, 15, 7, 3, 2, 1 days before each close date and every day after it until the new date is typed.") + `<section class="panel"><div class="body" id="l273b"><p class="muted">Reading the Synology…</p></div></section>`;
     const box = $("#l273b", v);
@@ -26617,11 +26632,18 @@ try {
       const soon = L.filter(l => l.days != null && l.days <= 30).length;
       box.innerHTML = `<div class="hero-strip" style="margin-bottom:12px"><div><span>Jewel loans</span><b>${L.length}</b></div><div><span>Due in 30 days / past</span><b>${soon}</b></div><div><span>Next close date</span><b>${L[0] ? dmy273(L[0].close) : "—"}</b></div><div><span>Read from Synology</span><b style="font-size:14px">${o.at ? new Date(o.at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}</b></div></div>`
         + (o.err ? `<p class="small" style="color:#b42318">Synology not reachable just now - showing the last copy (${esc(o.err)})</p>` : "")
-        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm" id="l273x">📗 Open the Excel (change dates here)</button><button type="button" class="btn sm ghost" id="l273r">↻ Read again from Synology</button><button type="button" class="btn sm ghost" id="l273f">📁 Jewel loan folder</button></div>`
-        + (L.length ? `<div style="overflow:auto"><table class="t"><thead><tr><th>Name</th><th>Bank · branch</th><th>Loan a/c</th><th>Type</th><th>Loan date</th><th>Close date</th><th class="n">ROI %</th><th>Status</th><th>Card</th></tr></thead><tbody>${L.map(l => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.bank)}${l.branch ? `<div class="small muted">${esc(l.branch)}</div>` : ""}</td><td class="mono small">${esc(l.acct)}</td><td class="small">${esc(l.type)}</td><td class="small">${dmy273(l.lrDate)}</td><td><b>${dmy273(l.close)}</b></td><td class="n mono">${l.roi === "" ? "" : esc(l.roi)}</td><td>${st(l.days)}</td><td>${card(l).map(f => `<button type="button" class="btn sm ghost" title="${esc(f.name)}" data-l273o="${esc(f.path)}">📕</button>`).join("")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">No loans found in the Excel</div>`)
+        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn sm" id="l273x">📗 Open the Excel</button><button type="button" class="btn sm ghost" id="l273r">↻ Read again from Synology</button><button type="button" class="btn sm ghost" id="l273f">📁 Jewel loan folder</button></div>`
+        + (L.length ? (() => {
+          /* p295: same person has many loans → one folder per person, loans numbered 1, 2, 3… (bank · a/c last 4 · close date) */
+          const key = l => String(l.name || "").toLowerCase().split(/[^a-z]+/).filter(x => x.length >= 4).sort((a, b) => b.length - a.length)[0] || String(l.name || "").toLowerCase();
+          const G = new Map(); L.forEach(l => { const k = key(l); if (!G.has(k)) G.set(k, []); G.get(k).push(l); });
+          return [...G.values()].map(arr => { const nx = arr.find(l => l.days != null), cards = card(arr[0]);
+            return `<details class="panel" style="margin:0 0 10px" ${nx && nx.days <= 30 ? "open" : ""}><summary style="padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>📁 ${esc(arr[0].name)}</b><span class="chip">${arr.length} loan${arr.length > 1 ? "s" : ""}</span>${nx ? `<span class="small muted">next close ${dmy273(nx.close)}</span> ${st(nx.days)}` : ""}${cards.map(f => `<button type="button" class="btn sm ghost" title="${esc(f.name)}" data-l273o="${esc(f.path)}">📕 Loan card</button>`).join("")}</summary>
+              <div style="overflow:auto;padding:0 12px 10px"><table class="t"><thead><tr><th>Loan</th><th>Bank · branch</th><th>Loan a/c</th><th>Type</th><th>Loan date</th><th>Close date</th><th class="n">ROI %</th><th>Status</th></tr></thead><tbody>${arr.map((l, i) => `<tr><td><b>${esc(arr[0].name)} - Loan ${i + 1}</b><div class="small muted">${esc(l.bank)} · ${esc(l.acct)} · ${dmy273(l.close)}</div></td><td>${esc(l.bank)}${l.branch ? `<div class="small muted">${esc(l.branch)}</div>` : ""}</td><td class="mono small">${esc(l.acct)}</td><td class="small">${esc(l.type)}</td><td class="small">${dmy273(l.lrDate)}</td><td><b>${dmy273(l.close)}</b></td><td class="n mono">${l.roi === "" ? "" : esc(l.roi)}</td><td>${st(l.days)}</td></tr>`).join("")}</tbody></table></div></details>`; }).join("");
+        })() : `<div class="empty">No loans found in the Excel</div>`)
         + ((o.files || []).length ? `<h3 style="margin:14px 0 6px">Loan papers on the Synology</h3><div class="row" style="gap:6px;flex-wrap:wrap">${o.files.map(f => `<button type="button" class="btn sm ghost" data-l273o="${esc(f.path)}">📕 ${esc(f.name)}</button>`).join("")}</div>` : "");
       $("#l273r", box).onclick = () => VIEWS.loan273(v, true);
-      $("#l273x", box).onclick = () => open273(o.xl || "/Finance/Index/Jewel Loan details.xlsx", true);
+      $("#l273x", box).onclick = () => open273(o.xl || "/Finance/Index/Jewel Loan details.xlsx", false);
       $("#l273f", box).onclick = () => { try { BIZ.ui.nas271 = Object.assign(BIZ.ui.nas271 || {}, { path: "/Finance/JEWEL LOAN" }); } catch { } location.hash = "#nas271"; };
       $$("[data-l273o]", box).forEach(b => b.onclick = () => open273(b.dataset.l273o));
     } catch (e) { box.innerHTML = `<div class="empty"><b>Can't read the jewel loans</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="l273t">↻ Try again</button></div>`; $("#l273t", box).onclick = () => VIEWS.loan273(v, true); }
@@ -26852,6 +26874,28 @@ try {
     try { if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: f.name }); const w = await h.createWritable(); await w.write(f); await w.close(); toast("Saved: " + f.name); return; } } catch (e) { if (e?.name === "AbortError") return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 120000); toast("Downloading " + f.name);
   };
+  /* p295: Excel and Word open INSIDE the viewer too - Excel as sheets (tabs at the top), Word as the page text with tables and pictures */
+  const css295 = document.createElement("style"); css295.textContent = `.pv295{background:#fff;color:#111;border-radius:8px;width:100%;max-width:1200px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+  .pv295 .tabs{display:flex;gap:4px;padding:8px;background:#eef2f7;flex-wrap:wrap}.pv295 .tabs button{border:1px solid #c9d3df;background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font-weight:600}.pv295 .tabs button.on{background:#02315B;color:#fff;border-color:#02315B}
+  .pv295 .sh{flex:1;overflow:auto}.pv295 table{border-collapse:collapse;font-size:13px}.pv295 td,.pv295 th{border:1px solid #dde3ea;padding:4px 8px;white-space:nowrap;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+  .pv295 th{background:#f4f7fb;position:sticky;top:0;color:#5b6b80;font-weight:600}.pv295 td.rn{background:#f4f7fb;color:#5b6b80;position:sticky;left:0}.pv295 .doc{padding:28px 40px;max-width:900px;margin:0 auto;line-height:1.55}
+  .pv295 .doc table td{white-space:normal}.pv295 .doc img{max-width:100%}`; document.head.appendChild(css295);
+  const office295 = async (file, st) => {
+    if (/\.docx$/i.test(file.name)) {
+      await loadScript(LIBS.mammoth); const r = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      st.innerHTML = `<div class="pv295"><div class="sh"><div class="doc">${r.value || "<p class='muted'>This Word file has no text</p>"}</div></div></div>`; return true;
+    }
+    await loadScript(LIBS.sheetjs); const wb = window.XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: true });
+    const col = i => { let s2 = ""; i++; while (i) { const m = (i - 1) % 26; s2 = String.fromCharCode(65 + m) + s2; i = (i - m - 1) / 26; } return s2; };
+    const show = n => {
+      const ws = wb.Sheets[n], g = window.XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", blankrows: true }).slice(0, 3000), w = Math.min(60, Math.max(1, ...g.map(r => r.length)));
+      st.querySelector(".sh").innerHTML = g.length ? `<table><thead><tr><th></th>${Array.from({ length: w }, (_, i) => `<th>${col(i)}</th>`).join("")}</tr></thead><tbody>${g.map((r, i) => `<tr><td class="rn">${i + 1}</td>${Array.from({ length: w }, (_, j) => `<td title="${esc(String(r[j] ?? ""))}">${esc(String(r[j] ?? ""))}</td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="muted" style="padding:20px">This sheet is empty</p>`;
+      st.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.s === n));
+    };
+    st.innerHTML = `<div class="pv295"><div class="tabs">${wb.SheetNames.map(n => `<button type="button" data-s="${esc(n)}">${esc(n)}</button>`).join("")}<span class="small muted" style="margin-left:auto;align-self:center">To change it: ⬇ Download, edit, then ⟳ Replace in the folder</span></div><div class="sh"></div></div>`;
+    st.querySelectorAll(".tabs button").forEach(b => b.onclick = () => show(b.dataset.s)); show(wb.SheetNames[0]); return true;
+  };
+  window.office295 = office295;
   const open294 = async (p2, dl) => {
     const name = p2.split("/").pop(), ov = document.createElement("div"); ov.className = "pv294";
     ov.innerHTML = `<div class="bar"><b>${esc(name)}</b><button type="button" data-a="dl">⬇ Download</button><button type="button" data-a="fs">⤢ Full screen</button><button type="button" class="x" data-a="x">✕ Close</button></div><div class="stage"><div class="spin">Opening from the Synology…</div></div>`;
@@ -26863,9 +26907,10 @@ try {
     ov.querySelector('[data-a="dl"]').onclick = async () => { try { file = file || await get294(p2); save294(file); } catch (e) { toast(e.message, "bad"); } };
     try {
       file = await get294(p2); if (dl) { save294(file); close(); return; }
-      const k = kind294(file.name, file.type), st = ov.querySelector(".stage"); url = URL.createObjectURL(new File([file], file.name, { type: mime294(file.name, file.type) }));
+      const k = kind294(file.name, file.type), st = ov.querySelector(".stage");
+      if (/\.(xlsx|xlsm|xls|ods|docx)$/i.test(file.name)) { try { st.style.alignItems = "stretch"; await office295(file, st); return; } catch (e9) { console.warn("p295 office", e9); st.style.alignItems = ""; } } url = URL.createObjectURL(new File([file], file.name, { type: mime294(file.name, file.type) }));
       st.innerHTML = k === "img" ? `<img src="${url}" alt="">` : k === "video" ? `<video src="${url}" controls autoplay playsinline></video>` : k === "audio" ? `<audio src="${url}" controls autoplay></audio>` : k === "pdf" ? `<iframe src="${url}"></iframe>` : k === "text" ? `<pre>${esc(await file.text())}</pre>`
-        : `<div class="card"><div style="font-size:2.4rem">📄</div><b>${esc(file.name)}</b><p class="muted">Word, Excel and other office files open in their own program. Download it and it opens on this computer.</p><button type="button" class="btn primary" id="pv294d">⬇ Download</button></div>`;
+        : `<div class="card"><div style="font-size:2.4rem">📄</div><b>${esc(file.name)}</b><p class="muted">This kind of file (old .doc, PowerPoint, drawings…) opens in its own program. Download it and it opens on this computer.</p><button type="button" class="btn primary" id="pv294d">⬇ Download</button></div>`;
       const d = st.querySelector("#pv294d"); if (d) d.onclick = () => save294(file);
     } catch (e) { ov.querySelector(".stage").innerHTML = `<div class="card"><b>Could not open this file</b><p class="muted">${esc(e.message || String(e))}</p><p class="small muted">Very big files (over about 40 MB, long videos) can't come through the ERP - open them on the office PC.</p></div>`; }
   };
@@ -26883,6 +26928,377 @@ try {
     if (VIEWS.nas246) VIEWS.nas246 = function (v) { return VIEWS.nas271.apply(this, arguments); };
   }
 } catch (e) { console.warn("p294", e); }
+
+/* =============== p296: 🏭 Floor work update (Production) - pick the floor, everybody's name shows, tap a name and type that
+   person's work with From – To time, Submit. The mail to Management carries only those From – To times. A person can be moved
+   to another floor from here (Production / HR / Management). Server: Code.gs fw296. =============== */
+try {
+  const F296 = BIZ.ui.fw296 ||= { floor: "", who: null };
+  ROUTES.push(["fw296", "Floor work update", "work"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "fw296") return !!AUTH.user; return _al.apply(this, arguments); }; }
+  { const c = ["🏭 Floor work update", "fw296", {}, "Pick the floor, tap each person's name, type their work and hours"];
+    ["prod", "hr", "mgmt", "work"].forEach(id => { const m = MODS32.find(x => x.id === id); if (!m) return; const L = (m.groups.Transactions ||= []); if (!L.some(x => x[1] === "fw296")) { const cc = [...c]; L.unshift(cc); try { CARDMOD64.set(cc, id); } catch { } } }); }
+  try { HELP110.unshift([/floor|shop floor|worker.*update|work update.*worker/i, "Production ▸ Floor work update", "fw296", {}, "Each person's work with From – To time"]); } catch { }
+  const t12 = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); if (!m) return t || ""; const h = +m[1]; return ((h % 12) || 12) + ":" + m[2] + (h < 12 ? " AM" : " PM"); };
+  let cache296 = null;
+  VIEWS.fw296 = async (v, again) => {
+    v.innerHTML = top62("Production", "🏭 Floor work update", "Pick the floor → tap a name → type the work and choose the hours → Submit. Management gets the mail with the hours.") + `<section class="panel"><div class="body" id="fw296b"><p class="muted">Loading people…</p></div></section>`;
+    const box = $("#fw296b", v);
+    try {
+      if (again || !cache296 || Date.now() - cache296.t > 60000) cache296 = { t: Date.now(), d: await AUTH.call("fw296", {}, 60000) };
+      const D = cache296.d, P = D.people || [], floors = [...new Set(P.map(p => p.floor))].sort();
+      if (!F296.floor || !floors.includes(F296.floor)) F296.floor = [...floors].sort((a, b) => P.filter(p => p.floor === b).length - P.filter(p => p.floor === a).length)[0] || ""; /* the biggest floor first */
+      const here = P.filter(p => p.floor === F296.floor), done = D.done || {};
+      const nDone = here.filter(p => done["emp:" + p.id]).length;
+      let html = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px">${floors.map(f => `<button type="button" class="btn sm ${f === F296.floor ? "primary" : "ghost"}" data-fw296f="${esc(f)}">${esc(f)} <span class="small">(${P.filter(p => p.floor === f).length})</span></button>`).join("")}<button type="button" class="btn sm ghost" id="fw296r">↻</button></div>`
+        + `<p class="small muted">${esc(F296.floor)} · ${here.length} people · <b>${nDone}</b> sent today</p>`
+        + `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px">${here.map(p => { const ok = done["emp:" + p.id]; return `<button type="button" class="btn" style="justify-content:flex-start;text-align:left;padding:10px;${ok ? "background:#e7f6ec;border-color:#1e8e3e" : ""}" data-fw296p="${esc(p.id)}"><div><b>${esc(p.name)}</b><div class="small muted">${esc(p.desig || p.dept || "")}</div><div class="small" style="color:${ok ? "#1e8e3e" : "#b45309"}">${ok ? "✓ sent" : "not sent yet"}</div></div></button>`; }).join("") || `<div class="empty">Nobody on this floor</div>`}</div>`;
+      box.innerHTML = html;
+      $$("[data-fw296f]", box).forEach(b => b.onclick = () => { F296.floor = b.dataset.fw296f; VIEWS.fw296(v); });
+      $("#fw296r", box).onclick = () => VIEWS.fw296(v, true);
+      $$("[data-fw296p]", box).forEach(b => b.onclick = () => form296(v, P.find(p => String(p.id) === b.dataset.fw296p), floors));
+    } catch (e) { box.innerHTML = `<div class="empty"><b>Can't load the people</b><p class="muted">${esc(e.message)}</p><p class="small muted">If this says "Unknown action", the server needs the new version (Admin).</p><button type="button" class="btn sm" id="fw296t">↻ Try again</button></div>`; $("#fw296t", box).onclick = () => VIEWS.fw296(v, true); }
+  };
+  function form296(v, p, floors) {
+    if (!p) return; const who = "emp:" + p.id, day = todayISO();
+    const old = all28("wd").find(x => x.who === who && x.day === day);
+    const I = (old?.items?.length ? old.items : [{ title: "", hrs: 1, state: "done" }]).map(i => ({ ...i, hrs: +i.hrs || (wkMin258(i) / 60) || 1 }));
+    const draw = () => {
+      v.innerHTML = top62("Production", "🏭 " + p.name, `${esc(p.floor)} · ${esc(p.desig || p.dept || "")} · today's work with the hours`, `<button type="button" class="btn ghost" id="fw296back">← All names</button>`)
+        + `<section class="panel"><div class="body"><div style="overflow:auto"><table class="t"><thead><tr><th>#</th><th>Work</th><th>Hours</th><th>Status</th><th></th></tr></thead><tbody>${I.map((i, k) => `<tr><td>${k + 1}</td><td><input data-k="${k}" data-f="title" value="${esc(i.title || "")}" placeholder="What work" style="min-width:220px"></td><td><select data-k="${k}" data-f="hrs">${[...new Set([...HRS258, ...(+i.hrs > 0 ? [+i.hrs] : [])])].sort((a, b) => a - b).map(h => `<option value="${h}" ${+i.hrs === h ? "selected" : ""}>${dur62(Math.round(h * 60))}</option>`).join("")}</select></td><td><select data-k="${k}" data-f="state">${[["done", "Completed"], ["progress", "In progress"], ["pending", "Pending"]].map(([a, b]) => `<option value="${a}" ${i.state === a ? "selected" : ""}>${b}</option>`).join("")}</select></td><td><button type="button" class="btn sm ghost danger" data-del="${k}">✕</button></td></tr>`).join("")}</tbody></table></div>
+          <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm ghost" id="fw296add">＋ Add work</button>
+          <label class="f" style="margin-left:auto">Floor <select id="fw296fl">${[...new Set([...floors, p.floor])].map(f => `<option ${f === p.floor ? "selected" : ""}>${esc(f)}</option>`).join("")}<option value="__new">＋ New floor…</option></select></label></div>
+          <label class="f" style="margin-top:10px">Remarks<input id="fw296rm" value="${esc(old?.remarks || "")}"></label>
+          <div class="row" style="gap:8px;margin-top:12px"><button type="button" class="btn primary" id="fw296s">✓ Submit for ${esc(p.name)}</button><span class="small muted">${old?.submittedAt ? "Sent at " + new Date(old.submittedAt).toLocaleTimeString("en-IN", { timeStyle: "short" }) + " - submit again to change" : ""}</span></div></div></section>`;
+      $$("[data-k]", v).forEach(i => i.oninput = i.onchange = () => { I[+i.dataset.k][i.dataset.f] = i.value; });
+      $$("[data-del]", v).forEach(b => b.onclick = () => { I.splice(+b.dataset.del, 1); if (!I.length) I.push({ title: "", hrs: 1, state: "done" }); draw(); });
+      $("#fw296add", v).onclick = () => { I.push({ title: "", hrs: 1, state: "done" }); draw(); };
+      $("#fw296back", v).onclick = () => VIEWS.fw296(v);
+      $("#fw296fl", v).onchange = async e => { let f = e.target.value; if (f === "__new") f = (prompt("New floor name (e.g. Winding floor)") || "").trim(); if (!f) return draw(); try { await AUTH.call("fw296", { op: "floor", id: p.id, floor: f }); p.floor = f; cache296 = null; toast(p.name + " moved to " + f); } catch (er) { toast(er.message, "bad"); } draw(); };
+      $("#fw296s", v).onclick = async e => {
+        const L = I.filter(i => String(i.title || "").trim()).map(i => ({ title: i.title.trim(), hrs: +i.hrs || 1, state: i.state || "done", pct: i.state === "done" ? 100 : 0, wk: i.wk || "" }));
+        if (!L.length) return toast("Type at least one work", "bad");
+        const r = { ...(old || { kind: "wd" }), who, whoName: p.name, floor: p.floor, emp: p.id, enteredBy: me28(), day, items: L, remarks: $("#fw296rm", v).value.trim(), submittedAt: now62(), plannedAt: old?.plannedAt || now62() };
+        const out = await save28(e.target, r, "Sent for " + p.name + " (" + dur62(L.reduce((a, i) => a + Math.round(i.hrs * 60), 0)) + ")");
+        if (out) { cache296 = null; VIEWS.fw296(v, true); }
+      };
+    };
+    draw();
+  }
+} catch (e) { console.warn("p296", e); }
+
+/* =============== p297: every department (Accounts, HR, Sales…) can ➕ Assign work to anyone (e.g. Accounts → IT / Admin) and
+   sees it in 📤 Given by me; the reply comes back to the giver by mail (Code.gs p297) and in Given by me. =============== */
+try {
+  const _mt297 = myTokens34;
+  myTokens34 = function () { const p = _mt297.apply(this, arguments); if (!p) return p; const add = ["work.assign", "work.given", "work.mine", "work.upd", "work.plan", "fw296"].filter(t => !p.includes(t)); return add.length ? p.concat(add) : p; };
+  MODS32.forEach(m => { if (["work", "floor", "cash", "bp", "av"].includes(m.id)) return; const L = (m.groups.Transactions ||= []);
+    [["📤 Given by me", "work", { w62: "given" }, "Work you gave - their reply and progress"], ["➕ Assign work", "work", { w62: "assign" }, "Give work to anyone (IT, Admin, HR…) - they get a mail, their reply comes back to you"]].forEach(c => { if (!L.some(x => x[1] === c[1] && x[2]?.w62 === c[2].w62)) { const cc = [...c]; L.push(cc); try { CARDMOD64.set(cc, m.id); } catch { } } }); });
+} catch (e) { console.warn("p297", e); }
+
+/* =============== p297b: Sales ▸ Find clients / Lead Gen - "⭐ Companies like L&T-MHI" adds 39 power-generation companies
+   (generator & turbine makers, hydro, motor makers, power utilities, captive power) as Lead Gen prospects; then Research → draft →
+   approve → automatic mail with the normal Lead Gen safety (cap, never twice, reply-stop, replies watched). =============== */
+try {
+  const banner297 = v => { const t = $(".topbar", v); if (!t || $("#lg297", v)) return; t.insertAdjacentHTML("afterend", `<div class="note" id="lg297" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>⭐ Companies like L&T-MHI</b> (lmtg.in - turbine generators). BHEL, Toshiba JSW, Siemens Energy, GE Vernova, Triveni, Andritz, Voith, NTPC, NHPC, NLC, Adani, Tata Power, JSW, steel & cement captive plants… - the same coil / Roebel bar / rewinding work. Add them to Lead Gen, then 🔎 Research → ✍ draft → approve → the mail goes by itself.</div><button type="button" class="btn sm primary" id="lg297b">⭐ Add these companies</button></div>`);
+    $("#lg297b", v).onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "Adding…"; try { const r = await AUTH.call("lg191", { op: "seed297" }, 120000); (r.recs || []).forEach(x => { if (x?.id) BIZ.rows[x.id] = x; }); toast(`${r.added} companies added to Lead Gen` + (r.dup ? ` · ${r.dup} were already there` : "") + (r.inCrm ? ` · ${r.inCrm} already enquiries` : "")); location.hash = "lg191"; render(); } catch (er) { toast(er.message, "bad"); b.disabled = false; b.textContent = "⭐ Add these companies"; } }; };
+  ["find124", "lg191"].forEach(k => { const _v = VIEWS[k]; if (!_v) return; VIEWS[k] = function (v) { const r = _v.apply(this, arguments); const go = () => { try { banner297(v); } catch { } }; if (r && r.then) r.then(go); else go(); setTimeout(go, 400); return r; }; });
+} catch (e) { console.warn("p297b", e); }
+
+
+/* =============== p270: Sales ▸ Find clients v2 - "companies like L&T" (same block as index.html - see there for notes) =============== */
+try {
+  const SEG270 = {
+    epc: ["🏗️ EPC & projects (like L&T)", "#02315B", "Build plants, refineries, metros, power and water projects - buy motors, generators and spares for sites, and run their own workshops.", "Project procurement / site electrical / plant & machinery (P&M) dept", "Coils + rewinding support for site motors and DG sets; vendor registration for projects"],
+    oem: ["⚙️ Motor / generator / transformer makers", "#7b3fa0", "Make and repair motors, generators, alternators, transformers, wind / hydro sets - and run service centres that rewind.", "Service / repair division, purchase (bought-out coils)", "Formed / diamond coils, VPI coils to drawing; job-work for their service centres"],
+    power: ["⚡ Power generation", "#E8711A", "Thermal, hydro, wind and gas stations - many HT motors (ID/FD/PA fans, BFP, CW pumps, mills) and big generators.", "Electrical maintenance (EMD) / C&I, stores & purchase, annual overhaul team", "HT motor coils, generator stator bars / coils, emergency rewind during overhaul"],
+    steel: ["🔩 Steel & metals", "#5b6b80", "Rolling mills, blast furnaces, sinter, aluminium smelters - large DC / AC mill motors that fail often.", "Central electrical repair shop (ERS), shop-floor electrical maintenance", "Mill motor coils, armature coils, quick-rewind rate contracts"],
+    cement: ["🏭 Cement", "#8a5a00", "Kiln, raw mill, cement mill and crusher drives - HT slip-ring motors run 24×7.", "Plant electrical head, central purchase", "Slip-ring motor coils, kiln / mill drive rewind, spare coil sets"],
+    mining: ["⛏️ Mining & minerals", "#b42318", "Coal / iron ore / zinc mines - draglines, shovels, conveyors, crushers, pumps.", "Area / project electrical engineer, CMPDI / tender cell", "Coils for shovel / dragline / conveyor motors; GeM & e-tender bids"],
+    oil: ["🛢️ Oil, gas, fertiliser & chemicals", "#0b8043", "Refineries, gas compressors, fertiliser & chemical plants - flameproof and HT motors, critical spares.", "Electrical maintenance, materials management (MM) / vendor registration", "HT / flameproof motor coils, shutdown rewind jobs, approved-vendor listing"],
+    rail: ["🚆 Railways & metro", "#1a73e8", "Loco / coach factories, sheds and metros - traction motors, alternators, auxiliary machines.", "Electric loco shed / workshop, stores (IREPS tenders)", "Traction motor & alternator coils, IREPS / GeM tenders, RDSO-approved route"],
+    mill: ["🌾 Sugar, paper & textile (Tamil Nadu focus)", "#0f766e", "Season-based plants with mill drives, cane carriers, turbines and many LT motors; textile spinning mills run hundreds of motors.", "Chief engineer / electrical in-charge, before the season starts", "Pre-season rewinding, coil stock for their in-house rewind shop"],
+    marine: ["⚓ Ports, shipyards & defence", "#334155", "Cranes, conveyors, pumps and ship motors / generators.", "Port electrical division, shipyard purchase (e-tender)", "Crane / conveyor motor coils, marine motor & generator rewind"],
+    pump: ["💧 Pumps & water", "#0369a1", "Pump makers and water boards run and repair submersible / HT pump motors.", "Service network, water-board electrical division", "Pump-motor coils, rewind rate contract for pumping stations"]
+  };
+  const CO270 = [
+    ["Larsen & Toubro (L&T)", "epc", "Mumbai", "larsentoubro.com", "Large private", "EPC for power, hydrocarbon, heavy engineering, metro and water; own heavy-engineering works", "lt l&t larsen toubro"],
+    ["Tata Projects", "epc", "Hyderabad", "tataprojects.com", "Large private", "Power, T&D, industrial and urban-infrastructure EPC", "tata projects"],
+    ["Kalpataru Projects International (KPIL)", "epc", "Mumbai", "kalpataruprojects.com", "Large private", "Transmission lines, buildings, water, oil & gas, railway EPC", "kalpataru power"],
+    ["KEC International", "epc", "Mumbai", "kecrpg.com", "Large private", "T&D, railways, civil, solar EPC (RPG group)", "kec rpg"],
+    ["Afcons Infrastructure", "epc", "Mumbai", "afcons.com", "Large private", "Marine, tunnels, metros, hydro and oil & gas projects", "afcons shapoorji"],
+    ["Shapoorji Pallonji Engineering & Construction", "epc", "Mumbai", "shapoorjipallonji.com", "Large private", "Industrial, power and water projects", "sp group shapoorji"],
+    ["Megha Engineering & Infrastructures (MEIL)", "epc", "Hyderabad", "meil.in", "Large private", "Lift-irrigation pumping stations (huge HT motors), power, oil & gas", "meil megha"],
+    ["Thermax", "epc", "Pune", "thermaxglobal.com", "Large private", "Boilers, captive power plants, energy & environment projects", "thermax"],
+    ["ISGEC Heavy Engineering", "epc", "Noida", "isgec.com", "Large private", "Boilers, sugar & distillery plants, power plant EPC", "isgec"],
+    ["Engineers India (EIL)", "epc", "New Delhi", "engineersindia.com", "PSU", "Consultant / EPC for refineries and petrochemicals - specifies vendors", "eil engineers india"],
+    ["Sterling and Wilson Renewable Energy", "epc", "Mumbai", "sterlingandwilsonre.com", "Large private", "Solar and power-plant EPC, O&M", "sterling wilson"],
+    ["BHEL - Bharat Heavy Electricals", "oem", "New Delhi", "bhel.com", "PSU", "Makes motors, generators, turbines, transformers; Trichy / Ranipet / Hyderabad / Bhopal units buy coils & job work", "bhel bharat heavy"],
+    ["Siemens Ltd", "oem", "Mumbai", "siemens.co.in", "Large MNC", "Motors, drives, generators, service workshops", "siemens"],
+    ["ABB India", "oem", "Bengaluru", "new.abb.com/in", "Large MNC", "Motors & generators, service centres, robotics", "abb"],
+    ["CG Power and Industrial Solutions", "oem", "Mumbai", "cgglobal.com", "Large private", "HT/LT motors, transformers, railway traction (Murugappa group)", "cg crompton greaves cg power"],
+    ["WEG Industries (India)", "oem", "Hosur", "weg.net/in", "Large MNC", "HT/LT motors and alternators made at Hosur, Tamil Nadu", "weg"],
+    ["Kirloskar Electric", "oem", "Bengaluru", "kirloskarelectric.com", "Mid / large private", "Motors, generators, alternators, DG-set alternators", "kirloskar electric kec"],
+    ["Bharat Bijlee", "oem", "Mumbai", "bharatbijlee.com", "Mid private", "Motors, transformers, elevator drives", "bharat bijlee"],
+    ["Hitachi Energy India", "oem", "Bengaluru", "hitachienergy.com/in", "Large MNC", "Transformers, grid and HVDC equipment", "hitachi energy abb power"],
+    ["GE Vernova T&D India", "oem", "Noida", "gevernova.com", "Large MNC", "Transformers, generators, grid solutions", "ge vernova ge t&d alstom"],
+    ["Triveni Turbine", "oem", "Bengaluru", "triveniturbines.com", "Mid private", "Steam turbines and gen-sets for captive power, service & refurbishment", "triveni turbine"],
+    ["Jyoti Ltd", "oem", "Vadodara", "jyoti.com", "Mid private", "Hydro turbines / generators, switchgear, pumps", "jyoti"],
+    ["Suzlon Energy", "oem", "Pune", "suzlon.com", "Large private", "Wind turbines - generator repair & service network (big in Tamil Nadu)", "suzlon wind"],
+    ["Inox Wind", "oem", "Noida", "inoxwind.com", "Large private", "Wind turbines and O&M", "inox wind"],
+    ["Siemens Gamesa Renewable Power (India)", "oem", "Chennai", "siemensgamesa.com", "Large MNC", "Wind turbines and service - generator rewinds", "siemens gamesa wind"],
+    ["Havells India", "oem", "Noida", "havells.com", "Large private", "Industrial motors, cables, switchgear", "havells"],
+    ["Voith Hydro (India)", "oem", "Noida", "voith.com", "Large MNC", "Hydro generators and turbines, renovation & modernisation", "voith hydro"],
+    ["NTPC", "power", "New Delhi", "ntpc.co.in", "PSU", "India's largest power company - thermal, hydro, solar stations all over India", "ntpc"],
+    ["NHPC", "power", "Faridabad", "nhpcindia.com", "PSU", "Hydro power stations - generator R&M", "nhpc hydro"],
+    ["NLC India (Neyveli)", "power", "Neyveli", "nlcindia.in", "PSU", "Lignite mines + thermal stations in Tamil Nadu - mines and plant motors", "nlc neyveli lignite"],
+    ["Tamil Nadu Power Generation Corporation (TNPGCL / TANGEDCO)", "power", "Chennai", "tangedco.org", "State PSU", "Mettur, North Chennai, Tuticorin thermal and hydro stations", "tangedco tneb tnpgcl tn power"],
+    ["Tata Power", "power", "Mumbai", "tatapower.com", "Large private", "Thermal, hydro, solar, wind; O&M services", "tata power"],
+    ["Adani Power", "power", "Ahmedabad", "adanipower.com", "Large private", "Large thermal stations (Mundra, Tiroda, Udupi...)", "adani power"],
+    ["JSW Energy", "power", "Mumbai", "jsw.in/energy", "Large private", "Thermal, hydro and wind power", "jsw energy"],
+    ["Torrent Power", "power", "Ahmedabad", "torrentpower.com", "Large private", "Gas & thermal stations, distribution", "torrent power"],
+    ["CESC", "power", "Kolkata", "cesc.co.in", "Large private", "Thermal stations and distribution (RP-Sanjiv Goenka group)", "cesc"],
+    ["Damodar Valley Corporation (DVC)", "power", "Kolkata", "dvc.gov.in", "PSU", "Thermal and hydro stations in Jharkhand / West Bengal", "dvc damodar"],
+    ["SJVN", "power", "Shimla", "sjvn.nic.in", "PSU", "Hydro power stations", "sjvn"],
+    ["Tata Steel", "steel", "Jamshedpur", "tatasteel.com", "Large private", "Integrated steel plants (Jamshedpur, Kalinganagar) - huge mill-motor fleet", "tata steel"],
+    ["JSW Steel", "steel", "Mumbai", "jsw.in/steel", "Large private", "Vijayanagar, Dolvi, Salem (Tamil Nadu) steel plants", "jsw steel"],
+    ["SAIL - Steel Authority of India", "steel", "New Delhi", "sail.co.in", "PSU", "Bhilai, Bokaro, Rourkela, Durgapur, Salem steel plants", "sail steel authority"],
+    ["Jindal Steel & Power", "steel", "New Delhi", "jindalsteelpower.com", "Large private", "Angul and Raigarh steel plants with captive power", "jspl jindal steel"],
+    ["RINL - Vizag Steel", "steel", "Visakhapatnam", "vizagsteel.com", "PSU", "Integrated steel plant", "rinl vizag steel"],
+    ["ArcelorMittal Nippon Steel India", "steel", "Hazira (Surat)", "amns.in", "Large MNC", "Hazira steel plant", "amns essar steel"],
+    ["Hindalco Industries", "steel", "Mumbai", "hindalco.com", "Large private", "Aluminium smelters, copper - with captive power plants", "hindalco aditya birla aluminium"],
+    ["NALCO", "steel", "Bhubaneswar", "nalcoindia.com", "PSU", "Aluminium smelter, refinery and captive power", "nalco national aluminium"],
+    ["UltraTech Cement", "cement", "Mumbai", "ultratechcement.com", "Large private", "India's largest cement maker - 20+ plants (Aditya Birla)", "ultratech"],
+    ["Ambuja Cements", "cement", "Ahmedabad", "ambujacement.com", "Large private", "Cement plants (Adani group)", "ambuja"],
+    ["ACC", "cement", "Mumbai", "acclimited.com", "Large private", "Cement plants (Adani group)", "acc"],
+    ["Dalmia Bharat", "cement", "New Delhi", "dalmiabharat.com", "Large private", "Cement plants incl. Ariyalur & Dalmiapuram, Tamil Nadu", "dalmia"],
+    ["The Ramco Cements", "cement", "Chennai", "ramcocements.in", "Large private", "Plants in Tamil Nadu / Andhra / Odisha, wind farms", "ramco"],
+    ["Chettinad Cement", "cement", "Chennai", "chettinadcement.com", "Mid private", "Plants at Karur / Ariyalur, Tamil Nadu", "chettinad"],
+    ["The India Cements", "cement", "Chennai", "indiacements.co.in", "Large private", "Plants in Tamil Nadu, Andhra, Telangana", "india cements"],
+    ["Shree Cement", "cement", "Kolkata", "shreecement.com", "Large private", "Cement plants with captive power", "shree cement"],
+    ["Coal India", "mining", "Kolkata", "coalindia.in", "PSU", "Coal mines across India through subsidiaries (MCL, SECL, NCL...) - big tender buyer", "coal india cil"],
+    ["Singareni Collieries (SCCL)", "mining", "Kothagudem", "scclmines.com", "State PSU", "Coal mines + thermal station in Telangana", "singareni sccl"],
+    ["NMDC", "mining", "Hyderabad", "nmdc.co.in", "PSU", "Iron-ore mines and Nagarnar steel plant", "nmdc"],
+    ["Vedanta", "mining", "Mumbai", "vedantalimited.com", "Large private", "Zinc, aluminium, oil, iron ore, copper - with captive power", "vedanta sterlite"],
+    ["Hindustan Zinc", "mining", "Udaipur", "hzlindia.com", "Large private", "Zinc / lead mines and smelters", "hindustan zinc hzl"],
+    ["Reliance Industries", "oil", "Mumbai", "ril.com", "Large private", "Jamnagar refinery & petrochemicals - very large motor fleet", "reliance ril jamnagar"],
+    ["Indian Oil (IOCL)", "oil", "New Delhi", "iocl.com", "PSU", "Refineries, pipelines, petrochemicals", "iocl indian oil"],
+    ["ONGC", "oil", "New Delhi", "ongcindia.com", "PSU", "Oil & gas fields, offshore platforms, gas processing", "ongc"],
+    ["Bharat Petroleum (BPCL)", "oil", "Mumbai", "bharatpetroleum.in", "PSU", "Refineries at Mumbai, Kochi, Bina", "bpcl bharat petroleum"],
+    ["Hindustan Petroleum (HPCL)", "oil", "Mumbai", "hindustanpetroleum.com", "PSU", "Refineries at Mumbai, Visakh, Barmer", "hpcl"],
+    ["Chennai Petroleum (CPCL)", "oil", "Chennai", "cpcl.co.in", "PSU", "Manali refinery, Chennai", "cpcl chennai petroleum"],
+    ["GAIL (India)", "oil", "New Delhi", "gailonline.com", "PSU", "Gas pipelines, compressor stations, petrochemicals", "gail"],
+    ["IFFCO", "oil", "New Delhi", "iffco.in", "Co-operative", "Fertiliser plants", "iffco"],
+    ["SPIC - Southern Petrochemical Industries", "oil", "Chennai", "spic.in", "Mid private", "Fertiliser plant, Tuticorin", "spic"],
+    ["Indian Railways - Chittaranjan Locomotive Works", "rail", "Chittaranjan", "clw.indianrailways.gov.in", "Railways", "Electric locomotives - traction motors", "clw chittaranjan railway"],
+    ["Indian Railways - Integral Coach Factory (ICF)", "rail", "Chennai", "icf.indianrailways.gov.in", "Railways", "Coaches, EMU / MEMU / Vande Bharat trainsets", "icf integral coach"],
+    ["Indian Railways - Banaras Locomotive Works", "rail", "Varanasi", "blw.indianrailways.gov.in", "Railways", "Locomotives", "blw dlw banaras"],
+    ["BEML", "rail", "Bengaluru", "bemlindia.in", "PSU", "Metro coaches, mining & defence vehicles", "beml"],
+    ["Chennai Metro Rail (CMRL)", "rail", "Chennai", "chennaimetrorail.org", "State / central JV", "Metro trains, depot maintenance", "cmrl chennai metro"],
+    ["EID Parry (India)", "mill", "Chennai", "eidparry.com", "Large private", "Sugar mills with co-generation in Tamil Nadu / Karnataka (Murugappa)", "eid parry"],
+    ["Bannari Amman Sugars", "mill", "Coimbatore", "bannari.com", "Mid private", "Sugar mills + co-gen, near Erode (Sathyamangalam)", "bannari amman"],
+    ["Sakthi Sugars", "mill", "Coimbatore", "sakthisugars.com", "Mid private", "Sugar mills in Tamil Nadu / Odisha", "sakthi sugars"],
+    ["Rajshree Sugars & Chemicals", "mill", "Coimbatore", "rajshreesugars.com", "Mid private", "Sugar mills in Tamil Nadu", "rajshree sugars"],
+    ["Tamil Nadu Newsprint and Papers (TNPL)", "mill", "Karur", "tnpl.com", "State PSU", "Paper and board mills with captive power", "tnpl newsprint"],
+    ["Seshasayee Paper and Boards", "mill", "Erode", "spbltd.com", "Mid private", "Paper mill at Pallipalayam, Erode", "seshasayee spb"],
+    ["KPR Mill", "mill", "Coimbatore", "kprmilllimited.com", "Large private", "Spinning, garments, sugar & co-gen", "kpr mill"],
+    ["Lakshmi Machine Works (LMW)", "mill", "Coimbatore", "lmwglobal.com", "Large private", "Textile machinery and machine tools", "lmw lakshmi machine"],
+    ["Cochin Shipyard", "marine", "Kochi", "cochinshipyard.in", "PSU", "Ship building and ship repair", "cochin shipyard csl"],
+    ["Mazagon Dock Shipbuilders", "marine", "Mumbai", "mazagondock.in", "PSU", "Warships and submarines", "mazagon dock mdl"],
+    ["Kamarajar Port", "marine", "Chennai (Ennore)", "kamarajarport.in", "PSU", "Coal / container port - cranes and conveyors", "kamarajar ennore port"],
+    ["V.O. Chidambaranar Port", "marine", "Tuticorin", "vocport.gov.in", "Port trust", "Major port - cranes, conveyors", "voc port tuticorin"],
+    ["Kirloskar Brothers", "pump", "Pune", "kirloskarpumps.com", "Large private", "Pumps and pumping-station projects - pump motors", "kirloskar brothers kbl pumps"],
+    ["KSB Ltd (India)", "pump", "Pune", "ksb.com/en-in", "Large MNC", "Pumps and valves for power, water, oil", "ksb"],
+    ["CRI Pumps", "pump", "Coimbatore", "crigroups.com", "Mid private", "Submersible pumps & motors - Coimbatore", "cri pumps"],
+    ["Shakti Pumps", "pump", "Indore", "shaktipumps.com", "Mid private", "Solar & submersible pumps and motors", "shakti pumps"],
+    ["Chennai Metro Water (CMWSSB)", "pump", "Chennai", "chennaimetrowater.tn.gov.in", "Govt", "Pumping stations, desalination plants", "cmwssb metro water"]
+  ].map(([name, seg, city, web, size, what, alias], i) => ({ i, name, seg, city, web, size, what, alias }));
+  const n270 = s => String(s || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+  const mine270 = () => {
+    const M = new Map(); const add = (nm, tag) => { const k = n270(nm).replace(/\b(pvt|private|ltd|limited|india|the|and)\b/g, "").replace(/\s+/g, " ").trim(); if (k && !M.has(k)) M.set(k, tag); };
+    try { all28("lead").forEach(l => add(l.company, ["won"].includes(l.stage) ? "Customer" : "In CRM")); } catch { }
+    try { [...all28("inv"), ...all28("dc").filter(d => d.reg116 === "sinv")].forEach(i => add(i.customer, "Customer")); } catch { }
+    try { (STATE.quotes || []).forEach(q => add(q.customer, "Quoted")); } catch { }
+    return M; };
+  const tag270 = (c, M) => { const k = n270(c.name).replace(/\b(pvt|private|ltd|limited|india|the|and)\b/g, "").replace(/\s+/g, " ").trim(); const first = k.split(" ").slice(0, 2).join(" "); for (const [m, t] of M) { if (m === k || (first.length > 3 && (m.startsWith(first) || k.startsWith(m)) && m.length > 3)) return t; } return ""; };
+  const match270 = (c, q, nameOnly) => { const T = n270(c.name + " " + c.alias + (nameOnly ? "" : " " + c.city + " " + SEG270[c.seg][0] + " " + c.what)).split(" "), qc = String(q).toLowerCase().replace(/[^a-z0-9]/g, ""); if (qc.length > 1 && T.includes(qc)) return true; const W = n270(q).split(" ").filter(w => w.length > 1 && w !== "and"); return W.length > 0 && W.every(w => T.some(t => t.startsWith(w))); };
+  const card270 = (c, M) => { const S = SEG270[c.seg], t = tag270(c, M), url = "https://" + c.web.replace(/^https?:\/\//, ""), q = encodeURIComponent(c.name);
+    return `<div class="fc270" data-fc="${c.i}"><div class="fc270-h"><div><b>${esc(c.name)}</b>${t ? ` <span class="chip ${t === "Customer" ? "ok" : "navy"}">${esc(t)}</span>` : ""}<div class="small muted">📍 ${esc(c.city)} · ${esc(c.size)}</div></div><span class="fc270-s" style="background:${S[1]}">${esc(S[0].replace(/^\S+\s/, ""))}</span></div>
+      <div class="small" style="margin:6px 0 4px">${esc(c.what)}</div>
+      <div class="small"><b>Sell them:</b> ${esc(S[4])}</div><div class="small"><b>Approach:</b> ${esc(S[3])}</div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener">🌐 Website</a><a class="btn sm" href="https://www.google.com/search?q=${q}+vendor+registration+OR+supplier+registration" target="_blank" rel="noopener">📝 Vendor regn</a><a class="btn sm" href="https://www.google.com/search?q=${q}+tender+motor+rewinding+OR+stator+coil" target="_blank" rel="noopener">📑 Tenders</a><a class="btn sm" href="https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(c.name.replace(/\(.*?\)/g, "") + " electrical maintenance")}" target="_blank" rel="noopener">👤 People</a><button class="btn sm" type="button" data-fcl="${c.i}">🧭 Similar</button><button class="btn sm primary" type="button" data-fce="${c.i}">＋ Make enquiry</button></div></div>`; };
+  const _f124 = VIEWS.find124;
+  VIEWS.find124 = function (v) {
+    const U = BIZ.ui; if (!U.fd124 || U.fd124 === "new") U.fd124 = U.fd124 === "new" ? "like" : (U.fd124 || "today");
+    if (U.fd124 !== "like") { _f124.apply(this, arguments); const bar = $$("[data-fd124t]", v)[0]?.parentElement; if (bar && !$("[data-fd124t='like']", bar)) { bar.insertAdjacentHTML("beforeend", `<button class="chip" type="button" data-fd124t="like">🏗️ Companies like L&T (${CO270.length})</button>`); $("[data-fd124t='like']", bar).onclick = () => { U.fd124 = "like"; render(); }; } $$("[data-fd124t='new']", v).forEach(b => b.remove()); return; }
+    _f124.apply(this, arguments);
+    const bar = $$("[data-fd124t]", v)[0]?.parentElement; if (!bar) return;
+    $$("[data-fd124t='new']", v).forEach(b => b.remove());
+    bar.insertAdjacentHTML("beforeend", `<button class="chip ok" type="button" data-fd124t="like">🏗️ Companies like L&T (${CO270.length})</button>`);
+    $$("[data-fd124t]", bar).forEach(b => b.onclick = () => { U.fd124 = b.dataset.fd124t; render(); });
+    while (bar.nextSibling) bar.nextSibling.remove();
+    const q = U.fc270q || "", seg = U.fc270s || "", M = mine270();
+    let L = CO270.filter(c => (!seg || c.seg === seg) && (!q || match270(c, q, true)));
+    if (q && !(L.length && L.length <= 3)) L = CO270.filter(c => (!seg || c.seg === seg) && match270(c, q));
+    let note = "";
+    if (q && L.length && !seg) { const segs = [...new Set(L.map(c => c.seg))]; if (L.length <= 3) { const peers = CO270.filter(c => segs.includes(c.seg) && !L.includes(c)); note = `<p class="small" style="margin:0 0 8px">Companies doing the same kind of work as <b>${esc(L.map(c => c.name).join(", "))}</b> are shown below it.</p>`; L = [...L, ...peers]; } }
+    const cnt = Object.fromEntries(Object.keys(SEG270).map(k => [k, CO270.filter(c => c.seg === k).length]));
+    bar.insertAdjacentHTML("afterend", `<section class="panel"><header><h2>🏗️ Companies like L&T - who uses motors, generators & coils</h2><span class="small muted">${CO270.length} big buyers across India · ✔ shows who is already ours</span></header><div class="body">
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><input id="fc270q" value="${esc(q)}" placeholder="Type a company or work - e.g. L&T, NTPC, cement, Erode, sugar, wind" style="flex:1;min-width:260px"><button class="btn primary" type="button" id="fc270go">🔎 Show</button>${q || seg ? '<button class="btn" type="button" id="fc270x">✕ Clear</button>' : ""}<button class="btn" type="button" id="fc270ai" title="Ask AI for more companies like the one you typed (needs the Gemini key)">🤖 More like this</button><button class="btn" type="button" id="fc270csv">⬇ Download list</button></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="chip ${!seg ? "ok" : ""}" type="button" data-fcs="">All (${CO270.length})</button>${Object.entries(SEG270).map(([k, S]) => `<button class="chip ${seg === k ? "ok" : ""}" type="button" data-fcs="${k}">${esc(S[0])} (${cnt[k]})</button>`).join("")}</div>
+      ${seg ? `<div class="fc270-seg" style="border-left:4px solid ${SEG270[seg][1]}"><b>Why they buy:</b> ${esc(SEG270[seg][2])}<br><b>Whom to approach:</b> ${esc(SEG270[seg][3])}<br><b>What to offer:</b> ${esc(SEG270[seg][4])}</div>` : ""}
+      ${note}<div id="fc270ai-out"></div>
+      <div class="fc270-g">${L.map(c => card270(c, M)).join("") || '<p class="muted">No company matches - try a shorter word, or tap 🤖 More like this.</p>'}</div>
+      <h3 style="margin-top:16px">Ready searches for small / local buyers</h3><div class="row" style="gap:6px;flex-wrap:wrap">${[["GeM bids: stator coil", "https://bidplus.gem.gov.in/all-bids?searchBid=stator%20coil"], ["GeM bids: motor rewinding", "https://bidplus.gem.gov.in/all-bids?searchBid=rewinding"], ["Coal India tenders", "https://coalindiatenders.nic.in/"], ["CPPP tenders", "https://eprocure.gov.in/cppp/tendersearch"], ["IREPS (railway) tenders", "https://www.ireps.gov.in/"], ["TN tenders", "https://tntenders.gov.in/"], ["IndiaMART buy leads: coil", "https://seller.indiamart.com/bltxn/?pref=relevant"], ["🎯 Lead Gen (map search by area)", "#lg191"]].map(([t, u]) => `<a class="btn sm" href="${u}" ${u[0] === "#" ? "" : 'target="_blank" rel="noopener"'}>${esc(t)}${u[0] === "#" ? "" : " ↗"}</a>`).join("")}</div>
+      <p class="small muted" style="margin-top:10px">Company facts are public information (official website shown). Phone numbers / e-mails are not guessed - use Website, Vendor regn or People to find the right person, then ＋ Make enquiry so the follow-up is tracked.</p></div></section>`);
+    const go = () => { U.fc270q = $("#fc270q", v).value.trim(); U.fc270s = ""; render(); setTimeout(() => $("#fc270q")?.focus(), 30); };
+    $("#fc270go", v).onclick = go; $("#fc270q", v).onkeydown = e => { if (e.key === "Enter") go(); };
+    $("#fc270x", v) && ($("#fc270x", v).onclick = () => { U.fc270q = ""; U.fc270s = ""; render(); });
+    $$("[data-fcs]", v).forEach(b => b.onclick = () => { U.fc270s = b.dataset.fcs; U.fc270q = ""; render(); });
+    $$("[data-fcl]", v).forEach(b => b.onclick = () => { const c = CO270[+b.dataset.fcl]; U.fc270s = c.seg; U.fc270q = ""; render(); scrollTo(0, 0); });
+    const enq = (name, seg, city, what) => { const l = all28("lead").find(x => n270(x.company) === n270(name) && !["won", "lost"].includes(x.stage)); if (l) return leadPanel28(l); leadPanel28(null);
+      setTimeout(() => { const f = k => $(`#dr26 [data-k="${k}"]`); if (f("company") && !f("company").value) f("company").value = name; if (f("source")) f("source").value = "Find clients - companies like L&T"; if (f("city") && !f("city").value) f("city").value = city || ""; if (f("need") && !f("need").value) f("need").value = (SEG270[seg]?.[4] || "Coils / rewinding") + (what ? " - " + what : ""); }, 60); };
+    $$("[data-fce]", v).forEach(b => b.onclick = () => { const c = CO270[+b.dataset.fce]; enq(c.name, c.seg, c.city, c.what); });
+    $("#fc270csv", v).onclick = () => { const rows = [["Company", "Type of work", "HQ", "Website", "Size", "What they run", "Sell them", "Approach", "Status with us"], ...L.map(c => [c.name, SEG270[c.seg][0].replace(/^\S+\s/, ""), c.city, c.web, c.size, c.what, SEG270[c.seg][4], SEG270[c.seg][3], tag270(c, M)])];
+      const csv = "﻿" + rows.map(r => r.map(x => `"${String(x || "").replace(/"/g, '""')}"`).join(",")).join("\r\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `Rivera-find-clients-${todayISO()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+    $("#fc270ai", v).onclick = async e => { const b = e.currentTarget, like = $("#fc270q", v).value.trim() || (seg ? SEG270[seg][0] : "Larsen & Toubro"); b.disabled = true; b.textContent = "🤖 Thinking…"; const out = $("#fc270ai-out", v);
+      try { const r = await AUTH.call("lg191", { op: "like", like }, 90000); const A = (r.list || []).filter(x => x && x.name && !CO270.some(c => n270(c.name) === n270(x.name)));
+        out.innerHTML = `<div class="fc270-seg" style="border-left:4px solid #7b3fa0;margin-bottom:10px"><b>🤖 AI suggestions like "${esc(like)}"</b> <span class="small muted">- check each one before calling (AI can be wrong)</span><div class="fc270-g" style="margin-top:8px">${A.map((x, k) => `<div class="fc270"><b>${esc(x.name)}</b><div class="small muted">📍 ${esc(x.city || "")}${x.web ? " · " + esc(x.web) : ""}</div><div class="small" style="margin:6px 0">${esc(x.why || "")}</div><div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(x.name)}">🔎 Check</a><button class="btn sm primary" type="button" data-fca="${k}">＋ Make enquiry</button></div></div>`).join("") || '<p class="muted">No new names.</p>'}</div></div>`;
+        $$("[data-fca]", out).forEach(bb => bb.onclick = () => { const x = A[+bb.dataset.fca]; enq(x.name, "", x.city, x.why); }); }
+      catch (er) { out.innerHTML = `<p class="small" style="color:#b42318">${esc(er.message || String(er))}</p>`; }
+      b.disabled = false; b.textContent = "🤖 More like this"; };
+  };
+  document.head.insertAdjacentHTML("beforeend", `<style>
+  .fc270-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+  .fc270{border:1px solid #e3e8ef;border-radius:12px;padding:12px;background:#fff;display:flex;flex-direction:column;contain:content}
+  .fc270:hover{border-color:#02315B;box-shadow:0 2px 10px rgba(2,49,91,.08)}
+  .fc270-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .fc270-s{color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
+  .fc270 .row{margin-top:auto!important;padding-top:8px}
+  .fc270-seg{background:#f6f8fb;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.6}
+  </style>`);
+  try { HELP110?.unshift?.([/l ?& ?t|like l&t|companies like|big companies|find clients|prospect/i, "Sales ▸ Find clients ▸ 🏗️ Companies like L&T", "find124", {}, "Big companies that buy coils / rewinding - with what to sell and whom to approach."]); } catch { }
+} catch (e) { console.warn("p270", e); }
+
+
+/* =============== p299: 🟫 Roebel bar calculator - Rivera's new hand sheet (05-12-2026), step by step:
+   C = A + 0.3 · D = B + 0.3 · F = E × C · H = F × G · K = I − H · L = K ÷ 0.48 · O = NCE × 1.41 · P = CE × 1.41
+   Q = NCE + 0.5 + 200 · R = CE + 0.5 + 400 · T = (S ÷ 180) × 200 · V = O + P + Q + R + T + U (required copper length)
+   Copper weight = V × A × B × (E × G strips) × 8.89 ÷ 10⁶ kg. Every constant can be changed under ⚙. =============== */
+try {
+  const K299 = "rqs.rb299", D299 = { a: "", b: "", e: "", g: "", i: "", j: "", nce: "", ce: "", s: "", u: "", qty: "", den: 8.89, k_ins: 0.3, k_tape: 0.48, k_f: 1.41, k_q1: 0.5, k_q2: 200, k_r1: 0.5, k_r2: 400, k_t: 200 };
+  const get299 = () => { try { return Object.assign({}, D299, JSON.parse(localStorage.getItem(K299) || "{}")); } catch { return { ...D299 }; } };
+  const set299 = o => { try { localStorage.setItem(K299, JSON.stringify(o)); } catch { } };
+  const n = v => { const x = Number(String(v ?? "").replace(/,/g, "")); return isFinite(x) ? x : 0; };
+  const f = (v, d = 2) => (isFinite(v) ? Number(v) : 0).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const calc299 = o => {
+    const A = n(o.a), B = n(o.b), E = n(o.e), G = n(o.g), I = n(o.i), J = n(o.j), M = n(o.nce), N = n(o.ce), S = n(o.s), U = n(o.u), ins = n(o.k_ins), kf = n(o.k_f) || 1.41;
+    const C = A ? A + ins : 0, D = B ? B + ins : 0, F = E * C, H = F * G, K = I ? I - H : 0, L = (n(o.k_tape) || 0.48) ? K / (n(o.k_tape) || 0.48) : 0;
+    const O = M * kf, P = N * kf, Q = M ? M + n(o.k_q1) + n(o.k_q2) : 0, R = N ? N + n(o.k_r1) + n(o.k_r2) : 0, T = (S / 180) * n(o.k_t);
+    const V = O + P + Q + R + T + U, strips = E * G, kg = V * A * B * strips * (n(o.den) || 8.89) / 1e6, qty = n(o.qty);
+    return { A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, strips, kg, qty, tot: kg * qty, ok: V > 0 && A > 0 && B > 0 && strips > 0 };
+  };
+  VIEWS.rb272 = v => {
+    const o = get299(), X = calc299(o);
+    const inp = (k, l, ph) => `<label class="f">${l}<input type="number" step="any" inputmode="decimal" data-r299="${k}" value="${esc(o[k] ?? "")}" placeholder="${esc(ph || "")}"></label>`;
+    const row = (t, l, fo, val, u, bad) => `<tr${bad ? ' style="color:#b42318"' : ""}><td class="mono"><b>${t}</b></td><td>${l}</td><td class="mono small muted">${fo}</td><td class="n mono"><b>${val}</b></td><td class="small muted">${u}</td></tr>`;
+    v.innerHTML = top62("Sales", "🟫 Roebel bar calculator", "Rivera's Roebel bar sheet - type the sizes; every step, the required copper length and the copper weight come by themselves.")
+      + `<div class="grid g2" style="gap:14px;align-items:start">
+      <section class="panel"><header><h2>Type the sizes</h2><button type="button" class="btn sm ghost" id="r299c">Clear</button></header><div class="body">
+        <h3 class="small muted" style="margin:0 0 6px">Strip</h3><div class="fields">${inp("a", "A · Strip width (mm)")}${inp("b", "B · Strip length / thickness (mm)")}</div>
+        <h3 class="small muted" style="margin:12px 0 6px">Conductors</h3><div class="fields">${inp("e", "E · No. of conductors")}${inp("g", "G · No. of parallel conductors")}</div>
+        <h3 class="small muted" style="margin:12px 0 6px">Bottom (finished bar)</h3><div class="fields">${inp("i", "I · Bottom width (mm)")}${inp("j", "J · Bottom height (mm)")}</div>
+        <h3 class="small muted" style="margin:12px 0 6px">Lengths</h3><div class="fields">${inp("nce", "M · NCE (mm)")}${inp("ce", "N · CE (mm)")}${inp("s", "S · Slot degree (°)")}${inp("u", "U · Bar (slot) length (mm)")}${inp("qty", "Qty of bars", "1")}</div>
+        <details style="margin-top:12px"><summary class="small">⚙ Sheet constants</summary><div class="fields" style="margin-top:8px">
+          ${inp("k_ins", "Insulation allowance (+)", "0.3")}${inp("k_tape", "Tape per layer", "0.48")}${inp("k_f", "Bend factor (×)", "1.41")}
+          ${inp("k_q1", "Q = NCE + …", "0.5")}${inp("k_q2", "Q … + …", "200")}${inp("k_r1", "R = CE + …", "0.5")}${inp("k_r2", "R … + …", "400")}${inp("k_t", "T = (S ÷ 180) × …", "200")}${inp("den", "Copper density (g/cm³)", "8.89")}</div>
+          <button type="button" class="btn sm ghost" id="r299z" style="margin-top:8px">Reset constants to the sheet</button></details>
+      </div></section>
+      <section class="panel"><header><h2>Result</h2><span class="chip ${X.ok ? "ok" : ""}">${X.ok ? f(X.kg, 3) + " kg / bar" : "Fill the sizes"}</span></header><div class="body">
+        <div class="hero-strip" style="margin-bottom:12px"><div><span>Required copper length (V)</span><b>${X.ok ? f(X.V, 1) + " mm" : "—"}</b></div><div><span>Copper weight / bar</span><b>${X.ok ? f(X.kg, 3) + " kg" : "—"}</b></div>${X.qty > 1 ? `<div><span>For ${X.qty} bars</span><b>${f(X.tot, 2)} kg</b></div>` : ""}<div><span>Tape layers (L)</span><b>${X.I ? f(X.L, 1) : "—"}</b></div></div>
+        <div style="overflow:auto"><table class="t"><thead><tr><th></th><th>Step</th><th>Sheet formula</th><th class="n">Value</th><th></th></tr></thead><tbody>
+          ${row("C", "Strip width + insulation", "A + " + f(n(o.k_ins)), f(X.C), "mm")}
+          ${row("D", "Strip length + insulation", "B + " + f(n(o.k_ins)), f(X.D), "mm")}
+          ${row("F", "A. Width", "E × C", f(X.F), "mm")}
+          ${row("H", "A. Length", "F × G", f(X.H), "mm")}
+          ${row("K", "Insulation width & height", "I − H", f(X.K), "mm", X.I && X.K < 0)}
+          ${row("L", "No. of layers", "K ÷ " + f(n(o.k_tape) || 0.48), f(X.L, 1), "layers", X.I && X.K < 0)}
+          ${row("O", "NCE bend", "NCE × " + f(n(o.k_f) || 1.41), f(X.O), "mm")}
+          ${row("P", "CE bend", "CE × " + f(n(o.k_f) || 1.41), f(X.P), "mm")}
+          ${row("Q", "Overhang NCE length", "NCE + " + f(n(o.k_q1), 1) + " + " + f(n(o.k_q2), 0), f(X.Q), "mm")}
+          ${row("R", "Overhang CE length", "CE + " + f(n(o.k_r1), 1) + " + " + f(n(o.k_r2), 0), f(X.R), "mm")}
+          ${row("T", "Slot degree length", "(S ÷ 180) × " + f(n(o.k_t), 0), f(X.T), "mm")}
+          ${row("U", "Bar length", "typed", f(X.U), "mm")}
+          ${row("V", "<b>Required copper length</b>", "O + P + Q + R + T + U", f(X.V, 1), "mm")}
+          ${row("W", "<b>Copper weight</b>", "V × A × B × " + (X.strips || "E×G") + " strips × " + f(n(o.den) || 8.89) + " ÷ 10⁶", f(X.kg, 3), "kg")}
+        </tbody></table></div>
+        ${X.I && X.K < 0 ? `<p class="small" style="color:#b42318">The strips (H = ${f(X.H)} mm) are wider than the bottom width (I) - check the sizes.</p>` : ""}
+        ${X.ok && typeof W27 !== "undefined" ? `<button type="button" class="btn primary" id="r299q" style="margin-top:10px">Use ${f(X.tot || X.kg, 2)} kg in the quote working</button>` : ""}
+      </div></section></div>`;
+    $$("[data-r299]", v).forEach(i => i.oninput = () => { const o2 = get299(); o2[i.dataset.r299] = i.value; set299(o2); clearTimeout(VIEWS.rb272._t); VIEWS.rb272._t = setTimeout(() => { const y = window.scrollY, k = i.dataset.r299; render(); setTimeout(() => { window.scrollTo(0, y); const j = $(`[data-r299="${k}"]`); if (j) { j.focus(); const l = j.value.length; try { j.setSelectionRange(l, l); } catch { } } }, 0); }, 500); });
+    const c = $("#r299c", v); if (c) c.onclick = () => { const o2 = get299(); ["a", "b", "e", "g", "i", "j", "nce", "ce", "s", "u", "qty"].forEach(k => o2[k] = ""); set299(o2); render(); };
+    const z = $("#r299z", v); if (z) z.onclick = () => { const o2 = get299(); Object.keys(D299).filter(k => k.startsWith("k_") || k === "den").forEach(k => o2[k] = D299[k]); set299(o2); render(); };
+    const q = $("#r299q", v); if (q) q.onclick = () => { try { navigator.clipboard?.writeText(f(X.tot || X.kg, 3).replace(/,/g, "")); } catch { } toast("Copper " + f(X.tot || X.kg, 3) + " kg copied - paste it in the copper kg box of the quote working"); location.hash = "#workings"; };
+  };
+} catch (e) { console.warn("p299", e); }
+
+
+/* p300: 🏭 Floor work update (tap a person's name, update their work) is in Production only - not in HR, Management or Work Board */
+try { const fix300 = () => ["hr", "mgmt", "work"].forEach(id => { const m = MODS32.find(x => x.id === id); if (m) Object.keys(m.groups).forEach(g => { m.groups[g] = m.groups[g].filter(c => c[1] !== "fw296"); }); }); fix300(); setTimeout(fix300, 1600); } catch (e) { console.warn("p300", e); }
+
+/* =============== p301a: 🟠 copper - Base Metal Price (BMP) the way the wire suppliers (BIC / Hindalco / Sterlite) work it:
+   (LME cash + premium + transaction cost) US$/t × RBI TT selling rate × multiplying factor ÷ 1000 + C&F/handling = BMP ₹/kg (no GST).
+   Conductor rate = BMP + fabrication (value addition) for the size / class. Numbers are editable (⚙) and kept on this device. =============== */
+try {
+  const BMPD301 = { prem: 180, txn: 10, tt: 0, mf: 1.0375, cf: 6.65, fab: 97 };
+  const bmpCfg301 = () => { try { return { ...BMPD301, ...JSON.parse(localStorage.getItem("rqs.bmp301") || "{}") }; } catch { return { ...BMPD301 }; } };
+  const FAB301 = [["8.0 × 2.2 / 8.5 × 2.3 · Class F", 97], ["4.61 × 3.3 / 5.05 × 3.15 · Class F", 102], ["8.0 × 2.2 / 8.5 × 2.3 · Class H", 117], ["4.61 × 3.3 / 5.05 × 3.15 · Class H", 127]];
+  window.bmp301 = (o, c) => { c = c || bmpCfg301(); const lme = +o?.lme?.cash || 0, tt = +c.tt || +o?.usd || 0; if (!lme || !tt) return null; const usd = lme + +c.prem + +c.txn, inr = usd * tt, kg = inr * +c.mf / 1000 + +c.cf; return { lme, usd, tt, inr, kg: Math.round(kg * 100) / 100, cond: Math.round((kg + +c.fab) * 100) / 100, c }; };
+  const _s301 = cu266Strip;
+  cu266Strip = function () {
+    const out = _s301.apply(this, arguments), o = CU266, B = o && bmp301(o); if (!B) return out;
+    const c = B.c, f2 = v => fmt(v, "INR", 2);
+    const box = `<div class="bmp301" style="flex-basis:100%;margin-top:4px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #f0c89c">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>🧮 BMP (supplier formula, LME based): ₹${f2(B.kg)}/kg</b><button class="btn sm" type="button" data-cu266="${Math.round(B.kg)}">Use BMP ₹${fmt(Math.round(B.kg), "INR", 0)}/kg</button>
+        <b style="margin-left:6px">Conductor (BMP + fabrication ₹${fmt(c.fab, "INR", 0)}): ₹${f2(B.cond)}/kg</b><button class="btn sm" type="button" data-cu266="${Math.round(B.cond)}">Use ₹${fmt(Math.round(B.cond), "INR", 0)}/kg</button>
+        <button class="btn sm ghost" type="button" id="bmp301t">⚙ Working</button></div>
+      <div id="bmp301w" style="display:${BIZ.ui.bmp301 ? "block" : "none"};margin-top:8px"><table class="t" style="max-width:640px"><tbody>
+        <tr><td>LME cash ${esc(o.lme?.date || "")}</td><td class="n mono">US$ ${fmt(B.lme, "INR", 2)}</td><td class="small muted">per tonne · live</td></tr>
+        <tr><td>(+) Premium</td><td class="n"><input data-b301="prem" type="number" step="any" value="${c.prem}" style="width:90px"></td><td class="small muted">US$</td></tr>
+        <tr><td>(+) Transaction cost (Hindalco / Sterlite)</td><td class="n"><input data-b301="txn" type="number" step="any" value="${c.txn}" style="width:90px"></td><td class="small muted">US$</td></tr>
+        <tr class="sum"><td>= US$ / tonne</td><td class="n mono">US$ ${fmt(B.usd, "INR", 2)}</td><td></td></tr>
+        <tr><td>(×) RBI TT selling rate</td><td class="n"><input data-b301="tt" type="number" step="any" value="${c.tt || ""}" placeholder="${o.usd ? o.usd.toFixed(2) : ""}" style="width:90px"></td><td class="small muted">empty = today's US$ ₹${o.usd ? o.usd.toFixed(2) : "—"}</td></tr>
+        <tr><td>= ₹ / tonne</td><td class="n mono">₹${f2(B.inr)}</td><td></td></tr>
+        <tr><td>(×) Multiplying factor</td><td class="n"><input data-b301="mf" type="number" step="any" value="${c.mf}" style="width:90px"></td><td class="small muted">÷ 1000 → per kg</td></tr>
+        <tr><td>(+) C&amp;F + depot handling</td><td class="n"><input data-b301="cf" type="number" step="any" value="${c.cf}" style="width:90px"></td><td class="small muted">₹/kg</td></tr>
+        <tr class="sum"><td><b>Base Metal Price (BMP)</b></td><td class="n mono"><b>₹${f2(B.kg)}</b></td><td class="small muted">per kg, without GST</td></tr>
+        <tr><td>(+) Fabrication / value addition</td><td class="n"><input data-b301="fab" type="number" step="any" value="${c.fab}" style="width:90px"></td><td><select id="bmp301f" class="small"><option value="">Size / class…</option>${FAB301.map(([n, v]) => `<option value="${v}">${esc(n)} - ₹${v}</option>`).join("")}</select></td></tr>
+        <tr class="sum"><td><b>Conductor rate</b></td><td class="n mono"><b>₹${f2(B.cond)}</b></td><td class="small muted">with 18 % GST ₹${f2(B.cond * 1.18)}</td></tr>
+      </tbody></table><div class="small muted" style="margin-top:4px">Same working as the BIC quotation (01 Jul 2026: LME 13,170 + 180 + 10 = 13,360 × ₹95.40 × 1.0375 ÷ 1000 + 6.65 = ₹1,328.99/kg). <button class="btn sm ghost" type="button" id="bmp301d">Reset</button></div></div></div>`;
+    const i = out.lastIndexOf("</div>"); return out.slice(0, i) + box + out.slice(i);
+  };
+  document.addEventListener("click", e => {
+    const t = e.target.closest?.("#bmp301t,#bmp301d"); if (!t) return;
+    if (t.id === "bmp301t") { BIZ.ui.bmp301 = !BIZ.ui.bmp301; const w = document.getElementById("bmp301w"); if (w) w.style.display = BIZ.ui.bmp301 ? "block" : "none"; return; }
+    try { localStorage.removeItem("rqs.bmp301"); } catch { } try { drawSens(calc(STATE.work)); } catch { }
+  });
+  document.addEventListener("change", e => {
+    const t = e.target; if (!t?.matches) return;
+    if (t.matches("[data-b301],#bmp301f")) { const c = bmpCfg301(); if (t.id === "bmp301f") { if (!t.value) return; c.fab = +t.value; } else c[t.dataset.b301] = t.value === "" ? 0 : +t.value; try { localStorage.setItem("rqs.bmp301", JSON.stringify(c)); } catch { } BIZ.ui.bmp301 = true; try { drawSens(calc(STATE.work)); } catch { } }
+  });
+} catch (e) { console.warn("p301a", e); }
+
+
+/* p301c: LME is the default copper rate for quotation work - the supplier (BIC) Base Metal Price worked from LME cash
+   (see p301a). BME / India stay as other rates you can tap. */
+try {
+  const _q301c = cuQuote297;
+  cuQuote297 = function (o) {
+    try { const B = o && window.bmp301 && window.bmp301(o); if (B && B.kg) return { kg: Math.round(B.kg), src: "LME based - BIC working: (LME US$" + fmt(B.lme, "INR", 0) + " + premium + txn) × ₹" + (+B.tt).toFixed(2) + " × " + B.c.mf + " ÷ 1000 + ₹" + B.c.cf + (o.lme?.date ? " (" + o.lme.date + ")" : "") }; } catch (e) { }
+    if (o?.lmeKg) return { kg: Math.round(o.lmeKg), src: "LME cash × US$" };
+    return _q301c.apply(this, arguments);
+  };
+} catch (e) { console.warn("p301c", e); }
 
 </script>
 </body>
