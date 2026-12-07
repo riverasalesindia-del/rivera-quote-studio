@@ -4281,7 +4281,7 @@ function ask317(me, d) {
     " {\"type\":\"work\",\"to\":\"person name as said\",\"title\":\"the work, starting with a verb\",\"due\":\"yyyy-mm-dd or empty\"}\n" +
     " {\"type\":\"files\",\"query\":\"1-3 words of the file name to search\"}\n" +
     (boss317(me) ? " {\"type\":\"mails\"} - summarise today's mails in the company Gmail\n" : "") +
-    "}. Propose a job only when the user asks to do/add/give/find/open something; fill only fields the user said.";
+    "}. Propose a job only when the user asks to do/add/give/find/open something; fill only fields the user said. You never do the job yourself: when you propose one, say what will happen and end with \"Press ✓ Confirm to do it.\" - never say it is already done, added, recorded or sent.";
   var txt = gem317(prompt, true, 1500), j = {};
   try { j = JSON.parse(txt); } catch (e) { var m = String(txt).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : { answer: txt }; } catch (e2) { j = { answer: String(txt).slice(0, 800) }; } }
   var act = j.action && typeof j.action === "object" ? j.action : null;
