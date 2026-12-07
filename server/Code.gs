@@ -4413,3 +4413,5 @@ function autoList318(onlyTo) {
 }
 /** Admin: run once - turns on Ask-by-mail and mails everyone the list of automatic jobs */
 function setup318() { askMail318Install(); Logger.log("Mailed the automation list to " + autoList318() + " people"); }
+/** p319 Admin: run once - how fast each Gemini model answers right now */
+function gemSpeed319() { var k = props().getProperty("GEMINI_KEY"); ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash", "gemini-flash-latest", "gemini-flash-lite-latest"].forEach(function (m) { var t = Date.now(), r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(k), { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ contents: [{ parts: [{ text: "In one sentence: how do I find a file in an ERP?" }] }], generationConfig: { maxOutputTokens: 300 } }) }); Logger.log(m + " → " + r.getResponseCode() + " in " + (Date.now() - t) + " ms " + r.getContentText().slice(0, 90).replace(/\s+/g, " ")); }); }
