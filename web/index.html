@@ -27434,7 +27434,7 @@ try {
       if (BIZ.ui.w62 !== "upd" || !(isProd313() || BIZ.ui.plog313force)) return out;
       const b = $("#w62b", v); if (!b) return out;
       const mode = BIZ.ui.plog313 || (isProd313() ? "log" : "me");
-      b.insertAdjacentHTML("beforebegin", `<div class="seg313"><button type="button" data-p313="log" class="${mode === "log" ? "on" : ""}">🏭 Production log <small>each person by name</small></button><button type="button" data-p313="me" class="${mode === "me" ? "on" : ""}">👤 My own update</button></div>`);
+      b.insertAdjacentHTML("beforebegin", `<div class="seg313"><button type="button" data-p313="log" class="${mode === "log" ? "on" : ""}">👥 Team - each person by name <small>Production &amp; floor</small></button><button type="button" data-p313="me" class="${mode === "me" ? "on" : ""}">👤 My own update</button></div>`);
       $$("[data-p313]", v).forEach(x => x.onclick = () => { BIZ.ui.plog313 = x.dataset.p313; render(); });
       if (mode === "log" && VIEWS.fw296) { b.innerHTML = ""; const box = document.createElement("div"); b.appendChild(box); Promise.resolve(VIEWS.fw296(box)).then(() => { $(".topbar", box)?.remove(); }); }
     } catch (e) { console.warn("p313 work", e); }
@@ -27557,6 +27557,35 @@ try {
   document.head.insertAdjacentHTML("beforeend", `<style>#ar321v.on{background:#ec6f1c!important;color:#fff;border-color:#ec6f1c!important;animation:ar321p 1.4s infinite}@keyframes ar321p{50%{box-shadow:0 0 0 6px rgba(236,111,28,.25)}}</style>`);
   try { HELP110.unshift([/voice|talk|speak|pesu|pesungal/i, "💬 Ask Rivera ▸ 🔊 Voice", "home", {}, "Open Ask Rivera and tap 🔊 - it reads the answers aloud and keeps listening, so you can just talk (English or தமிழ் with the EN button). Say “confirm” to do the job shown, “stop” to end."]); } catch { }
 } catch (e) { console.warn("p321 voice", e); }
+
+
+/* =============== p322: (1) Production: no separate "Production log" card - Production's ▸ "📝 Work update" opens the Work Board work
+   update with every Production / floor person by name (tap a name, update that person's work); "👤 My own update" one tap away.
+   (2) Sales ▸ 🧮 Costing ▸ "🟠 Copper rate · LME / BIC" - the copper rates and the BIC base-metal working on their own page. =============== */
+try {
+  const fix = () => MODS32.forEach(m => {
+    Object.keys(m.groups).forEach(g => { m.groups[g] = m.groups[g].filter(c => c[1] !== "fw296"); });
+    if (m.id === "prod") { const T = (m.groups.Transactions ||= []); if (!T.some(c => c[1] === "work" && c[2]?.plog313force)) { const c = ["📝 Work update - team by name", "work", { w62: "upd", plog313: "log", plog313force: 1 }, "Tap each Production / floor person's name and update their work"]; T.unshift(c); try { CARDMOD64.set(c, "prod"); } catch { } } }
+  });
+  fix(); setTimeout(fix, 3500); setTimeout(fix, 8000);
+  try { for (let i = HELP110.length - 1; i >= 0; i--) if (HELP110[i][2] === "fw296") HELP110[i] = [HELP110[i][0], "Production ▸ Work update - team by name", "work", { w62: "upd", plog313: "log", plog313force: 1 }, "Each person's work by name"]; } catch { }
+
+  ROUTES.push(["cu322", "Copper rate · LME / BIC", "sales"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "cu322") return !!AUTH.user && (isAdmin28() || allowed21("workings") || allowed21("purchase")); return _al.apply(this, arguments); }; }
+  VIEWS.cu322 = v => {
+    BIZ.ui.bmp301 = true;
+    v.innerHTML = top62("Sales ▸ Costing", "🟠 Copper rate · LME / BIC", "Today's LME, India and Mumbai (BME) copper rates, and the BIC supplier working: (LME + premium + transaction) × RBI TT × 1.0375 ÷ 1000 + C&F → base metal price, + fabrication → conductor rate. Change any box - it works out at once.",
+      `<button type="button" class="btn ghost" id="cu322r">↻ Latest rates</button><button type="button" class="btn primary" id="cu322o">Open costing sheet</button>`)
+      + `<section class="panel"><div class="body" id="cu322b"><p class="muted">Loading the copper rates…</p></div></section>`;
+    const draw = () => { const b = $("#cu322b", v); if (!b) return; b.innerHTML = cu266Strip() || `<div class="empty"><b>No copper rates yet</b>Press ↻ Latest rates.</div>`; const w = $("#bmp301w", b); if (w) w.style.display = "block"; };
+    Promise.resolve(cu266Load()).then(draw);
+    $("#cu322r", v).onclick = e => { e.target.disabled = true; Promise.resolve(cu266Load(true)).then(() => { e.target.disabled = false; draw(); toast("Copper rates refreshed"); }); };
+    $("#cu322o", v).onclick = () => go32("workings");
+  };
+  const add = (id, g) => { const M = MODS32.find(m => m.id === id); if (!M) return; const L = (M.groups[g] ||= []); if (!L.some(c => c[1] === "cu322")) { const c = ["🟠 Copper rate · LME / BIC", "cu322", {}, "LME, India, BME rates + BIC base metal price working"]; L.splice(1, 0, c); try { CARDMOD64.set(c, id); } catch { } } };
+  add("sales", "🧮 Costing"); add("purchase", "Reports");
+  try { HELP110.unshift([/copper rate|lme|bme|bic|base metal|bmp/i, "Sales ▸ Costing ▸ Copper rate · LME / BIC", "cu322", {}, "Copper rates and the BIC working"]); } catch { }
+} catch (e) { console.warn("p322", e); }
 
 </script>
 </body>
