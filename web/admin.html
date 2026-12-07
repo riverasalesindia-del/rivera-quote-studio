@@ -27476,9 +27476,13 @@ try {
     return { html: `${esc(r.answer || "").replace(/\n/g, "<br>")}${det}<div class="small muted" style="margin-top:4px">🤖 AI answer${typeof r.left === "number" && r.left < 10 ? ` · ${r.left} questions left today` : ""}</div>`, acts: [...acts, ...((local && local.acts) || []).slice(0, 3)] };
   };
   const NAT317 = /\bsummar|\b(today'?s?|todays) mails?\b|\bmails? (today|summary)\b|\bfind (the |a |my |our )?(file|document|drawing|pdf|excel|photo|letter)|\b(add|create|new) (a |new )?(lead|enquiry)\b|\bhow (do|can|to)\b|\bwhat is\b|\bwhy\b|\bexplain\b|\bepdi\b|\bengae\b|\benna\b/i;
+  const JOB317 = /\b(add|create|new|put)\b.{0,20}\b(lead|enquiry|enquiries)\b|\bsummar\w*\b.{0,25}\bmails?\b|\b(today'?s?|todays)\s+mails?\b|\b(find|search|where is)\b.{0,15}\b(file|document|drawing|pdf|excel|photo|letter|folder)\b|\b(assign|give)\b.{0,40}\b(work|task)\b.{0,60}\b(by|before|on|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday)\b/i;
   const _a317 = askRivera110;
   askRivera110 = function (q) {
-    const s = String(q || "").trim(); const r = _a317.apply(this, arguments);
+    const s = String(q || "").trim();
+    /* clear jobs go straight to the AI (the older rules would only open a page) */
+    if (JOB317.test(s)) return { async: ai317(s, null) };
+    const r = _a317.apply(this, arguments);
     if (!s || (r && r.async)) return r;
     const miss = r && /I could not find/.test(r.text || r.html || "");
     if (miss || NAT317.test(s) || s.split(/\s+/).length >= 6) return { async: ai317(s, miss ? null : r).catch(e => { if (/GEMINI_KEY|Gemini key/.test(e.message)) return r; throw e; }) };
