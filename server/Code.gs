@@ -3391,11 +3391,16 @@ function rc201Upload(file, key) {
   return { name: f.name, uri: f.uri, mime: f.mimeType || mime, state: f.state || "ACTIVE", at: Date.now() };
 }
 function rc201Ask(g, key, prompt, json, maxTok) {
-  var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(rc201Model()) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ contents: [{ parts: [{ file_data: { mime_type: g.mime, file_uri: g.uri } }, { text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTok || 8192, responseMimeType: json ? "application/json" : "text/plain", mediaResolution: /^video\//.test(g.mime || "") ? "MEDIA_RESOLUTION_LOW" : undefined } }) });
+  /* p319: if the big model is busy (503 / 429 / 500) try the lite one, then the -latest names - the meeting mail must not wait */
+  var M = [rc201Model(), "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-flash-lite-latest"], r = null;
+  for (var mi = 0; mi < M.length; mi++) { r = rc201Ask1(g, key, prompt, json, maxTok, M[mi]); if ([429, 500, 502, 503, 504, 404].indexOf(r.getResponseCode()) < 0) break; if (mi < M.length - 1) Utilities.sleep(800); }
   if (r.getResponseCode() !== 200) throw "Gemini answer " + r.getResponseCode() + ": " + r.getContentText().slice(0, 200);
   var c = (JSON.parse(r.getContentText()).candidates || [])[0] || {};
   return ((c.content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
+}
+function rc201Ask1(g, key, prompt, json, maxTok, model) {
+  return UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ contents: [{ parts: [{ file_data: { mime_type: g.mime, file_uri: g.uri } }, { text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: maxTok || 8192, responseMimeType: json ? "application/json" : "text/plain", mediaResolution: /^video\//.test(g.mime || "") ? "MEDIA_RESOLUTION_LOW" : undefined } }) });
 }
 var RC201CTX = "The recording (audio or video) is a work meeting or phone call at Rivera Coil Manufacturing (India) Pvt Ltd, Erode, Tamil Nadu - coils for HT/LT motors, generators, alternators (winding, insulation, VPI, testing). People speak Tamil, English or a Tamil-English mix. ";
 function rc201Seg(secs) { return 600; } /* 10-minute pieces of transcript per call */
@@ -4252,9 +4257,10 @@ function gemModel316(force) {
    Same Gemini key and model as the recorder (gemModel316). Each person max 60 questions a day (ASK317_CAP). =============== */
 function gem317(prompt, json, maxTok) {
   var key = props().getProperty("GEMINI_KEY"); if (!key) throw "Ask Rivera AI needs the Gemini key (GEMINI_KEY) on the server";
-  var main = props().getProperty("LG191_MODEL") || gemModel316();
-  /* p319: Google sometimes answers 503 (busy) / 429 / 500 - wait and try again, then a lighter model, so staff never see the error */
-  var tries = [[main, 0], [main, 1500], [GEM316_TRY.filter(function (m) { return m !== main && /lite/.test(m); })[0] || "gemini-3.5-flash-lite", 0], [main, 4000]], r = null, code = 0;
+  var main = props().getProperty("ASK_MODEL") || "gemini-3.5-flash-lite", big = props().getProperty("LG191_MODEL") || gemModel316();
+  /* p319: chat uses the fast "lite" model first (answers in ~1 s; the big one is often busy - 503), then the big one, then the
+     -latest names, so staff never see an error. Script property ASK_MODEL changes the first choice. */
+  var tries = [[main, 0], [big, 0], ["gemini-flash-lite-latest", 0], [main, 1500]], r = null, code = 0;
   for (var k = 0; k < tries.length; k++) {
     if (tries[k][1]) Utilities.sleep(tries[k][1]);
     r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(tries[k][0]) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
