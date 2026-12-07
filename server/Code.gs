@@ -4055,7 +4055,7 @@ function sched307(fn, hhmm, key) {
   } catch (e) { log("automation", "sched307-" + fn, String(e)); }
 }
 function daily307() { /* called from the 8:30 job */
-  if (workday62()) { sched307("attMorning307", "10:00", "ATT307M"); sched307("attEve307", "19:00", "ATT307E"); }
+  if (workday62()) { sched307("attMorning307", "10:00", "ATT307M"); sched307("attEve307", "19:00", "ATT307E"); sched307("courierEve308", "19:05", "CR308E"); }
   if (Utilities.formatDate(new Date(), "Asia/Kolkata", "dd") === "01") { try { leadMonth307(); } catch (e) { log("automation", "lead-month-error", String(e)); } }
 }
 function attMorning307() { if (!workday62() || !once307("ATT307_DAY")) return; try { attDaily250(); } catch (e) { log("automation", "att250-error", String(e)); attDaily89old(); } }
@@ -4193,4 +4193,24 @@ function hrMail307(me, d) {
   try { GmailApp.sendEmail(o.to, o.subject, String(d.text || ""), { cc: o.cc, replyTo: o.replyTo, name: o.name, htmlBody: o.htmlBody, attachments: o.attachments }); } catch (e) { MailApp.sendEmail(o); }
   log(me.email, "hrMail307", subject + " → " + to.join(","));
   return { ok: true, to: to };
+}
+
+/* =============== p308: 📮 courier summary every evening (7:05 PM) to Management (riveratap) + HR - every courier in / out today with
+   sender, courier, docket, contents, who it was for, who sent it on; a colour PDF attached. Script property COURIER_TO to change. =============== */
+function courierEve308(force) {
+  if (!force && (!workday62() || !once307("CR308E_DAY"))) return;
+  var day = todayIST(), L = rows62("cr").filter(function (x) { return String(x.date || "").slice(0, 10) === day || String(x.at71 || x.at || "").slice(0, 10) === day; });
+  L.sort(function (a, b) { return String(a.time || "").localeCompare(String(b.time || "")); });
+  var IN = L.filter(function (x) { return x.dir !== "out"; }), OUT = L.filter(function (x) { return x.dir === "out"; }), pend = IN.filter(function (x) { return !x.ackAt && !/ack|received|done|closed/i.test(String(x.status || "")); });
+  var th = "style='padding:6px 8px;background:#02315B;color:#fff;text-align:left;font-size:12px'", td = "style='border:1px solid #dde3ea;padding:5px 8px;font-size:12px'";
+  var tbl = function (T, A, isOut) { return A.length ? "<h3 style='margin:16px 0 6px;color:" + (isOut ? "#1a73e8" : "#E8711A") + "'>" + T + " (" + A.length + ")</h3><table style='border-collapse:collapse;width:100%'><tr><th " + th + ">No.</th><th " + th + ">Time</th><th " + th + ">" + (isOut ? "To" : "From") + "</th><th " + th + ">Place</th><th " + th + ">Courier</th><th " + th + ">Docket</th><th " + th + ">Contents</th><th " + th + ">" + (isOut ? "Sent by" : "For") + "</th><th " + th + ">Status</th></tr>"
+    + A.map(function (x) { return "<tr><td " + td + ">" + esc(x.no || "") + "</td><td " + td + ">" + esc(x.time || "") + "</td><td " + td + "><b>" + esc(x.party || "") + "</b></td><td " + td + ">" + esc(x.place || "") + "</td><td " + td + ">" + esc(x.company || "") + "</td><td " + td + ">" + esc(x.docket || "") + "</td><td " + td + ">" + esc(String(x.contents || "").slice(0, 60)) + "</td><td " + td + ">" + esc(x.forName || x.forEmail || "") + "</td><td " + td + ">" + esc(x.status || "") + "</td></tr>"; }).join("") + "</table>" : ""; };
+  var dd = Utilities.formatDate(new Date(), "Asia/Kolkata", "EEEE, dd MMM yyyy"), head = head250("Couriers today · " + dd, "Courier app + Courier register · in and out"), lg = logo250();
+  var tiles = tiles250([["Total", L.length, "#02315B"], ["Incoming", IN.length, "#E8711A"], ["Outgoing", OUT.length, "#1a73e8"], ["Not yet handed over", pend.length, "#c62828"]]);
+  var body = L.length ? tbl("📥 Incoming", IN, false) + tbl("📤 Outgoing", OUT, true) : "<p>No courier came in or went out today.</p>";
+  var pdf = []; if (L.length) try { pdf = [Utilities.newBlob("<html><head><meta charset='utf-8'><style>body{font-family:Arial,sans-serif;font-size:11px;margin:16px}a{display:none}</style></head><body>" + head.replace("cid:logo250", lg.uri || "") + tiles + body + "</body></html>", "text/html", "c.html").getAs("application/pdf").setName("Rivera couriers " + day + ".pdf")]; } catch (e) { log("automation", "courier308-pdf", String(e)); }
+  var html = head + "<p style='margin:12px 0 4px'>Dear Sir, today's couriers" + (pdf.length ? " (also attached as PDF)" : "") + ":</p>" + tiles + body + "<p>" + btn(link62("courier"), "Open Courier register", "#02315B") + "</p>";
+  noAgm184(props().getProperty("COURIER_TO") || (MGMT184 + ",hr@rivera.co.in")).forEach(function (a) { try { mail(a, "📮 Couriers " + dmyS(day) + ": " + IN.length + " in · " + OUT.length + " out" + (pend.length ? " · " + pend.length + " not handed over" : ""), html, pdf, lg.blob ? { logo250: lg.blob } : null); } catch (e) { } });
+  log("automation", "courier-eve308", IN.length + " in · " + OUT.length + " out");
+  return { ok: true, in: IN.length, out: OUT.length };
 }
