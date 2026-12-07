@@ -27430,6 +27430,63 @@ try {
 </style>`);
 } catch (e) { console.warn("p313", e); }
 
+/* =============== p317: 💬 Ask Rivera v2 - real assistant (Gemini, Code.gs ask317). Questions the built-in rules do not know, and
+   long / natural questions, go to the AI with the pages this person may open. It answers in plain words and may offer ONE job -
+   nothing happens until the person presses ✓ Confirm: open a page · add a lead (form opens filled) · assign work (form opens
+   filled) · find a file (ERP records + own Synology folders) · summarise today's mails (Management / Admin). =============== */
+try {
+  const H317 = [];
+  const post317 = (html, acts) => { const M = $("#ar110 .m"); if (!M) return toast(String(html).replace(/<[^>]+>/g, " ").slice(0, 160)); const id = "a317" + Date.now() + Math.random().toString(36).slice(2, 6);
+    M.insertAdjacentHTML("beforeend", `<div class="ar110a" id="${id}">${html}${acts && acts.length ? `<div class="acts">${acts.map((a, i) => `<button type="button" data-j="${i}">${esc(a.l)}</button>`).join("")}</div>` : ""}</div>`);
+    $$(`#${id} [data-j]`, M).forEach(b => b.onclick = () => { try { acts[+b.dataset.j].go(b); } catch (e) { toast(e.message, "bad"); } }); M.scrollTop = M.scrollHeight; };
+  const wait317 = (msg) => { const M = $("#ar110 .m"); if (M) { M.insertAdjacentHTML("beforeend", `<div class="ar110a ar317w">${esc(msg)}</div>`); M.scrollTop = M.scrollHeight; } return () => $$(".ar317w").forEach(x => x.remove()); };
+  const pages317 = () => { const seen = new Set(), L = []; MODS32.forEach(m => Object.values(m.groups || {}).flat().forEach(c => { if (!c || !c[1] || !okRoute32(c[1])) return; const k = c[0] + "|" + c[1] + JSON.stringify(c[2] || {}); if (seen.has(k)) return; seen.add(k); L.push({ label: String(c[0]), mod: m.name, c }); })); return L.slice(0, 220); };
+  const openCard317 = c => { Object.assign(BIZ.ui, c[2] || {}); location.hash = c[1]; render(); };
+  const fopen317 = async p2 => { try { toast("Opening…"); const j = await AUTH.call("nas271", { op: "get", path: p2 }, 180000); const bin = atob(j.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const url = URL.createObjectURL(new File([u], j.name, { type: j.type })); window.open(url, "_blank") || (location.href = url); setTimeout(() => URL.revokeObjectURL(url), 120000); } catch (e) { toast(e.message, "bad"); } };
+  const files317 = async q => {
+    const recs = (typeof searchRecs109 === "function" ? searchRecs109(String(q).toLowerCase()) : []).filter(r => r.g !== "Page").slice(0, 6);
+    const done = wait317(`Searching the Synology for “${q}”…`);
+    let F = []; try { F = (await AUTH.call("ask317", { op: "files", q }, 90000)).files || []; } catch (e) { F = [{ err: e.message }]; } done();
+    const err = F.find(f => f.err), ok = F.filter(f => !f.err);
+    post317(`<b>Files for “${esc(q)}”</b>${ok.length ? `<br>${ok.length} on the Synology (newest first)` : err ? `<br><span class="small" style="color:#b42318">${esc(err.err)}</span>` : "<br>Nothing on the Synology with that name."}${recs.length ? `<br>${recs.length} in the ERP` : ""}`,
+      [...ok.slice(0, 12).map(f => ({ l: (f.dir ? "📁 " : "📄 ") + f.name, go: () => { if (f.dir) { try { BIZ.ui.nas271 = Object.assign(BIZ.ui.nas271 || {}, { path: f.path }); } catch { } location.hash = "nas271"; render(); } else fopen317(f.path); } })), ...recs.map(r => ({ l: `${r.g}: ${r.t}`, go: r.go }))]);
+  };
+  const work317 = async a => {
+    const p = a.to ? person113(a.to) : null; BIZ.ui.w62 = "assign"; location.hash = "work"; render();
+    const t = await wait113("#as62t"); if (t) { t.value = a.title || ""; t.dispatchEvent(new Event("input", { bubbles: true })); }
+    if (p) $$("[data-to62]").forEach(c => { if (c.value === p.email) { c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } });
+    if (a.due) { const dd = $("#as62d") || $("input[type=date]", $("#as62t")?.closest("form, section") || document); if (dd) { dd.value = a.due; dd.dispatchEvent(new Event("input", { bubbles: true })); } }
+    post317(`Assign work is open${p ? ` for <b>${esc(p.name)}</b>` : a.to ? ` - I could not find “${esc(a.to)}”, pick the person` : ""}. Check it and press <b>Assign</b>.`);
+  };
+  const lead317 = a => { const r = { kind: "lead", stage: "new", owner: me28(), source: "Ask Rivera", next: a.next || addDays(todayISO(), 2), created: new Date().toISOString(), company: a.company || "", contact: a.contact || "", phone: a.phone || "", email: a.email || "", city: a.city || "", need: a.need || "", value: +a.value || 0 };
+    if (typeof leadPanel28 === "function") { location.hash = "crm"; render(); setTimeout(() => leadPanel28(r), 300); post317("The new lead form is open and filled - check it and press <b>Save</b>."); } else toast("Lead form not available here", "bad"); };
+  const ai317 = async (q, local) => {
+    const P = pages317();
+    H317.push({ q });
+    const r = await AUTH.call("ask317", { q, page: (ROUTES.find(x => x[0] === STATE.route) || [STATE.route, STATE.route])[1], pages: P.map(x => [x.label, x.mod]), hist: H317.slice(-7, -1) }, 90000);
+    H317.push({ a: r.answer || "" });
+    const a = r.action, acts = [];
+    if (a && a.type === "open" && P[+a.page]) { const c = P[+a.page].c; acts.push({ l: "✓ Open " + P[+a.page].label, go: () => openCard317(c) }); }
+    if (a && a.type === "lead") acts.push({ l: "✓ Confirm - add this lead", go: () => lead317(a) });
+    if (a && a.type === "work") acts.push({ l: "✓ Confirm - assign this work", go: () => work317(a) });
+    if (a && a.type === "files" && a.query) acts.push({ l: `✓ Find files “${a.query}”`, go: () => files317(a.query) });
+    if (a && a.type === "mails") acts.push({ l: "✓ Summarise today's mails", go: async b => { if (b) b.disabled = true; const done = wait317("Reading today's mails…"); try { const x = await AUTH.call("ask317", { op: "mails" }, 180000); done(); post317(x.html); } catch (e) { done(); post317("Could not read the mails: " + esc(e.message)); } } });
+    const det = a && a.type === "lead" ? `<div class="small" style="margin-top:6px;background:#f5f7fa;border-radius:8px;padding:6px 8px">${[["Company", a.company], ["Contact", a.contact], ["Phone", a.phone], ["E-mail", a.email], ["City", a.city], ["Need", a.need], ["Value", a.value ? "₹" + a.value : ""], ["Follow-up", a.next]].filter(x => x[1]).map(x => `${x[0]}: <b>${esc(x[1])}</b>`).join("<br>")}</div>`
+      : a && a.type === "work" ? `<div class="small" style="margin-top:6px;background:#f5f7fa;border-radius:8px;padding:6px 8px">To: <b>${esc(a.to || "-")}</b><br>Work: <b>${esc(a.title || "")}</b>${a.due ? `<br>By: <b>${esc(a.due)}</b>` : ""}</div>` : "";
+    return { html: `${esc(r.answer || "").replace(/\n/g, "<br>")}${det}<div class="small muted" style="margin-top:4px">🤖 AI answer${typeof r.left === "number" && r.left < 10 ? ` · ${r.left} questions left today` : ""}</div>`, acts: [...acts, ...((local && local.acts) || []).slice(0, 3)] };
+  };
+  const NAT317 = /\bsummar|\b(today'?s?|todays) mails?\b|\bmails? (today|summary)\b|\bfind (the |a |my |our )?(file|document|drawing|pdf|excel|photo|letter)|\b(add|create|new) (a |new )?(lead|enquiry)\b|\bhow (do|can|to)\b|\bwhat is\b|\bwhy\b|\bexplain\b|\bepdi\b|\bengae\b|\benna\b/i;
+  const _a317 = askRivera110;
+  askRivera110 = function (q) {
+    const s = String(q || "").trim(); const r = _a317.apply(this, arguments);
+    if (!s || (r && r.async)) return r;
+    const miss = r && /I could not find/.test(r.text || r.html || "");
+    if (miss || NAT317.test(s) || s.split(/\s+/).length >= 6) return { async: ai317(s, miss ? null : r).catch(e => { if (/GEMINI_KEY|Gemini key/.test(e.message)) return r; throw e; }) };
+    return r;
+  };
+  try { HELP110.unshift([/ask rivera|assistant|\bai\b/i, "💬 Ask Rivera", "home", {}, "Ask anything in English or Tamil - “add a lead for NLC, Mr Kumar 98…, needs 6.6 kV coils”, “give Arun work to check the VPI tank by Friday”, “find the BHEL drawing”, “summarise today's mails”. It shows the job and does it only after you press ✓ Confirm."]); } catch { }
+} catch (e) { console.warn("p317", e); }
+
 </script>
 </body>
 </html>

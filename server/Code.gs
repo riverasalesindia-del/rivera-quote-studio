@@ -1032,7 +1032,8 @@ function api(d) {
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
   if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
   if (a === "nas271") return nas271(me, d); /* p271: 🗄 Synology department folders live inside the ERP */
-  if (a === "loan273") return loan273Api(me, d); /* p273: 💍 jewel loans from Synology */
+  if (a === "loan273") return loan273Api(me, d);
+  if (a === "ask317") return ask317(me, d); /* p317: Ask Rivera AI */ /* p273: 💍 jewel loans from Synology */
   if (a === "fw296") return fw296(me, d); /* p296: 🏭 floor work update - pick the floor, tap your name, type your work */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
@@ -4241,4 +4242,76 @@ function gemModel316(force) {
     } catch (e) { }
   }
   return ok.m || GEM316_TRY[0];
+}
+
+/* =============== p317: 💬 Ask Rivera v2 - real assistant (Gemini). The app sends the question, the page the person is on and the
+   pages / modules they may open; Gemini answers in plain words and may propose ONE job. Nothing is done here: the app shows the
+   job and the person presses Confirm. Jobs: open a page, add a lead (form opens filled), assign work (form opens filled), find a
+   file (ERP records + the person's own Synology folders), summarise today's mails (Management / Admin only - the company Gmail).
+   Same Gemini key and model as the recorder (gemModel316). Each person max 60 questions a day (ASK317_CAP). =============== */
+function gem317(prompt, json, maxTok) {
+  var key = props().getProperty("GEMINI_KEY"); if (!key) throw "Ask Rivera AI needs the Gemini key (GEMINI_KEY) on the server";
+  var model = props().getProperty("LG191_MODEL") || gemModel316();
+  var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: maxTok || 2048 }, json ? { responseMimeType: "application/json" } : {}) }) });
+  if (r.getResponseCode() === 404) { gemModel316(true); throw "The AI model changed - ask again in a moment"; }
+  if (r.getResponseCode() !== 200) throw "AI did not answer (" + r.getResponseCode() + ") - try again";
+  return ((((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
+}
+function boss317(me) { var em = String(me.email || "").toLowerCase(); return me.role === "admin" || em === ADMIN || em === MGMT184 || em === String(md62() || "").toLowerCase(); }
+function ask317(me, d) {
+  var P = props(), day = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), ck = "ASK317_" + String(me.email).toLowerCase(), n = 0;
+  try { var c = JSON.parse(P.getProperty(ck) || "{}"); n = c.d === day ? c.n : 0; } catch (e) { }
+  var cap = Number(P.getProperty("ASK317_CAP") || 60); if (n >= cap) throw "You have asked " + cap + " questions today - the limit is reached, try tomorrow";
+  P.setProperty(ck, JSON.stringify({ d: day, n: n + 1 }));
+  if (d.op === "files") return { ok: true, files: files317(me, clean(d.q || "", 80)) };
+  if (d.op === "mails") { if (!boss317(me)) throw "Mail summary is only for Management / Admin"; return { ok: true, html: mails317() }; }
+  var q = clean(d.q || "", 600); if (!q) throw "Type a question";
+  var pages = (d.pages || []).slice(0, 220).map(function (x, i) { return i + ": " + clean(x[0] || "", 70) + (x[1] ? " (" + clean(x[1], 40) + ")" : ""); }).join("\n");
+  var hist = (d.hist || []).slice(-6).map(function (h) { return (h.q ? "User: " + clean(h.q, 300) : "Assistant: " + clean(h.a, 300)); }).join("\n");
+  var prompt = "You are Ask Rivera, the assistant inside the Rivera ERP of Rivera Coil Manufacturing India Pvt Ltd and Rivera Coil Rewinding (Dindigul, Tamil Nadu) - makers of HT/LT motor and generator coils, Roebel bars and rewinding. " +
+    "Staff write in simple English, Tamil or Tanglish (Tamil in English letters). Always answer in short simple English (2-5 sentences, no markdown headings), unless they write Tamil script - then answer in Tamil. " +
+    "You can explain how to do things in the ERP and propose ONE job. Never invent numbers, names, rates or records; if you do not know, say which page to open.\n" +
+    "User: " + clean(me.name || "", 60) + " <" + me.email + ">" + (boss317(me) ? " (management)" : "") + ". Now on page: " + clean(d.page || "", 60) + ". Today: " + day + ".\n" +
+    "Pages this user may open (index: name (module)):\n" + pages + "\n" + (hist ? "Conversation so far:\n" + hist + "\n" : "") +
+    "Question: " + q + "\n\n" +
+    "Return JSON only: {\"answer\": \"text for the user\", \"action\": null or one of:\n" +
+    " {\"type\":\"open\",\"page\": index from the list}\n" +
+    " {\"type\":\"lead\",\"company\":\"\",\"contact\":\"\",\"phone\":\"\",\"email\":\"\",\"city\":\"\",\"need\":\"what they want\",\"value\": number or 0,\"next\":\"yyyy-mm-dd follow-up or empty\"}\n" +
+    " {\"type\":\"work\",\"to\":\"person name as said\",\"title\":\"the work, starting with a verb\",\"due\":\"yyyy-mm-dd or empty\"}\n" +
+    " {\"type\":\"files\",\"query\":\"1-3 words of the file name to search\"}\n" +
+    (boss317(me) ? " {\"type\":\"mails\"} - summarise today's mails in the company Gmail\n" : "") +
+    "}. Propose a job only when the user asks to do/add/give/find/open something; fill only fields the user said.";
+  var txt = gem317(prompt, true, 1500), j = {};
+  try { j = JSON.parse(txt); } catch (e) { var m = String(txt).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : { answer: txt }; } catch (e2) { j = { answer: String(txt).slice(0, 800) }; } }
+  var act = j.action && typeof j.action === "object" ? j.action : null;
+  if (act && act.type === "mails" && !boss317(me)) act = null;
+  log(me.email, "ask317", q.slice(0, 120) + (act ? " → " + act.type : ""));
+  return { ok: true, answer: clean(String(j.answer || ""), 1500), action: act, left: cap - n - 1 };
+}
+function files317(me, q) {
+  if (!q) return [];
+  var out = [], shares = [];
+  try { shares = nas271Shares(me); } catch (e) { return [{ err: "Synology not reachable: " + String(e).slice(0, 120) }]; }
+  try {
+    var st = nas271Call("api=SYNO.FileStation.Search&version=2&method=start&recursive=true&pattern=" + encodeURIComponent("*" + q + "*") + "&folder_path=" + encodeURIComponent(JSON.stringify(shares.slice(0, 30).map(function (x) { return "/" + x; }))));
+    var tid = st.taskid; if (!tid) return [];
+    for (var i = 0; i < 12; i++) {
+      Utilities.sleep(1200);
+      var L = nas271Call("api=SYNO.FileStation.Search&version=2&method=list&limit=40&additional=" + encodeURIComponent('["size","time"]') + "&taskid=" + encodeURIComponent(JSON.stringify(tid)));
+      out = (L.files || []).map(function (f) { return { name: f.name, path: f.path, dir: !!f.isdir, size: f.additional && f.additional.size || 0, mt: f.additional && f.additional.time && f.additional.time.mtime || 0 }; });
+      if (L.finished || out.length >= 40) break;
+    }
+    try { nas271Call("api=SYNO.FileStation.Search&version=2&method=clean&taskid=" + encodeURIComponent(JSON.stringify(tid))); } catch (e) { }
+  } catch (e) { return [{ err: String(e).slice(0, 160) }]; }
+  return out.sort(function (a, b) { return b.mt - a.mt; }).slice(0, 25);
+}
+function mails317() {
+  var T = GmailApp.search("in:inbox newer_than:1d -category:promotions -category:social", 0, 40), L = [];
+  T.forEach(function (t) { var m = t.getMessages().pop(); L.push({ from: m.getFrom(), sub: t.getFirstMessageSubject(), body: m.getPlainBody().replace(/\s+/g, " ").slice(0, 600), unread: t.isUnread(), link: "https://mail.google.com/mail/u/0/#inbox/" + t.getId() }); });
+  if (!L.length) return "No mails in the company inbox in the last 24 hours.";
+  var txt = gem317("Summarise these " + L.length + " e-mails received in the last 24 hours by Rivera Coil (company Gmail " + Session.getEffectiveUser().getEmail() + ") for the MD in simple English. " +
+    "Group: 1) Needs action today (customers, orders, payments, tenders), 2) For information, 3) Can ignore. One short line per mail: who - what - what to do. Use plain text lines starting with '- ', group titles in CAPITALS. Do not invent anything.\n\n" +
+    L.map(function (x, i) { return "#" + (i + 1) + " From: " + x.from + " | Subject: " + x.sub + " | " + x.body; }).join("\n"), false, 2500);
+  return "<div style='white-space:pre-wrap'>" + esc(String(txt).trim()) + "</div><hr><div class='small'>" + L.slice(0, 12).map(function (x) { return "<a href='" + x.link + "' target='_blank' rel='noopener'>" + esc(x.sub || "(no subject)") + "</a>" + (x.unread ? " <b>•</b>" : ""); }).join("<br>") + "</div>";
 }
