@@ -254,6 +254,7 @@ function ensure295() { /* p295: once a day - every automatic timer is put back i
 }
 function hourlyWatch() {
   try { ensure295(); } catch (e295) { }
+  try { db323Ensure(); } catch (e323) { }   /* p323: Synology Database filing every 30 minutes */
   var alerts = scanTenderMail(), tw = tdbWatch(alerts), res = applyAlerts(alerts.concat(tw.gemAlerts || [])), P = props();
   alerts = alerts.concat(tw.gemAlerts || []);
   var sent = {}; try { sent = JSON.parse(P.getProperty("ALERTED") || "{}"); } catch (e) { }
@@ -3846,10 +3847,23 @@ function nas271Shares(me) {
   /* p312: the departments ticked in Admin ▸ Permissions bring their Synology folders too */
   try { var DM = { sales: ["Sales", "CRM"], lg: ["Sales", "CRM"], mkt: ["Marketing"], purchase: ["Purchase"], store: ["Inventory", "Dispatch"], accounts: ["Finance"], hr: ["HR", "Daily Work Updates"], quality: ["Quality", "IMS-RCM"], ops: ["Operation", "Dispatch"], prod: ["Production"], service: ["Operation"], floor: ["Production"], tenders: ["Sales"], mgmt: ["Management"], admin: ["IT"] };
     userPages(me).forEach(function (t) { var k = String(t).indexOf("dept.") === 0 ? String(t).slice(5) : ""; if (DM[k]) mine = mine.concat(DM[k]); }); } catch (eD) { }
-  return all.filter(function (n) { return mine.some(function (m) { return String(m).toLowerCase() === n.toLowerCase(); }); });
+  var out = all.filter(function (n) { return mine.some(function (m) { return String(m).toLowerCase() === n.toLowerCase(); }); });
+  /* p323: everybody also gets the Database share, but only their own department folders inside it */
+  try { var dbs = db323Root().split("/")[1]; if (dbs && all.some(function (n) { return n.toLowerCase() === dbs.toLowerCase(); }) && db323Depts(me).length && out.indexOf(dbs) < 0) out.push(dbs); } catch (eDb) { }
+  return out;
+}
+function db323Depts(me) {
+  var map = { sales: "Sales", lg: "Sales", tenders: "Sales", purchase: "Purchase", store: "Store", accounts: "Finance", hr: "HR", quality: "Quality", ops: "Operations", service: "Operations", prod: "Production", floor: "Production", mkt: "Marketing", admin: "Admin" };
+  var L = []; try { userPages(me).forEach(function (t) { var k = String(t).indexOf("dept.") === 0 ? String(t).slice(5) : ""; if (map[k] && L.indexOf(map[k]) < 0) L.push(map[k]); }); } catch (e) { }
+  var byMail = { sales: "Sales", purchase: "Purchase", store: "Store", inventory: "Store", finance: "Finance", accounts: "Finance", hr: "HR", quality: "Quality", operations: "Operations", production: "Production", marketing: "Marketing", it: "Admin" }[String(me.email || "").split("@")[0].toLowerCase()];
+  if (byMail && L.indexOf(byMail) < 0) L.push(byMail);
+  return L;
 }
 function nas271Ok(me, path, write) {
   var share = String(path || "").split("/")[1] || ""; if (!share || /\.\./.test(path)) throw "Bad folder";
+  /* p323: inside Database a department login reaches only its own department folders */
+  try { var root = db323Root(), em = String(me.email || "").toLowerCase(), boss = me.role === "admin" || em === ADMIN || em === MGMT184;
+    if (!boss && (path + "/").toLowerCase().indexOf(root.toLowerCase() + "/") === 0) { var sub = path.slice(root.length).split("/")[1] || ""; if (sub && db323Depts(me).map(function (x) { return x.toLowerCase(); }).indexOf(sub.toLowerCase()) < 0) throw "This department folder is not yours"; if (write && !sub) throw "Choose your department folder"; return; } } catch (eD) { if (/not yours|Choose your/.test(String(eD))) throw eD; }
   if (nas271Shares(me).map(function (x) { return x.toLowerCase(); }).indexOf(share.toLowerCase()) < 0) throw "You do not have this Synology folder";
   if (write && (me.role === "viewer" || me.access === "view")) throw "View-only login";
 }
@@ -3859,6 +3873,8 @@ function nas271(me, d) {
   if (op === "list") {
     nas271Ok(me, path);
     var o = nas271Call("api=SYNO.FileStation.List&version=2&method=list&limit=2000&sort_by=name&additional=" + encodeURIComponent('["size","time"]') + "&folder_path=" + encodeURIComponent(path));
+    var lim323 = null; try { var rt = db323Root(), emx = String(me.email || "").toLowerCase(); if (path.toLowerCase() === rt.toLowerCase() && !(me.role === "admin" || emx === ADMIN || emx === MGMT184)) lim323 = db323Depts(me).map(function (x) { return x.toLowerCase(); }); } catch (eL) { }
+    if (lim323) o.files = (o.files || []).filter(function (f) { return lim323.indexOf(String(f.name).toLowerCase()) >= 0; });
     return { ok: true, path: path, files: (o.files || []).map(function (f) { return { name: f.name, path: f.path, dir: !!f.isdir, size: (f.additional && f.additional.size) || 0, mtime: ((f.additional && f.additional.time && f.additional.time.mtime) || 0) * 1000 }; }) };
   }
   if (op === "get") {
@@ -4445,3 +4461,115 @@ function fuAi321(r, n, base) {
 }
 /** Admin: run once - shows how the next follow-up mail would read for the newest waiting quotation (nothing is sent) */
 function fuPreview321() { var L = rows62("dm184").filter(function (r) { return r.follow && r.status === "waiting"; }); if (!L.length) { Logger.log("No quotation is waiting for a reply right now"); return; } var r = L[L.length - 1], n = Number(r.fuCount) || 0; Logger.log(r.refNo + " → " + (r.to || []).join(",") + " (follow-up #" + (n + 1) + ")\n\n" + fuAi321(r, n, fuText184(r, n))); }
+
+/* =============== p323: 🗄 Synology "Database" - every ERP record and every uploaded file is filed by itself on the Synology:
+     /Database/<Department>/<Type>/<Year>/<MM Mon>/<No> - <Party> - <dd-mm-yyyy>.pdf
+   e.g. /Database/Purchase/Purchase orders/2026/12 Dec/PO-RCM-26-27-014 - Venus Marketing - 07-12-2026.pdf
+        /Database/Production/Daily work updates/2026/12 Dec/07-12-2026 - Elavarasan.pdf
+   Records become a neat PDF (Rivera band on top); uploaded files keep their own format but get a proper name. Old data is filed
+   bit by bit (about 4 minutes of work every 30 minutes, newest first) and every new or changed one follows within 30 minutes; a
+   changed record overwrites its own file. Nothing is deleted on the Synology.
+   Script properties: DB_ROOT (default /Database - make a shared folder "Database" in DSM and give the "erp" user read/write;
+   if it does not exist yet the files go to /IT/Database), DB_OFF = 1 to pause. Admin: run db323Now() to start at once. =============== */
+var DB323 = {
+  lead: ["Sales", "Leads"], so: ["Sales", "Sales orders"], inv: ["Sales", "Sales invoices"], dn: ["Sales", "Delivery notes"], cq: ["Sales", "Customer quotations"],
+  sr: ["Sales", "Sales returns"], job: ["Sales", "Repair jobs"], wo165: ["Sales", "Work orders"], svc: ["Sales", "Service calls"], amc: ["Sales", "AMC"], proj: ["Sales", "Projects"], lg191: ["Sales", "Lead Gen"],
+  po: ["Purchase", "Purchase orders & indents"], rq: ["Purchase", "Requests"], vr: ["Purchase", "Vendor registrations"], ph: ["Purchase", "Past purchases"], pret: ["Purchase", "Purchase returns"], pcs: ["Purchase", "Comparative statements"],
+  item: ["Store", "Stock items"], move: ["Store", "Stock entries"], rn: ["Store", "Receipt notes (GRN)"], mg: ["Store", "Gate passes"],
+  rcpt: ["Finance", "Receipts"], exp: ["Finance", "Expenses"], bill: ["Finance", "Supplier bills"], spay: ["Finance", "Supplier payments"],
+  emp: ["HR", "Employees"], lv: ["HR", "Leave & permission"], leave: ["HR", "Leave & permission"], att: ["HR", "Attendance"], onb: ["HR", "Joining forms"], intv: ["HR", "Interviews"],
+  cert: ["HR", "Letters & certificates"], ofr307: ["HR", "Offer letters"], exit307: ["HR", "Exit formalities"], sal: ["HR", "Salary"],
+  qap: ["Quality", "QAP"], qtr: ["Quality", "Test reports"], tqs: ["Quality", "Test sheets"],
+  pl165: ["Production", "Production logs"], pl: ["Production", "Production entries"], cw: ["Production", "Coil calculations"],
+  cr: ["Operations", "Couriers"], vis: ["Operations", "Visitors"], appt: ["Operations", "Appointments"], ho: ["Operations", "Handovers"],
+  fa: ["Admin", "Assets"], asset: ["Admin", "Equipment"], mkt: ["Marketing", "Marketing"], dc: ["Admin", "Documents"], wf185: ["Admin", "File workflows"],
+  wk: ["*", "Work given"], wd: ["*", "Daily work updates"]
+};
+var DB323_SKIP = /^(id|kind|del|data|row|_.*|token|hash|salt|pw|pass.*|sign|img|photo|scan|b64|html)$/i;
+function db323Root() {
+  var r = String(props().getProperty("DB_ROOT") || "/Database").replace(/\/+$/, "");
+  var C = CacheService.getScriptCache(), k = "DB323_ROOT_OK|" + r; if (C.get(k)) return C.get(k);
+  var ok = r; try { nas271Call("api=SYNO.FileStation.List&version=2&method=getinfo&path=" + encodeURIComponent(JSON.stringify([r]))); } catch (e) { ok = "/IT/Database"; }
+  C.put(k, ok, 21600); return ok;
+}
+function db323Safe(s, n) { return String(s == null ? "" : s).replace(/[\\\/:*?"<>|\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n || 80); }
+function db323Day(o) {
+  var c = [o.date, o.day, o.dt, o.billDate, o.invDate, o.poDate, o.resignDate, o.lwd, o.start, o.created, o.at].filter(function (x) { return /^\d{4}-\d{2}-\d{2}/.test(String(x || "")); })[0];
+  return c ? String(c).slice(0, 10) : Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+}
+function db323Party(o) { return db323Safe(o.company || o.party || o.customer || o.client || o.vendor || o.supplier || o.whoName || o.name || o.forName || o.title || o.item || "", 60); }
+function db323PersonDept(email, emps) {
+  var e = emps.filter(function (x) { return x.login200 === email || String(x.email || "").toLowerCase() === String(email || "").toLowerCase() || "emp:" + x.id === email; })[0];
+  var d = e ? depOfEmp250(e) : dep250(String(email || "")); return d === "Floor" ? "Production" : d;
+}
+function db323Path(o, emps) {
+  var m = DB323[o.kind]; if (!m) return null;
+  var dept = m[0] === "*" ? db323PersonDept(o.who || o.to || o.by, emps) : m[0], day = db323Day(o), y = day.slice(0, 4), mo = day.slice(5, 7);
+  var mon = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+mo] || "", dmy = day.slice(8, 10) + "-" + mo + "-" + y;
+  var name = o.kind === "wd" ? dmy + " - " + db323Safe(o.whoName || o.who, 50) : [db323Safe(o.no || o.id, 40), db323Party(o), dmy].filter(String).join(" - ");
+  return { folder: db323Root() + "/" + db323Safe(dept || "Others", 40) + "/" + m[1] + "/" + y + "/" + mo + " " + mon, name: db323Safe(name, 150) + ".pdf", dept: dept, type: m[1] };
+}
+function db323Val(v) {
+  if (v == null || v === "") return "";
+  if (Array.isArray(v)) {
+    if (!v.length) return ""; if (typeof v[0] !== "object") return esc(v.join(", "));
+    var keys = []; v.slice(0, 200).forEach(function (r) { Object.keys(r || {}).forEach(function (k) { if (keys.indexOf(k) < 0 && !DB323_SKIP.test(k) && keys.length < 9) keys.push(k); }); });
+    return "<table style='width:100%;border-collapse:collapse;font-size:10px'><tr>" + keys.map(function (k) { return "<th style='border:1px solid #ccd;padding:3px;background:#eef2f7;text-align:left'>" + esc(k) + "</th>"; }).join("") + "</tr>"
+      + v.slice(0, 200).map(function (r) { return "<tr>" + keys.map(function (k) { var x = r && r[k]; return "<td style='border:1px solid #ccd;padding:3px'>" + esc(typeof x === "object" && x ? JSON.stringify(x).slice(0, 120) : String(x == null ? "" : x).slice(0, 300)) + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>";
+  }
+  if (typeof v === "object") return esc(JSON.stringify(v).slice(0, 500));
+  return esc(String(v).slice(0, 2000)).replace(/\n/g, "<br>");
+}
+function db323Pdf(o, p) {
+  var rows = Object.keys(o).filter(function (k) { return !DB323_SKIP.test(k) && db323Val(o[k]) !== ""; }).map(function (k) {
+    var lbl = k.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\d{2,3}$/, ""); lbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+    return "<tr><td style='border:1px solid #d6deea;padding:5px 8px;background:#f8fafc;width:28%;font-weight:bold;vertical-align:top'>" + esc(lbl) + "</td><td style='border:1px solid #d6deea;padding:5px 8px'>" + db323Val(o[k]) + "</td></tr>"; }).join("");
+  var lg = logo250(), head = head250(p.type + (o.no ? " · " + o.no : ""), p.dept + " · " + p.name.replace(/\.pdf$/, ""), lg.uri || "");
+  var html = "<html><head><meta charset='utf-8'><style>body{font-family:Arial,sans-serif;font-size:11px;color:#111;margin:18px}</style></head><body>" + head
+    + "<table style='width:100%;border-collapse:collapse;margin-top:12px'>" + rows + "</table><p style='color:#888;font-size:9px;margin-top:14px'>Filed by Rivera ERP · " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, h:mm a") + "</p></body></html>";
+  return Utilities.newBlob(html, "text/html", "r.html").getAs("application/pdf").setName(p.name);
+}
+function db323Put(folder, blob) {
+  nas271Call("api=SYNO.FileStation.Upload&version=2&method=upload", { method: "post", payload: { path: folder, create_parents: "true", overwrite: "true", file: blob } });
+}
+function db323Ensure() {
+  if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "db323Job"; })) return;
+  ScriptApp.newTrigger("db323Job").timeBased().everyMinutes(30).create();
+}
+function db323Job() {
+  var P = props(); if (P.getProperty("DB_OFF") === "1" || !P.getProperty("NAS_USER")) return;
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  var t0 = Date.now(), done = 0, fails = 0;
+  try {
+    var sh = sheet("DB323", ["id", "sig", "path", "at"]), v = sh.getDataRange().getValues(), M = {}, rowOf = {};
+    for (var i = 1; i < v.length; i++) if (v[i][0]) { M[v[i][0]] = String(v[i][1]); rowOf[v[i][0]] = i + 1; }
+    var emps = rows62("emp"), add = [];
+    var mark = function (id, sig, path) { if (rowOf[id]) sh.getRange(rowOf[id], 2, 1, 3).setValues([[sig, path, new Date()]]); else add.push([id, sig, path, new Date()]); M[id] = sig; };
+    /* 1) records, newest first */
+    var R = recRows().filter(function (r) { return DB323[r.kind] && r.del !== "1" && String(r.del) !== "true"; }).sort(function (a, b) { return String(b.at) < String(a.at) ? -1 : 1; });
+    for (var k = 0; k < R.length && Date.now() - t0 < 240000; k++) {
+      var r = R[k], sig = String(r.at || ""); if (M[r.id] === sig) continue;
+      try { var o = recOut(r); if (o.del) continue; var p = db323Path(o, emps); if (!p) continue; db323Put(p.folder, db323Pdf(o, p)); mark(r.id, sig, p.folder + "/" + p.name); done++; }
+      catch (e) { fails++; log("automation", "db323-rec", r.kind + " " + r.id + ": " + String(e).slice(0, 150)); if (fails > 15) break; }
+    }
+    /* 2) uploaded files (kept as they are, with a proper name) */
+    if (Date.now() - t0 < 240000) {
+      var F = fileList().sort(function (a, b) { return String(b.updated) < String(a.updated) ? -1 : 1; });
+      for (var j = 0; j < F.length && Date.now() - t0 < 270000; j++) {
+        var f = F[j], fsig = "f" + String(f.updated || f.size); if (M["file:" + f.id] === fsig || f.size > 18 * 1048576) continue;
+        try {
+          var m = f.meta || {}, dept = db323Safe(m.dept || m.department || m.group || ({ po: "Purchase", bill: "Finance", inv: "Sales", quote: "Sales", cr: "Operations", emp: "HR", hr: "HR" })[f.kind] || "Others", 40);
+          var day = String(f.updated || "").slice(0, 10) || db323Day({}), ext = (String(f.name).match(/\.[a-z0-9]{2,5}$/i) || [""])[0];
+          var base = db323Safe(String(f.name).replace(/\.[a-z0-9]{2,5}$/i, ""), 110), folder = db323Root() + "/" + dept + "/Files/" + day.slice(0, 4) + "/" + day.slice(5, 7) + " " + (["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+day.slice(5, 7)] || "");
+          var g = fileGet(f.id), blob = Utilities.newBlob(Utilities.base64Decode(g.b64), f.type || "application/octet-stream", base + " - " + day.slice(8, 10) + "-" + day.slice(5, 7) + "-" + day.slice(0, 4) + ext);
+          db323Put(folder, blob); mark("file:" + f.id, fsig, folder + "/" + blob.getName()); done++;
+        } catch (e2) { fails++; log("automation", "db323-file", f.id + ": " + String(e2).slice(0, 150)); if (fails > 15) break; }
+      }
+    }
+    if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, 4).setValues(add);
+    if (done || fails) log("automation", "db323", done + " filed to the Synology" + (fails ? " · " + fails + " failed" : ""));
+  } finally { lock.releaseLock(); }
+  return { ok: true, filed: done, failed: fails };
+}
+/** Admin: run once to file everything now and switch on the 30-minute filing (old data keeps going in batches) */
+function db323Now() { db323Ensure(); var r = db323Job(); Logger.log(JSON.stringify(r)); return r; }
