@@ -27222,8 +27222,8 @@ try {
       try {
         if ($("#rb309", v)) return out;
         const open = BIZ.ui.rb309 || STATE.work?.type === "roebel";
-        const tb = $(".topbar", v), html = `<details class="panel rb309" id="rb309" ${open ? "open" : ""}><summary><b>🟫 Roebel bar calculation</b><span class="small muted">Rivera sheet - type the sizes, the copper weight goes into this costing</span></summary><div class="body" id="rb309b"></div></details>`;
-        if (tb) tb.insertAdjacentHTML("afterend", html); else v.insertAdjacentHTML("afterbegin", html);
+        const tb = $(".topbar", v), cwb = $("#cwPanel .body", v), html = `<details class="${cwb ? "" : "panel "}rb309" id="rb309" ${open ? "open" : ""}><summary><b>🟫 Roebel bar calculation</b><span class="small muted">Rivera sheet - type the sizes, the copper weight goes into this costing</span></summary><div class="body" id="rb309b"></div></details>`;
+        if (cwb) cwb.insertAdjacentHTML("beforeend", html); else if (tb) tb.insertAdjacentHTML("afterend", html); else v.insertAdjacentHTML("afterbegin", html); /* p310: inside Coil weight calculation */
         const D = $("#rb309", v), B = $("#rb309b", v);
         const draw = () => {
           _rb(B); const t = $(".topbar", B); const btns = t ? [...t.querySelectorAll("button")] : []; t?.remove();
@@ -27238,7 +27238,7 @@ try {
       } catch (e) { console.warn("p309 view", e); }
       return out;
     };
-    document.head.insertAdjacentHTML("beforeend", `<style>.rb309{margin-bottom:14px}.rb309>summary{cursor:pointer;list-style:none;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px}.rb309>summary::before{content:"▸";color:#E8711A;font-weight:700}.rb309[open]>summary::before{content:"▾"}.rb309>summary::-webkit-details-marker{display:none}.rb309 .body{padding-top:0}</style>`);
+    document.head.insertAdjacentHTML("beforeend", `<style>.rb309{margin:14px 0 0;border:1px solid #f3d3b6;border-radius:12px;background:#fffaf5}.cw43 .rb309 .panel{box-shadow:none}.cw43 .rb307d{grid-template-columns:1fr}.cw43 .rb307t td{padding:6px 8px}.rb309>summary{cursor:pointer;list-style:none;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px}.rb309>summary::before{content:"▸";color:#E8711A;font-weight:700}.rb309[open]>summary::before{content:"▾"}.rb309>summary::-webkit-details-marker{display:none}.rb309 .body{padding-top:0}</style>`);
   }
 } catch (e) { console.warn("p309", e); }
 
