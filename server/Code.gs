@@ -4330,7 +4330,7 @@ function mails317() {
   var T = GmailApp.search("in:inbox newer_than:1d -category:promotions -category:social", 0, 40), L = [];
   T.forEach(function (t) { var m = t.getMessages().pop(); L.push({ from: m.getFrom(), sub: t.getFirstMessageSubject(), body: m.getPlainBody().replace(/\s+/g, " ").slice(0, 600), unread: t.isUnread(), link: "https://mail.google.com/mail/u/0/#inbox/" + t.getId() }); });
   if (!L.length) return "No mails in the company inbox in the last 24 hours.";
-  var txt = gem317("Summarise these " + L.length + " e-mails received in the last 24 hours by Rivera Coil (company Gmail " + Session.getEffectiveUser().getEmail() + ") for the MD in simple English. " +
+  var txt = gem317("Summarise these " + L.length + " e-mails received in the last 24 hours by Rivera Coil (company Gmail riverasalesindia@gmail.com) for the MD in simple English. " +
     "Group: 1) Needs action today (customers, orders, payments, tenders), 2) For information, 3) Can ignore. One short line per mail: who - what - what to do. Use plain text lines starting with '- ', group titles in CAPITALS. Do not invent anything.\n\n" +
     L.map(function (x, i) { return "#" + (i + 1) + " From: " + x.from + " | Subject: " + x.sub + " | " + x.body; }).join("\n"), false, 2500);
   return "<div style='white-space:pre-wrap'>" + esc(String(txt).trim()) + "</div><hr><div class='small'>" + L.slice(0, 12).map(function (x) { return "<a href='" + x.link + "' target='_blank' rel='noopener'>" + esc(x.sub || "(no subject)") + "</a>" + (x.unread ? " <b>•</b>" : ""); }).join("<br>") + "</div>";
