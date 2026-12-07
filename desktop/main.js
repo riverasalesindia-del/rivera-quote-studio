@@ -1,7 +1,7 @@
 // Rivera Quote Studio — Windows desktop app.
 // Serves the bundled web app on a private secure scheme (rivera://) so storage,
 // file pickers and the Synology folder connection work like in Chrome.
-const { app, BrowserWindow, protocol, net, shell, session, Menu, Tray, nativeImage } = require("electron");
+const { app, BrowserWindow, protocol, net, shell, session, Menu, Tray, nativeImage, desktopCapturer } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
@@ -159,6 +159,27 @@ let tray = null;
 function prefsFile() { return path.join(app.getPath("userData"), "prefs.json"); }
 function prefs() { try { return JSON.parse(fs.readFileSync(prefsFile(), "utf8")); } catch (e) { return {}; } }
 function savePrefs(p) { try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...prefs(), ...p })); } catch (e) {} }
+/* p314: 🎥 morning meeting recorder - on the meeting PC (tick in the tray menu, once) the app opens the Rivera Recorder in the
+   background at 8:58 Mon–Sat; it records the screen (Google Meet) + system sound + mic from 9:00 to 9:30 by itself, uploads, and
+   the server mails everyone the video + transcript + notes. Settings: prefs meetRec, meetS / meetE (HH:MM), meetDays (e.g. "1-6"). */
+let recWin = null;
+function meetRecTick(force) {
+  try {
+    const P = prefs(); if (!P.meetRec) return;
+    const now = new Date(), day = now.getDay(), d = String(P.meetDays || "1-6").match(/^(\d)-(\d)$/), days = d ? Array.from({ length: +d[2] - +d[1] + 1 }, (_, i) => (+d[1] + i) % 7) : String(P.meetDays).split(",").map(Number);
+    const hm = t => { const [h, m] = String(t).split(":").map(Number); const x = new Date(now); x.setHours(h, m, 0, 0); return x.getTime(); };
+    const S = P.meetS || "09:00", E = P.meetE || "09:30", today = now.toISOString().slice(0, 10);
+    if (recWin && !recWin.isDestroyed() && now.getTime() > hm(E) + 90 * 60000) { recWin.destroy(); recWin = null; }   /* 1½ h after the end: upload is done */
+    if (!days.includes(day) || (recWin && !recWin.isDestroyed())) return;
+    if (P.meetLast === today && !force) return;
+    const t = now.getTime(); if (!force && !(t >= hm(S) - 3 * 60000 && t < hm(E) - 2 * 60000)) return;
+    savePrefs({ meetLast: today });
+    recWin = new BrowserWindow({ show: false, width: 1100, height: 800, title: "Rivera Recorder", icon: path.join(__dirname, "icon.png"), webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+    recWin.webContents.setAudioMuted(true);
+    recWin.loadURL(`rivera://app/recorder.html?auto=screen&s=${S}&e=${E}&days=${encodeURIComponent(P.meetDays || "1-6")}&t=${encodeURIComponent(P.meetT || "Morning Meeting")}`);
+    recWin.on("closed", () => { recWin = null; });
+  } catch (e) {}
+}
 function setAutoStart(on) { try { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--hidden"] }); } catch (e) {} savePrefs({ autoStart: !!on }); }
 function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function setupTray() {
@@ -168,6 +189,7 @@ function setupTray() {
     const menu = () => Menu.buildFromTemplate([
       { label: "Open Rivera ERP", click: showWin },
       { type: "separator" },
+      { label: "Record the morning meeting on this PC (Mon–Sat 9:00–9:30)", type: "checkbox", checked: !!prefs().meetRec, click: m => { savePrefs({ meetRec: m.checked }); tray.setContextMenu(menu()); if (m.checked) meetRecTick(true); } },
       { label: "Start with Windows", type: "checkbox", checked: prefs().autoStart !== false, click: m => { setAutoStart(m.checked); tray.setContextMenu(menu()); } },
       { label: "Check for updates", click: () => { try { require("electron-updater").autoUpdater.checkForUpdates(); } catch (e) {} } },
       { type: "separator" },
@@ -235,10 +257,13 @@ if (!app.requestSingleInstanceLock()) {
       return liveFile(p, file);
     });
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(true));
+    /* p314: screen + this PC's sound for the meeting recorder - no picker, no tap (whole screen, system audio) */
+    try { session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => { desktopCapturer.getSources({ types: ["screen"] }).then(src => cb(src[0] ? { video: src[0], audio: "loopback" } : {})).catch(() => cb({})); }); } catch (e) {}
     session.defaultSession.setPermissionCheckHandler(() => true);
     Menu.setApplicationMenu(null);
     createWindow();
     setupTray();
+    setInterval(meetRecTick, 30000); setTimeout(meetRecTick, 15000);
     setupAutoUpdate();
   });
   app.on("before-quit", () => { app.isQuitting = true; });
