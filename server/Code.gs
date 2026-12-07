@@ -4223,3 +4223,5 @@ function courierEve308(force) {
 
 /* p312: the script owner's address without Session.getEffectiveUser (that needs the userinfo.email permission, which this project does not have) */
 function owner312() { try { var o = props().getProperty("OWNER_EMAIL"); if (o) return o; } catch (e) { } try { return Session.getEffectiveUser().getEmail() || "riverasalesindia@gmail.com"; } catch (e2) { return "riverasalesindia@gmail.com"; } }
+/** p316 Admin: run once - checks the Gemini key works (meeting transcript, Ask Rivera, Find clients AI) */
+function gemTest316() { var k = props().getProperty("GEMINI_KEY"); if (!k) { Logger.log("NO GEMINI_KEY"); return; } var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + (props().getProperty("LG191_MODEL") || "gemini-2.5-flash") + ":generateContent?key=" + encodeURIComponent(k), { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ contents: [{ parts: [{ text: "Reply with just: OK" }] }] }) }); Logger.log("Gemini answer " + r.getResponseCode() + ": " + r.getContentText().slice(0, 300)); }
