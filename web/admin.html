@@ -7923,7 +7923,7 @@ VIEWS.module = v => {
   if (!m) { v.innerHTML = '<div class="empty"><b>No modules for this login</b></div>'; return; }
   v.innerHTML = `<div class="topbar"><div><div class="eyebrow"><a href="#apps" class="ap32-back">All modules</a></div><h1 style="display:flex;align-items:center;gap:12px"><span class="ap32-ic sm" style="--t:${m.tone}">${icon(m.icon)}</span>${esc(m.name)}</h1><p>${esc(m.blurb)}</p></div></div>
     <div class="row ap32-mods">${M.map(x => `<button type="button" class="chip ${x.id === m.id ? "ok" : ""}" data-mod="${x.id}">${esc(x.name)}</button>`).join("")}</div>
-    <div class="md32">${["Transactions", "Masters", "Reports"].filter(g => m.groups[g]?.length).map(g => `<section class="md32-g"><h2>${g}</h2><div class="md32-l">${m.groups[g].map((c, i) => { const n = cardsCount32(c); return `<button type="button" class="md32-c" data-card="${g}|${i}" style="--t:${m.tone}"><span><b>${esc(c[0])}</b><small>${esc(c[3] || "")}</small></span>${n ? `<i class="ap32-n">${n}</i>` : `<span class="md32-a">${icon("chev32")}</span>`}</button>`; }).join("")}</div></section>`).join("")}</div>`;
+    <div class="md32">${Object.keys(m.groups).filter(g => m.groups[g]?.length).map(g => `<section class="md32-g"><h2>${g}</h2><div class="md32-l">${m.groups[g].map((c, i) => { const n = cardsCount32(c); return `<button type="button" class="md32-c" data-card="${g}|${i}" style="--t:${m.tone}"><span><b>${esc(c[0])}</b><small>${esc(c[3] || "")}</small></span>${n ? `<i class="ap32-n">${n}</i>` : `<span class="md32-a">${icon("chev32")}</span>`}</button>`; }).join("")}</div></section>`).join("")}</div>`;
   $$("[data-mod]", v).forEach(b => b.onclick = () => go32("module", { mod: b.dataset.mod }));
   $$("[data-card]", v).forEach(b => b.onclick = () => { const [g, i] = b.dataset.card.split("|"), c = m.groups[g][+i]; go32(c[1], c[2]); });
 };
@@ -8294,7 +8294,7 @@ VIEWS.apps = v => {
   bizSync28();
   const M = modsFor32(), U = BIZ.ui; if (!M.length) { v.innerHTML = '<div class="empty"><b>No modules for this login</b>Ask the admin to tick your pages in Users & access ▸ Permissions.</div>'; return; }
   const m = M.find(x => x.id === U.mod) || M[0]; U.mod = m.id;
-  const tabs = ["Transactions", "Masters", "Reports"].filter(g => m.groups[g]?.length); if (!tabs.includes(U.mtab)) U.mtab = tabs[0];
+  const tabs = Object.keys(m.groups).filter(g => m.groups[g]?.length); if (!tabs.includes(U.mtab)) U.mtab = tabs[0];
   const q = (U.lq || "").toLowerCase();
   const cards = q ? M.flatMap(x => Object.values(x.groups).flat().map(c => ({ c, m: x }))).filter(({ c }) => `${c[0]} ${c[3] || ""}`.toLowerCase().includes(q)) : m.groups[U.mtab].map(c => ({ c, m }));
   const u = AUTH.user || {};
@@ -9829,7 +9829,7 @@ VIEWS.apps = v => {
   const m = M.find(x => x.id === U.mod) || M[0]; U.mod = m.id;
   const F = favs51(), all = M.flatMap(x => Object.values(x.groups).flat().map(c => ({ c, m: x })));
   const favs = all.filter(({ c }) => F.includes(favKey51(c)));
-  const tabs = [...["Transactions", "Masters", "Reports"].filter(g => m.groups[g]?.length), ...(favs.length ? ["Favourites"] : [])]; if (!tabs.includes(U.mtab)) U.mtab = tabs[0];
+  const tabs = [...Object.keys(m.groups).filter(g => m.groups[g]?.length), ...(favs.length ? ["Favourites"] : [])]; if (!tabs.includes(U.mtab)) U.mtab = tabs[0];
   const q = (U.lq || "").trim().toLowerCase();
   const cards = q ? all.filter(({ c }) => `${c[0]} ${c[3] || ""}`.toLowerCase().includes(q)) : U.mtab === "Favourites" ? favs : (m.groups[U.mtab] || []).map(c => ({ c, m }));
   v.innerHTML = `<div class="h51">
@@ -9862,7 +9862,7 @@ function nav51() {
   const nNew = NEW26?.total || 0;
   bar.innerHTML = `<button type="button" class="n51-b" data-n51h title="All modules"><img src="${APP_MARK108}" alt="">Rivera Coil</button>
     <button type="button" class="n51-i ${cur === "gs" && GS().tab === "dash" ? "on" : ""}" data-n51d>${icon("dash29")}Dashboard</button>
-    ${M.map(x => `<div class="n51-d ${x.id === curMod ? "cur" : ""}"><button type="button" class="n51-i" aria-haspopup="true">${icon(x.icon)}${esc(x.name.replace(" & Stock", "").replace(" & Service", "").replace(" & Payroll", ""))}<span class="n51-c" aria-hidden="true">▾</span></button><div class="n51-p" role="menu">${["Transactions", "Masters", "Reports"].filter(g => x.groups[g]?.length).map(g => `<div class="n51-g">${g}</div>${x.groups[g].map((c, i) => `<button type="button" role="menuitem" data-n51="${x.id}|${g}|${i}">${esc(c[0])}${cardsCount32(c) ? `<i>${cardsCount32(c)}</i>` : ""}</button>`).join("")}`).join("")}</div></div>`).join("")}
+    ${M.map(x => `<div class="n51-d ${x.id === curMod ? "cur" : ""}"><button type="button" class="n51-i" aria-haspopup="true">${icon(x.icon)}${esc(x.name.replace(" & Stock", "").replace(" & Service", "").replace(" & Payroll", ""))}<span class="n51-c" aria-hidden="true">▾</span></button><div class="n51-p" role="menu">${Object.keys(x.groups).filter(g => x.groups[g]?.length) /* p308: every group, also Costing, Files, PF & ESI… */.map(g => `<div class="n51-g">${g}</div>${x.groups[g].map((c, i) => `<button type="button" role="menuitem" data-n51="${x.id}|${g}|${i}">${esc(c[0])}${cardsCount32(c) ? `<i>${cardsCount32(c)}</i>` : ""}</button>`).join("")}`).join("")}</div></div>`).join("")}
     <span class="n51-sp"></span>
     <button type="button" class="n51-ic" data-n51s title="Search everything (Ctrl K)" aria-label="Search everything">${icon("search")}</button>
     ${typeof new47ok === "function" && new47ok().length && u.access !== "view" ? `<button type="button" class="n51-new" id="new51">${icon("plus")}New</button>` : ""}
@@ -26928,14 +26928,27 @@ try {
     const dLong = iso => { if (!iso) return ""; const d = new Date(iso + "T12:00:00"); return isNaN(d) ? iso : d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }); };
     const sigImg = () => { try { const S = letterSigner108({ signName: "Gowthami" }); return { p: S.p?.img || "", seal: S.seal?.img || "" }; } catch { return { p: "", seal: "" }; } };
     const shell = (r, title, inner0) => { const S = sigImg(), ai = inner0.indexOf('<div class="rg7acc">'), inner = ai >= 0 ? inner0.slice(0, ai) : inner0, acc = ai >= 0 ? inner0.slice(ai) : "";
-      return `<div class="rg7"><div class="rg7h"><img src="${LOGO89}" alt=""><div><b>RIVERA GROUP OF COMPANIES</b><span>Rivera Coil Manufacturing (I) Pvt. Ltd. · Rivera Coil Rewinding</span><small>${ADDR7} · www.rivera.co.in · hr@rivera.co.in</small></div></div>
-        <div class="rg7m"><span>Ref: ${esc(r.no || "—")}</span><span>Date: ${esc(dLong(r.date || todayISO()))}</span></div><h2 class="rg7t">${title}</h2>${inner}
-        <div class="rg7s"><p>For <b>${esc(r.company || CO7[0])}</b>,</p><div class="rg7si">${S.seal ? `<img src="${S.seal}" alt="" style="height:74px;opacity:.9">` : ""}${S.p ? `<img src="${S.p}" alt="" style="max-height:56px;max-width:190px">` : ""}</div><p><b>${SIGN7.name}</b><br>${SIGN7.desig}</p></div>${acc}
-        <div class="rg7f">Rivera Group of Companies · Coil manufacturing · Rewinding & overhauling of generators and motors · Erode</div></div>`; };
-    const CSS7 = `<style>.rg7{font:13px/1.6 Arial,sans-serif;color:#1a1a1a}.rg7h{display:flex;gap:14px;align-items:center;border-bottom:3px solid #E8711A;padding-bottom:10px}.rg7h img{width:66px;height:auto}.rg7h b{display:block;font-size:20px;letter-spacing:.06em;color:#02315B}.rg7h span{display:block;font-weight:700;color:#E8711A;font-size:12px}.rg7h small{display:block;color:#555;font-size:10.5px}
-      .rg7m{display:flex;justify-content:space-between;margin:12px 0 4px;font-size:12px;color:#333}.rg7t{text-align:center;color:#02315B;font-size:17px;letter-spacing:.08em;text-transform:uppercase;margin:10px 0 14px;text-decoration:underline;text-underline-offset:4px}
-      .rg7 table{width:100%;border-collapse:collapse;margin:8px 0}.rg7 td,.rg7 th{border:1px solid #c9d2de;padding:6px 9px;text-align:left;font-size:13px}.rg7 th{background:#02315B;color:#fff;font-weight:700}.rg7 ol{padding-left:20px}.rg7 li{margin:3px 0}
-      .rg7s{margin-top:22px;page-break-inside:avoid}.rg7si{height:76px;display:flex;align-items:flex-end;gap:12px}.rg7acc{margin-top:22px;border-top:1px dashed #999;padding-top:10px;page-break-inside:avoid}.rg7f{margin-top:26px;border-top:2px solid #02315B;padding-top:6px;text-align:center;font-size:10px;color:#666}</style>`;
+      const key = /offer|appointment/i.test(title) ? [["Position", r.position], ["Department", r.dept], ["Company", r.company || CO7[0]], ["Work location", r.location || "Erode"], ["Date of joining", dLong(r.start)], ["Reporting to", r.reportTo], ["Probation", r.probation], ["Working hours", r.hours]].filter(x => x[1]) : [];
+      return `<div class="rg7"><img class="rg7wm" src="${LOGO89}" alt="">
+        <div class="rg7band"><div class="rg7lg"><img src="${LOGO89}" alt=""></div><div class="rg7bt"><b>RIVERA GROUP OF COMPANIES</b><span>Rivera Coil Manufacturing (I) Pvt. Ltd. &nbsp;|&nbsp; Rivera Coil Rewinding</span></div><div class="rg7tag">Coils · Rewinding · Overhauling<br>Generators & Motors</div></div>
+        <div class="rg7ct">${ADDR7} &nbsp;·&nbsp; +91 90039 83393 &nbsp;·&nbsp; hr@rivera.co.in &nbsp;·&nbsp; www.rivera.co.in</div>
+        <div class="rg7m"><span><small>Ref.</small> ${esc(r.no || "—")}</span><span><small>Date</small> ${esc(dLong(r.date || todayISO()))}</span></div>
+        <div class="rg7t"><span>${title}</span></div>
+        ${key.length ? `<div class="rg7k">${key.map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}${inner}
+        <div class="rg7s"><p>For <b>${esc(r.company || CO7[0])}</b>,</p><div class="rg7si">${S.seal ? `<img src="${S.seal}" alt="" style="height:74px;opacity:.9">` : ""}${S.p ? `<img src="${S.p}" alt="" style="max-height:56px;max-width:190px">` : ""}</div><p class="rg7sn"><b>${SIGN7.name}</b><br>${SIGN7.desig}<br><small>Rivera Group of Companies</small></p></div>${acc}
+        <div class="rg7f"><span>Rivera Group of Companies</span><span>Erode · Tamil Nadu · India</span><span>www.rivera.co.in</span></div></div>`; };
+    const CSS7 = `<style>.rg7{position:relative;font:13px/1.65 Arial,Helvetica,sans-serif;color:#1d2530;overflow:hidden}.rg7wm{position:absolute;left:50%;top:46%;width:340px;transform:translate(-50%,-50%);opacity:.03;pointer-events:none}
+      .rg7band{display:flex;align-items:center;gap:14px;background:linear-gradient(100deg,#02315B 0%,#0b4f8a 70%,#E8711A 140%);background-color:#02315B;color:#fff;border-radius:10px;padding:12px 16px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rg7lg{background:#fff;border-radius:50%;width:58px;height:58px;display:flex;align-items:center;justify-content:center;flex:none}.rg7lg img{width:46px;height:auto}.rg7bt{flex:1}.rg7bt b{display:block;font-size:20px;letter-spacing:.12em}.rg7bt span{display:block;font-size:11.5px;color:#ffd2b0;font-weight:700;letter-spacing:.02em}.rg7tag{text-align:right;font-size:10px;line-height:1.4;opacity:.9;letter-spacing:.04em;text-transform:uppercase}
+      .rg7ct{text-align:center;font-size:10px;color:#5b6b80;padding:6px 0 4px;border-bottom:2px solid #E8711A}
+      .rg7m{display:flex;justify-content:space-between;margin:12px 0 6px;font-size:12px}.rg7m span{border-left:3px solid #E8711A;padding-left:7px}.rg7m small{display:block;color:#8592a3;font-size:9.5px;text-transform:uppercase;letter-spacing:.08em}
+      .rg7t{text-align:center;margin:8px 0 14px}.rg7t span{display:inline-block;background:#02315B;color:#fff;font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:13px;padding:6px 22px;border-radius:999px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .rg7k{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid #d6deea;border-radius:8px;margin:4px 0 12px;overflow:hidden}.rg7k div{padding:6px 10px;border-bottom:1px solid #eef1f5;background:#f8fafc}.rg7k div:nth-child(odd){border-right:1px solid #eef1f5}.rg7k small{display:block;font-size:9.5px;color:#8592a3;text-transform:uppercase;letter-spacing:.06em}.rg7k b{font-size:12.5px;color:#02315B}
+      .rg7 table{width:100%;border-collapse:collapse;margin:8px 0}.rg7 td,.rg7 th{border:1px solid #d6deea;padding:6px 10px;text-align:left;font-size:12.5px}.rg7 th{background:#02315B;color:#fff;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rg7 tr:last-child td{background:#fff4ec}
+      .rg7 ol{padding-left:20px;margin:8px 0}.rg7 li{margin:4px 0}.rg7 li::marker{color:#E8711A;font-weight:700}
+      .rg7s{margin-top:20px;page-break-inside:avoid}.rg7si{height:72px;display:flex;align-items:flex-end;gap:12px}.rg7sn{margin:2px 0 0;border-top:1px solid #9aa5b1;display:inline-block;padding-top:4px;min-width:230px}.rg7sn small{color:#8592a3}
+      .rg7acc{margin-top:18px;border:1.5px dashed #9aa5b1;border-radius:8px;padding:10px 14px;page-break-inside:avoid;background:#fcfcfd}
+      .rg7f{margin-top:22px;display:flex;justify-content:space-between;border-top:3px solid #02315B;padding-top:6px;font-size:10px;color:#5b6b80;letter-spacing:.04em}</style>`;
     const payTable = r => { const b = [["Basic", r.basic], ["HRA", r.hra], ["Other allowances", r.allow]].filter(x => N7(x[1])); const g = N7(r.gross) || b.reduce((s, x) => s + N7(x[1]), 0);
       return g ? `<table><tr><th>Salary component</th><th style="text-align:right">Per month (₹)</th></tr>${b.map(([l, x]) => `<tr><td>${l}</td><td style="text-align:right">${F7(N7(x), 0)}</td></tr>`).join("")}<tr><td><b>Gross salary</b></td><td style="text-align:right"><b>${F7(g, 0)}</b></td></tr>${N7(r.ctc) ? `<tr><td>Cost to company (per year)</td><td style="text-align:right">${F7(N7(r.ctc), 0)}</td></tr>` : ""}</table><p class="small" style="font-size:11.5px">PF and ESI are deducted as per law where applicable.</p>` : ""; };
     const LET7 = {
@@ -27068,6 +27081,130 @@ try {
 .ex7ck{display:grid;gap:4px}.ex7ck label{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid #eef1f5;border-radius:8px}.ex7ck label small{margin-left:auto;color:#1e8e3e}.ex7bar{display:inline-block;width:70px;height:7px;background:#e8ecf1;border-radius:4px;vertical-align:middle}.ex7bar i{display:block;height:7px;background:#1e8e3e;border-radius:4px}
 </style>`);
 } catch (e) { console.warn("p307", e); }
+
+
+/* =============== p308 (7 Dec 2026)
+   1) Top menu shows every group of a module (🧮 Costing, 📂 Files, 🏛 PF & ESI, 📨 Joining & exit…) - done in the menu code.
+   2) 🗄 Synology files for everybody: in every module's 📂 Files and on the Work Board; it opens straight in the person's own
+      department folder (when they have only one).
+   3) Work Board ▸ 🏭 Floor work update (tap a person's name, update their work) - only for Production people (and Admin).
+   4) Courier app: scan as many pages as needed → "Proceed" → PaddleOCR (runs on the phone, no internet needed for reading) reads
+      every page and fills sender, place, courier company, docket, contents, phone; "Send to" - tick HR / AGM, Purchase, Accounts,
+      the person it is for. Old reader (Tesseract) only if PaddleOCR can't start.
+   5) Every 🖨 print in the ERP first asks: 🖨 Print  or  ⬇ PDF (download).
+   6) Every upload box takes any file type (PDF, Word, Excel, photo, scan…) - only camera / photo boxes stay photo-only.
+   7) Offer / appointment / relieving letters and experience certificate - new premium Rivera Group layout.
+   =============== */
+try {
+  /* ---------- 2) Synology files everywhere ---------- */
+  {
+    const card = ["🗄 Synology files", "nas271", {}, "Your department's Synology folders - open, upload, download right here"];
+    MODS32.forEach(m => { if (Object.values(m.groups).flat().some(c => c[1] === "nas271")) return; const c = [...card], G = m.id === "work" ? (m.groups.Transactions ||= []) : (m.groups["📂 Files"] ||= []); G.push(c); try { CARDMOD64.set(c, m.id); } catch { } });
+    const _v = VIEWS.nas271;
+    if (_v) VIEWS.nas271 = async function (v) {
+      const N = BIZ.ui.nas271 ||= { path: "", shares: null };
+      const r = await _v.apply(this, arguments);
+      try { if (!N.path && Array.isArray(N.shares) && N.shares.length === 1 && !N.auto308) { N.auto308 = 1; N.path = "/" + N.shares[0]; return VIEWS.nas271(v); } } catch { }
+      return r;
+    };
+  }
+
+  /* ---------- 3) Work Board ▸ Floor work update - Production only ---------- */
+  {
+    const W = MODS32.find(m => m.id === "work");
+    if (W) { const T = (W.groups.Transactions ||= []); if (!T.some(c => c[1] === "fw296")) { const c = ["🏭 Floor work update (Production)", "fw296", {}, "Tap a person's name, update their work and % - Production"]; T.unshift(c); try { CARDMOD64.set(c, "work"); } catch { } } }
+    const isProd = () => { try { if (isAdmin28()) return true; const D = (typeof myDepts63 === "function" && myDepts63()) || []; if (D.includes("prod")) return true; const u = AUTH.user || {}; return /produc|floor|operation|supervis/i.test([u.dept, u.depts, u.designation, u.role].flat().join(" ")); } catch { return false; } };
+    const _co = cardOk32; cardOk32 = function (c) { if (c && c[1] === "fw296" && CARDMOD64.get(c) === "work" && !isProd()) return false; return _co.apply(this, arguments); };
+    window.__fw300keep = 1;
+    /* p300 took fw296 out of the Work Board - put the Production one back after it runs */
+    setTimeout(() => { const T = W && W.groups.Transactions; if (T && !T.some(c => c[1] === "fw296")) { const c = ["🏭 Floor work update (Production)", "fw296", {}, "Tap a person's name, update their work and % - Production"]; T.unshift(c); try { CARDMOD64.set(c, "work"); } catch { } } }, 2500);
+  }
+
+  /* ---------- 4) Courier app: PaddleOCR + Proceed + Send to ---------- */
+  {
+    const base = () => location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+    let P308 = null;
+    window.paddle308 = () => P308 ||= (async () => { if (!window.RiveraPaddle) await loadScript(base() + "ocr/paddle.js"); return await window.RiveraPaddle.create(base() + "ocr/"); })().catch(e => { P308 = null; throw e; });
+    const unsquash = t => String(t || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").replace(/([A-Za-z])(\d{3,})/g, "$1 $2").replace(/(\d)([A-Za-z]{3,})/g, "$1 $2").replace(/:(?=\S)/g, ": ").replace(/,(?=\S)/g, ", ").replace(/\(l\)/g, "(I)");
+    window.paddleText308 = async (files, step) => {
+      const ocr = await window.paddle308(); const out = [];
+      for (let i = 0; i < files.length; i++) { step?.(`Reading page ${i + 1} of ${files.length}…`); const f = await shrink64(files[i]), u = URL.createObjectURL(f);
+        try { const r = await ocr.detect(u); const L = (Array.isArray(r) ? r : r?.texts || []).filter(x => (x.mean ?? 1) > 0.5).map(x => unsquash(x.text)); out.push(L.join("\n")); } finally { URL.revokeObjectURL(u); } }
+      return out.join("\n");
+    };
+    const SEND = [["hr@rivera.co.in", "HR / AGM", true], ["purchase@rivera.co.in", "Purchase", false], ["accounts@rivera.co.in", "Accounts", false], ["sales@rivera.co.in", "Sales", false]];
+    const _f = form81;
+    form81 = function (dir, key, team, done) {
+      _f.apply(this, arguments);
+      try {
+        const ov = $$(".k81-f").pop(); if (!ov) return; const shots = [];
+        const ph = $(".k81-ph", ov), fi = $("input[type=file]", ph); $$(".k81-shots,.k81-st", ov).forEach(x => x.remove());
+        ph.insertAdjacentHTML("afterend", `<div class="k81-shots" id="k308s"></div><button type="button" class="k81-pr" id="k308p" disabled>➜ Proceed - read all scans</button><div class="k81-st small" id="k308t">Scan the courier slip / label - scan again for more pages, then press Proceed.</div>
+          <div class="k308to"><b>Send to</b>${SEND.map(([e, l, on]) => `<label><input type="checkbox" data-k308="${e}" ${on ? "checked" : ""}> ${l}</label>`).join("")}<small>+ the person it is for (chosen above) · evening summary goes to Management</small></div>`);
+        $("span", ph).textContent = "📷 Scan a page (tap again for the next page)";
+        fi.removeAttribute("multiple");
+        const thumbs = () => { $("#k308s", ov).innerHTML = shots.map((s, i) => `<span class="k308th"><img src="${URL.createObjectURL(s)}" alt=""><button type="button" data-k308x="${i}">✕</button></span>`).join(""); $("#k308p", ov).disabled = !shots.length; $("#k308p", ov).textContent = `➜ Proceed - read ${shots.length} scan${shots.length === 1 ? "" : "s"}`;
+          $$("[data-k308x]", ov).forEach(b => b.onclick = () => { shots.splice(+b.dataset.k308x, 1); thumbs(); }); };
+        fi.onchange = () => { [...fi.files].forEach(f => shots.push(f)); fi.value = ""; thumbs(); $("#k308t", ov).textContent = `${shots.length} page${shots.length === 1 ? "" : "s"} scanned - scan more or press Proceed.`; };
+        const fill = o => { Object.entries(o).forEach(([k, val]) => { const el = $(`[data-f="${k}"]`, ov); if (!el || !val) return; if (el.tagName === "SELECT") { if (![...el.options].some(op => op.value === val)) { if (k !== "company") return; el.insertAdjacentHTML("beforeend", `<option>${esc(val)}</option>`); } } el.value = val; el.classList.add("k308ok"); }); };
+        $("#k308p", ov).onclick = async e => { const b = e.target, st = $("#k308t", ov); b.disabled = true;
+          try { st.textContent = "Starting the reader on this phone… (first time ~15 s)"; let txt = ""; try { txt = await window.paddleText308(shots, t => st.textContent = t); } catch (pe) { console.warn("paddle", pe); st.textContent = "Using the backup reader…"; txt = await ocrImages(await Promise.all(shots.map(shrink64)), t => st.textContent = t); }
+            W62.team = (team || []).length ? team : W62.team || []; const o = parseCourier64(txt); { const L = txt.split(/\n/), pi = L.findIndex(l => /\b[1-9]\d{5}\b/.test(l) && !/rivera|thindal|erode|perundurai/i.test(l)); if (pi >= 0) { const c = L[pi].replace(/^(from|to|address)\s*:?\s*/i, "").split(/,/)[0].replace(/\b[1-9]\d{5}\b/, "").trim(); if (c.length > 2 && !/^(tamil|nadu|india)$/i.test(c)) o.place = c; } } fill(o);
+            st.innerHTML = Object.keys(o).length ? `✓ Filled: ${Object.keys(o).map(k => ({ party: "sender", place: "place", company: "courier", docket: "docket", contents: "contents", phone: "phone", ref: "reference", forEmail: "for" })[k] || k).join(", ")} - check and correct if needed.` : "Could not find the details - type them, or scan a clearer photo.";
+          } catch (er) { st.textContent = "Could not read: " + (er.message || er); } finally { b.disabled = false; } };
+        const sv = $(".k81-sv", ov); sv.textContent = "Save & send";
+        sv.onclick = async e => {
+          const b = e.target, x = { dir }; $$("[data-f]", ov).forEach(i => x[i.dataset.f] = i.value.trim()); if (!x.party) return toast(dir === "in" ? "Write who sent it" : "Write who it goes to", "bad");
+          x.forName = (team || []).find(u => u.email === x.forEmail)?.name || ""; try { if (x.handler) localStorage.setItem(CK81 + ".g", x.handler); } catch { }
+          const to = $$("[data-k308]:checked", ov).map(i => i.dataset.k308); x.sendTo = to.length ? "yes" : ""; x.notify = to.filter(m => m !== "hr@rivera.co.in").join(",");
+          b.disabled = true;
+          try { const ids = []; for (let i = 0; i < shots.length; i++) { b.textContent = `Sending scan ${i + 1} of ${shots.length}…`; const f = await shrink71(shots[i], 1600); const r = await AUTH.call("pubFile", { kind: "cr", k: key, who: "courier-app", name: f.name, type: f.type, b64: await b6462(f) }, 120000); ids.push(r.id); }
+            if (ids.length) { x.scan = ids[0]; x.scanName = shots[0].name; x.scans = ids; }
+            b.textContent = "Saving…"; const r = await AUTH.call("pubSubmit", { kind: "cr", k: key, who: "courier-app", data: x }, 60000); ov.remove(); toast(`Saved ${r.no || ""}${to.length ? " - mailed to " + SEND.filter(s => to.includes(s[0])).map(s => s[1]).join(", ") : ""}`); done();
+          } catch (er) { toast(er.message, "bad"); b.disabled = false; b.textContent = "Save & send"; }
+        };
+      } catch (e) { console.warn("p308 cr", e); }
+    };
+    document.head.insertAdjacentHTML("beforeend", `<style>.k81-pr{border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:700;background:#02315B;color:#fff}.k81-pr:disabled{opacity:.45}
+      #k308s{display:flex;gap:8px;flex-wrap:wrap}.k308th{position:relative}.k308th img{width:74px;height:74px;object-fit:cover;border-radius:10px;border:2px solid #dfe5ee}.k308th button{position:absolute;top:-6px;right:-6px;border:0;border-radius:50%;width:22px;height:22px;background:#c62828;color:#fff;font-size:11px}
+      .k308to{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;background:#f4f7fb;border-radius:12px;padding:10px 12px}.k308to b{width:100%}.k308to label{display:flex!important;flex-direction:row!important;gap:6px;align-items:center;font-size:15px;margin:0}.k308to label input{width:20px;height:20px;margin:0}.k308to small{width:100%;color:#5b6b80}.k308ok{background:#eaf6ee!important}</style>`);
+  }
+
+  /* ---------- 5) Print or PDF - asked every time ---------- */
+  {
+    const _ph = printHtml28;
+    const pdf308 = async (title, inner) => {
+      if (!window.html2pdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
+      const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-10000px;top:0;width:190mm;background:#fff;color:#111;font:13px/1.45 Arial,sans-serif";
+      box.innerHTML = `<style>.p308 table{width:100%;border-collapse:collapse;margin:10px 0}.p308 td,.p308 th{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}.p308 th{background:#f0f3f7}.p308 h1{font-size:20px;margin:0 0 4px}.p308 .rg7{overflow:visible}.p308 .rg7wm{display:none}.p308 .rg7s,.p308 .rg7acc,.p308 tr,.p308 .rg7k{page-break-inside:avoid;break-inside:avoid}</style><div class="p308">${inner}</div>`;
+      document.body.appendChild(box);
+      try { await html2pdf().set({ margin: [10, 10, 12, 10], filename: String(title || "Rivera").replace(/[\\/:*?"<>|]/g, " ").trim() + ".pdf", image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fff" }, jsPDF: { unit: "mm", format: "a4" }, pagebreak: { mode: ["css"], avoid: [".rg7s", ".rg7acc", "tr", ".rg7k", "li"] } }).from(box.firstElementChild.nextElementSibling || box).save(); toast("PDF downloaded"); }
+      finally { box.remove(); }
+    };
+    window.pdf308 = pdf308;
+    printHtml28 = function (title, inner) {
+      if (window.__noAsk308) return _ph.apply(this, arguments);
+      const ov = document.createElement("div"); ov.className = "sg106o";
+      ov.innerHTML = `<div class="sg106c" role="dialog" aria-modal="true"><b>${esc(title || "Document")}</b><p>Print it, or download it as a PDF file?</p>
+        <button type="button" data-a="p" class="sg106e">🖨 <span><b>Print</b><small>Opens the printer window</small></span></button>
+        <button type="button" data-a="d" class="sg106h">⬇ <span><b>Download PDF</b><small>Saves a .pdf file - to mail, WhatsApp or keep</small></span></button>
+        <button type="button" data-a="" class="sg106x">Cancel</button></div>`;
+      document.body.appendChild(ov);
+      ov.onclick = async e => { const b = e.target.closest("button"); if (!b && e.target !== ov) return; ov.remove(); const a = b?.dataset.a;
+        if (a === "p") _ph.call(this, title, inner); else if (a === "d") { try { await pdf308(title, inner); } catch (er) { toast("PDF failed - use Print ▸ Save as PDF: " + (er.message || er), "bad"); } } };
+    };
+    /* the old capture helper must still get the plain function */
+    if (typeof capturePrint109 === "function") { const _c = capturePrint109; capturePrint109 = async function (run) { window.__noAsk308 = 1; try { return await _c.apply(this, arguments); } finally { window.__noAsk308 = 0; } }; }
+  }
+
+  /* ---------- 6) Upload any file type ---------- */
+  {
+    const DOC = /\.(pdf|docx?|xlsx?|xlsm|csv|txt|pptx?|dwg|dxf|zip)|application\/|text\//i;
+    const free = root => { (root.querySelectorAll ? root.querySelectorAll("input[type=file][accept]") : []).forEach(i => { const a = i.getAttribute("accept") || ""; if (i.hasAttribute("capture") || /^\s*(image|audio|video)\/\*\s*$/.test(a)) return; if (DOC.test(a)) { i.dataset.acc308 = a; i.removeAttribute("accept"); } }); };
+    new MutationObserver(M => M.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && (n.matches?.("input[type=file][accept]") ? free(n.parentElement || n) : free(n))))).observe(document.documentElement, { childList: true, subtree: true });
+    free(document);
+  }
+} catch (e) { console.warn("p308", e); }
 
 </script>
 </body>
