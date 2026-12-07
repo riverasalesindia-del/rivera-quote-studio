@@ -27263,6 +27263,105 @@ try {
   }
 } catch (e) { console.warn("p309", e); }
 
+
+/* =============== p312: 🔐 Permissions - its own page in Admin. Every login in one table: tick the department(s) (ALL departments are
+   there: Sales, Lead Gen, Marketing, Purchase, Store, Accounts, HR, Quality, Operations, Production, Workshop, Floor staff, Tenders,
+   Management, Admin department), Full / View only, Save - their menus, pages and Synology folders follow. "Advanced" opens the
+   page-by-page tick list. On Users & access the role box is now a Department box with every department. =============== */
+try {
+  if (window.DEPT63) {
+    const add = (k, name, role, extra) => { if (!DEPT63[k]) DEPT63[k] = { name, role, extra: extra || [] }; };
+    add("lg", "Lead Gen", "sales", ["crm"]); add("tenders", "Tenders", "sales", []); add("service", "Workshop & Service", "operation", []); add("floor", "Floor staff", "operation", []);
+    if (DEPT63.prod) DEPT63.prod.name = "Production"; if (DEPT63.ops) DEPT63.ops.name = "Operations";
+  }
+  const ORDER312 = ["sales", "lg", "mkt", "purchase", "store", "accounts", "hr", "quality", "ops", "prod", "service", "floor", "tenders", "mgmt", "admin"];
+  const depList = () => ORDER312.filter(k => window.DEPT63?.[k]).concat(Object.keys(window.DEPT63 || {}).filter(k => !ORDER312.includes(k)));
+  const pagesOf = u => Array.isArray(u.pages) ? u.pages : (() => { try { return JSON.parse(u.pages || "[]"); } catch { return []; } })();
+  const depsOf = u => pagesOf(u).filter(t => String(t).startsWith("dept.")).map(t => t.slice(5)).filter(d => DEPT63[d]);
+  const save312 = async (email, ids, access, role0) => {
+    const role = role0 === "admin" ? "admin" : role0 === "viewer" ? "viewer" : ids.length ? DEPT63[ids[0]].role : (role0 || "viewer");
+    const pages = ids.length ? [...new Set([...deptTokens63(ids), ...ids.flatMap(i => DEPT63[i].extra || [])])] : [];
+    const body = { email, role, pages }; if (access != null) body.access = access; return AUTH.call("setUser", body);
+  };
+
+  /* Users & access: Department box with every department */
+  const _r = render;
+  render = function () {
+    const out = _r.apply(this, arguments);
+    try {
+      if (STATE.route !== "users") return out;
+      $$("select[data-role]").forEach(s => {
+        if (s.dataset.d312) return; s.dataset.d312 = 1; const email = s.dataset.role, role = s.value;
+        const sel = document.createElement("select"); sel.style.width = "auto"; sel.title = "Department - sets the menus, pages and Synology folders";
+        sel.innerHTML = `<option value="">Department…</option>${depList().map(k => `<option value="${k}">${esc(DEPT63[k].name)}</option>`).join("")}<option value="@admin">Admin - everything</option><option value="@viewer">View only</option>`;
+        AUTH.call("users").then(j => { const u = (j.users || []).find(x => x.email === email); if (!u) return; const D = depsOf(u); sel.value = u.role === "admin" ? "@admin" : D[0] || (u.role === "viewer" ? "@viewer" : ""); if (D.length > 1) sel.title = D.map(d => DEPT63[d].name).join(" + "); }).catch(() => { });
+        sel.onchange = async () => { const v = sel.value; if (!v) return; const nm = v === "@admin" ? "Admin - everything" : v === "@viewer" ? "View only" : DEPT63[v].name;
+          if (!confirm(`Set ${email} to ${nm}?\nTheir menus and pages are set for that department (Work Board stays for everyone).`)) return; sel.disabled = true;
+          try { await save312(email, v.startsWith("@") ? [] : [v], null, v === "@admin" ? "admin" : v === "@viewer" ? "viewer" : ""); toast(`${email} → ${nm}. Applies at their next sign-in.`); } catch (e) { toast(e.message || String(e), "bad"); } sel.disabled = false; };
+        s.style.display = "none"; s.insertAdjacentElement("afterend", sel);
+      });
+    } catch (e) { console.warn("p312 users", e); }
+    return out;
+  };
+
+  /* Admin ▸ 🔐 Permissions page */
+  ROUTES.push(["perm312", "Permissions", "users"]);
+  { const _al = allowed21; allowed21 = function (r) { if (r === "perm312") return !!AUTH.user && (isAdmin28() || AUTH.isAdmin); return _al.apply(this, arguments); }; }
+  let U312 = null;
+  VIEWS.perm312 = async v => {
+    v.innerHTML = top62("Admin", "🔐 Permissions", "Who can open what. Tick each person's department(s) - their menus, pages and Synology folders follow. Full = can change; View only = can only look. Save per person. Advanced = page-by-page.", `<button type="button" class="btn ghost" id="pm7r">↻ Refresh</button>`)
+      + `<section class="panel"><div class="body" id="pm7b"><p class="muted">Loading the logins…</p></div></section>`;
+    $("#pm7r", v).onclick = () => { U312 = null; render(); };
+    const box = $("#pm7b", v);
+    try { if (!U312) U312 = (await AUTH.call("users")).users || []; } catch (e) { box.innerHTML = `<div class="empty"><b>Could not load the logins</b>${esc(e.message || e)}</div>`; return; }
+    const D = depList(), q = (BIZ.ui.pm7q || "").toLowerCase();
+    const L = U312.filter(u => !q || (u.name + " " + u.email).toLowerCase().includes(q)).sort((a, b) => (a.role === "admin" ? 0 : 1) - (b.role === "admin" ? 0 : 1) || String(a.name).localeCompare(String(b.name)));
+    box.innerHTML = `<div class="row" style="margin-bottom:10px"><input type="search" id="pm7q" placeholder="Search name or email…" value="${esc(BIZ.ui.pm7q || "")}" style="max-width:320px"></div>
+      <div class="pm7w"><table class="t pm7"><thead><tr><th class="pm7n">Login</th><th>Type</th>${D.map(k => `<th class="pm7d" title="${esc(DEPT63[k].name)}"><span>${esc(DEPT63[k].name)}</span></th>`).join("")}<th>Access</th><th></th></tr></thead><tbody>
+      ${L.map(u => { const my = depsOf(u), main = u.role === "admin"; return `<tr data-pm7="${esc(u.email)}"><td class="pm7n"><b>${esc(u.name || u.email)}</b><br><span class="small muted mono">${esc(u.email)}</span>${u.status !== "approved" ? ` <span class="chip warn">${esc(u.status || "")}</span>` : ""}</td>
+        <td><select data-pm7t>${[["dept", "Department"], ["admin", "Admin - everything"], ["viewer", "View only"]].map(([k, l]) => `<option value="${k}" ${(main ? "admin" : u.role === "viewer" && !my.length ? "viewer" : "dept") === k ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+        ${D.map(k => `<td class="pm7d"><input type="checkbox" data-pm7c="${k}" ${my.includes(k) ? "checked" : ""} ${main ? "disabled" : ""} aria-label="${esc(DEPT63[k].name)}"></td>`).join("")}
+        <td><select data-pm7a ${main ? "disabled" : ""}><option value="" ${u.access !== "view" ? "selected" : ""}>Full</option><option value="view" ${u.access === "view" ? "selected" : ""}>View only</option></select></td>
+        <td class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="btn sm primary" data-pm7s disabled>Save</button><button type="button" class="btn sm ghost" data-pm7x>Advanced</button></td></tr>`; }).join("")}</tbody></table></div>
+      <p class="small muted" style="margin-top:8px">Changes apply the next time the person signs in. The main admin login (crm@rivera.co.in) always keeps everything.</p>`;
+    const qi = $("#pm7q", box); qi.oninput = () => { clearTimeout(qi._t); qi._t = setTimeout(() => { BIZ.ui.pm7q = qi.value; render(); setTimeout(() => { const n = $("#pm7q"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 50); }, 300); };
+    $$("tr[data-pm7]", box).forEach(tr => {
+      const email = tr.dataset.pm7, sv = $("[data-pm7s]", tr), dirty = () => { sv.disabled = false; tr.classList.add("pm7dirty"); };
+      $$("input,select", tr).forEach(i => i.addEventListener("change", dirty));
+      $("[data-pm7t]", tr).addEventListener("change", e => { const a = e.target.value === "admin"; $$("[data-pm7c],[data-pm7a]", tr).forEach(i => i.disabled = a); });
+      sv.onclick = async () => { const t = $("[data-pm7t]", tr).value, ids = $$("[data-pm7c]:checked", tr).map(i => i.dataset.pm7c);
+        if (t === "dept" && !ids.length) return toast("Tick at least one department", "bad"); sv.disabled = true; sv.textContent = "Saving…";
+        try { const r = await save312(email, t === "dept" ? ids : [], $("[data-pm7a]", tr).value, t === "dept" ? "" : t); const i = U312.findIndex(x => x.email === email); if (i >= 0 && r?.user) U312[i] = r.user; tr.classList.remove("pm7dirty"); sv.textContent = "Saved ✓"; toast(`${email}: ${t === "admin" ? "Admin" : t === "viewer" ? "View only" : ids.map(i => DEPT63[i].name).join(" + ")}`); }
+        catch (e) { toast(e.message || String(e), "bad"); sv.disabled = false; sv.textContent = "Save"; } };
+      $("[data-pm7x]", tr).onclick = () => permPanel34(email);
+    });
+  };
+  const A = MODS32.find(m => m.id === "admin");
+  if (A) { const G = {}; G["🔐 Permissions"] = [["🔐 Permissions", "perm312", {}, "Who sees which department - tick, save; page-by-page under Advanced"], ["Users & access", "users", {}, "Logins, passwords, devices"]]; Object.entries(A.groups).forEach(([k, L]) => G[k] = L); A.groups = G; G["🔐 Permissions"].forEach(c => { try { CARDMOD64.set(c, "admin"); } catch { } }); }
+  try { HELP110.unshift([/permission|access|who can see|department login|role/i, "Admin ▸ Permissions", "perm312", {}, "Tick each person's departments"]); } catch { }
+  document.head.insertAdjacentHTML("beforeend", `<style>.pm7w{overflow:auto;max-height:70vh}.pm7{min-width:1100px}.pm7 th{position:sticky;top:0;background:#f4f7fb;z-index:1}.pm7 .pm7n{position:sticky;left:0;background:#fff;z-index:2;min-width:220px}.pm7 thead .pm7n{background:#f4f7fb;z-index:3}
+    .pm7 th.pm7d{vertical-align:bottom;height:120px;width:34px;padding:4px}.pm7 th.pm7d span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:12px}.pm7 td.pm7d{text-align:center}.pm7 td.pm7d input{width:18px;height:18px}.pm7 tr.pm7dirty td{background:#fff8ec}</style>`);
+} catch (e) { console.warn("p312", e); }
+
+
+/* p312b: speed - answers that do not change every second are kept for a short time, so going back / opening again is instant:
+   Synology folder lists 60 s (cleared the moment you upload, rename, delete or save there), logins list 30 s, copper rates 5 min.
+   The same question asked twice at once is sent to the server only once. */
+try {
+  const C312 = new Map(), F312 = new Map();
+  const ttl = (a, d) => a === "nas271" ? (["shares", "list"].includes(d?.op || "shares") ? 60e3 : 0) : a === "users" ? 30e3 : a === "cu266" && !d?.op ? 300e3 : 0;
+  const _c = AUTH.call.bind(AUTH);
+  AUTH.call = function (a, d, ...rest) {
+    if (a === "nas271" && d && !["shares", "list", "get"].includes(d.op)) { [...C312.keys()].forEach(k => k.startsWith("nas271") && C312.delete(k)); }
+    if (a === "setUser" || a === "createUser" || a === "deleteUser") [...C312.keys()].forEach(k => k.startsWith("users") && C312.delete(k));
+    const t = ttl(a, d); if (!t) return _c(a, d, ...rest);
+    const k = a + "|" + JSON.stringify(d || {}), hit = C312.get(k); if (hit && Date.now() - hit.at < t) return Promise.resolve(hit.v);
+    if (F312.has(k)) return F312.get(k);
+    const p = _c(a, d, ...rest).then(v => { C312.set(k, { at: Date.now(), v }); F312.delete(k); return v; }, e => { F312.delete(k); throw e; });
+    F312.set(k, p); return p;
+  };
+} catch (e) { console.warn("p312b", e); }
+
 </script>
 </body>
 </html>
