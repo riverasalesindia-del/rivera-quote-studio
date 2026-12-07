@@ -17071,7 +17071,7 @@ function askRivera110(q) {
 }
 {
   const css = `<style>#ar110b{position:fixed;right:18px;bottom:18px;z-index:9990;border:0;border-radius:28px;background:#0b2a57;color:#fff;padding:12px 16px;font:600 14px Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;display:flex;gap:8px;align-items:center}
-    #ar110b:hover{background:#12407f}#ar110{position:fixed;right:18px;bottom:76px;z-index:9991;width:min(380px,calc(100vw - 24px));height:min(520px,calc(100vh - 110px));background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden;font:14px/1.45 Arial,sans-serif;color:#1c2433}
+    #ar110b:hover{background:#12407f}#ar110{position:fixed;right:18px;bottom:76px;z-index:9991;width:min(460px,calc(100vw - 24px));height:min(640px,calc(100vh - 110px));background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden;font:14px/1.45 Arial,sans-serif;color:#1c2433}
     #ar110 header{background:#0b2a57;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}#ar110 header img{width:30px;height:30px;border-radius:50%;background:#fff;object-fit:contain}#ar110 header b{flex:1}#ar110 header button{all:unset;cursor:pointer;font-size:18px;padding:0 4px}
     #ar110 .m{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#f5f7fa}.ar110q{align-self:flex-end;background:#ec6f1c;color:#fff;border-radius:12px 12px 2px 12px;padding:7px 11px;max-width:85%}
     .ar110a{align-self:flex-start;background:#fff;border:1px solid #e1e6ee;border-radius:12px 12px 12px 2px;padding:9px 11px;max-width:92%}.ar110a hr{border:0;border-top:1px solid #eef1f5;margin:7px 0}.ar110a .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -27470,13 +27470,17 @@ try {
     if (a && a.type === "lead") acts.push({ l: "✓ Confirm - add this lead", go: () => lead317(a) });
     if (a && a.type === "work") acts.push({ l: "✓ Confirm - assign this work", go: () => work317(a) });
     if (a && a.type === "files" && a.query) acts.push({ l: `✓ Find files “${a.query}”`, go: () => files317(a.query) });
+    if (a && a.type === "cmd" && a.text) acts.push({ l: "✓ Confirm - " + String(a.text).slice(0, 60), go: async () => { const x = _a317(a.text); if (x && x.async) { const done = wait317("Working on it…"); try { const y = await x.async; done(); post317(y?.html || y?.text || "Done.", y?.acts); } catch (e) { done(); post317("That did not work: " + esc(e.message || e)); } } else post317(x?.html || x?.text || "Done.", x?.acts); } });
+    if (a && a.type === "image" && a.prompt) setTimeout(() => img318(a.prompt), 50);
     if (a && a.type === "mails") acts.push({ l: "✓ Summarise today's mails", go: async b => { if (b) b.disabled = true; const done = wait317("Reading today's mails…"); try { const x = await AUTH.call("ask317", { op: "mails" }, 180000); done(); post317(x.html); } catch (e) { done(); post317("Could not read the mails: " + esc(e.message)); } } });
     const det = a && a.type === "lead" ? `<div class="small" style="margin-top:6px;background:#f5f7fa;border-radius:8px;padding:6px 8px">${[["Company", a.company], ["Contact", a.contact], ["Phone", a.phone], ["E-mail", a.email], ["City", a.city], ["Need", a.need], ["Value", a.value ? "₹" + a.value : ""], ["Follow-up", a.next]].filter(x => x[1]).map(x => `${x[0]}: <b>${esc(x[1])}</b>`).join("<br>")}</div>`
       : a && a.type === "work" ? `<div class="small" style="margin-top:6px;background:#f5f7fa;border-radius:8px;padding:6px 8px">To: <b>${esc(a.to || "-")}</b><br>Work: <b>${esc(a.title || "")}</b>${a.due ? `<br>By: <b>${esc(a.due)}</b>` : ""}</div>` : "";
-    return { html: `${esc(r.answer || "").replace(/\n/g, "<br>")}${det}<div class="small muted" style="margin-top:4px">🤖 AI answer${typeof r.left === "number" && r.left < 10 ? ` · ${r.left} questions left today` : ""}</div>`, acts: [...acts, ...((local && local.acts) || []).slice(0, 3)] };
+    return { html: `<div style="white-space:pre-wrap">${esc(r.answer || "")}</div>${det}<div class="small muted" style="margin-top:4px">🤖 AI answer${typeof r.left === "number" && r.left >= 0 && r.left < 10 ? ` · ${r.left} questions left today` : ""}</div>`, acts: [...acts, ...((local && local.acts) || []).slice(0, 3)] };
   };
+  const img318 = async prompt => { const done = wait317("🎨 Drawing the picture… (up to a minute)"); try { const x = (await AUTH.call("ask317", { op: "image", prompt }, 180000)).img; done(); const url = `data:${x.type};base64,${x.b64}`;
+      post317(`<img src="${url}" alt="" style="width:100%;border-radius:10px;display:block">${x.note ? `<div class="small" style="margin-top:4px">${esc(x.note)}</div>` : ""}`, [{ l: "⬇ Download", go: () => { const a = document.createElement("a"); a.href = url; a.download = "rivera-picture.png"; a.click(); } }]); } catch (e) { done(); post317("Could not make the picture: " + esc(e.message || e)); } };
   const NAT317 = /\bsummar|\b(today'?s?|todays) mails?\b|\bmails? (today|summary)\b|\bfind (the |a |my |our )?(file|document|drawing|pdf|excel|photo|letter)|\b(add|create|new) (a |new )?(lead|enquiry)\b|\bhow (do|can|to)\b|\bwhat is\b|\bwhy\b|\bexplain\b|\bepdi\b|\bengae\b|\benna\b/i;
-  const JOB317 = /\b(add|create|new|put)\b.{0,20}\b(lead|enquiry|enquiries)\b|\bsummar\w*\b.{0,25}\bmails?\b|\b(today'?s?|todays)\s+mails?\b|\b(find|search|where is)\b.{0,15}\b(file|document|drawing|pdf|excel|photo|letter|folder)\b|\b(assign|give)\b.{0,40}\b(work|task)\b.{0,60}\b(by|before|on|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday)\b/i;
+  const JOB317 = /\b(draw|generate|create|make)\b.{0,25}\b(image|picture|photo|poster|logo|drawing|banner|illustration)\b|\b(image|picture|poster)\b.{0,15}\b(generate|create|make|draw)\b|\b(add|create|new|put)\b.{0,20}\b(lead|enquiry|enquiries)\b|\bsummar\w*\b.{0,25}\bmails?\b|\b(today'?s?|todays)\s+mails?\b|\b(find|search|where is)\b.{0,15}\b(file|document|drawing|pdf|excel|photo|letter|folder)\b|\b(assign|give)\b.{0,40}\b(work|task)\b.{0,60}\b(by|before|on|tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday)\b/i;
   const _a317 = askRivera110;
   askRivera110 = function (q) {
     const s = String(q || "").trim();
@@ -27485,7 +27489,7 @@ try {
     const r = _a317.apply(this, arguments);
     if (!s || (r && r.async)) return r;
     const miss = r && /I could not find/.test(r.text || r.html || "");
-    if (miss || NAT317.test(s) || s.split(/\s+/).length >= 6) return { async: ai317(s, miss ? null : r).catch(e => { if (/GEMINI_KEY|Gemini key/.test(e.message)) return r; throw e; }) };
+    if (miss || NAT317.test(s) || /\?\s*$/.test(s) || s.split(/\s+/).length >= 4) return { async: ai317(s, miss ? null : r).catch(e => { if (/GEMINI_KEY|Gemini key/.test(e.message)) return r; throw e; }) };
     return r;
   };
   try { HELP110.unshift([/ask rivera|assistant|\bai\b/i, "💬 Ask Rivera", "home", {}, "Ask anything in English or Tamil - “add a lead for NLC, Mr Kumar 98…, needs 6.6 kV coils”, “give Arun work to check the VPI tank by Friday”, “find the BHEL drawing”, “summarise today's mails”. It shows the job and does it only after you press ✓ Confirm."]); } catch { }

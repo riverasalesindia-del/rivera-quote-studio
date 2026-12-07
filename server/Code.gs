@@ -327,6 +327,7 @@ function installAutomation() {
   try { gemSweepInstall(); } catch (e) { }
   ScriptApp.newTrigger("dailyDigest").timeBased().atHour(8).nearMinute(30).everyDays(1).inTimezone("Asia/Kolkata").create();
   try { work62Install(); } catch (e) { }
+  try { askMail318Install(); } catch (e) { }   /* p318: Ask Rivera by e-mail */
   try { meetInstall183(); } catch (e) { }
   try { trackInstall187(); } catch (e) { } /* p187 */
   try { lgInstall191(); } catch (e) { } /* p191 */
@@ -4262,16 +4263,19 @@ function boss317(me) { var em = String(me.email || "").toLowerCase(); return me.
 function ask317(me, d) {
   var P = props(), day = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), ck = "ASK317_" + String(me.email).toLowerCase(), n = 0;
   try { var c = JSON.parse(P.getProperty(ck) || "{}"); n = c.d === day ? c.n : 0; } catch (e) { }
-  var cap = Number(P.getProperty("ASK317_CAP") || 60); if (n >= cap) throw "You have asked " + cap + " questions today - the limit is reached, try tomorrow";
-  P.setProperty(ck, JSON.stringify({ d: day, n: n + 1 }));
+  var cap = Number(P.getProperty("ASK317_CAP") || 0); if (cap > 0 && n >= cap) throw "You have asked " + cap + " questions today - the limit is reached, try tomorrow"; /* p318: no limit unless Admin sets ASK317_CAP */
+  try { P.setProperty(ck, JSON.stringify({ d: day, n: n + 1 })); } catch (e) { }
+  if (d.op === "image") return { ok: true, img: img318(clean(d.prompt || "", 900)) };
   if (d.op === "files") return { ok: true, files: files317(me, clean(d.q || "", 80)) };
   if (d.op === "mails") { if (!boss317(me)) throw "Mail summary is only for Management / Admin"; return { ok: true, html: mails317() }; }
   var q = clean(d.q || "", 600); if (!q) throw "Type a question";
   var pages = (d.pages || []).slice(0, 220).map(function (x, i) { return i + ": " + clean(x[0] || "", 70) + (x[1] ? " (" + clean(x[1], 40) + ")" : ""); }).join("\n");
   var hist = (d.hist || []).slice(-6).map(function (h) { return (h.q ? "User: " + clean(h.q, 300) : "Assistant: " + clean(h.a, 300)); }).join("\n");
   var prompt = "You are Ask Rivera, the assistant inside the Rivera ERP of Rivera Coil Manufacturing India Pvt Ltd and Rivera Coil Rewinding (Dindigul, Tamil Nadu) - makers of HT/LT motor and generator coils, Roebel bars and rewinding. " +
-    "Staff write in simple English, Tamil or Tanglish (Tamil in English letters). Always answer in short simple English (2-5 sentences, no markdown headings), unless they write Tamil script - then answer in Tamil. " +
-    "You can explain how to do things in the ERP and propose ONE job. Never invent numbers, names, rates or records; if you do not know, say which page to open.\n" +
+    "Staff write in simple English, Tamil or Tanglish (Tamil in English letters). Answer in simple English (Tamil script only if they write Tamil script). " +
+    "Be a full assistant like ChatGPT: answer ANY question - ERP how-to, engineering (motors, generators, coils, insulation, copper, testing, standards), business, maths, letters, e-mail drafts, translations, general knowledge. " +
+    "Short questions get short answers; when they ask for a letter, mail, explanation or calculation give the full text (plain text, '- ' for lists, no # headings). " +
+    "Never invent this company's own numbers, names, rates or records - for those say which ERP page has them.\n" +
     "User: " + clean(me.name || "", 60) + " <" + me.email + ">" + (boss317(me) ? " (management)" : "") + ". Now on page: " + clean(d.page || "", 60) + ". Today: " + day + ".\n" +
     "Pages this user may open (index: name (module)):\n" + pages + "\n" + (hist ? "Conversation so far:\n" + hist + "\n" : "") +
     "Question: " + q + "\n\n" +
@@ -4281,13 +4285,15 @@ function ask317(me, d) {
     " {\"type\":\"work\",\"to\":\"person name as said\",\"title\":\"the work, starting with a verb\",\"due\":\"yyyy-mm-dd or empty\"}\n" +
     " {\"type\":\"files\",\"query\":\"1-3 words of the file name to search\"}\n" +
     (boss317(me) ? " {\"type\":\"mails\"} - summarise today's mails in the company Gmail\n" : "") +
+    " {\"type\":\"image\",\"prompt\":\"detailed English description of the picture to draw\"} - when they ask to make / draw / generate a picture, poster, logo idea, diagram picture\n" +
+    " {\"type\":\"cmd\",\"text\":\"one of these app commands, filled in\"} - app commands: \"leave tomorrow\" / \"leave on 2026-12-20 for 2 days reason ...\", \"permission 2 hours today\", \"salary certificate for NAME\", \"experience certificate for NAME\", \"offer letter for NAME\", \"buy 10 kg copper wire\" (indent), \"add asset ...\", \"my pending work\", \"mail to NAME about SUBJECT saying TEXT\", \"meeting tomorrow 11 am with NAMES about SUBJECT\", \"stock of ITEM\", \"courier docket NUMBER\"\n" +
     "}. Propose a job only when the user asks to do/add/give/find/open something; fill only fields the user said. You never do the job yourself: when you propose one, say what will happen and end with \"Press ✓ Confirm to do it.\" - never say it is already done, added, recorded or sent.";
-  var txt = gem317(prompt, true, 1500), j = {};
+  var txt = gem317(prompt, true, 6000), j = {};
   try { j = JSON.parse(txt); } catch (e) { var m = String(txt).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : { answer: txt }; } catch (e2) { j = { answer: String(txt).slice(0, 800) }; } }
   var act = j.action && typeof j.action === "object" ? j.action : null;
   if (act && act.type === "mails" && !boss317(me)) act = null;
   log(me.email, "ask317", q.slice(0, 120) + (act ? " → " + act.type : ""));
-  return { ok: true, answer: clean(String(j.answer || ""), 1500), action: act, left: cap - n - 1 };
+  return { ok: true, answer: String(j.answer || "").slice(0, 6000), action: act, left: cap > 0 ? cap - n - 1 : -1 };
 }
 function files317(me, q) {
   if (!q) return [];
@@ -4315,3 +4321,87 @@ function mails317() {
     L.map(function (x, i) { return "#" + (i + 1) + " From: " + x.from + " | Subject: " + x.sub + " | " + x.body; }).join("\n"), false, 2500);
   return "<div style='white-space:pre-wrap'>" + esc(String(txt).trim()) + "</div><hr><div class='small'>" + L.slice(0, 12).map(function (x) { return "<a href='" + x.link + "' target='_blank' rel='noopener'>" + esc(x.sub || "(no subject)") + "</a>" + (x.unread ? " <b>•</b>" : ""); }).join("<br>") + "</div>";
 }
+
+/* =============== p318: Ask Rivera v3 - 🎨 pictures (Gemini image model, first one that works, kept in GEM_IMG_OK), ✉ Ask by e-mail
+   (any staff member mails riverasalesindia@gmail.com with "Ask Rivera" in the subject → the answer comes back by reply within ~10
+   minutes; only people in the ERP team), and 📋 one mail to everyone listing every automatic mail / job the ERP does. =============== */
+var IMG318_TRY = ["gemini-3.5-flash-image", "gemini-3-pro-image-preview", "gemini-3-flash-image", "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"];
+function img318(prompt) {
+  if (!prompt) throw "Say what picture to make";
+  var P = props(), key = P.getProperty("GEMINI_KEY"); if (!key) throw "Pictures need the Gemini key";
+  var ok = {}; try { ok = JSON.parse(P.getProperty("GEM_IMG_OK") || "{}"); } catch (e) { }
+  var list = ok.m ? [ok.m].concat(IMG318_TRY.filter(function (m) { return m !== ok.m; })) : IMG318_TRY, last = "";
+  for (var i = 0; i < list.length; i++) {
+    var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + list[i] + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"] } }) });
+    if (r.getResponseCode() !== 200) { last = r.getResponseCode() + " " + r.getContentText().slice(0, 160); continue; }
+    var parts = ((((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content || {}).parts || []), im = parts.filter(function (p) { return p.inlineData || p.inline_data; })[0];
+    if (!im) { last = "no picture in the answer"; continue; }
+    if (ok.m !== list[i]) P.setProperty("GEM_IMG_OK", JSON.stringify({ m: list[i], at: Date.now() }));
+    var d = im.inlineData || im.inline_data;
+    return { b64: d.data, type: d.mimeType || d.mime_type || "image/png", note: parts.map(function (p) { return p.text || ""; }).join(" ").trim().slice(0, 400), model: list[i] };
+  }
+  throw "Could not make the picture (" + String(last).slice(0, 160) + ")";
+}
+/* ✉ Ask by e-mail - timer every 10 minutes (askMail318Install, also started from installAutomation) */
+function askMail318() {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return;
+  try {
+    var team = {}; try { team62().forEach(function (u) { team[String(u.email).toLowerCase()] = u; }); } catch (e) { }
+    team[ADMIN] = team[ADMIN] || { email: ADMIN, name: "Admin", role: "admin" }; team[md62()] = team[md62()] || { email: md62(), name: "MD", role: "admin" };
+    GmailApp.search('is:unread subject:"ask rivera" newer_than:3d -from:me', 0, 15).forEach(function (t) {
+      var m = t.getMessages().pop(), from = String((m.getFrom().match(/<([^>]+)>/) || [0, m.getFrom()])[1]).trim().toLowerCase(), u = team[from];
+      t.markRead();
+      if (!u) { log("automation", "askmail318-skip", from); return; }
+      var q = (t.getFirstMessageSubject().replace(/^(re:\s*)*ask rivera[:\-\s]*/i, "") + "\n" + m.getPlainBody().split(/\n(On .+wrote:|-----Original|From: )/)[0]).trim().slice(0, 1500);
+      var me = { email: from, name: u.name || from, role: u.role || "staff" }, html;
+      try {
+        var r = ask317(me, { q: q, page: "E-mail", pages: [], hist: [] }), a = r.action;
+        html = "<div style='white-space:pre-wrap'>" + esc(r.answer || "") + "</div>";
+        if (a && a.type === "image") { var im = img318(a.prompt); html += "<p>Your picture is attached.</p>"; m.reply("", { htmlBody: wrap318(html), attachments: [Utilities.newBlob(Utilities.base64Decode(im.b64), im.type, "rivera-picture.png")] }); return; }
+        if (a && a.type === "mails" && boss317(me)) html += "<hr>" + mails317();
+        if (a && a.type === "files") { var F = files317(me, a.query || ""); html += "<p><b>Files on the Synology for “" + esc(a.query) + "”:</b><br>" + (F.filter(function (f) { return !f.err; }).slice(0, 15).map(function (f) { return esc(f.path); }).join("<br>") || "nothing found") + "</p>"; }
+        if (a && /^(lead|work|cmd|open)$/.test(a.type)) html += "<p style='color:#5b6b7f'>To do this job, open the ERP and ask the same in 💬 Ask Rivera - it fills the form and you press ✓ Confirm.</p>" + btn(SITE, "Open Rivera ERP", "#02315B");
+      } catch (e) { html = "<p>Sorry - " + esc(String(e)) + "</p>"; }
+      m.reply("", { htmlBody: wrap318(html) });
+      log("automation", "askmail318", from + " · " + q.slice(0, 80));
+    });
+  } finally { lock.releaseLock(); }
+}
+function wrap318(h) { return "<div style='font-family:Arial,sans-serif;font-size:14px;color:#1d2939'><p style='color:#02315B'><b>💬 Ask Rivera</b></p>" + h + "<p style='font-size:12px;color:#888'>Ask anything: mail riverasalesindia@gmail.com with “Ask Rivera” in the subject, or use 💬 Ask Rivera in the app.</p></div>"; }
+function askMail318Install() { if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "askMail318"; })) ScriptApp.newTrigger("askMail318").timeBased().everyMinutes(10).create(); }
+/* 📋 everything that runs by itself - one mail to everyone in the ERP + MD. Run autoList318 once (Admin). */
+function autoList318(onlyTo) {
+  var P = props(), T = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  var on = function (f) { return T.indexOf(f) >= 0 ? "<b style='color:#1a7f37'>ON</b>" : "<b style='color:#b42318'>OFF</b>"; };
+  var R = [
+    ["Morning meeting", "9:00–9:30 Mon–Sat", "The meeting PC records screen + sound by itself; after it everyone gets the video, transcript, summary and their own action points; tasks go to My work", "Everyone + MD", on("rec201Job")],
+    ["Meeting link", "Before 9:00", "Today's Google Meet link", "Everyone", on("meetLink201")],
+    ["Due dates & renewals", "8:30 AM daily", "Jewel loans, EMIs, vehicle papers (insurance, FC, PUC, tax, permit), certificates, company papers - from 30 / 10 days before, on the day and after", "Finance, Management, Sales / HR for certificates", on("hrDates71")],
+    ["Attendance", "10 AM and 7 PM", "Who is in, late, absent", "HR + Management", on("attDaily89")],
+    ["Work plan & reminders", "Morning / evening", "Plans with hours at 10:45, reminder to send the work update, 6:33 PM work report", "Each person + Management", on("workRemind62") + " " + on("workEvening62")],
+    ["Work given / replies", "At once", "New work, replies and status changes go to the giver and the receiver; daily list of open given work", "Giver + receiver", "<b style='color:#1a7f37'>ON</b>"],
+    ["Copper rate", "Hourly check, mail after 9 AM Mon–Sat + on ≥1 % move", "LME, India, BME Mumbai - quotation rate without GST", "Sales + Management", on("cu266Job")],
+    ["Sales leads report", "6:45 PM", "Today's leads and follow-ups; each salesperson their own", "Management + each salesperson", on("leadEve268")],
+    ["Quotation follow-ups", "After 2, 5, 9 days with no reply", "Polite follow-up mail to the customer, CC info@ + Management", "Customer", on("fu184")],
+    ["Lead Gen replies", "Daily", "Replies from prospects found automatically", "Sales", on("lgReplies191")],
+    ["Couriers", "Evening", "Courier summary + PDF", "Admin + Management", on("track187")],
+    ["Daily digest", "Daily", "One summary of the day", "Management", on("dailyDigest")],
+    ["Back-up", "Daily", "ERP data copied to Google Drive", "Admin", on("backup262Job")],
+    ["Ask Rivera by e-mail", "Every 10 minutes", "Mail riverasalesindia@gmail.com with “Ask Rivera” in the subject - the answer comes back by reply", "Whoever asked", on("askMail318")],
+    ["GeM / tenders", "Daily", "New GeM bids and closing dates", "Tender team", on("gemSweepJob")]
+  ];
+  var td = "style='border:1px solid #dde3ea;padding:6px 8px;vertical-align:top'";
+  var html = "<p>Here is everything the <b>Rivera ERP</b> does by itself - no button to press. Green ON = running now.</p><table style='border-collapse:collapse;font-size:13px'><tr style='background:#02315B;color:#fff'><th style='padding:6px'>What</th><th style='padding:6px'>When</th><th style='padding:6px'>What comes</th><th style='padding:6px'>Who gets it</th><th style='padding:6px'>Status</th></tr>" +
+    R.map(function (r) { return "<tr><td " + td + "><b>" + r[0] + "</b></td><td " + td + ">" + r[1] + "</td><td " + td + ">" + r[2] + "</td><td " + td + ">" + r[3] + "</td><td " + td + ">" + r[4] + "</td></tr>"; }).join("") + "</table>" +
+    "<p><b>💬 Ask Rivera</b> (button at the bottom right of the app, or by e-mail as above) answers any question and does jobs after you press ✓ Confirm: add a lead, give work, find a file, leave, certificates, indents, mails, meetings, pictures.</p>" + btn(SITE, "Open Rivera ERP", "#02315B");
+  var to = onlyTo ? [onlyTo] : []; if (!onlyTo) { try { team62().forEach(function (u) { if (/@/.test(u.email || "")) to.push(String(u.email).toLowerCase()); }); } catch (e) { } to.push(md62()); }
+  to = to.filter(function (e, i, A) { return A.indexOf(e) === i && !/^(automation|device|public)@/.test(e); });
+  var left = 999; try { left = MailApp.getRemainingDailyQuota(); } catch (e) { }
+  if (left < to.length + 20) throw "Only " + left + " mails left today - run again tomorrow";
+  to.forEach(function (e) { try { mail(e, "What the Rivera ERP does by itself (automatic mails & jobs)", html); } catch (er) { } });
+  log("automation", "autolist318", to.length + " mailed");
+  return to.length;
+}
+/** Admin: run once - turns on Ask-by-mail and mails everyone the list of automatic jobs */
+function setup318() { askMail318Install(); Logger.log("Mailed the automation list to " + autoList318() + " people"); }
