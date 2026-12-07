@@ -2619,7 +2619,7 @@ function fu184() {
       }
       if (sunday || now < at + days[n] * 864e5) return;
       var att = []; try { att = GmailApp.getMessageById(r.msgId).getAttachments(); } catch (e) { }
-      var tx = fuText184(r, n), su = /^re:/i.test(r.subject) ? r.subject : "Re: " + r.subject;
+      var tx = fuAi321(r, n, fuText184(r, n)), su = /^re:/i.test(r.subject) ? r.subject : "Re: " + r.subject;
       var cc2 = (r.cc || []).concat(cc269()).filter(function (e, i, A) { return /@/.test(e) && A.indexOf(e) === i && (r.to || []).indexOf(e) < 0; });
       var dr = GmailApp.createDraft(r.to.join(","), su, tx, from269({ htmlBody: html184(tx), cc: cc2.join(","), attachments: att, name: clean(r.sentName || "Rivera", 60) + " - Rivera Coil Manufacturing" }));
       dr.send();
@@ -4423,3 +4423,25 @@ function setup318() { askMail318Install(); Logger.log("Mailed the automation lis
 function gemSpeed319() { var k = props().getProperty("GEMINI_KEY"); ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash", "gemini-flash-latest", "gemini-flash-lite-latest"].forEach(function (m) { var t = Date.now(), r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent?key=" + encodeURIComponent(k), { method: "post", contentType: "application/json", muteHttpExceptions: true, payload: JSON.stringify({ contents: [{ parts: [{ text: "In one sentence: how do I find a file in an ERP?" }] }], generationConfig: { maxOutputTokens: 300 } }) }); Logger.log(m + " → " + r.getResponseCode() + " in " + (Date.now() - t) + " ms " + r.getContentText().slice(0, 90).replace(/\s+/g, " ")); }); }
 /** p320 Admin: run once - lists the Gemini / Imagen models this key can use for pictures */
 function gemModels320() { var k = props().getProperty("GEMINI_KEY"), all = [], tok = ""; do { var j = JSON.parse(UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(k) + (tok ? "&pageToken=" + tok : ""), { muteHttpExceptions: true }).getContentText()); all = all.concat(j.models || []); tok = j.nextPageToken || ""; } while (tok); Logger.log(all.filter(function (m) { return /image|imagen|nano|banana/i.test(m.name + m.displayName); }).map(function (m) { return m.name.replace("models/", "") + " [" + (m.supportedGenerationMethods || []).join(",") + "]"; }).join("\n")); Logger.log("flash text: " + all.filter(function (m) { return /flash/i.test(m.name) && !/image|tts|audio|live/i.test(m.name); }).map(function (m) { return m.name.replace("models/", ""); }).join(", ")); }
+
+/* =============== p321: quotation follow-up mails written for THAT customer - the AI (fast model) rewrites the polite reminder using
+   the customer's name, the quotation subject and how many reminders went before, in a professional Indian business tone.
+   Safe: it may not add any price, date, discount or promise; the reply must keep the quotation number and our signature, else the
+   fixed text is sent. Script property FU_AI_OFF = 1 sends the fixed text only. =============== */
+function fuAi321(r, n, base) {
+  try {
+    if (props().getProperty("FU_AI_OFF") === "1" || !props().getProperty("GEMINI_KEY")) return base;
+    var tone = n === 0 ? "first friendly follow-up (2 days after the quotation)" : n === 1 ? "second gentle reminder" : "final polite follow-up - offer a call or visit and ask them to tell us if the enquiry is closed";
+    var p = "Rewrite this quotation follow-up e-mail for an Indian industrial customer. It is our " + tone + ".\nCustomer company: " + clean(r.party || "", 100) + ". Contact: " + clean(r.contact || "Sir / Madam", 60) +
+      ". Quotation: " + r.refNo + ", subject: " + clean(r.subject || "", 160) + ". We make HT/LT motor and generator coils, Roebel bars and do rewinding.\n" +
+      "Rules: professional, warm, short (90-140 words), plain text, no bullet points, no subject line. Keep 'Dear ...' greeting, the quotation number " + r.refNo + " and the exact signature block at the end. " +
+      "Do NOT add or change any price, quantity, date, delivery period, discount, guarantee or promise that is not in the original. Mention briefly what the quotation is for (from the subject) if it is clear.\n\nOriginal:\n" + base;
+    var t = String(gem317(p, false, 700) || "").replace(/^\s*subject:.*\n/i, "").trim();
+    var sign = base.slice(base.lastIndexOf("With best regards"));
+    if (!t || t.indexOf(r.refNo) < 0 || t.length < 200 || t.length > 1800 || /₹|rs\.?\s?\d|\d+\s?%|discount/i.test(t) && !/₹|rs\.?\s?\d|\d+\s?%|discount/i.test(base)) return base;
+    if (t.indexOf("Rivera Coil Manufacturing (I) Pvt Ltd") < 0) t = t.replace(/\n*(with best regards|best regards|regards|thanks? (and|&) regards)[\s\S]*$/i, "").trim() + "\n\n" + sign;
+    return t;
+  } catch (e) { return base; }
+}
+/** Admin: run once - shows how the next follow-up mail would read for the newest waiting quotation (nothing is sent) */
+function fuPreview321() { var L = rows62("dm184").filter(function (r) { return r.follow && r.status === "waiting"; }); if (!L.length) { Logger.log("No quotation is waiting for a reply right now"); return; } var r = L[L.length - 1], n = Number(r.fuCount) || 0; Logger.log(r.refNo + " → " + (r.to || []).join(",") + " (follow-up #" + (n + 1) + ")\n\n" + fuAi321(r, n, fuText184(r, n))); }

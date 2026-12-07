@@ -26760,7 +26760,10 @@ try {
       groupAfter7(S, "🧮 Costing", "Transactions", [cs, rb, ["🟠 Copper rate (LME / BIC)", "workings", { cu307: 1 }, "LME, BIC base metal price, conductor rate - inside the costing sheet"], ...(rc ? [rc] : [])]);
     }
     const K299 = (L) => ((L || BIZ.ui.rb311) === "lower" ? "rqs.rb299L" : "rqs.rb299"), D299 = { a: "", b: "", e: "", g: "", i: "", j: "", nce: "", ce: "", s: "", u: "", qty: "", den: 8.89, k_ins: 0.3, k_tape: 0.48, k_f: 1.41, k_q1: 0.5, k_q2: 200, k_r1: 0.5, k_r2: 400, k_t: 200 };
-    const get = (L) => { try { return Object.assign({}, D299, JSON.parse(localStorage.getItem(K299(L)) || "{}")); } catch { return { ...D299 }; } };
+    const get = (L) => { try { const o = JSON.parse(localStorage.getItem(K299(L)) || "{}");
+        /* p321: the lower bar has no sizes of its own yet → it is worked out with the upper bar's sizes (the same bar, opposite shape), so both calculations always show */
+        if ((L || BIZ.ui.rb311) === "lower" && !["a", "b", "e", "g", "u", "nce", "ce"].some(k => String(o[k] ?? "").trim())) { const up = JSON.parse(localStorage.getItem("rqs.rb299") || "{}"); return Object.assign({}, D299, up, { _auto321: 1 }); }
+        return Object.assign({}, D299, o); } catch { return { ...D299 }; } };
     const set = o => { try { localStorage.setItem(K299(), JSON.stringify(o)); } catch { } };
     /* p311: two layers - ⬆ upper (top) bar and ⬇ lower (bottom) bar, each with its own sizes; the strip shows both and the total */
     const lay311 = () => { const U = calc(get("upper")), Lw = calc(get("lower")), q = Number(get("upper").qty) || Number(get("lower").qty) || 0;
@@ -26775,8 +26778,25 @@ try {
       return { A, B, C, D, E, F, G, H, I, J, K, L: Lr, M, N: Nn, O, P, Q, R, S: Sd, T, U, V, strips, kg, qty, tot: kg * (qty || 1), ok: V > 0 && A > 0 && B > 0 && strips > 0 };
     };
     /* drawing 1: the bar - NCE end, overhangs, slot (bar) length, CE end */
-    const barSvg = X => {
+    const barSvg = (X, low) => {
       const t = v => v ? F7(v, 0) : "";
+      if (low === undefined) low = (BIZ.ui.rb311 || "upper") === "lower";
+      /* p321: the LOWER (bottom) bar is the opposite shape of the upper bar - drawn upside-down: the slot part at the bottom, ends up */
+      const P = low ? "M20 76 H100 L180 170 H480 L560 76 H640" : "M20 160 H100 L180 66 H480 L560 160 H640";
+      if (low) return `<svg viewBox="0 0 660 230" class="rb307svg" role="img" aria-label="Roebel bar shape - lower layer (opposite)">
+        <defs><marker id="a307l" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5b6b80"/></marker></defs>
+        <text x="330" y="16" text-anchor="middle" class="h">⬇ Lower bar - required copper length (V)${X.V ? " = " + F7(X.V, 1) + " mm" : ""}</text>
+        <line x1="22" y1="26" x2="638" y2="26" stroke="#5b6b80" marker-start="url(#a307l)" marker-end="url(#a307l)"/>
+        <path d="${P}" fill="none" stroke="#1d4ed8" stroke-width="9" stroke-linejoin="round"/><path d="${P}" fill="none" stroke="#60a5fa" stroke-width="4" stroke-linejoin="round"/>
+        <text x="60" y="58" text-anchor="middle" class="k">NCE end</text><text x="600" y="58" text-anchor="middle" class="k">CE end</text>
+        <text x="60" y="100" text-anchor="middle" class="v">M ${t(X.M)} · O ${t(X.O)}</text><text x="600" y="100" text-anchor="middle" class="v">N ${t(X.N)} · P ${t(X.P)}</text>
+        <text x="118" y="140" text-anchor="middle" class="k" transform="rotate(50 118 140)">Overhang NCE (Q)</text><text x="150" y="112" class="v">${t(X.Q)}</text>
+        <text x="542" y="140" text-anchor="middle" class="k" transform="rotate(-50 542 140)">Overhang CE (R)</text><text x="490" y="112" class="v">${t(X.R)}</text>
+        <rect x="220" y="166" width="220" height="8" fill="#02315B" opacity=".18"/><text x="330" y="160" text-anchor="middle" class="v">in the slot (bottom layer)</text>
+        <text x="330" y="198" text-anchor="middle" class="k">Slot / bar length (U) ${t(X.U)}</text>
+        <path d="M180 170 A26 26 0 0 1 163 150" fill="none" stroke="#1a73e8"/><text x="198" y="146" class="v" fill="#1a73e8">S ${X.S ? X.S + "° → T " + t(X.T) : "slot degree"}</text>
+        <text x="330" y="222" text-anchor="middle" class="v" fill="#1d4ed8">opposite shape of the upper (top) bar</text>
+      </svg>`;
       return `<svg viewBox="0 0 660 210" class="rb307svg" role="img" aria-label="Roebel bar shape">
         <defs><marker id="a307" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5b6b80"/></marker></defs>
         <text x="330" y="16" text-anchor="middle" class="h">Required copper length (V)${X.V ? " = " + F7(X.V, 1) + " mm" : ""}</text>
@@ -26815,11 +26835,22 @@ try {
       ["Bottom width", "i", "I", "", "", "mm"], ["Bottom height", "j", "J", "", "", "mm"], ["Insulation width & height", "", "", "I − H", "K", "mm"], ["No. of layers", "", "", "K ÷ 0.48", "L", "layers"],
       ["NCE", "nce", "M", "M × 1.41", "O", "mm"], ["CE", "ce", "N", "N × 1.41", "P", "mm"], ["Overhang NCE length", "", "", "NCE + 0.5 + 200", "Q", "mm"], ["Overhang CE length", "", "", "CE + 0.5 + 400", "R", "mm"],
       ["Slot degree", "s", "S", "(S ÷ 180) × 200", "T", "mm"], ["Bar (slot) length", "u", "U", "", "", "mm"], ["Required copper length", "", "", "O + P + Q + R + T + U", "V", "mm"]];
+    /* p321: the calculation is done two times - upper bar and lower bar - and both drawings show (lower = opposite shape) */
+    const both321 = Y => { const low = (BIZ.ui.rb311 || "upper") === "lower", U = low ? calc(get("upper")) : Y, Lw = low ? Y : calc(get("lower"));
+      const box = (X, l, on) => `<div style="border:2px solid ${on ? (l ? "#1d4ed8" : "#b45309") : "transparent"};border-radius:10px;padding:4px;margin-bottom:6px;opacity:${on ? 1 : .75}">${barSvg(X, l)}<div class="small" style="text-align:center;margin-top:2px">${l ? "⬇ Lower bar" : "⬆ Upper bar"}: <b>${X.ok ? F7(X.V, 1) + " mm · " + F7(X.kg, 3) + " kg" : "fill the sizes"}</b></div></div>`;
+      const row = (l, a, b) => `<tr><td>${l}</td><td class="n mono">${a}</td><td class="n mono">${b}</td></tr>`, f = (X, k, d) => X[k] ? F7(X[k], d) : "—";
+      const cmp = `<table class="t" style="margin-top:4px"><thead><tr><th>Calculation</th><th class="n">⬆ Upper bar</th><th class="n">⬇ Lower bar${Lw._auto321 || get("lower")._auto321 ? " <span class='small muted'>(upper sizes)</span>" : ""}</th></tr></thead><tbody>${
+        row("Overhang NCE (Q) mm", f(U, "Q", 0), f(Lw, "Q", 0)) + row("Overhang CE (R) mm", f(U, "R", 0), f(Lw, "R", 0)) + row("Slot (U) + degree (T) mm", f(U, "U", 0) + " + " + f(U, "T", 0), f(Lw, "U", 0) + " + " + f(Lw, "T", 0)) +
+        row("<b>Copper length (V) mm</b>", "<b>" + f(U, "V", 1) + "</b>", "<b>" + f(Lw, "V", 1) + "</b>") + row("<b>Copper kg / bar</b>", "<b>" + (U.ok ? F7(U.kg, 3) : "—") + "</b>", "<b>" + (Lw.ok ? F7(Lw.kg, 3) : "—") + "</b>")
+      }<tr class="sum"><td><b>Upper + lower (one slot)</b></td><td class="n mono" colspan="2"><b>${U.ok || Lw.ok ? F7((U.ok ? U.kg : 0) + (Lw.ok ? Lw.kg : 0), 3) + " kg" : "—"}</b></td></tr></tbody></table>`;
+      return box(U, false, !low) + box(Lw, true, low) + cmp; };
+    const lowFill321 = () => { try { const lo = JSON.parse(localStorage.getItem("rqs.rb299L") || "{}"), up = get("upper"); const empty = !["a", "b", "e", "g", "u", "nce", "ce"].some(k => String(lo[k] ?? "").trim()); if (empty && ["a", "b", "e", "g"].some(k => String(up[k] ?? "").trim())) { localStorage.setItem("rqs.rb299L", JSON.stringify(up)); return true; } } catch { } return false; };
     VIEWS.rb272 = v => {
+      if ((BIZ.ui.rb311 || "upper") === "lower" && lowFill321()) toast("Lower bar filled from the upper bar - change the sizes that differ");
       const o = get(), X = calc(o), fm = (f, X0) => f.replace("0.3", F7(N7(o.k_ins), 1)).replace("0.48", F7(N7(o.k_tape) || 0.48)).replace(/1\.41/g, F7(N7(o.k_f) || 1.41)).replace("+ 0.5 + 200", "+ " + o.k_q1 + " + " + o.k_q2).replace("+ 0.5 + 400", "+ " + o.k_r1 + " + " + o.k_r2).replace("× 200", "× " + o.k_t);
       v.innerHTML = top62("Sales ▸ Costing", "🟫 Roebel bar calculator", "Rivera's Roebel bar sheet - type the sizes in the white boxes; every step, the drawings, the copper length and the weight follow by themselves.",
-        `<button type="button" class="btn ghost" id="r307x">Clear</button><button type="button" class="btn ghost" id="r307p">🖨 Print</button>`)
-        + lay311() + `<div class="rb307d"><section class="panel"><header><h2>Coil shape</h2><span class="small muted">NCE end · overhangs · slot · CE end</span></header><div class="body" id="r307b">${barSvg(X)}</div></section>
+        `${(BIZ.ui.rb311 || "upper") === "lower" ? `<button type="button" class="btn ghost" id="r321c" title="Copy all sizes of the upper bar into the lower bar">⇅ Copy from upper</button>` : ""}<button type="button" class="btn ghost" id="r307x">Clear</button><button type="button" class="btn ghost" id="r307p">🖨 Print</button>`)
+        + lay311() + `<div class="rb307d"><section class="panel"><header><h2>Coil shape</h2><span class="small muted">NCE end · overhangs · slot · CE end</span></header><div class="body" id="r307b">${both321(X)}</div></section>
            <section class="panel"><header><h2>Conductor stack</h2><span class="small muted">C1, C2… columns of strips</span></header><div class="body" id="r307s">${stackSvg(X)}</div></section></div>
         <section class="panel"><header><h2>Sheet</h2><span class="chip ${X.ok ? "ok" : ""}" id="r307k">${X.ok ? F7(X.kg, 3) + " kg / bar" : "Fill the sizes"}</span></header><div class="body" style="overflow:auto">
           <table class="t rb307t"><tbody>${ROWS.map(([l, k, le, f, rk, u]) => `<tr${rk === "V" ? ' class="sum"' : ""}><td><b>${l}</b></td><td>${k ? `<input type="number" step="any" inputmode="decimal" data-r307="${k}" value="${esc(o[k] ?? "")}">` : ""}</td><td class="mono"><b>${le}</b></td><td class="mono small muted">${f ? "⇒ " + fm(f) : ""}</td><td class="mono">${rk ? `<b>${rk}</b> = <b data-r307v="${rk}">${X[rk] ? F7(X[rk], rk === "L" ? 1 : 2) : "—"}</b>` : ""}</td><td class="small muted">${u}</td></tr>`).join("")}
@@ -26831,13 +26862,14 @@ try {
           <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn primary" id="r307q" ${X.ok ? "" : "disabled"}>➜ Use the copper weight in the costing sheet</button></div>
         </div></section>`;
       const upd = () => { const o2 = get(), Y = calc(o2); $$("[data-r307v]", v).forEach(b => { const k = b.dataset.r307v; b.textContent = k === "kg" ? (Y.ok ? F7(Y.kg, 3) + " kg / bar" : "—") : k === "tot" ? (Y.ok && Y.qty > 1 ? F7(Y.tot, 2) + " kg for " + Y.qty + " bars" : "") : (Y[k] ? F7(Y[k], k === "L" ? 1 : 2) : "—"); });
-        $("#r307k", v).textContent = Y.ok ? F7(Y.kg, 3) + " kg / bar" : "Fill the sizes"; $("#r307k", v).className = "chip " + (Y.ok ? "ok" : ""); $("#r307b", v).innerHTML = barSvg(Y); $("#r307s", v).innerHTML = stackSvg(Y);
+        $("#r307k", v).textContent = Y.ok ? F7(Y.kg, 3) + " kg / bar" : "Fill the sizes"; $("#r307k", v).className = "chip " + (Y.ok ? "ok" : ""); $("#r307b", v).innerHTML = both321(Y); $("#r307s", v).innerHTML = stackSvg(Y);
         $("#r307w", v).innerHTML = Y.I && Y.K < 0 ? `<b style="color:#b42318">H (${F7(Y.H)} mm) is more than the bottom width I - check the sizes.</b>` : ""; $("#r307q", v).disabled = !Y.ok; };
       $$("[data-r307]", v).forEach(i => i.oninput = () => { const o2 = get(); o2[i.dataset.r307] = i.value; set(o2); upd(); const L = $(".lay311", v); if (L) { L.outerHTML = lay311(); wire311(); } });
       const wire311 = () => $$("[data-l311]", v).forEach(b => b.onclick = () => { BIZ.ui.rb311 = b.dataset.l311; BIZ.ui.rb309 = 1; render(); }); wire311();
+      if ($("#r321c", v)) $("#r321c", v).onclick = () => { try { localStorage.setItem("rqs.rb299L", JSON.stringify(get("upper"))); } catch { } toast("Upper bar sizes copied to the lower bar"); render(); };
       $("#r307x", v).onclick = () => { const o2 = get(); ["a", "b", "e", "g", "i", "j", "nce", "ce", "s", "u", "qty"].forEach(k => o2[k] = ""); set(o2); render(); };
       $("#r307z", v).onclick = () => { const o2 = get(); Object.keys(D299).filter(k => k.startsWith("k_") || k === "den").forEach(k => o2[k] = D299[k]); set(o2); render(); };
-      $("#r307p", v).onclick = () => { const Y = calc(get()); printHtml28("Roebel bar calculation", `<h1>Roebel bar calculation</h1><p>${dmy(todayISO())}</p><div style="display:flex;gap:16px">${barSvg(Y)}</div><div style="width:55%">${stackSvg(Y)}</div><table>${ROWS.map(([l, k, le, f, rk, u]) => `<tr><td>${l}</td><td>${le ? le + " = " + (Y[le] || "") : ""}</td><td>${f}</td><td>${rk ? rk + " = " + F7(Y[rk]) + " " + u : ""}</td></tr>`).join("")}<tr><th>Copper weight</th><td></td><td></td><th>${F7(Y.kg, 3)} kg / bar${Y.qty > 1 ? " · " + F7(Y.tot, 2) + " kg for " + Y.qty : ""}</th></tr></table><style>.rb307svg{width:100%;height:auto}.rb307svg .h{font:700 13px Arial}.rb307svg .k{font:700 11px Arial;fill:#02315B}.rb307svg .v{font:11px Arial;fill:#5b6b80}</style>`); };
+      $("#r307p", v).onclick = () => { const Y = calc(get()); printHtml28("Roebel bar calculation", `<h1>Roebel bar calculation</h1><p>${dmy(todayISO())}</p><div style="display:flex;gap:16px">${both321(Y)}</div><div style="width:55%">${stackSvg(Y)}</div><table>${ROWS.map(([l, k, le, f, rk, u]) => `<tr><td>${l}</td><td>${le ? le + " = " + (Y[le] || "") : ""}</td><td>${f}</td><td>${rk ? rk + " = " + F7(Y[rk]) + " " + u : ""}</td></tr>`).join("")}<tr><th>Copper weight</th><td></td><td></td><th>${F7(Y.kg, 3)} kg / bar${Y.qty > 1 ? " · " + F7(Y.tot, 2) + " kg for " + Y.qty : ""}</th></tr></table><style>.rb307svg{width:100%;height:auto}.rb307svg .h{font:700 13px Arial}.rb307svg .k{font:700 11px Arial;fill:#02315B}.rb307svg .v{font:11px Arial;fill:#5b6b80}</style>`); };
       $("#r307q", v).onclick = () => { const Y = calc(get()); try { navigator.clipboard?.writeText(F7(Y.tot || Y.kg, 3).replace(/,/g, "")); } catch { } toast("Copper " + F7(Y.tot || Y.kg, 3) + " kg copied - paste it in the copper kg box of the costing sheet"); location.hash = "#workings"; };
     };
   }
@@ -27494,6 +27526,37 @@ try {
   };
   try { HELP110.unshift([/ask rivera|assistant|\bai\b/i, "💬 Ask Rivera", "home", {}, "Ask anything in English or Tamil - “add a lead for NLC, Mr Kumar 98…, needs 6.6 kV coils”, “give Arun work to check the VPI tank by Friday”, “find the BHEL drawing”, “summarise today's mails”. It shows the job and does it only after you press ✓ Confirm."]); } catch { }
 } catch (e) { console.warn("p317", e); }
+
+/* =============== p321: 🗣 Ask Rivera voice assistant - 🔊 button in the chat: answers are read out (English or Tamil, same as the
+   🎤 language button), and in talk mode it listens again after each answer, so you can just talk - "add a lead…", "find the
+   BHEL drawing", "summarise today's mails"… Say "stop" or tap 🔊 again to end. Jobs still wait for ✓ Confirm (tap, or say "confirm"). =============== */
+try {
+  const TTS = window.speechSynthesis, SR321 = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let on321 = localStorage.getItem("rqs.v321") === "1", seen321 = new WeakSet(), rec321 = null;
+  const lang321 = () => localStorage.getItem("rqs.ar113.lang") || "en-IN";
+  const clean321 = el => { const c = el.cloneNode(true); $$(".acts, .small, button, a, table, img", c).forEach(x => x.remove()); return c.textContent.replace(/\s+/g, " ").replace(/🤖|✓|•/g, "").trim().slice(0, 900); };
+  const voice321 = () => { const L = lang321(), V = TTS ? TTS.getVoices() : []; return V.find(v => v.lang === L) || V.find(v => v.lang.startsWith(L.slice(0, 2))) || null; };
+  const listen321 = () => { if (!on321 || !SR321 || rec321) return; const P = $("#ar110"); if (!P) return; const I = $("form input", P), F = $("form", P);
+    rec321 = new SR321(); rec321.lang = lang321(); rec321.interimResults = false; rec321.maxAlternatives = 1; I.placeholder = "🎙 Listening… speak now (say “stop” to end)";
+    rec321.onresult = e => { const t = (e.results[0] && e.results[0][0].transcript || "").trim(); if (!t) return;
+      if (/^(stop|stop it|enough|bye|niruthu|podhum|pothum)\b/i.test(t)) { set321(false); return; }
+      if (/^(confirm|yes confirm|ok confirm|seri|sari|do it|ok do it)\b/i.test(t)) { const b = [...$$("#ar110 .ar110a .acts button")].reverse().find(x => /✓/.test(x.textContent)); if (b) { b.click(); return; } }
+      I.value = t; F.requestSubmit ? F.requestSubmit() : F.dispatchEvent(new Event("submit", { cancelable: true })); };
+    rec321.onend = () => { rec321 = null; if (I) I.placeholder = "How do I…  /  where is…  /  a name or number"; };
+    rec321.onerror = () => { rec321 = null; };
+    try { rec321.start(); } catch { rec321 = null; } };
+  const say321 = txt => { if (!TTS || !txt) return listen321(); try { TTS.cancel(); const u = new SpeechSynthesisUtterance(txt), v = voice321(); u.lang = lang321(); if (v) u.voice = v; u.rate = 1; u.onend = () => setTimeout(listen321, 250); TTS.speak(u); } catch { listen321(); } };
+  const set321 = v => { on321 = v; localStorage.setItem("rqs.v321", v ? "1" : "0"); const b = $("#ar321v"); if (b) { b.classList.toggle("on", v); b.title = v ? "Voice on - answers are read out and it keeps listening (tap to stop)" : "Voice assistant - read answers aloud and keep listening"; }
+    if (!v) { try { TTS && TTS.cancel(); } catch { } try { rec321 && rec321.abort(); } catch { } rec321 = null; } else { toast("🗣 Voice on - speak after the beep, say “stop” to end"); listen321(); } };
+  new MutationObserver(() => {
+    const P = $("#ar110"); if (!P) return;
+    const F = $("form", P);
+    if (F && !$("#ar321v", F)) { F.insertAdjacentHTML("afterbegin", `<button type="button" id="ar321v" title="Voice assistant - read answers aloud and keep listening" style="border:1px solid #cfd7e3;background:#fff;border-radius:10px;padding:0 9px;cursor:pointer">🔊</button>`); $("#ar321v", F).onclick = () => set321(!on321); on321 = false; /* each time the chat opens, voice starts off - one tap turns it on */ }
+    $$(".ar110a", P).forEach(a => { if (seen321.has(a)) return; seen321.add(a); if (!on321 || a.classList.contains("ar113w") || a.classList.contains("ar317w") || /Working on it|Searching|Reading today/.test(a.textContent)) return; const t = clean321(a); if (t) say321(t); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.head.insertAdjacentHTML("beforeend", `<style>#ar321v.on{background:#ec6f1c!important;color:#fff;border-color:#ec6f1c!important;animation:ar321p 1.4s infinite}@keyframes ar321p{50%{box-shadow:0 0 0 6px rgba(236,111,28,.25)}}</style>`);
+  try { HELP110.unshift([/voice|talk|speak|pesu|pesungal/i, "💬 Ask Rivera ▸ 🔊 Voice", "home", {}, "Open Ask Rivera and tap 🔊 - it reads the answers aloud and keeps listening, so you can just talk (English or தமிழ் with the EN button). Say “confirm” to do the job shown, “stop” to end."]); } catch { }
+} catch (e) { console.warn("p321 voice", e); }
 
 </script>
 </body>
