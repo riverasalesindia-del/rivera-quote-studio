@@ -26604,6 +26604,30 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.n320{display:none}}
 </style>`);
 
+/* ===================== p516: Tender search — "WhatsApp list" (p42) now sends exactly the tenders you see: rows hidden with "Not for us" are left out,
+   and with "Not seen yet" on, only the unread tenders go (the message says "not seen yet"). Up to 15 per message as before, "…and N more" counts
+   the rest of the list. Client-side only — no server change ===================== */
+{
+  const vis516 = (B, rows) => {
+    const trs = $$("table.t tbody > tr", B);
+    if (!rows.length || trs.length !== rows.length) return rows;
+    return rows.filter((r, i) => getComputedStyle(trs[i]).display !== "none");
+  };
+  tdbListShare42 = function (B, S, d) {
+    const h = $("table.t", B)?.closest(".panel")?.querySelector("header"); if (!h || $(".wl42", h)) return;
+    h.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm wl42" title="Send the tenders you see on this page as one WhatsApp message">${icon("wa")}WhatsApp list</button>`);
+    $(".wl42", h).onclick = () => {
+      try {
+        const all = d.rows || [], V = vis516(B, all), unseen = !!$("table.t.u308", B), L = V.slice(0, 15), f = S.f;
+        if (!L.length) return toast("No tenders on screen to send", "bad");
+        const more = unseen ? V.length - L.length : (+d.total || all.length) - (all.length - V.length) - L.length;
+        shareText([`*Rivera — ${L.length} tender${L.length > 1 ? "s" : ""}${unseen ? " (not seen yet)" : ""}*${f.q ? ` for “${String(f.q).trim()}”` : ""} (${dmy(todayISO())})`, ...L.map(line42),
+          more > 0 ? `…and ${more.toLocaleString("en-IN")} more in the Rivera tender database` : ""].filter(Boolean).join("\n\n"), "whatsapp");
+      } catch (e) { console.warn("p516", e); toast("Could not make the list — try again", "bad"); }
+    };
+  };
+}
+
 boot();
 
 
