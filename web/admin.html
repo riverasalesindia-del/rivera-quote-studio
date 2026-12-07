@@ -27206,6 +27206,42 @@ try {
   }
 } catch (e) { console.warn("p308", e); }
 
+
+/* =============== p309: Roebel bar calculation lives INSIDE the Costing sheet (quote workings) - a fold-out section under the title,
+   same sheet + drawings; "➜ Put the copper weight in this costing" fills the copper row straight away. The separate Roebel page and
+   its menu card are gone (old links open the Costing sheet with the section open). =============== */
+try {
+  const _rb = VIEWS.rb272;
+  if (_rb) {
+    ["sales", "mgmt", "prod"].forEach(id => { const M = MODS32.find(m => m.id === id); if (M) Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => c[1] !== "rb272" && !(c[1] === "workings" && c[2]?.cu307)); }); });
+    try { for (let i = HELP110.length - 1; i >= 0; i--) if (HELP110[i][2] === "rb272") HELP110[i] = [HELP110[i][0], "Sales ▸ Costing sheet ▸ Roebel bar calculation", "workings", {}, "Roebel bar copper weight - inside the costing sheet"]; } catch { }
+    VIEWS.rb272 = v => { BIZ.ui.rb309 = 1; location.replace("#workings"); };
+    const _w = VIEWS.workings;
+    VIEWS.workings = function (v) {
+      const out = _w.apply(this, arguments);
+      try {
+        if ($("#rb309", v)) return out;
+        const open = BIZ.ui.rb309 || STATE.work?.type === "roebel";
+        const tb = $(".topbar", v), html = `<details class="panel rb309" id="rb309" ${open ? "open" : ""}><summary><b>🟫 Roebel bar calculation</b><span class="small muted">Rivera sheet - type the sizes, the copper weight goes into this costing</span></summary><div class="body" id="rb309b"></div></details>`;
+        if (tb) tb.insertAdjacentHTML("afterend", html); else v.insertAdjacentHTML("afterbegin", html);
+        const D = $("#rb309", v), B = $("#rb309b", v);
+        const draw = () => {
+          _rb(B); const t = $(".topbar", B); const btns = t ? [...t.querySelectorAll("button")] : []; t?.remove();
+          if (btns.length) { const r = document.createElement("div"); r.className = "row"; r.style.cssText = "gap:8px;justify-content:flex-end;margin:-4px 0 8px"; btns.forEach(b => { b.classList.add("sm"); r.appendChild(b); }); B.prepend(r); }
+          const q = $("#r307q", B); if (q) { q.textContent = "➜ Put the copper weight in this costing";
+            q.onclick = () => { const o = JSON.parse(localStorage.getItem("rqs.rb299") || "{}"), kgTxt = ($('[data-r307v="kg"]', B)?.textContent || "").replace(/[^\d.]/g, ""), kg = Math.round(Number(kgTxt) * 1000) / 1000; if (!(kg > 0)) return toast("Fill the sizes first", "bad");
+              const w = STATE.work; if (!w) return toast("Open a costing first", "bad"); let r = w.rows.find(x => x.mode === "kg"); if (!r) { r = { kind: "copper", desc: "", mode: "kg", kg: 0, price: SETTINGS.ratecard.copperRate }; w.rows.unshift(r); }
+              r.kg = kg; r.desc = `Copper ${kg}Kg`; const n = Number(o.qty) || 0; if (n > 0) w.qty = n; try { saveDrafts(); } catch { } BIZ.ui.rb309 = 1; toast(`Copper ${kg} kg per bar put in the costing${n > 0 ? " · qty " + n : ""}`); render(); }; }
+        };
+        const _r = window.render; if (D.open) draw();
+        D.addEventListener("toggle", () => { BIZ.ui.rb309 = D.open ? 1 : 0; if (D.open && !B.childElementCount) draw(); });
+      } catch (e) { console.warn("p309 view", e); }
+      return out;
+    };
+    document.head.insertAdjacentHTML("beforeend", `<style>.rb309{margin-bottom:14px}.rb309>summary{cursor:pointer;list-style:none;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px}.rb309>summary::before{content:"▸";color:#E8711A;font-weight:700}.rb309[open]>summary::before{content:"▾"}.rb309>summary::-webkit-details-marker{display:none}.rb309 .body{padding-top:0}</style>`);
+  }
+} catch (e) { console.warn("p309", e); }
+
 </script>
 </body>
 </html>
