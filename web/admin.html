@@ -26366,7 +26366,10 @@ try {
     const box = $("#fw296b", v);
     try {
       if (again || !cache296 || Date.now() - cache296.t > 60000) cache296 = { t: Date.now(), d: await AUTH.call("fw296", {}, 60000) };
-      const D = cache296.d, P = D.people || [], floors = [...new Set(P.map(p => p.floor))].sort();
+      const D = cache296.d, OFF314 = /canteen|kitchen|cook|office|admin|account|financ|\bhr\b|human|security|watch|driver|house ?keep|clean|sweep|recept|sales|purchase|store|market|\bit\b|crm|director|manag|\bmd\b|gm\b|agm|tally/i, ON314 = /floor|produc|wind|helper|technician|fitter|welder|machin|worker|operator|coil|supervis|insulat|test|shop|bar|form|braz|varnish|press|tap/i;
+      const xtra314 = (() => { try { return JSON.parse(localStorage.getItem("rqs.fw314") || "[]"); } catch { return []; } })();
+      /* p314: only Production and floor people (no office, canteen, security, drivers…); names typed here are kept too; "Show everyone" for the rest */
+      const P = [...(D.people || []).filter(p => BIZ.ui.fw314all || (() => { const t = [p.dept, p.desig, p.floor].join(" "); return ON314.test(t) && !OFF314.test([p.dept, p.desig].join(" ")) || /elavarasan/i.test(p.name); })()), ...xtra314.filter(x => !(D.people || []).some(p => p.name.toLowerCase() === x.name.toLowerCase()))], floors = [...new Set(P.map(p => p.floor))].sort();
       if (!F296.floor || !floors.includes(F296.floor)) F296.floor = [...floors].sort((a, b) => P.filter(p => p.floor === b).length - P.filter(p => p.floor === a).length)[0] || ""; /* the biggest floor first */
       const here = P.filter(p => p.floor === F296.floor), done = D.done || {};
       const nDone = here.filter(p => done["emp:" + p.id]).length;
@@ -26376,6 +26379,12 @@ try {
       box.innerHTML = html;
       $$("[data-fw296f]", box).forEach(b => b.onclick = () => { F296.floor = b.dataset.fw296f; VIEWS.fw296(v); });
       $("#fw296r", box).onclick = () => VIEWS.fw296(v, true);
+      box.insertAdjacentHTML("afterbegin", `<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><input id="fw314n" list="fw314l" placeholder="Type or pick a name…" style="max-width:260px"><datalist id="fw314l">${P.map(p => `<option value="${esc(p.name)}">`).join("")}</datalist><button type="button" class="btn sm primary" id="fw314go">Open</button><label class="small" style="margin-left:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="fw314a" ${BIZ.ui.fw314all ? "checked" : ""}> Show everyone (office staff too)</label></div>`);
+      const go314 = () => { const n = $("#fw314n", box).value.trim(); if (!n) return; let p = P.find(x => x.name.toLowerCase() === n.toLowerCase());
+        if (!p) { p = { id: "nm-" + n.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40), name: n, floor: F296.floor || "Floor", dept: "Production", desig: "" }; const L = (() => { try { return JSON.parse(localStorage.getItem("rqs.fw314") || "[]"); } catch { return []; } })(); if (!L.some(x => x.id === p.id)) { L.push(p); try { localStorage.setItem("rqs.fw314", JSON.stringify(L)); } catch { } } }
+        form296(v, p, floors); };
+      $("#fw314go", box).onclick = go314; $("#fw314n", box).onkeydown = e => { if (e.key === "Enter") go314(); };
+      $("#fw314a", box).onchange = e => { BIZ.ui.fw314all = e.target.checked ? 1 : 0; VIEWS.fw296(v); };
       $$("[data-fw296p]", box).forEach(b => b.onclick = () => form296(v, P.find(p => String(p.id) === b.dataset.fw296p), floors));
     } catch (e) { box.innerHTML = `<div class="empty"><b>Can't load the people</b><p class="muted">${esc(e.message)}</p><p class="small muted">If this says "Unknown action", the server needs the new version (Admin).</p><button type="button" class="btn sm" id="fw296t">↻ Try again</button></div>`; $("#fw296t", box).onclick = () => VIEWS.fw296(v, true); }
   };
