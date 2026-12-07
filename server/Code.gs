@@ -4339,7 +4339,7 @@ function mails317() {
 /* =============== p318: Ask Rivera v3 - 🎨 pictures (Gemini image model, first one that works, kept in GEM_IMG_OK), ✉ Ask by e-mail
    (any staff member mails riverasalesindia@gmail.com with "Ask Rivera" in the subject → the answer comes back by reply within ~10
    minutes; only people in the ERP team), and 📋 one mail to everyone listing every automatic mail / job the ERP does. =============== */
-var IMG318_TRY = ["gemini-3.5-flash-image", "gemini-3-pro-image-preview", "gemini-3-flash-image", "gemini-2.5-flash-image", "gemini-2.5-flash-image-preview"];
+var IMG318_TRY = ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-nano-banana-2.1", "gemini-3.1-flash-image-preview", "gemini-3-pro-image-preview", "gemini-2.5-flash-image"]; /* p320: the names this key really has (gemModels320) */
 function img318(prompt) {
   if (!prompt) throw "Say what picture to make";
   var P = props(), key = P.getProperty("GEMINI_KEY"); if (!key) throw "Pictures need the Gemini key";
