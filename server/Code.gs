@@ -2592,7 +2592,7 @@ function fuText184(r, n) {
 function fu184() {
   var P = props(); if (P.getProperty("FU184_OFF") === "1") return { ok: true, off: true };
   var days = String(P.getProperty("FU184_DAYS") || "2,5,9").split(",").map(Number).filter(function (n) { return n > 0; });
-  var now = Date.now(), sunday = Utilities.formatDate(new Date(), "Asia/Kolkata", "u") === "7", me0 = String(Session.getEffectiveUser().getEmail() || "").toLowerCase();
+  var now = Date.now(), sunday = Utilities.formatDate(new Date(), "Asia/Kolkata", "u") === "7", me0 = String(owner312() || "").toLowerCase();
   var sys = { email: "automation@rivera", name: "Quotation follow-up (auto)", role: "admin", status: "approved" };
   var L = rows62("dm184").filter(function (r) { return r.follow && r.status === "waiting" && r.thread; }).slice(0, 60), upd = [], res = { checked: L.length, replied: 0, followUps: 0, noReply: 0 };
   L.forEach(function (r) {
@@ -2654,7 +2654,7 @@ function dbHealth259(me) {
   } catch (e) { h.fileErr = String(e); }
   try { var U = users().getDataRange().getValues().slice(1), us = {}; U.forEach(function (r) { var s = String(r[4] || "?"); us[s] = (us[s] || 0) + 1; }); h.users = { total: U.length, byStatus: us }; } catch (e) { h.userErr = String(e); }
   try { h.mailLeft = MailApp.getRemainingDailyQuota(); } catch (e) { h.mailErr = String(e); }
-  try { h.owner = Session.getEffectiveUser().getEmail(); h.ownerType = /@gmail\.com$/i.test(h.owner) ? "free Gmail (about 100 mail recipients a day)" : "Google Workspace (about 1,500 mail recipients a day)"; } catch (e) { }
+  try { h.owner = owner312(); h.ownerType = /@gmail\.com$/i.test(h.owner) ? "free Gmail (about 100 mail recipients a day)" : "Google Workspace (about 1,500 mail recipients a day)"; } catch (e) { }
   try { var T = {}; ScriptApp.getProjectTriggers().forEach(function (t) { var n = t.getHandlerFunction(); T[n] = (T[n] || 0) + 1; }); h.triggers = T; } catch (e) { h.trigErr = String(e); }
   try { h.propsCount = props().getKeys().length; } catch (e) { }
   h.ms = Date.now() - t0;
@@ -3092,7 +3092,7 @@ AUTORUN167.lgReplies191 = function () { return lgReplies191(); };
 AUTORUN167.lg191 = function () { return lgReplies191(); };
 function lgReplies191() {
   var all = rows62("lg191"), cfg = all.filter(function (x) { return x.cfg; })[0], L = all.filter(function (x) { return !x.cfg && x.status === "sent" && x.thread; }).slice(0, 80);
-  var me0 = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(), upd = [], dncAdd = [], res = { checked: L.length, replied: 0, optout: 0, bounced: 0 };
+  var me0 = String(owner312() || "").toLowerCase(), upd = [], dncAdd = [], res = { checked: L.length, replied: 0, optout: 0, bounced: 0 };
   var STOP = /\b(stop|unsubscribe|remove (me|us)|not interested|do not (contact|mail|e-?mail)|don'?t (contact|mail|e-?mail))\b/i;
   L.forEach(function (p) {
     try {
@@ -3829,10 +3829,13 @@ function nas271Call(q, opt, retry) {
 }
 function nas271Shares(me) {
   var all = (nas271Call("api=SYNO.FileStation.List&version=2&method=list_share").shares || []).map(function (s) { return s.name; }).filter(function (n) { return !/^(#|docker|ActiveBackup|EmailBackup|Old Server|homes?$|web$|NetBackup)/i.test(n); });
-  var em = String(me.email || "").toLowerCase(), boss = me.role === "admin" || em === ADMIN || em === MGMT184 || em === String(Session.getEffectiveUser().getEmail()).toLowerCase();
+  var em = String(me.email || "").toLowerCase(), boss = me.role === "admin" || em === ADMIN || em === MGMT184 || em === String(owner312()).toLowerCase();
   if (boss) return all;
   var map = NAS271_MAP; try { map = Object.assign({}, NAS271_MAP, JSON.parse(props().getProperty("NAS_MAP") || "{}")); } catch (e) { }
   var mine = [].concat(map[em.split("@")[0]] || []);
+  /* p312: the departments ticked in Admin ▸ Permissions bring their Synology folders too */
+  try { var DM = { sales: ["Sales", "CRM"], lg: ["Sales", "CRM"], mkt: ["Marketing"], purchase: ["Purchase"], store: ["Inventory", "Dispatch"], accounts: ["Finance"], hr: ["HR", "Daily Work Updates"], quality: ["Quality", "IMS-RCM"], ops: ["Operation", "Dispatch"], prod: ["Production"], service: ["Operation"], floor: ["Production"], tenders: ["Sales"], mgmt: ["Management"], admin: ["IT"] };
+    userPages(me).forEach(function (t) { var k = String(t).indexOf("dept.") === 0 ? String(t).slice(5) : ""; if (DM[k]) mine = mine.concat(DM[k]); }); } catch (eD) { }
   return all.filter(function (n) { return mine.some(function (m) { return String(m).toLowerCase() === n.toLowerCase(); }); });
 }
 function nas271Ok(me, path, write) {
@@ -4214,3 +4217,6 @@ function courierEve308(force) {
   log("automation", "courier-eve308", IN.length + " in · " + OUT.length + " out");
   return { ok: true, in: IN.length, out: OUT.length };
 }
+
+/* p312: the script owner's address without Session.getEffectiveUser (that needs the userinfo.email permission, which this project does not have) */
+function owner312() { try { var o = props().getProperty("OWNER_EMAIL"); if (o) return o; } catch (e) { } try { return Session.getEffectiveUser().getEmail() || "riverasalesindia@gmail.com"; } catch (e2) { return "riverasalesindia@gmail.com"; } }
