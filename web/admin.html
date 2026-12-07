@@ -26705,6 +26705,370 @@ try {
   };
 } catch (e) { console.warn("p301c", e); }
 
+
+/* =============== p307 (7 Dec 2026):
+   1) Sales ▸ 🧮 Costing - its own section: Costing sheet, Roebel bar calculator (laid out like Rivera's hand sheet, with the bar-shape
+      and conductor-stack drawings that change with the sizes), rate card.
+   2) Sales ▸ 📁 Sales repository - folders like a file manager (new folder, rename, remove, upload, open); 📚 Work order repository
+      is a folder inside it and opens the full work-order repository.
+   3) HR ▸ 🏛 PF & ESI - calculator: from payroll, or upload ANY Excel / CSV (columns found by themselves) → PF (EE 12 %, EPS 8.33 %,
+      ER 3.67 %, EDLI, admin) + ESI (0.75 % / 3.25 %), EPFO ECR text file + ESIC upload sheet + Excel.
+   4) HR ▸ 📨 Offer letters - before joining (offer) and after joining (appointment); Rivera Group of Companies format, signed by
+      Mrs. S. Gowthami (her e-signature from Admin ▸ Signatures & seals when uploaded); save, print / PDF, email to the person from HR.
+   5) HR ▸ 🚪 Exit formalities - checklist, full & final settlement, relieving letter + experience certificate, email, mark as left.
+   =============== */
+try {
+  const N7 = v => { const x = Number(String(v ?? "").replace(/[,₹\s]/g, "")); return isFinite(x) ? x : 0; };
+  const F7 = (v, d = 2) => (isFinite(v) ? Number(v) : 0).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+  const R7 = v => "₹" + Math.round(N7(v)).toLocaleString("en-IN");
+  const addRoute7 = (id, title, ic, ok) => { ROUTES.push([id, title, ic]); const _al = allowed21; allowed21 = function (r) { if (r === id) return ok(); return _al.apply(this, arguments); }; };
+  const mod7 = id => MODS32.find(m => m.id === id);
+  const groupAfter7 = (M, name, after, cards) => { if (!M) return; const G = {}; let put = false; Object.entries(M.groups).forEach(([k, L]) => { G[k] = L; if (k === after && !G[name]) { G[name] = M.groups[name] || []; put = true; } }); if (!put) G[name] = M.groups[name] || []; cards.forEach(c => { if (!G[name].some(x => x[1] === c[1] && JSON.stringify(x[2] || {}) === JSON.stringify(c[2] || {}))) G[name].push(c); try { CARDMOD64.set(c, M.id); } catch { } }); M.groups = G; };
+  const drop7 = (M, route, groups) => { if (!M) return; (groups || Object.keys(M.groups)).forEach(g => { if (M.groups[g]) M.groups[g] = M.groups[g].filter(c => c[1] !== route); }); };
+
+  /* ---------- 1) Costing section + Roebel sheet ---------- */
+  {
+    const S = mod7("sales");
+    if (S) {
+      const L = Object.values(S.groups).flat(), pick = r => L.find(c => c[1] === r);
+      const cs = pick("workings") || ["Costing sheet (quote workings)", "workings", {}, "Quote workings - materials, labour, margin"], rb = ["🟫 Roebel bar calculator", "rb272", {}, "Rivera Roebel bar sheet - copper length & weight, with drawings"], rc = pick("ratecard");
+      drop7(S, "workings", ["Transactions"]); drop7(S, "rb272", ["Transactions"]);
+      groupAfter7(S, "🧮 Costing", "Transactions", [cs, rb, ["🟠 Copper rate (LME / BIC)", "workings", { cu307: 1 }, "LME, BIC base metal price, conductor rate - inside the costing sheet"], ...(rc ? [rc] : [])]);
+    }
+    const K299 = "rqs.rb299", D299 = { a: "", b: "", e: "", g: "", i: "", j: "", nce: "", ce: "", s: "", u: "", qty: "", den: 8.89, k_ins: 0.3, k_tape: 0.48, k_f: 1.41, k_q1: 0.5, k_q2: 200, k_r1: 0.5, k_r2: 400, k_t: 200 };
+    const get = () => { try { return Object.assign({}, D299, JSON.parse(localStorage.getItem(K299) || "{}")); } catch { return { ...D299 }; } };
+    const set = o => { try { localStorage.setItem(K299, JSON.stringify(o)); } catch { } };
+    const calc = o => {
+      const A = N7(o.a), B = N7(o.b), E = N7(o.e), G = N7(o.g), I = N7(o.i), J = N7(o.j), M = N7(o.nce), Nn = N7(o.ce), Sd = N7(o.s), U = N7(o.u), ins = N7(o.k_ins), kf = N7(o.k_f) || 1.41, tp = N7(o.k_tape) || 0.48;
+      const C = A ? A + ins : 0, D = B ? B + ins : 0, F = E * C, H = F * G, K = I ? I - H : 0, Lr = K / tp;
+      const O = M * kf, P = Nn * kf, Q = M ? M + N7(o.k_q1) + N7(o.k_q2) : 0, R = Nn ? Nn + N7(o.k_r1) + N7(o.k_r2) : 0, T = (Sd / 180) * N7(o.k_t);
+      const V = O + P + Q + R + T + U, strips = E * G, kg = V * A * B * strips * (N7(o.den) || 8.89) / 1e6, qty = N7(o.qty);
+      return { A, B, C, D, E, F, G, H, I, J, K, L: Lr, M, N: Nn, O, P, Q, R, S: Sd, T, U, V, strips, kg, qty, tot: kg * (qty || 1), ok: V > 0 && A > 0 && B > 0 && strips > 0 };
+    };
+    /* drawing 1: the bar - NCE end, overhangs, slot (bar) length, CE end */
+    const barSvg = X => {
+      const t = v => v ? F7(v, 0) : "";
+      return `<svg viewBox="0 0 660 210" class="rb307svg" role="img" aria-label="Roebel bar shape">
+        <defs><marker id="a307" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#5b6b80"/></marker></defs>
+        <text x="330" y="16" text-anchor="middle" class="h">Required copper length (V)${X.V ? " = " + F7(X.V, 1) + " mm" : ""}</text>
+        <line x1="22" y1="26" x2="638" y2="26" stroke="#5b6b80" marker-start="url(#a307)" marker-end="url(#a307)"/>
+        <path d="M20 160 H100 L180 66 H480 L560 160 H640" fill="none" stroke="#b45309" stroke-width="9" stroke-linejoin="round"/>
+        <path d="M20 160 H100 L180 66 H480 L560 160 H640" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linejoin="round"/>
+        <text x="60" y="185" text-anchor="middle" class="k">NCE end</text><text x="600" y="185" text-anchor="middle" class="k">CE end</text>
+        <text x="60" y="200" text-anchor="middle" class="v">M ${t(X.M)} · O ${t(X.O)}</text><text x="600" y="200" text-anchor="middle" class="v">N ${t(X.N)} · P ${t(X.P)}</text>
+        <text x="118" y="104" text-anchor="middle" class="k" transform="rotate(-50 118 104)">Overhang NCE (Q)</text><text x="150" y="128" class="v">${t(X.Q)}</text>
+        <text x="542" y="104" text-anchor="middle" class="k" transform="rotate(50 542 104)">Overhang CE (R)</text><text x="490" y="128" class="v">${t(X.R)}</text>
+        <text x="330" y="56" text-anchor="middle" class="k">Slot / bar length (U) ${t(X.U)}</text>
+        <path d="M180 66 A26 26 0 0 0 163 86" fill="none" stroke="#1a73e8"/><text x="198" y="96" class="v" fill="#1a73e8">S ${X.S ? X.S + "° → T " + t(X.T) : "slot degree"}</text>
+        <rect x="220" y="62" width="220" height="8" fill="#02315B" opacity=".18"/><text x="330" y="88" text-anchor="middle" class="v">in the slot</text>
+      </svg>`;
+    };
+    /* drawing 2: conductor stack - G columns of E strips (A × B) inside the insulation (I × J) */
+    const stackSvg = X => {
+      const E = Math.max(1, Math.min(40, Math.round(X.E) || 12)), G = Math.max(1, Math.min(6, Math.round(X.G) || 2)), w = 30, gap = 6, h = Math.min(9, 300 / E), ox = 56, oy = 30;
+      const W = G * w + (G - 1) * gap, Hh = E * h;
+      let r = ""; for (let c = 0; c < G; c++) for (let i = 0; i < E; i++) r += `<rect x="${ox + c * (w + gap)}" y="${oy + i * h}" width="${w}" height="${Math.max(1, h - 1.4)}" rx="1" fill="${(i + c) % 2 ? "#d97706" : "#f59e0b"}"/>`;
+      const lbl = Array.from({ length: G }, (_, c) => `<text x="${ox + c * (w + gap) + w / 2}" y="${oy + Hh + 30}" text-anchor="middle" class="k">C${c + 1}</text>`).join("");
+      return `<svg viewBox="0 0 ${ox + W + 150} ${oy + Hh + 44}" class="rb307svg" role="img" aria-label="Conductor stack">
+        <rect x="${ox - 8}" y="${oy - 8}" width="${W + 16}" height="${Hh + 16}" rx="5" fill="#e8f0fe" stroke="#1a73e8" stroke-dasharray="4 3"/>${r}${lbl}
+        <text x="${ox + W / 2}" y="${oy - 14}" text-anchor="middle" class="v">I ${X.I ? F7(X.I, 1) : "bottom width"}</text>
+        <text x="${ox - 14}" y="${oy + Hh / 2}" text-anchor="middle" class="v" transform="rotate(-90 ${ox - 14} ${oy + Hh / 2})">J ${X.J ? F7(X.J, 1) : "height"}</text>
+        <text x="${ox + W + 16}" y="${oy + 10}" class="k">E = ${X.E || "?"} conductors / column</text>
+        <text x="${ox + W + 16}" y="${oy + 28}" class="k">G = ${X.G || "?"} parallel</text>
+        <text x="${ox + W + 16}" y="${oy + 46}" class="v">strip A ${X.A || "?"} × B ${X.B || "?"}</text>
+        <text x="${ox + W + 16}" y="${oy + 62}" class="v">+ insulation → C ${X.C ? F7(X.C) : ""} × D ${X.D ? F7(X.D) : ""}</text>
+        <text x="${ox + W + 16}" y="${oy + 80}" class="v">${X.strips ? X.strips + " strips in all" : ""}</text>
+      </svg>`;
+    };
+    const ROWS = [ /* [label, input key, letter, formula text, result key, unit] - in the order of the hand sheet */
+      ["Strip width", "a", "A", "A + 0.3", "C", "mm"], ["Strip length (thickness)", "b", "B", "B + 0.3", "D", "mm"], ["No. of conductors", "e", "E", "", "", ""],
+      ["A. Width", "", "", "E × C", "F", "mm"], ["No. of parallel conductors", "g", "G", "", "", ""], ["A. Length", "", "", "F × G", "H", "mm"],
+      ["Bottom width", "i", "I", "", "", "mm"], ["Bottom height", "j", "J", "", "", "mm"], ["Insulation width & height", "", "", "I − H", "K", "mm"], ["No. of layers", "", "", "K ÷ 0.48", "L", "layers"],
+      ["NCE", "nce", "M", "M × 1.41", "O", "mm"], ["CE", "ce", "N", "N × 1.41", "P", "mm"], ["Overhang NCE length", "", "", "NCE + 0.5 + 200", "Q", "mm"], ["Overhang CE length", "", "", "CE + 0.5 + 400", "R", "mm"],
+      ["Slot degree", "s", "S", "(S ÷ 180) × 200", "T", "mm"], ["Bar (slot) length", "u", "U", "", "", "mm"], ["Required copper length", "", "", "O + P + Q + R + T + U", "V", "mm"]];
+    VIEWS.rb272 = v => {
+      const o = get(), X = calc(o), fm = (f, X0) => f.replace("0.3", F7(N7(o.k_ins), 1)).replace("0.48", F7(N7(o.k_tape) || 0.48)).replace(/1\.41/g, F7(N7(o.k_f) || 1.41)).replace("+ 0.5 + 200", "+ " + o.k_q1 + " + " + o.k_q2).replace("+ 0.5 + 400", "+ " + o.k_r1 + " + " + o.k_r2).replace("× 200", "× " + o.k_t);
+      v.innerHTML = top62("Sales ▸ Costing", "🟫 Roebel bar calculator", "Rivera's Roebel bar sheet - type the sizes in the white boxes; every step, the drawings, the copper length and the weight follow by themselves.",
+        `<button type="button" class="btn ghost" id="r307x">Clear</button><button type="button" class="btn ghost" id="r307p">🖨 Print</button>`)
+        + `<div class="rb307d"><section class="panel"><header><h2>Coil shape</h2><span class="small muted">NCE end · overhangs · slot · CE end</span></header><div class="body" id="r307b">${barSvg(X)}</div></section>
+           <section class="panel"><header><h2>Conductor stack</h2><span class="small muted">C1, C2… columns of strips</span></header><div class="body" id="r307s">${stackSvg(X)}</div></section></div>
+        <section class="panel"><header><h2>Sheet</h2><span class="chip ${X.ok ? "ok" : ""}" id="r307k">${X.ok ? F7(X.kg, 3) + " kg / bar" : "Fill the sizes"}</span></header><div class="body" style="overflow:auto">
+          <table class="t rb307t"><tbody>${ROWS.map(([l, k, le, f, rk, u]) => `<tr${rk === "V" ? ' class="sum"' : ""}><td><b>${l}</b></td><td>${k ? `<input type="number" step="any" inputmode="decimal" data-r307="${k}" value="${esc(o[k] ?? "")}">` : ""}</td><td class="mono"><b>${le}</b></td><td class="mono small muted">${f ? "⇒ " + fm(f) : ""}</td><td class="mono">${rk ? `<b>${rk}</b> = <b data-r307v="${rk}">${X[rk] ? F7(X[rk], rk === "L" ? 1 : 2) : "—"}</b>` : ""}</td><td class="small muted">${u}</td></tr>`).join("")}
+            <tr class="sum"><td><b>Copper weight</b></td><td><input type="number" step="any" data-r307="qty" value="${esc(o.qty ?? "")}" placeholder="Qty bars" title="Number of bars"></td><td></td><td class="mono small muted">⇒ V × A × B × (E × G) × ${N7(o.den) || 8.89} ÷ 10⁶</td><td class="mono"><b data-r307v="kg">${X.ok ? F7(X.kg, 3) + " kg / bar" : "—"}</b><br><span class="small" data-r307v="tot">${X.ok && X.qty > 1 ? F7(X.tot, 2) + " kg for " + X.qty + " bars" : ""}</span></td><td class="small muted">kg</td></tr>
+          </tbody></table>
+          <p class="small muted" id="r307w">${X.I && X.K < 0 ? `<b style="color:#b42318">H (${F7(X.H)} mm) is more than the bottom width I - check the sizes.</b>` : ""}</p>
+          <details style="margin-top:8px"><summary class="small">⚙ Sheet constants</summary><div class="fields" style="margin-top:8px">${[["k_ins", "Insulation allowance (+)"], ["k_tape", "Tape per layer (÷)"], ["k_f", "Bend factor (×)"], ["k_q1", "Q = NCE + …"], ["k_q2", "Q … + …"], ["k_r1", "R = CE + …"], ["k_r2", "R … + …"], ["k_t", "T = (S ÷ 180) × …"], ["den", "Copper density g/cm³"]].map(([k, l]) => `<label class="f">${l}<input type="number" step="any" data-r307="${k}" value="${esc(o[k])}"></label>`).join("")}</div>
+            <button type="button" class="btn sm ghost" id="r307z" style="margin-top:8px">Reset constants to the sheet</button></details>
+          <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap"><button type="button" class="btn primary" id="r307q" ${X.ok ? "" : "disabled"}>➜ Use the copper weight in the costing sheet</button></div>
+        </div></section>`;
+      const upd = () => { const o2 = get(), Y = calc(o2); $$("[data-r307v]", v).forEach(b => { const k = b.dataset.r307v; b.textContent = k === "kg" ? (Y.ok ? F7(Y.kg, 3) + " kg / bar" : "—") : k === "tot" ? (Y.ok && Y.qty > 1 ? F7(Y.tot, 2) + " kg for " + Y.qty + " bars" : "") : (Y[k] ? F7(Y[k], k === "L" ? 1 : 2) : "—"); });
+        $("#r307k", v).textContent = Y.ok ? F7(Y.kg, 3) + " kg / bar" : "Fill the sizes"; $("#r307k", v).className = "chip " + (Y.ok ? "ok" : ""); $("#r307b", v).innerHTML = barSvg(Y); $("#r307s", v).innerHTML = stackSvg(Y);
+        $("#r307w", v).innerHTML = Y.I && Y.K < 0 ? `<b style="color:#b42318">H (${F7(Y.H)} mm) is more than the bottom width I - check the sizes.</b>` : ""; $("#r307q", v).disabled = !Y.ok; };
+      $$("[data-r307]", v).forEach(i => i.oninput = () => { const o2 = get(); o2[i.dataset.r307] = i.value; set(o2); upd(); });
+      $("#r307x", v).onclick = () => { const o2 = get(); ["a", "b", "e", "g", "i", "j", "nce", "ce", "s", "u", "qty"].forEach(k => o2[k] = ""); set(o2); render(); };
+      $("#r307z", v).onclick = () => { const o2 = get(); Object.keys(D299).filter(k => k.startsWith("k_") || k === "den").forEach(k => o2[k] = D299[k]); set(o2); render(); };
+      $("#r307p", v).onclick = () => { const Y = calc(get()); printHtml28("Roebel bar calculation", `<h1>Roebel bar calculation</h1><p>${dmy(todayISO())}</p><div style="display:flex;gap:16px">${barSvg(Y)}</div><div style="width:55%">${stackSvg(Y)}</div><table>${ROWS.map(([l, k, le, f, rk, u]) => `<tr><td>${l}</td><td>${le ? le + " = " + (Y[le] || "") : ""}</td><td>${f}</td><td>${rk ? rk + " = " + F7(Y[rk]) + " " + u : ""}</td></tr>`).join("")}<tr><th>Copper weight</th><td></td><td></td><th>${F7(Y.kg, 3)} kg / bar${Y.qty > 1 ? " · " + F7(Y.tot, 2) + " kg for " + Y.qty : ""}</th></tr></table><style>.rb307svg{width:100%;height:auto}.rb307svg .h{font:700 13px Arial}.rb307svg .k{font:700 11px Arial;fill:#02315B}.rb307svg .v{font:11px Arial;fill:#5b6b80}</style>`); };
+      $("#r307q", v).onclick = () => { const Y = calc(get()); try { navigator.clipboard?.writeText(F7(Y.tot || Y.kg, 3).replace(/,/g, "")); } catch { } toast("Copper " + F7(Y.tot || Y.kg, 3) + " kg copied - paste it in the copper kg box of the costing sheet"); location.hash = "#workings"; };
+    };
+  }
+
+  /* ---------- 2) Sales repository - folders ---------- */
+  {
+    addRoute7("srepo307", "Sales repository", "folder", () => !!AUTH.user && (isAdmin28() || allowed21("wo165") || allowed21("workings")));
+    const FO = () => all28("srf307").filter(f => !f.del), files = id => (DSTORE.list || []).filter(f => f.meta?.sr307 === id), kids = id => FO().filter(f => (f.parent || "") === (id || "")).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const path = id => { const out = []; let f = id && BIZ.rows[id], n = 0; while (f && n++ < 20) { out.unshift(f); f = f.parent && BIZ.rows[f.parent]; } return out; };
+    const ico = n => /\.pdf$/i.test(n) ? "📕" : /\.(xlsx?|csv)$/i.test(n) ? "📗" : /\.(docx?)$/i.test(n) ? "📘" : /\.(png|jpe?g|webp|gif)$/i.test(n) ? "🖼" : /\.(mp4|mov|avi)$/i.test(n) ? "🎞" : /\.(dwg|dxf)$/i.test(n) ? "📐" : "📄";
+    const allUnder = id => { const F = [id]; for (let i = 0; i < F.length; i++) kids(F[i]).forEach(k => F.push(k.id)); return F; };
+    VIEWS.srepo307 = v => {
+      const U = BIZ.ui, cur = U.sr307 && BIZ.rows[U.sr307] ? U.sr307 : "", P = path(cur), K = kids(cur), Fs = cur ? files(cur) : [], woN = all28("wo165").length;
+      v.innerHTML = top62("Sales", "📁 Sales repository", "Folders for every sales file. 📚 Work order repository is inside. Make your own folders - rename or remove them any time.",
+        `<button type="button" class="btn" id="sr7n">＋ New folder</button>${cur ? `<label class="btn primary">⬆ Upload files<input type="file" id="sr7u" multiple hidden></label>` : ""}`)
+        + `<div class="sr7crumb"><button type="button" data-sr7="">📁 Sales repository</button>${P.map(f => ` › <button type="button" data-sr7="${f.id}">${esc(f.name)}</button>`).join("")}</div>
+        ${cur ? `<div class="row" style="gap:6px;margin:0 0 10px"><button type="button" class="btn sm ghost" data-sr7e="${cur}">✏ Rename this folder</button><button type="button" class="btn sm ghost" data-sr7d="${cur}">🗑 Remove this folder</button></div>` : ""}
+        <div class="sr7g">${!cur ? `<button type="button" class="sr7f wo" id="sr7wo"><span class="i">📚</span><b>Work order repository</b><small>${woN} work orders · RCM & RCR</small></button>` : ""}
+          ${K.map(f => `<div class="sr7f"><button type="button" class="sr7o" data-sr7="${f.id}"><span class="i">📁</span><b>${esc(f.name)}</b><small>${kids(f.id).length} folders · ${files(f.id).length} files</small></button><span class="sr7a"><button type="button" title="Rename" data-sr7e="${f.id}">✏</button><button type="button" title="Remove" data-sr7d="${f.id}">🗑</button></span></div>`).join("")}
+          ${Fs.map(f => `<div class="sr7f file"><button type="button" class="sr7o" data-sr7o="${f.id}"><span class="i">${ico(f.name)}</span><b>${esc(f.name)}</b><small>${f.size ? (f.size / 1048576).toFixed(1) + " MB · " : ""}${esc(String(f.meta?.at || f.updated || "").slice(0, 10))}</small></button><span class="sr7a"><button type="button" title="Remove" data-sr7x="${f.id}">🗑</button></span></div>`).join("")}
+        </div>${cur && !K.length && !Fs.length ? `<div class="sr7drop" id="sr7drop">Empty folder - drop files here or press ⬆ Upload files</div>` : cur ? `<div class="sr7drop" id="sr7drop">Drop files here to add them to “${esc(P[P.length - 1].name)}”</div>` : ""}`;
+      const open = id => { U.sr307 = id; render(); };
+      $$("[data-sr7]", v).forEach(b => b.onclick = () => open(b.dataset.sr7));
+      $("#sr7wo", v) && ($("#sr7wo", v).onclick = () => { U.wo307back = 1; go32("wo165"); });
+      $("#sr7n", v).onclick = async e => { const n = prompt("New folder name" + (cur ? " (inside " + P[P.length - 1].name + ")" : "")); if (!n || !n.trim()) return; if (kids(cur).some(f => f.name.toLowerCase() === n.trim().toLowerCase())) return toast("A folder with that name is already here", "bad"); await save28(e.target, { kind: "srf307", name: n.trim().slice(0, 80), parent: cur, by: me28(), at: now62() }, "Folder made"); render(); };
+      $$("[data-sr7e]", v).forEach(b => b.onclick = async () => { const f = BIZ.rows[b.dataset.sr7e], n = prompt("Rename folder", f.name); if (!n || !n.trim() || n.trim() === f.name) return; await save28(b, { ...f, name: n.trim().slice(0, 80) }, "Renamed"); render(); });
+      $$("[data-sr7d]", v).forEach(b => b.onclick = async () => { const id = b.dataset.sr7d, f = BIZ.rows[id], ids = allUnder(id), fl = ids.flatMap(files);
+        if (!confirm(`Remove the folder “${f.name}”${ids.length > 1 || fl.length ? ` with ${ids.length - 1} folders and ${fl.length} files inside` : ""}?`)) return; b.disabled = true;
+        try { for (const x of fl) { await AUTH.call("fileDel", { id: x.id }); DSTORE.list = DSTORE.list.filter(y => y.id !== x.id); } for (const x of ids.reverse()) await bizDel28(x); toast("Folder removed"); if (ids.includes(U.sr307)) U.sr307 = f.parent || ""; render(); } catch (er) { toast(er.message, "bad"); b.disabled = false; } });
+      $$("[data-sr7o]", v).forEach(b => b.onclick = () => { const f = DSTORE.list.find(x => x.id === b.dataset.sr7o); openFile62(f.id, f.name); });
+      $$("[data-sr7x]", v).forEach(b => b.onclick = async () => { const f = DSTORE.list.find(x => x.id === b.dataset.sr7x); if (!confirm(`Remove “${f.name}”?`)) return; b.disabled = true; try { await AUTH.call("fileDel", { id: f.id }); DSTORE.list = DSTORE.list.filter(x => x.id !== f.id); toast("Removed"); render(); } catch (er) { toast(er.message, "bad"); b.disabled = false; } });
+      const up = fs => dfUpload133(fs, { folder: "Sales repository/" + P.map(f => f.name).join("/"), sr307: cur, group: "Sales repository" });
+      $("#sr7u", v) && ($("#sr7u", v).onchange = e => up(e.target.files));
+      const d = $("#sr7drop", v); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add("on"); }; d.ondragleave = () => d.classList.remove("on"); d.ondrop = e => { e.preventDefault(); d.classList.remove("on"); up(e.dataTransfer.files); }; }
+    };
+    /* the work-order repository gets a "← Sales repository" path at the top */
+    const _wo = VIEWS.wo165; if (_wo) VIEWS.wo165 = v => { _wo(v); try { if (!v.querySelector(".sr7crumb")) v.insertAdjacentHTML("afterbegin", `<div class="sr7crumb"><button type="button" id="sr7bk">📁 Sales repository</button> › <b>📚 Work order repository</b></div>`); const b = $("#sr7bk", v); if (b) b.onclick = () => { BIZ.ui.sr307 = ""; go32("srepo307"); }; } catch { } };
+    const S = mod7("sales"); if (S) { drop7(S, "wo165", ["Reports", "Transactions"]); const c = ["📁 Sales repository", "srepo307", {}, "Folders for sales files - 📚 Work order repository inside"]; const G = S.groups["📂 Files"] ||= []; if (!G.some(x => x[1] === "srepo307")) G.unshift(c); try { CARDMOD64.set(c, "sales"); } catch { } }
+    try { HELP110.unshift([/sales repo|work order repo|sales folder/i, "Sales ▸ Sales repository", "srepo307", {}, "Sales folders · Work order repository inside"]); } catch { }
+  }
+
+  /* ---------- 3) PF & ESI calculator ---------- */
+  {
+    addRoute7("pf307", "PF & ESI calculator", "hr29", () => !!AUTH.user && (isAdmin28() || allowed21("pfesi231") || allowed21("hr")));
+    const KC = "rqs.pf307", DC = { att: "att", cap: "yes", ceil: 15000, ee: 12, eps: 8.33, edli: 0.5, adm: 0.5, esiLim: 21000, esiEE: 0.75, esiER: 3.25 };
+    const cfg = () => { try { return { ...DC, ...JSON.parse(localStorage.getItem(KC) || "{}") }; } catch { return { ...DC }; } };
+    const one = (r, C) => { /* r: name, uan, ip, gross, pfw (basic + DA), days, paid, pfOn, esiOn, full (full-month gross for ESI eligibility) */
+      const pfw = Math.round(r.pfw), epf = r.pfOn ? Math.round(C.cap === "yes" ? Math.min(pfw, C.ceil) : pfw) : 0, epsW = r.pfOn ? Math.min(pfw, C.ceil) : 0;
+      const ee = Math.round(epf * C.ee / 100), eps = Math.round(epsW * C.eps / 100), er = Math.max(0, Math.round(epf * C.ee / 100) - eps), edli = Math.round(Math.min(epf, C.ceil) * C.edli / 100), adm = Math.round(epf * C.adm / 100);
+      const esiOk = r.esiOn && (r.full || r.gross) <= C.esiLim && r.gross > 0, esiEE = esiOk ? Math.ceil(r.gross * C.esiEE / 100) : 0, esiER = esiOk ? Math.ceil(r.gross * C.esiER / 100) : 0;
+      return { ...r, epf, epsW, edliW: Math.min(epf, C.ceil), ee, eps, er, edli, adm, esiW: esiOk ? Math.round(r.gross) : 0, esiEE, esiER, ncp: r.ncp != null ? Math.round(r.ncp) : Math.max(0, Math.round((r.days || 0) - (r.paid || r.days || 0))) };
+    };
+    const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); };
+    const fromPayroll = (mm, C) => all28("emp").filter(e => e.status !== "left" && (e.status || "active") !== "inactive" && (e.pf === "yes" || e.esi === "yes")).map(e => {
+      let p = null; try { p = C.att === "full" ? null : payCalc29(e, mm); } catch { }
+      const full = (N7(e.basic) + N7(e.hra) + N7(e.allow)), gross = p ? p.gross : full, basic = p ? p.basic : N7(e.basic);
+      const md = new Date(+mm.slice(0, 4), +mm.slice(5, 7), 0).getDate(); return one({ name: e.name, code: e.code || "", uan: e.uan || "", ip: e.esiNo || "", gross, pfw: basic + (p ? 0 : N7(e.da)), days: p ? p.days : md, paid: p ? p.paidDays : md, pfOn: e.pf === "yes", esiOn: e.esi === "yes", full }, C);
+    });
+    const COLS = [["name", /^(employee|emp|member|ip)?\s*name|^name/], ["uan", /\buan\b|universal/], ["ip", /\b(esi|esic|ip)\b.*(no|number)|ip\s*no|insurance/], ["basic", /^basic|basic\s*(pay|salary|wage)/], ["da", /^d\.?\s*a\.?$|dearness/], ["hra", /\bhra\b|house\s*rent/],
+      ["gross", /gross|total\s*(earning|wage|salary)|earned/], ["pfw", /(pf|epf)\s*wage/], ["days", /month\s*days|total\s*days|days\s*in/], ["paid", /paid\s*days|days\s*(worked|present|paid)|worked|present\s*days|^days$/], ["ncp", /\bncp\b|lop|loss\s*of\s*pay|absent/]];
+    let UP = null; /* { name, head, rows, map } from the last uploaded file */
+    const readUp = async f => {
+      await loadScript(LIBS.sheetjs); const wb = window.XLSX.read(await f.arrayBuffer(), { type: "array" });
+      let best = null; for (const sn of wb.SheetNames) { const g = window.XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: "" }); for (let i = 0; i < Math.min(20, g.length); i++) { const h = g[i].map(c => String(c).toLowerCase().replace(/\./g, "").trim()), sc = COLS.filter(([, re]) => h.some(x => re.test(x))).length; if (!best || sc > best.sc) best = { sc, sn, hi: i, g }; } }
+      if (!best || best.sc < 2) throw new Error("Could not find the header row (name, basic / gross…)");
+      const head = best.g[best.hi].map(c => String(c).trim()), map = {}; COLS.forEach(([k, re]) => { const i = head.findIndex(x => re.test(x.toLowerCase().replace(/\./g, ""))); if (i >= 0 && !Object.values(map).includes(i)) map[k] = i; });
+      const rows = best.g.slice(best.hi + 1).filter(r => map.name != null && String(r[map.name] || "").trim() && !/total/i.test(String(r[map.name])));
+      UP = { name: f.name, sheet: best.sn, head, rows, map };
+    };
+    const fromUpload = C => { if (!UP) return []; const m = UP.map, g = (r, k) => m[k] != null ? r[m[k]] : ""; return UP.rows.map(r => {
+      const basic = N7(g(r, "basic")), da = N7(g(r, "da")), gross = N7(g(r, "gross")) || basic + da + N7(g(r, "hra")), pfw = N7(g(r, "pfw")) || (basic ? basic + da : Math.max(0, gross - N7(g(r, "hra"))));
+      const days = N7(g(r, "days")), paid = N7(g(r, "paid")) || (days && m.ncp != null ? days - N7(g(r, "ncp")) : days);
+      return one({ name: String(g(r, "name")).trim(), uan: String(g(r, "uan") || "").replace(/\.0$/, ""), ip: String(g(r, "ip") || "").replace(/\.0$/, ""), gross, pfw, days, paid, ncp: m.ncp != null ? N7(g(r, "ncp")) : null, pfOn: pfw > 0, esiOn: true, full: gross }, C); }); };
+    VIEWS.pf307 = v => {
+      const U = BIZ.ui, C = cfg(), src = U.pf307s || "pay", mm = U.pf307m || lastMonth();
+      const L = src === "pay" ? fromPayroll(mm, C) : fromUpload(C), T = k => L.reduce((s, r) => s + (r[k] || 0), 0);
+      const pfTot = T("ee") + T("eps") + T("er") + T("edli") + T("adm"), esiTot = T("esiEE") + T("esiER");
+      v.innerHTML = top62("HR ▸ PF & ESI", "🧮 PF & ESI calculator", "Salary from payroll, or upload ANY salary Excel / CSV - the columns are found by themselves. PF and ESI are worked out for every person; download the EPFO ECR file, the ESIC upload sheet or Excel.",
+        `<button type="button" class="btn ghost" data-pf7go="pfesi231">🏛 PF & ESI files</button>`)
+        + `<section class="panel"><div class="body"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${tabs28(src, [["pay", "💰 From payroll"], ["up", "⬆ Upload a salary file"]], "pf7s")}
+          ${src === "pay" ? `<label class="f" style="margin:0">Month<input type="month" id="pf7m" value="${mm}"></label><label class="f" style="margin:0">Paid days<select data-pf7k="att"><option value="att" ${C.att !== "full" ? "selected" : ""}>From attendance (payroll)</option><option value="full" ${C.att === "full" ? "selected" : ""}>Full month for everyone</option></select></label>` : `<label class="btn primary">⬆ Choose Excel / CSV<input type="file" id="pf7u" accept=".xlsx,.xls,.csv" hidden></label>${UP ? `<span class="small muted">${esc(UP.name)} · ${UP.rows.length} rows</span>` : ""}`}</div>
+          ${src === "up" && UP ? `<div class="pf7map">${COLS.map(([k]) => `<label class="small">${({ name: "Name", uan: "UAN", ip: "ESI IP no", basic: "Basic", da: "DA", hra: "HRA", gross: "Gross", pfw: "PF wages", days: "Month days", paid: "Paid days", ncp: "LOP / NCP" })[k]}<select data-pf7c="${k}"><option value="">—</option>${UP.head.map((h, i) => `<option value="${i}" ${UP.map[k] === i ? "selected" : ""}>${esc(h || "col " + (i + 1))}</option>`).join("")}</select></label>`).join("")}</div>` : ""}
+          <details style="margin-top:10px"><summary class="small">⚙ Rates</summary><div class="fields" style="margin-top:8px">
+            <label class="f">PF on<select data-pf7k="cap"><option value="yes" ${C.cap === "yes" ? "selected" : ""}>Wages up to ₹${C.ceil} (ceiling)</option><option value="no" ${C.cap !== "yes" ? "selected" : ""}>Full basic + DA</option></select></label>
+            ${[["ceil", "PF wage ceiling ₹"], ["ee", "Employee PF %"], ["eps", "Employer EPS %"], ["edli", "EDLI %"], ["adm", "PF admin %"], ["esiLim", "ESI up to gross ₹"], ["esiEE", "Employee ESI %"], ["esiER", "Employer ESI %"]].map(([k, l]) => `<label class="f">${l}<input type="number" step="any" data-pf7k="${k}" value="${C[k]}"></label>`).join("")}</div>
+            <button type="button" class="btn sm ghost" id="pf7r" style="margin-top:6px">Reset to the law rates</button></details></div></section>
+        <div class="hero-strip" style="margin:12px 0"><div><span>People</span><b>${L.length}</b></div><div><span>PF challan (EE + ER + EDLI + admin)</span><b>${R7(pfTot)}</b></div><div><span>ESI challan (0.75 % + 3.25 %)</span><b>${R7(esiTot)}</b></div><div><span>Gross wages</span><b>${R7(T("gross"))}</b></div></div>
+        <section class="panel"><header><h2>${src === "pay" ? "Payroll " + mm : UP ? esc(UP.name) : "Upload a file"}</h2><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" id="pf7x" ${L.length ? "" : "disabled"}>📊 Spreadsheet</button><button type="button" class="btn sm" id="pf7e" ${L.length ? "" : "disabled"}>⬇ EPFO ECR (.txt)</button><button type="button" class="btn sm" id="pf7i" ${L.length ? "" : "disabled"}>⬇ ESIC upload</button></div></header>
+          <div class="body" style="overflow:auto">${L.length ? `<table class="t"><thead><tr><th>Name</th><th>UAN</th><th>ESI IP</th><th class="n">Gross</th><th class="n">PF wages</th><th class="n">EE PF 12 %</th><th class="n">EPS 8.33 %</th><th class="n">ER PF 3.67 %</th><th class="n">EDLI</th><th class="n">Admin</th><th class="n">ESI wages</th><th class="n">EE ESI</th><th class="n">ER ESI</th><th class="n">NCP</th></tr></thead><tbody>
+            ${L.map(r => `<tr><td><b>${esc(r.name)}</b></td><td class="mono small">${esc(r.uan || "")}</td><td class="mono small">${esc(r.ip || "")}</td><td class="n mono">${F7(r.gross, 0)}</td><td class="n mono">${F7(r.epf, 0)}</td><td class="n mono">${F7(r.ee, 0)}</td><td class="n mono">${F7(r.eps, 0)}</td><td class="n mono">${F7(r.er, 0)}</td><td class="n mono">${F7(r.edli, 0)}</td><td class="n mono">${F7(r.adm, 0)}</td><td class="n mono">${F7(r.esiW, 0)}</td><td class="n mono">${F7(r.esiEE, 0)}</td><td class="n mono">${F7(r.esiER, 0)}</td><td class="n mono">${r.ncp || ""}</td></tr>`).join("")}
+            <tr class="sum"><td><b>Total</b></td><td></td><td></td>${["gross", "epf", "ee", "eps", "er", "edli", "adm", "esiW", "esiEE", "esiER"].map(k => `<td class="n mono"><b>${F7(T(k), 0)}</b></td>`).join("")}<td></td></tr></tbody></table>`
+            : `<div class="empty"><b>${src === "pay" ? "No employees with PF / ESI" : "Upload the salary sheet"}</b>${src === "pay" ? "Set PF / ESI = yes and the salary (basic, HRA, allowances) in HR ▸ Employees." : "Any format - Excel or CSV with name, basic / gross, days…"}</div>`}</div></section>`;
+      $$("[data-pf7s]", v).forEach(b => b.onclick = () => { U.pf307s = b.dataset.pf7s; render(); });
+      $$("[data-pf7go]", v).forEach(b => b.onclick = () => go32(b.dataset.pf7go));
+      $("#pf7m", v) && ($("#pf7m", v).onchange = e => { U.pf307m = e.target.value; render(); });
+      $("#pf7u", v) && ($("#pf7u", v).onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await readUp(f); toast(`${UP.rows.length} rows read - check the columns below`); } catch (er) { toast(er.message, "bad"); } render(); });
+      $$("[data-pf7c]", v).forEach(s => s.onchange = () => { if (s.value === "") delete UP.map[s.dataset.pf7c]; else UP.map[s.dataset.pf7c] = +s.value; render(); });
+      $$("[data-pf7k]", v).forEach(i => i.onchange = () => { const c = cfg(); c[i.dataset.pf7k] = i.tagName === "SELECT" ? i.value : N7(i.value); try { localStorage.setItem(KC, JSON.stringify(c)); } catch { } render(); });
+      $("#pf7r", v).onclick = () => { try { localStorage.removeItem(KC); } catch { } render(); };
+      const tag = src === "pay" ? mm : (UP?.name || "upload").replace(/\.[a-z]+$/i, "");
+      $("#pf7x", v).onclick = async () => { await loadScript(LIBS.sheetjs); const X = window.XLSX, ws = X.utils.aoa_to_sheet([["Name", "UAN", "ESI IP no", "Gross", "PF wages", "EPS wages", "EDLI wages", "EE PF 12%", "EPS 8.33%", "ER PF 3.67%", "EDLI", "PF admin", "ESI wages", "EE ESI", "ER ESI", "NCP days"], ...L.map(r => [r.name, r.uan, r.ip, Math.round(r.gross), r.epf, r.epsW, r.edliW, r.ee, r.eps, r.er, r.edli, r.adm, r.esiW, r.esiEE, r.esiER, r.ncp]), ["Total", "", "", Math.round(T("gross")), T("epf"), T("epsW"), T("edliW"), T("ee"), T("eps"), T("er"), T("edli"), T("adm"), T("esiW"), T("esiEE"), T("esiER"), ""]]);
+        ws["!cols"] = [{ wch: 26 }, { wch: 14 }, { wch: 13 }, ...Array(13).fill({ wch: 11 })]; const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "PF ESI"); X.writeFile(wb, `PF-ESI-${tag}.xlsx`); };
+      $("#pf7e", v).onclick = () => { const P = L.filter(r => r.epf > 0); if (P.some(r => !r.uan)) toast(`${P.filter(r => !r.uan).length} people have no UAN - fill it before uploading to EPFO`, "warn");
+        saveFile(`ECR-${tag}.txt`, new Blob([P.map(r => [r.uan, String(r.name).toUpperCase(), Math.round(r.gross), r.epf, r.epsW, r.edliW, r.ee, r.eps, r.er, r.ncp, 0].join("#~#")).join("\n")], { type: "text/plain" })); };
+      $("#pf7i", v).onclick = async () => { await loadScript(LIBS.sheetjs); const X = window.XLSX, E = L.filter(r => r.esiW > 0), ws = X.utils.aoa_to_sheet([["IP Number (10 Digits)", "IP Name (Only alphabets and space)", "No of Days for which wages paid/payable during the month", "Total Monthly Wages", "Reason Code for Zero workings days", "Last Working Day"], ...E.map(r => [r.ip, String(r.name).replace(/[^a-z ]/gi, ""), r.paid || r.days || "", r.esiW, "", ""])]);
+        const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Sheet1"); X.writeFile(wb, `ESIC-${tag}.xls`, { bookType: "biff8" }); };
+    };
+    const H = mod7("hr"); if (H) { const pfc = Object.values(H.groups).flat().find(c => c[1] === "pfesi231") || ["🏛 PF & ESI files", "pfesi231", {}, "Monthly ECR + challan for PF and ESI"]; drop7(H, "pfesi231"); groupAfter7(H, "🏛 PF & ESI", "Transactions", [["🧮 PF & ESI calculator", "pf307", {}, "From payroll or any salary file - PF, ESI, ECR file, ESIC sheet"], pfc]); }
+    const A = mod7("accounts"); if (A) { const c = ["🧮 PF & ESI calculator", "pf307", {}, "PF / ESI from payroll or any salary file"]; (A.groups.Reports ||= []).unshift(c); try { CARDMOD64.set(c, "accounts"); } catch { } }
+    try { HELP110.unshift([/pf.*calc|esi.*calc|ecr file|pf esi calc/i, "HR ▸ PF & ESI calculator", "pf307", {}, "PF and ESI from payroll or any salary file"]); } catch { }
+  }
+
+  /* ---------- 4) + 5) Offer letters and exit formalities - Rivera Group of Companies format ---------- */
+  {
+    const CO7 = ["Rivera Group of Companies", "Rivera Coil Manufacturing (I) Pvt. Ltd.", "Rivera Coil Rewinding"];
+    const ADDR7 = "191/1, Perundurai Main Road, Opp. Veerappampalayam By-Pass Road, Thindal (Post), Erode – 638 012, Tamil Nadu";
+    const SIGN7 = { name: "Mrs. S. Gowthami", desig: "Assistant General Manager – Plant & Projects" };
+    const dLong = iso => { if (!iso) return ""; const d = new Date(iso + "T12:00:00"); return isNaN(d) ? iso : d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }); };
+    const sigImg = () => { try { const S = letterSigner108({ signName: "Gowthami" }); return { p: S.p?.img || "", seal: S.seal?.img || "" }; } catch { return { p: "", seal: "" }; } };
+    const shell = (r, title, inner0) => { const S = sigImg(), ai = inner0.indexOf('<div class="rg7acc">'), inner = ai >= 0 ? inner0.slice(0, ai) : inner0, acc = ai >= 0 ? inner0.slice(ai) : "";
+      return `<div class="rg7"><div class="rg7h"><img src="${LOGO89}" alt=""><div><b>RIVERA GROUP OF COMPANIES</b><span>Rivera Coil Manufacturing (I) Pvt. Ltd. · Rivera Coil Rewinding</span><small>${ADDR7} · www.rivera.co.in · hr@rivera.co.in</small></div></div>
+        <div class="rg7m"><span>Ref: ${esc(r.no || "—")}</span><span>Date: ${esc(dLong(r.date || todayISO()))}</span></div><h2 class="rg7t">${title}</h2>${inner}
+        <div class="rg7s"><p>For <b>${esc(r.company || CO7[0])}</b>,</p><div class="rg7si">${S.seal ? `<img src="${S.seal}" alt="" style="height:74px;opacity:.9">` : ""}${S.p ? `<img src="${S.p}" alt="" style="max-height:56px;max-width:190px">` : ""}</div><p><b>${SIGN7.name}</b><br>${SIGN7.desig}</p></div>${acc}
+        <div class="rg7f">Rivera Group of Companies · Coil manufacturing · Rewinding & overhauling of generators and motors · Erode</div></div>`; };
+    const CSS7 = `<style>.rg7{font:13px/1.6 Arial,sans-serif;color:#1a1a1a}.rg7h{display:flex;gap:14px;align-items:center;border-bottom:3px solid #E8711A;padding-bottom:10px}.rg7h img{width:66px;height:auto}.rg7h b{display:block;font-size:20px;letter-spacing:.06em;color:#02315B}.rg7h span{display:block;font-weight:700;color:#E8711A;font-size:12px}.rg7h small{display:block;color:#555;font-size:10.5px}
+      .rg7m{display:flex;justify-content:space-between;margin:12px 0 4px;font-size:12px;color:#333}.rg7t{text-align:center;color:#02315B;font-size:17px;letter-spacing:.08em;text-transform:uppercase;margin:10px 0 14px;text-decoration:underline;text-underline-offset:4px}
+      .rg7 table{width:100%;border-collapse:collapse;margin:8px 0}.rg7 td,.rg7 th{border:1px solid #c9d2de;padding:6px 9px;text-align:left;font-size:13px}.rg7 th{background:#02315B;color:#fff;font-weight:700}.rg7 ol{padding-left:20px}.rg7 li{margin:3px 0}
+      .rg7s{margin-top:22px;page-break-inside:avoid}.rg7si{height:76px;display:flex;align-items:flex-end;gap:12px}.rg7acc{margin-top:22px;border-top:1px dashed #999;padding-top:10px;page-break-inside:avoid}.rg7f{margin-top:26px;border-top:2px solid #02315B;padding-top:6px;text-align:center;font-size:10px;color:#666}</style>`;
+    const payTable = r => { const b = [["Basic", r.basic], ["HRA", r.hra], ["Other allowances", r.allow]].filter(x => N7(x[1])); const g = N7(r.gross) || b.reduce((s, x) => s + N7(x[1]), 0);
+      return g ? `<table><tr><th>Salary component</th><th style="text-align:right">Per month (₹)</th></tr>${b.map(([l, x]) => `<tr><td>${l}</td><td style="text-align:right">${F7(N7(x), 0)}</td></tr>`).join("")}<tr><td><b>Gross salary</b></td><td style="text-align:right"><b>${F7(g, 0)}</b></td></tr>${N7(r.ctc) ? `<tr><td>Cost to company (per year)</td><td style="text-align:right">${F7(N7(r.ctc), 0)}</td></tr>` : ""}</table><p class="small" style="font-size:11.5px">PF and ESI are deducted as per law where applicable.</p>` : ""; };
+    const LET7 = {
+      offer: { t: "Offer letter", body: r => `<p>To,<br><b>${esc(r.salut)} ${esc(r.name)}</b><br>${esc(r.addr || "").replace(/\n/g, "<br>")}</p>
+        <p><b>Subject: Offer of employment – ${esc(r.position)}</b></p><p>Dear ${esc(r.salut)} ${esc(r.name)},</p>
+        <p>With reference to your application and the interview you had with us, we are pleased to offer you the position of <b>${esc(r.position)}</b>${r.dept ? ` in our <b>${esc(r.dept)}</b> department` : ""} at <b>${esc(r.company || CO7[0])}</b>, ${esc(r.location || "Erode")}. We look forward to you joining us on <b>${esc(dLong(r.start)) || "a date to be agreed"}</b>.</p>
+        ${payTable(r)}
+        <ol><li><b>Probation:</b> ${esc(r.probation || "6 months")} from the date of joining; on successful completion you will be confirmed in writing.</li><li><b>Working hours:</b> ${esc(r.hours || "9:00 AM to 6:00 PM, Monday to Saturday")}.</li><li><b>Reporting to:</b> ${esc(r.reportTo || "Department head")}.</li>
+          <li>Please bring on the day of joining: originals and copies of educational certificates, Aadhaar, PAN, bank passbook, 2 passport-size photographs and the relieving letter from your last employer (if any).</li>
+          <li>This offer is subject to verification of the details and documents given by you.</li></ol>
+        <p>Please sign and return a copy of this letter as your acceptance${r.acceptBy ? ` on or before <b>${esc(dLong(r.acceptBy))}</b>` : ""}. We welcome you to the Rivera family.</p>
+        <div class="rg7acc"><b>Acceptance</b><br>I accept the above offer and will join on ____________.<br><br>Signature: ______________________ &nbsp; Name: ${esc(r.name)} &nbsp; Date: __________</div>` },
+      appoint: { t: "Appointment letter", body: r => `<p>To,<br><b>${esc(r.salut)} ${esc(r.name)}</b>${r.code ? ` (Emp. code ${esc(r.code)})` : ""}<br>${esc(r.addr || "").replace(/\n/g, "<br>")}</p>
+        <p><b>Subject: Letter of appointment – ${esc(r.position)}</b></p><p>Dear ${esc(r.salut)} ${esc(r.name)},</p>
+        <p>Further to your acceptance of our offer, we are pleased to appoint you as <b>${esc(r.position)}</b>${r.dept ? `, <b>${esc(r.dept)}</b> department` : ""}, at <b>${esc(r.company || CO7[0])}</b>, ${esc(r.location || "Erode")}, with effect from <b>${esc(dLong(r.start))}</b> (date of joining), on the following terms:</p>
+        ${payTable(r)}
+        <ol><li><b>Probation:</b> ${esc(r.probation || "6 months")}. Your services may be confirmed in writing on satisfactory performance; the probation may be extended.</li>
+          <li><b>Working hours:</b> ${esc(r.hours || "9:00 AM to 6:00 PM, Monday to Saturday")}. You may be asked to work at customer sites anywhere in India as the work needs.</li>
+          <li><b>Reporting to:</b> ${esc(r.reportTo || "Department head")}.</li><li><b>Leave:</b> as per the company leave policy.</li>
+          <li><b>Notice period:</b> ${esc(r.notice || "30 days")} on either side after confirmation (or salary in lieu); during probation 15 days.</li>
+          <li>You will keep all company information, drawings, prices and customer details confidential during and after your employment.</li>
+          <li>You will follow the rules, safety practices and code of conduct of the company in force from time to time.</li>
+          <li>PF, ESI and other statutory benefits as applicable under law.</li></ol>
+        <p>Please sign the duplicate copy of this letter as a token of your acceptance. We wish you a long and rewarding career with us.</p>
+        <div class="rg7acc"><b>Acceptance</b><br>I have read and understood the above terms and accept them.<br><br>Signature: ______________________ &nbsp; Name: ${esc(r.name)} &nbsp; Date: __________</div>` },
+      relieve: { t: "Relieving letter", body: r => `<p>To,<br><b>${esc(r.salut)} ${esc(r.name)}</b>${r.code ? ` (Emp. code ${esc(r.code)})` : ""}</p><p><b>Subject: Relieving letter</b></p><p>Dear ${esc(r.salut)} ${esc(r.name)},</p>
+        <p>This is with reference to your resignation dated <b>${esc(dLong(r.resignDate))}</b>. You are relieved from the services of <b>${esc(r.company || CO7[0])}</b> at the close of working hours on <b>${esc(dLong(r.lwd))}</b>.</p>
+        <p>We confirm that you have handed over your work and the company's property, and that your full and final settlement ${r.ffPaid === "yes" ? "has been made" : "will be made as per company policy"}.</p><p>We thank you for your contribution and wish you success in your future career.</p>` },
+      exp: { t: "Experience certificate", body: r => `<p style="text-align:center;margin-top:6px"><b>TO WHOMSOEVER IT MAY CONCERN</b></p>
+        <p>This is to certify that <b>${esc(r.salut)} ${esc(r.name)}</b>${r.code ? ` (Emp. code ${esc(r.code)})` : ""} was employed with <b>${esc(r.company || CO7[0])}</b>, Erode, as <b>${esc(r.position || "")}</b>${r.dept ? ` in the ${esc(r.dept)} department` : ""} from <b>${esc(dLong(r.doj))}</b> to <b>${esc(dLong(r.lwd))}</b>.</p>
+        <p>During this period ${r.salut === "Mr." ? "his" : "her"} conduct and performance were found to be ${esc(r.conduct || "good")}.</p><p>We wish ${r.salut === "Mr." ? "him" : "her"} all the best in future endeavours.</p>` }
+    };
+    const html7 = (type, r) => CSS7 + shell(r, LET7[type].t, LET7[type].body(r));
+    const mailIt = async (btn, type, r, toGiven) => {
+      const to = toGiven || prompt(`Email the ${LET7[type].t.toLowerCase()} to`, r.email || ""); if (!to) return; btn.disabled = true; const t0 = btn.textContent; btn.textContent = "Sending…";
+      try { const file = `${LET7[type].t} - ${r.name}`.replace(/[\\/:*?"<>|]/g, " ");
+        await AUTH.call("hrMail307", { to, cc: "hr@rivera.co.in", subject: `${LET7[type].t} – ${r.position ? r.position + " – " : ""}${r.company || CO7[0]}`, file, html: `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:28px 34px">${html7(type, r)}</body></html>`,
+          text: `Dear ${r.salut} ${r.name},\n\nPlease find attached your ${LET7[type].t.toLowerCase()} from ${r.company || CO7[0]}.${type === "offer" || type === "appoint" ? "\n\nKindly sign and send back a copy as your acceptance." : ""}\n\nRegards,\n${SIGN7.name}\n${SIGN7.desig}\nHR – Rivera Group of Companies` }, 120000);
+        toast(`Mailed to ${to} (copy to HR)`); return true; } catch (e) { toast(e.message || String(e), "bad"); } finally { btn.disabled = false; btn.textContent = t0; } };
+
+    /* 📨 Offer letters */
+    addRoute7("ofr307", "Offer letters", "doc", () => !!AUTH.user && (isAdmin28() || allowed21("hrx") || allowed21("hr")));
+    const OF = [["salut", "Mr / Ms", "select", ["Mr.", "Ms.", "Mrs."]], ["name", "Name *", "text"], ["email", "Email (to send the letter)", "email"], ["phone", "Phone", "tel"], ["addr", "Address - one line each", "textarea"],
+      ["company", "Company", "select", CO7], ["position", "Position / designation *", "text"], ["dept", "Department", "list", typeof DEPTS !== "undefined" ? DEPTS : ["Production", "Sales", "Purchase", "Accounts", "HR", "Stores", "Quality", "Design"]], ["location", "Work location", "text"],
+      ["start", "Date of joining", "date"], ["basic", "Basic ₹ / month", "number"], ["hra", "HRA ₹ / month", "number"], ["allow", "Other allowances ₹ / month", "number"], ["gross", "Gross ₹ / month (if no break-up)", "number"], ["ctc", "CTC ₹ / year", "number"],
+      ["probation", "Probation", "text"], ["hours", "Working hours", "text"], ["reportTo", "Reporting to", "text"], ["notice", "Notice period (after joining)", "text"], ["acceptBy", "Accept the offer by (before joining)", "date"], ["date", "Letter date", "date"], ["code", "Employee code (after joining)", "text"]];
+    const ofPanel = (type, src) => {
+      const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "ofr307", type, salut: "Mr.", date: todayISO(), company: CO7[0], location: "Erode", probation: "6 months", hours: "9:00 AM to 6:00 PM, Monday to Saturday", notice: "30 days", reportTo: "Ms. S. Gowthami – AGM (Plant & Projects)" };
+      const D = panel28({ title: (src ? "" : "New ") + LET7[type].t + (r.name ? " – " + r.name : ""), chips: `<span class="chip">${type === "offer" ? "Before joining" : "After joining"}</span>`,
+        body: `<div class="fields">${OF.filter(f => type === "offer" ? f[0] !== "code" && f[0] !== "notice" : f[0] !== "acceptBy").map(f => field28(f, r)).join("")}</div><h3 style="margin:14px 0 6px">Preview</h3><div class="of7pv" id="of7pv"></div>`,
+        foot: `<button type="button" class="btn primary" id="of7s">Save</button><button type="button" class="btn" id="of7p">🖨 Print / PDF</button><button type="button" class="btn" id="of7m">✉ Email to the person</button>${type === "offer" ? `<button type="button" class="btn ghost" id="of7a">➜ Make the appointment letter</button>` : ""}` });
+      const pv = () => { readForm28(D, r); $("#of7pv", D).innerHTML = html7(type, r); }; pv(); $$("[data-k]", D).forEach(i => i.addEventListener("input", pv));
+      const ok = () => { pv(); if (!r.name || !r.position) { toast("Write the name and position", "bad"); return false; } return true; };
+      const sv = async b => { if (!ok()) return null; r.by ||= me28(); const out = await save28(b, r, "Saved"); if (out?.[0]) Object.assign(r, out[0]); if (b) { b.disabled = false; b.textContent = "Save"; } pv(); return r; };
+      $("#of7s", D).onclick = e => sv(e.target).then(x => x && render());
+      $("#of7p", D).onclick = async e => { if (!r.id && !(await sv(null))) return; printHtml28(`${LET7[type].t} - ${r.name}`, html7(type, r)); };
+      $("#of7m", D).onclick = async e => { if (!r.id && !(await sv(null))) return; if (await mailIt(e.target, type, r)) { r.mailed = [...(r.mailed || []), now62()]; await bizPut28(r); render(); } };
+      $("#of7a", D) && ($("#of7a", D).onclick = async () => { if (!ok()) return; if (!r.id) await sv(null); const a = { ...r }; delete a.id; delete a.no; delete a.mailed; a.type = "appoint"; a.date = todayISO(); a.from = r.id; closeDrawer26(); ofPanel("appoint", a); });
+    };
+    VIEWS.ofr307 = v => {
+      const U = BIZ.ui, tab = U.of307 || "offer", L = all28("ofr307").filter(x => !x.del && x.type === tab).sort((a, b) => String(b.date + b.no).localeCompare(a.date + a.no));
+      v.innerHTML = top62("HR", "📨 Offer letters", "Before joining - offer letter. After joining - appointment letter. Rivera Group of Companies format, signed by Mrs. S. Gowthami; save, print / PDF, or email straight to the person (copy to HR).",
+        `<button type="button" class="btn primary" id="of7n">＋ New ${tab === "offer" ? "offer letter" : "appointment letter"}</button>`)
+        + tabs28(tab, [["offer", "📨 Before joining · Offer letter"], ["appoint", "📝 After joining · Appointment letter"]], "of7t")
+        + (sigImg().p ? "" : `<p class="note small">Mrs. S. Gowthami's e-signature is not uploaded yet - letters print with space to sign by hand. Upload it in Admin ▸ Signatures & seals.</p>`)
+        + `<section class="panel"><div class="body" style="overflow:auto">${L.length ? `<table class="t"><thead><tr><th>No.</th><th>Date</th><th>Name</th><th>Position</th><th>Company</th><th>${tab === "offer" ? "Joining" : "Joined"}</th><th>Mailed</th><th></th></tr></thead><tbody>
+          ${L.map(x => `<tr><td class="mono small">${esc(x.no || "")}</td><td>${dmy(x.date)}</td><td><b>${esc(x.salut || "")} ${esc(x.name)}</b><br><span class="small muted">${esc(x.email || "")}</span></td><td>${esc(x.position || "")}</td><td class="small">${esc(x.company || "")}</td><td>${dmy(x.start)}</td><td>${(x.mailed || []).length ? `<span class="chip ok">✉ ${dmy(String(x.mailed.slice(-1)[0]).slice(0, 10))}</span>` : `<span class="chip">not yet</span>`}</td>
+            <td class="row" style="gap:4px"><button type="button" class="btn sm" data-of7e="${x.id}">Open</button><button type="button" class="btn sm ghost" data-of7p="${x.id}">🖨</button><button type="button" class="btn sm ghost" data-of7d="${x.id}" title="Remove">🗑</button></td></tr>`).join("")}</tbody></table>`
+          : `<div class="empty"><b>No ${tab === "offer" ? "offer" : "appointment"} letters yet</b>Press ＋ New to make one.</div>`}</div></section>`;
+      $$("[data-of7t]", v).forEach(b => b.onclick = () => { U.of307 = b.dataset.of7t; render(); });
+      $("#of7n", v).onclick = () => ofPanel(tab);
+      $$("[data-of7e]", v).forEach(b => b.onclick = () => { const x = BIZ.rows[b.dataset.of7e]; ofPanel(x.type, x); });
+      $$("[data-of7p]", v).forEach(b => b.onclick = () => { const x = BIZ.rows[b.dataset.of7p]; printHtml28(`${LET7[x.type].t} - ${x.name}`, html7(x.type, x)); });
+      $$("[data-of7d]", v).forEach(b => b.onclick = async () => { const x = BIZ.rows[b.dataset.of7d]; if (!confirm(`Remove the ${LET7[x.type].t.toLowerCase()} of ${x.name}?`)) return; await bizDel28(x.id); toast("Removed"); render(); });
+    };
+
+    /* 🚪 Exit formalities */
+    addRoute7("exit307", "Exit formalities", "doc", () => !!AUTH.user && (isAdmin28() || allowed21("hrx") || allowed21("hr")));
+    const CK7 = [["resign", "Resignation letter received & accepted"], ["handover", "Work handed over (files, drawings, pending work)"], ["assets", "Company assets returned - laptop, mobile / SIM, ID card, keys, tools, uniform"],
+      ["store", "Stores / tools clearance"], ["accounts", "Accounts clearance - advance, loan, imprest settled"], ["it", "IT - email, ERP login and passwords closed / handed over"], ["interview", "Exit interview done"],
+      ["pfesi", "PF & ESI exit date updated"], ["ff", "Full & final settlement paid"], ["letters", "Relieving letter & experience certificate given"]];
+    const ffCalc = r => { const g = N7(r.monthGross), perDay = g / (N7(r.monthDays) || 30); const sal = perDay * N7(r.daysWorked), enc = (N7(r.basicM) || g) / 26 * N7(r.leaveEnc), add = N7(r.bonus) + N7(r.otherAdd), notice = perDay * N7(r.noticeShort), ded = N7(r.advance) + N7(r.otherDed) + notice;
+      return { sal, enc, add, notice, ded, net: sal + enc + add - ded }; };
+    const exPanel = src => {
+      const E = all28("emp").filter(e => e.status !== "left" || (src && e.id === src.emp)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "exit307", resignDate: todayISO(), lwd: "", reason: "Resigned", ck: {}, monthDays: 30 };
+      const F = () => `<div class="fields"><label class="f" style="grid-column:1/-1">Employee *<select data-k="emp"><option value="">Choose…</option>${E.map(e => `<option value="${e.id}" ${r.emp === e.id ? "selected" : ""}>${esc(e.name)}${e.designation ? " · " + esc(e.designation) : ""}</option>`).join("")}</select></label>
+        ${[["reason", "Reason", "select", ["Resigned", "Retired", "Contract ended", "Terminated", "Absconding", "Other"]], ["resignDate", "Resignation date", "date"], ["lwd", "Last working day *", "date"], ["noticeDays", "Notice period served (days)", "number"], ["email", "Personal email (for letters)", "email"], ["conduct", "Conduct for the certificate", "select", ["good", "very good", "excellent", "satisfactory"]], ["company", "Company", "select", CO7]].map(f => field28(f, r)).join("")}</div>
+        <h3 style="margin:14px 0 6px">Checklist</h3><div class="ex7ck">${CK7.map(([k, l]) => `<label><input type="checkbox" data-ck="${k}" ${r.ck?.[k] ? "checked" : ""}> <span>${l}</span>${r.ck?.[k] ? `<small>${esc(dmy(String(r.ck[k]).slice(0, 10)))}</small>` : ""}</label>`).join("")}</div>
+        <h3 style="margin:14px 0 6px">Full & final settlement</h3><div class="fields">${[["monthGross", "Monthly gross ₹", "number"], ["monthDays", "Days in last month", "number"], ["daysWorked", "Days worked in last month", "number"], ["leaveEnc", "Leave to encash (days)", "number"], ["basicM", "Basic ₹ (for leave)", "number"], ["bonus", "Bonus / incentive ₹", "number"], ["otherAdd", "Other payable ₹", "number"], ["advance", "Advance / loan to recover ₹", "number"], ["noticeShort", "Notice short (days)", "number"], ["otherDed", "Other deductions ₹", "number"]].map(f => field28(f, r)).join("")}</div>
+        <div class="hero-strip" id="ex7ff" style="margin-top:10px"></div>${field28(["notes", "Notes / exit interview", "textarea"], r)}`;
+      const D = panel28({ title: src ? "Exit – " + (src.name || "") : "New exit", chips: src ? `<span class="chip ${src.done ? "ok" : "warn"}">${src.done ? "Completed" : "In progress"}</span>` : "", body: F(),
+        foot: `<button type="button" class="btn primary" id="ex7s">Save</button><button type="button" class="btn" id="ex7r">🖨 Relieving letter</button><button type="button" class="btn" id="ex7x">🖨 Experience certificate</button><button type="button" class="btn" id="ex7m">✉ Email both</button><button type="button" class="btn ghost" id="ex7d">✔ Complete exit (mark as left)</button>` });
+      const read = () => { readForm28(D, r); r.emp = $('[data-k="emp"]', D).value; const e = BIZ.rows[r.emp]; if (e) { r.name = e.name; r.code = e.code || ""; r.position = e.designation || ""; r.dept = e.dept || ""; r.doj = e.doj || ""; r.salut ||= /^(ms|mrs)\b/i.test(e.name) ? "Ms." : "Mr."; if (!r.email) r.email = e.email || ""; if (!N7(r.monthGross)) { r.monthGross = N7(e.basic) + N7(e.hra) + N7(e.allow) || ""; r.basicM = N7(e.basic) || ""; } ["monthGross", "basicM", "email"].forEach(k => { const i = $(`[data-k="${k}"]`, D); if (i && !i.value && r[k]) i.value = r[k]; }); }
+        r.ck ||= {}; $$("[data-ck]", D).forEach(c => { if (c.checked && !r.ck[c.dataset.ck]) r.ck[c.dataset.ck] = now62(); if (!c.checked) delete r.ck[c.dataset.ck]; }); const f = ffCalc(r); r.ffNet = Math.round(f.net); r.ffPaid = r.ck.ff ? "yes" : "";
+        $("#ex7ff", D).innerHTML = `<div><span>Salary</span><b>${R7(f.sal)}</b></div><div><span>Leave + bonus + other</span><b>${R7(f.enc + f.add)}</b></div><div><span>Deductions</span><b>${R7(f.ded)}</b></div><div><span>Net payable</span><b>${R7(f.net)}</b></div>`; };
+      read(); D.addEventListener("input", read); D.addEventListener("change", read);
+      const ok = () => { read(); if (!r.emp || !r.lwd) { toast("Choose the employee and the last working day", "bad"); return false; } return true; };
+      const sv = async b => { if (!ok()) return null; r.by ||= me28(); const out = await save28(b, r, "Saved"); if (out?.[0]) Object.assign(r, out[0]); if (b) { b.disabled = false; b.textContent = "Save"; } return r; };
+      $("#ex7s", D).onclick = e => sv(e.target).then(x => x && render());
+      $("#ex7r", D).onclick = () => ok() && printHtml28(`Relieving letter - ${r.name}`, html7("relieve", { ...r, date: todayISO() }));
+      $("#ex7x", D).onclick = () => ok() && printHtml28(`Experience certificate - ${r.name}`, html7("exp", { ...r, date: todayISO() }));
+      $("#ex7m", D).onclick = async e => { if (!(await sv(null))) return; const to = prompt("Email the relieving letter and experience certificate to", r.email || ""); if (!to) return; r.email = to; for (const t of ["relieve", "exp"]) await mailIt(e.target, t, { ...r, date: todayISO() }, to); r.ck.letters ||= now62(); await bizPut28(r); exPanel(BIZ.rows[r.id] || r); };
+      $("#ex7d", D).onclick = async e => { if (!ok()) return; const miss = CK7.filter(([k]) => !r.ck[k]); if (miss.length && !confirm(`${miss.length} checklist items are not ticked:\n- ${miss.map(x => x[1]).join("\n- ")}\n\nComplete the exit anyway?`)) return;
+        const emp = BIZ.rows[r.emp]; r.done = now62(); const recs = [r]; if (emp && emp.status !== "left") recs.push({ ...emp, status: "left", dol: r.lwd, leftReason: r.reason }); await save28(e.target, recs, `${r.name} marked as left on ${dmy(r.lwd)}`); closeDrawer26(); render(); };
+    };
+    VIEWS.exit307 = v => {
+      const L = all28("exit307").filter(x => !x.del).sort((a, b) => String(b.lwd).localeCompare(String(a.lwd))), open = L.filter(x => !x.done);
+      v.innerHTML = top62("HR", "🚪 Exit formalities", "When someone leaves: checklist (handover, assets, accounts, IT, PF / ESI), full & final settlement, relieving letter and experience certificate - print or email - then mark the person as left.", `<button type="button" class="btn primary" id="ex7n">＋ New exit</button>`)
+        + `<div class="hero-strip" style="margin-bottom:12px"><div><span>In progress</span><b>${open.length}</b></div><div><span>Completed</span><b>${L.length - open.length}</b></div></div>
+        <section class="panel"><div class="body" style="overflow:auto">${L.length ? `<table class="t"><thead><tr><th>No.</th><th>Employee</th><th>Reason</th><th>Last working day</th><th>Checklist</th><th class="n">F & F net</th><th>Status</th><th></th></tr></thead><tbody>
+          ${L.map(x => { const n = CK7.filter(([k]) => x.ck?.[k]).length; return `<tr><td class="mono small">${esc(x.no || "")}</td><td><b>${esc(x.name || "")}</b><br><span class="small muted">${esc(x.position || "")}</span></td><td>${esc(x.reason || "")}</td><td>${dmy(x.lwd)}</td><td><span class="ex7bar"><i style="width:${Math.round(n / CK7.length * 100)}%"></i></span> ${n}/${CK7.length}</td><td class="n mono">${x.ffNet ? R7(x.ffNet) : ""}</td><td><span class="chip ${x.done ? "ok" : "warn"}">${x.done ? "Completed" : "In progress"}</span></td><td class="row" style="gap:4px"><button type="button" class="btn sm" data-ex7e="${x.id}">Open</button><button type="button" class="btn sm ghost" data-ex7d="${x.id}" title="Remove">🗑</button></td></tr>`; }).join("")}</tbody></table>`
+          : `<div class="empty"><b>No exits</b>Press ＋ New exit when someone resigns.</div>`}</div></section>`;
+      $("#ex7n", v).onclick = () => exPanel();
+      $$("[data-ex7e]", v).forEach(b => b.onclick = () => exPanel(BIZ.rows[b.dataset.ex7e]));
+      $$("[data-ex7d]", v).forEach(b => b.onclick = async () => { const x = BIZ.rows[b.dataset.ex7d]; if (!confirm(`Remove the exit record of ${x.name}?`)) return; await bizDel28(x.id); toast("Removed"); render(); });
+    };
+    const H = mod7("hr"); if (H) groupAfter7(H, "📨 Joining & exit", "Transactions", [["📨 Offer letters", "ofr307", {}, "Before joining (offer) · after joining (appointment) - Rivera Group format, email to the person"], ["🚪 Exit formalities", "exit307", {}, "Checklist, full & final, relieving letter, experience certificate"]]);
+    try { HELP110.unshift([/offer letter|appointment letter/i, "HR ▸ Offer letters", "ofr307", {}, "Offer (before joining) and appointment (after joining) letters - email to the person"]); HELP110.unshift([/exit|resign|relieving|full and final|f&f|experience cert/i, "HR ▸ Exit formalities", "exit307", {}, "Exit checklist, F&F, relieving letter"]); } catch { }
+  }
+  document.head.insertAdjacentHTML("beforeend", `<style>
+.rb307d{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-bottom:14px}.rb307svg{width:100%;height:auto;max-height:260px}.rb307svg .h{font:700 13px var(--f-body,Arial);fill:#02315B}.rb307svg .k{font:700 11px var(--f-body,Arial);fill:#02315B}.rb307svg .v{font:11px var(--f-body,Arial);fill:#5b6b80}
+.rb307t td{vertical-align:middle}.rb307t input{width:110px}.rb307t tr.sum td{background:#fff7ef}@media(max-width:900px){.rb307d{grid-template-columns:1fr}}
+.sr7crumb{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0 0 12px;font-size:.95rem}.sr7crumb button{border:0;background:none;color:var(--brand,#0878c9);font:inherit;font-weight:700;cursor:pointer;padding:2px 4px;border-radius:6px}.sr7crumb button:hover{background:#eef4fb}
+.sr7g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.sr7f{position:relative;border:1px solid var(--line,#dfe5ee);border-radius:12px;background:var(--surface,#fff);display:flex}.sr7f.wo{border-left:5px solid #E8711A;flex-direction:column;align-items:flex-start;padding:14px;cursor:pointer;font:inherit;color:inherit;text-align:left}
+.sr7o{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:0;background:none;padding:14px;cursor:pointer;font:inherit;color:inherit;text-align:left;min-width:0}.sr7o b,.sr7f.wo b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.sr7f small{color:#5b6b80}.sr7f .i{font-size:1.8rem;line-height:1}
+.sr7a{position:absolute;top:6px;right:6px;display:none;gap:2px}.sr7f:hover .sr7a{display:flex}.sr7a button{border:0;background:#f1f4f8;border-radius:6px;cursor:pointer;padding:3px 6px}.sr7drop{margin-top:12px;border:2px dashed #c9d4e2;border-radius:12px;padding:18px;text-align:center;color:#5b6b80}.sr7drop.on{background:#eef6ff;border-color:#0878c9}
+.pf7map{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pf7map label{display:flex;flex-direction:column;gap:2px}.pf7map select{max-width:150px}
+.of7pv{border:1px solid #dfe5ee;border-radius:10px;padding:16px;background:#fff;max-height:520px;overflow:auto}
+.ex7ck{display:grid;gap:4px}.ex7ck label{display:flex;gap:8px;align-items:center;padding:6px 8px;border:1px solid #eef1f5;border-radius:8px}.ex7ck label small{margin-left:auto;color:#1e8e3e}.ex7bar{display:inline-block;width:70px;height:7px;background:#e8ecf1;border-radius:4px;vertical-align:middle}.ex7bar i{display:block;height:7px;background:#1e8e3e;border-radius:4px}
+</style>`);
+} catch (e) { console.warn("p307", e); }
+
 </script>
 </body>
 </html>
