@@ -26011,9 +26011,9 @@ try {
       const up271 = async (files, folder, asName) => { let ok = 0; for (const f of files) { if (f.size > 20 * 1048576) { toast(f.name + ": over 20 MB - copy it on a PC with the Synology drive", "bad"); continue; } toast("Uploading " + f.name + "…"); try { await AUTH.call("nas271", { op: "put", path: folder, name: asName || f.name, type: f.type, b64: await b64271(f) }, 300000); ok++; } catch (e) { toast(f.name + ": " + e.message, "bad"); } } if (ok) toast(ok + " file(s) saved on the Synology"); render(); };
       const ui = $("#n271u", box); if (ui) ui.onchange = e => up271([...e.target.files], path);
       $$("[data-n271x]", box).forEach(i => i.onchange = e => { const f = e.target.files[0]; if (!f) return; const p2 = i.dataset.n271x, nm = p2.split("/").pop(); if (!confirm(`Replace "${nm}" on the Synology with "${f.name}"?`)) return; up271([f], p2.replace(/\/[^\/]*$/, ""), nm); });
-      const mk = $("#n271m", box); if (mk) mk.onclick = async () => { const n = (prompt("New folder name") || "").trim(); if (!n) return; try { await AUTH.call("nas271", { op: "mkdir", path: path + "/" + n, name: n }); toast("Folder made on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } };
+      const mk = $("#n271m", box); if (mk) mk.onclick = async () => { const n = ((await ask313("New folder", "", { label: "Folder name", ok: "Create folder", icon: "📁" })) || "").trim(); if (!n) return; try { await AUTH.call("nas271", { op: "mkdir", path: path + "/" + n, name: n }); toast("Folder made on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } };
       const rf = $("#n271r", box); if (rf) rf.onclick = () => render();
-      $$("[data-n271n]", box).forEach(b => b.onclick = async () => { const p2 = b.dataset.n271n, old = p2.split("/").pop(), n = (prompt("New name", old) || "").trim(); if (!n || n === old) return; try { await AUTH.call("nas271", { op: "rename", path: p2, name: n }); toast("Renamed on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } });
+      $$("[data-n271n]", box).forEach(b => b.onclick = async () => { const p2 = b.dataset.n271n, old = p2.split("/").pop(), n = ((await ask313("Rename", old, { label: "New name", ok: "Rename", icon: "✏️" })) || "").trim(); if (!n || n === old) return; try { await AUTH.call("nas271", { op: "rename", path: p2, name: n }); toast("Renamed on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } });
       $$("[data-n271del]", box).forEach(b => b.onclick = async () => { const p2 = b.dataset.n271del; if (!confirm(`Delete "${p2.split("/").pop()}" from the Synology?\n(Synology's Recycle Bin keeps a copy if it is on.)`)) return; try { await AUTH.call("nas271", { op: "delete", path: p2 }, 120000); toast("Deleted on the Synology"); render(); } catch (e) { toast(e.message, "bad"); } });
     } catch (e) { box.innerHTML = `<div class="empty"><b>Can't open the Synology</b><p class="muted">${esc(e.message)}</p><button type="button" class="btn sm" id="n271t">↻ Try again</button></div>`; $("#n271t", box).onclick = () => render(); }
   };
@@ -26173,7 +26173,7 @@ try {
       if (await save28(e.target, x, "Changed - everyone in the flow sees it")) { closeDrawer26(); render(); }
     };
     $("#e290x", D).onclick = async e => {
-      const why = prompt(`Remove "${x.title}"? Write the reason (it is kept in the log):`); if (why === null) return; if (!why.trim()) return toast("Write the reason", "bad");
+      const why = await ask313(`Remove "${x.title}"?`, "", { label: "Reason (kept in the log)", ok: "Remove", icon: "🗑", danger: 1 }); if (why === null) return; if (!why.trim()) return toast("Write the reason", "bad");
       const b = e.target; b.disabled = true;
       try { logAdd28(x, "Removed", why.trim()); x.removed290 = { by: me290(), at: new Date().toISOString(), why: why.trim() }; await bizPut28(x); await bizDel28(x.id); toast("Removed"); closeDrawer26(); render(); }
       catch (er) { b.disabled = false; toast(er.message, "bad"); }
@@ -26394,7 +26394,7 @@ try {
       $$("[data-del]", v).forEach(b => b.onclick = () => { I.splice(+b.dataset.del, 1); if (!I.length) I.push({ title: "", hrs: 1, state: "done" }); draw(); });
       $("#fw296add", v).onclick = () => { I.push({ title: "", hrs: 1, state: "done" }); draw(); };
       $("#fw296back", v).onclick = () => VIEWS.fw296(v);
-      $("#fw296fl", v).onchange = async e => { let f = e.target.value; if (f === "__new") f = (prompt("New floor name (e.g. Winding floor)") || "").trim(); if (!f) return draw(); try { await AUTH.call("fw296", { op: "floor", id: p.id, floor: f }); p.floor = f; cache296 = null; toast(p.name + " moved to " + f); } catch (er) { toast(er.message, "bad"); } draw(); };
+      $("#fw296fl", v).onchange = async e => { let f = e.target.value; if (f === "__new") f = ((await ask313("New floor", "", { label: "Floor name", ph: "e.g. Winding floor", ok: "Add floor", icon: "🏭" })) || "").trim(); if (!f) return draw(); try { await AUTH.call("fw296", { op: "floor", id: p.id, floor: f }); p.floor = f; cache296 = null; toast(p.name + " moved to " + f); } catch (er) { toast(er.message, "bad"); } draw(); };
       $("#fw296s", v).onclick = async e => {
         const L = I.filter(i => String(i.title || "").trim()).map(i => ({ title: i.title.trim(), hrs: +i.hrs || 1, state: i.state || "done", pct: i.state === "done" ? 100 : 0, wk: i.wk || "" }));
         if (!L.length) return toast("Type at least one work", "bad");
@@ -26853,8 +26853,8 @@ try {
       const open = id => { U.sr307 = id; render(); };
       $$("[data-sr7]", v).forEach(b => b.onclick = () => open(b.dataset.sr7));
       $("#sr7wo", v) && ($("#sr7wo", v).onclick = () => { U.wo307back = 1; go32("wo165"); });
-      $("#sr7n", v).onclick = async e => { const n = prompt("New folder name" + (cur ? " (inside " + P[P.length - 1].name + ")" : "")); if (!n || !n.trim()) return; if (kids(cur).some(f => f.name.toLowerCase() === n.trim().toLowerCase())) return toast("A folder with that name is already here", "bad"); await save28(e.target, { kind: "srf307", name: n.trim().slice(0, 80), parent: cur, by: me28(), at: now62() }, "Folder made"); render(); };
-      $$("[data-sr7e]", v).forEach(b => b.onclick = async () => { const f = BIZ.rows[b.dataset.sr7e], n = prompt("Rename folder", f.name); if (!n || !n.trim() || n.trim() === f.name) return; await save28(b, { ...f, name: n.trim().slice(0, 80) }, "Renamed"); render(); });
+      $("#sr7n", v).onclick = async e => { const n = await ask313("New folder", "", { label: "Folder name", sub: cur ? "Inside " + P[P.length - 1].name : "In Sales repository", ok: "Create folder", icon: "📁" }); if (!n || !n.trim()) return; if (kids(cur).some(f => f.name.toLowerCase() === n.trim().toLowerCase())) return toast("A folder with that name is already here", "bad"); await save28(e.target, { kind: "srf307", name: n.trim().slice(0, 80), parent: cur, by: me28(), at: now62() }, "Folder made"); render(); };
+      $$("[data-sr7e]", v).forEach(b => b.onclick = async () => { const f = BIZ.rows[b.dataset.sr7e], n = await ask313("Rename folder", f.name, { label: "Folder name", ok: "Rename", icon: "✏️" }); if (!n || !n.trim() || n.trim() === f.name) return; await save28(b, { ...f, name: n.trim().slice(0, 80) }, "Renamed"); render(); });
       $$("[data-sr7d]", v).forEach(b => b.onclick = async () => { const id = b.dataset.sr7d, f = BIZ.rows[id], ids = allUnder(id), fl = ids.flatMap(files);
         if (!confirm(`Remove the folder “${f.name}”${ids.length > 1 || fl.length ? ` with ${ids.length - 1} folders and ${fl.length} files inside` : ""}?`)) return; b.disabled = true;
         try { for (const x of fl) { await AUTH.call("fileDel", { id: x.id }); DSTORE.list = DSTORE.list.filter(y => y.id !== x.id); } for (const x of ids.reverse()) await bizDel28(x); toast("Folder removed"); if (ids.includes(U.sr307)) U.sr307 = f.parent || ""; render(); } catch (er) { toast(er.message, "bad"); b.disabled = false; } });
@@ -27004,7 +27004,7 @@ try {
     };
     const html7 = (type, r) => CSS7 + shell(r, LET7[type].t, LET7[type].body(r));
     const mailIt = async (btn, type, r, toGiven) => {
-      const to = toGiven || prompt(`Email the ${LET7[type].t.toLowerCase()} to`, r.email || ""); if (!to) return; btn.disabled = true; const t0 = btn.textContent; btn.textContent = "Sending…";
+      const to = toGiven || await ask313(`Email the ${LET7[type].t.toLowerCase()}`, r.email || "", { label: "Email address", type: "email", ok: "Send", icon: "✉️" }); if (!to) return; btn.disabled = true; const t0 = btn.textContent; btn.textContent = "Sending…";
       try { const file = `${LET7[type].t} - ${r.name}`.replace(/[\\/:*?"<>|]/g, " ");
         await AUTH.call("hrMail307", { to, cc: "hr@rivera.co.in", subject: `${LET7[type].t} – ${r.position ? r.position + " – " : ""}${r.company || CO7[0]}`, file, html: `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:28px 34px">${html7(type, r)}</body></html>`,
           text: `Dear ${r.salut} ${r.name},\n\nPlease find attached your ${LET7[type].t.toLowerCase()} from ${r.company || CO7[0]}.${type === "offer" || type === "appoint" ? "\n\nKindly sign and send back a copy as your acceptance." : ""}\n\nRegards,\n${SIGN7.name}\n${SIGN7.desig}\nHR – Rivera Group of Companies` }, 120000);
@@ -27072,7 +27072,7 @@ try {
       $("#ex7s", D).onclick = e => sv(e.target).then(x => x && render());
       $("#ex7r", D).onclick = () => ok() && printHtml28(`Relieving letter - ${r.name}`, html7("relieve", { ...r, date: todayISO() }));
       $("#ex7x", D).onclick = () => ok() && printHtml28(`Experience certificate - ${r.name}`, html7("exp", { ...r, date: todayISO() }));
-      $("#ex7m", D).onclick = async e => { if (!(await sv(null))) return; const to = prompt("Email the relieving letter and experience certificate to", r.email || ""); if (!to) return; r.email = to; for (const t of ["relieve", "exp"]) await mailIt(e.target, t, { ...r, date: todayISO() }, to); r.ck.letters ||= now62(); await bizPut28(r); exPanel(BIZ.rows[r.id] || r); };
+      $("#ex7m", D).onclick = async e => { if (!(await sv(null))) return; const to = await ask313("Email relieving letter + experience certificate", r.email || "", { label: "Email address", type: "email", ok: "Send both", icon: "✉️" }); if (!to) return; r.email = to; for (const t of ["relieve", "exp"]) await mailIt(e.target, t, { ...r, date: todayISO() }, to); r.ck.letters ||= now62(); await bizPut28(r); exPanel(BIZ.rows[r.id] || r); };
       $("#ex7d", D).onclick = async e => { if (!ok()) return; const miss = CK7.filter(([k]) => !r.ck[k]); if (miss.length && !confirm(`${miss.length} checklist items are not ticked:\n- ${miss.map(x => x[1]).join("\n- ")}\n\nComplete the exit anyway?`)) return;
         const emp = BIZ.rows[r.emp]; r.done = now62(); const recs = [r]; if (emp && emp.status !== "left") recs.push({ ...emp, status: "left", dol: r.lwd, leftReason: r.reason }); await save28(e.target, recs, `${r.name} marked as left on ${dmy(r.lwd)}`); closeDrawer26(); render(); };
     };
@@ -27197,7 +27197,7 @@ try {
     const pdf308 = async (title, inner) => {
       if (!window.html2pdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
       const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-10000px;top:0;width:190mm;background:#fff;color:#111;font:13px/1.45 Arial,sans-serif";
-      box.innerHTML = `<style>.p308 table{width:100%;border-collapse:collapse;margin:10px 0}.p308 td,.p308 th{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}.p308 th{background:#f0f3f7}.p308 h1{font-size:20px;margin:0 0 4px}.p308 .rg7{overflow:visible}.p308 .rg7wm{display:none}.p308 .rg7s,.p308 .rg7acc,.p308 tr,.p308 .rg7k{page-break-inside:avoid;break-inside:avoid}</style><div class="p308">${inner}</div>`;
+      box.innerHTML = `<style>.p308 table{width:100%;border-collapse:collapse;margin:10px 0}.p308 td,.p308 th{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top}.p308 th{background:#f0f3f7}.p308 h1{font-size:20px;margin:0 0 4px}.p308 .rg7{overflow:visible}.p308 .rg7wm{display:none}.p308 .rg7s,.p308 .rg7acc,.p308 tr,.p308 .rg7k{page-break-inside:avoid;break-inside:avoid}</style><div class="p308">${window.brand313 ? brand313(inner) : inner}</div>`;
       document.body.appendChild(box);
       try { await html2pdf().set({ margin: [10, 10, 12, 10], filename: String(title || "Rivera").replace(/[\\/:*?"<>|]/g, " ").trim() + ".pdf", image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fff" }, jsPDF: { unit: "mm", format: "a4" }, pagebreak: { mode: ["css"], avoid: [".rg7s", ".rg7acc", "tr", ".rg7k", "li"] } }).from(box.firstElementChild.nextElementSibling || box).save(); toast("PDF downloaded"); }
       finally { box.remove(); }
@@ -27212,7 +27212,7 @@ try {
         <button type="button" data-a="" class="sg106x">Cancel</button></div>`;
       document.body.appendChild(ov);
       ov.onclick = async e => { const b = e.target.closest("button"); if (!b && e.target !== ov) return; ov.remove(); const a = b?.dataset.a;
-        if (a === "p") _ph.call(this, title, inner); else if (a === "d") { try { await pdf308(title, inner); } catch (er) { toast("PDF failed - use Print ▸ Save as PDF: " + (er.message || er), "bad"); } } };
+        if (a === "p") _ph.call(this, title, window.brand313 ? brand313(inner) : inner); else if (a === "d") { try { await pdf308(title, inner); } catch (er) { toast("PDF failed - use Print ▸ Save as PDF: " + (er.message || er), "bad"); } } };
     };
     /* the old capture helper must still get the plain function */
     if (typeof capturePrint109 === "function") { const _c = capturePrint109; capturePrint109 = async function (run) { window.__noAsk308 = 1; try { return await _c.apply(this, arguments); } finally { window.__noAsk308 = 0; } }; }
@@ -27361,6 +27361,65 @@ try {
     F312.set(k, p); return p;
   };
 } catch (e) { console.warn("p312b", e); }
+
+
+/* =============== p313: (1) one proper in-app box instead of the browser's "says…" pop-up (new folder, rename, new floor, email to…)
+   (2) Production logins: Work Board ▸ Work update opens on 🏭 Production log - tap each person's name and update their work; "My own
+       update" one tap away. The Production module card is called 🏭 Production log too; the extra Work Board card is gone.
+   (3) every PDF / print without its own letterhead gets the Rivera Group of Companies band with "Rivera ERP" on the right
+   (4) smooth change between modules / pages =============== */
+try {
+  /* (1) */
+  window.ask313 = (title, value = "", o = {}) => new Promise(res => {
+    const ov = document.createElement("div"); ov.className = "ask313o";
+    ov.innerHTML = `<form class="ask313" role="dialog" aria-modal="true"><div class="ask313h"><span>${o.icon || "📝"}</span><div><b>${esc(title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</div></div>
+      <label>${esc(o.label || "")}<input type="${o.type || "text"}" value="${esc(value)}" placeholder="${esc(o.ph || "")}" autocomplete="off"></label>
+      <div class="ask313f"><button type="button" class="btn ghost" data-x>Cancel</button><button type="submit" class="btn ${o.danger ? "danger" : "primary"}">${esc(o.ok || "OK")}</button></div></form>`;
+    document.body.appendChild(ov); const inp = $("input", ov); setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    const done = v => { ov.classList.add("out"); setTimeout(() => ov.remove(), 140); document.removeEventListener("keydown", k); res(v); };
+    const k = e => { if (e.key === "Escape") done(null); }; document.addEventListener("keydown", k);
+    $("form", ov).onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); if (!v && !o.allowEmpty) { inp.classList.add("bad"); inp.focus(); return; } done(v); };
+    $("[data-x]", ov).onclick = () => done(null); ov.onclick = e => { if (e.target === ov) done(null); };
+  });
+
+  /* (2) */
+  const isProd313 = () => { try { if (typeof myDepts63 === "function") { const D = myDepts63() || []; if (D.includes("prod") || D.includes("floor")) return true; } const u = AUTH.user || {}; return /produc|floor/i.test([u.email, u.name, u.dept].join(" ")); } catch { return false; } };
+  const ren = () => MODS32.forEach(m => Object.keys(m.groups).forEach(g => { m.groups[g] = m.groups[g].filter(c => !(c[1] === "fw296" && m.id === "work")); m.groups[g].forEach(c => { if (c[1] === "fw296") { c[0] = "🏭 Production log"; c[3] = "Tap each person's name and update their work - Production"; } }); }));
+  ren(); setTimeout(ren, 3000);
+  const _w = VIEWS.work;
+  VIEWS.work = function (v) {
+    const out = _w.apply(this, arguments);
+    try {
+      if (BIZ.ui.w62 !== "upd" || !(isProd313() || BIZ.ui.plog313force)) return out;
+      const b = $("#w62b", v); if (!b) return out;
+      const mode = BIZ.ui.plog313 || (isProd313() ? "log" : "me");
+      b.insertAdjacentHTML("beforebegin", `<div class="seg313"><button type="button" data-p313="log" class="${mode === "log" ? "on" : ""}">🏭 Production log <small>each person by name</small></button><button type="button" data-p313="me" class="${mode === "me" ? "on" : ""}">👤 My own update</button></div>`);
+      $$("[data-p313]", v).forEach(x => x.onclick = () => { BIZ.ui.plog313 = x.dataset.p313; render(); });
+      if (mode === "log" && VIEWS.fw296) { b.innerHTML = ""; const box = document.createElement("div"); b.appendChild(box); Promise.resolve(VIEWS.fw296(box)).then(() => { $(".topbar", box)?.remove(); }); }
+    } catch (e) { console.warn("p313 work", e); }
+    return out;
+  };
+  const _fw = VIEWS.fw296; if (_fw) VIEWS.fw296 = async function (v, again) { const r = await _fw.apply(this, arguments); try { const h = $(".topbar h1", v); if (h) h.textContent = "🏭 Production log"; } catch { } return r; };
+
+  /* (3) */
+  window.brand313 = inner => { const s = String(inner || ""); if (/rg7band|data-rg313|letterhead|lh24|class="lh|<img[^>]+(head|letter)/i.test(s.slice(0, 3000))) return s;
+    return `<div data-rg313="1" style="display:flex;align-items:center;gap:12px;background:#02315B;color:#fff;border-radius:8px;padding:10px 14px;margin:0 0 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact"><img src="${typeof LOGO89 !== "undefined" ? LOGO89 : "icons/icon-192.png"}" alt="" style="width:40px;height:40px;border-radius:50%;background:#fff;padding:2px"><div style="flex:1"><b style="display:block;letter-spacing:2px;font-size:15px">RIVERA GROUP OF COMPANIES</b><span style="font-size:10.5px;color:#ffc08f;font-weight:700">Rivera Coil Manufacturing (I) Pvt. Ltd. | Rivera Coil Rewinding</span></div><span style="background:#E8711A;color:#fff;font-weight:700;font-size:12px;padding:5px 11px;border-radius:999px">Rivera ERP</span></div>` + s; };
+
+  /* (4) */
+  const _r = render; let last313 = "";
+  render = function () { const out = _r.apply(this, arguments); try { const k = STATE.route + "|" + (BIZ.ui.mod || ""); if (k !== last313) { last313 = k; const v = $("#view"); if (v) { v.classList.remove("in313"); void v.offsetWidth; v.classList.add("in313"); } } } catch { } return out; };
+
+  document.head.insertAdjacentHTML("beforeend", `<style>
+.ask313o{position:fixed;inset:0;background:rgba(2,20,40,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;animation:f313 .14s ease-out}.ask313o.out{opacity:0;transition:opacity .14s}
+.ask313{background:#fff;border-radius:16px;width:min(440px,100%);box-shadow:0 24px 60px rgba(0,0,0,.28);padding:18px 18px 14px;display:flex;flex-direction:column;gap:12px;animation:u313 .16s ease-out}
+.ask313h{display:flex;gap:12px;align-items:center}.ask313h>span{font-size:1.5rem;width:44px;height:44px;border-radius:12px;background:#fff4ec;display:flex;align-items:center;justify-content:center}.ask313h b{font-size:1.05rem;color:#02315B}.ask313h small{display:block;color:#5b6b80}
+.ask313 label{display:flex;flex-direction:column;gap:6px;font-size:.85rem;color:#5b6b80;font-weight:600}.ask313 input{font-size:1rem;padding:11px 12px;border:1.5px solid #cfd9e5;border-radius:10px}.ask313 input:focus{outline:none;border-color:#0878c9;box-shadow:0 0 0 3px rgba(8,120,201,.15)}.ask313 input.bad{border-color:#c62828}
+.ask313f{display:flex;justify-content:flex-end;gap:8px}.btn.danger{background:#c62828;color:#fff;border-color:#c62828}
+.seg313{display:flex;gap:8px;margin:12px 0 0}.seg313 button{flex:1;border:1.5px solid #cfd9e5;background:#fff;border-radius:12px;padding:12px;font-weight:700;color:#02315B;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}.seg313 button small{font-weight:500;color:#5b6b80}.seg313 button.on{background:#02315B;color:#fff;border-color:#02315B}.seg313 button.on small{color:#cfe0f5}
+#view.in313{animation:u313 .18s ease-out}@keyframes u313{from{opacity:.0;transform:translateY(6px)}to{opacity:1;transform:none}}@keyframes f313{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){#view.in313,.ask313,.ask313o{animation:none}}
+</style>`);
+} catch (e) { console.warn("p313", e); }
 
 </script>
 </body>
