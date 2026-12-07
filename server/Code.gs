@@ -4252,11 +4252,19 @@ function gemModel316(force) {
    Same Gemini key and model as the recorder (gemModel316). Each person max 60 questions a day (ASK317_CAP). =============== */
 function gem317(prompt, json, maxTok) {
   var key = props().getProperty("GEMINI_KEY"); if (!key) throw "Ask Rivera AI needs the Gemini key (GEMINI_KEY) on the server";
-  var model = props().getProperty("LG191_MODEL") || gemModel316();
-  var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: maxTok || 2048 }, json ? { responseMimeType: "application/json" } : {}) }) });
-  if (r.getResponseCode() === 404) { gemModel316(true); throw "The AI model changed - ask again in a moment"; }
-  if (r.getResponseCode() !== 200) throw "AI did not answer (" + r.getResponseCode() + ") - try again";
+  var main = props().getProperty("LG191_MODEL") || gemModel316();
+  /* p319: Google sometimes answers 503 (busy) / 429 / 500 - wait and try again, then a lighter model, so staff never see the error */
+  var tries = [[main, 0], [main, 1500], [GEM316_TRY.filter(function (m) { return m !== main && /lite/.test(m); })[0] || "gemini-3.5-flash-lite", 0], [main, 4000]], r = null, code = 0;
+  for (var k = 0; k < tries.length; k++) {
+    if (tries[k][1]) Utilities.sleep(tries[k][1]);
+    r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(tries[k][0]) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: Object.assign({ temperature: 0.2, maxOutputTokens: maxTok || 2048 }, json ? { responseMimeType: "application/json" } : {}) }) });
+    code = r.getResponseCode();
+    if (code === 200) break;
+    if (code === 404 && tries[k][0] === main) { main = gemModel316(true); tries[k + 1] = [main, 0]; continue; }
+    if ([429, 500, 502, 503, 504].indexOf(code) < 0 && code !== 404) break;
+  }
+  if (code !== 200) throw "The AI is busy just now (" + code + ") - ask again in a minute";
   return ((((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
 }
 function boss317(me) { var em = String(me.email || "").toLowerCase(); return me.role === "admin" || em === ADMIN || em === MGMT184 || em === String(md62() || "").toLowerCase(); }
