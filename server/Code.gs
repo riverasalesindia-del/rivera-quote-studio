@@ -3429,6 +3429,15 @@ function rec201Job() {
   try {
     var R = rc201Rows(), r = R.filter(function (x) { return x.status === "working" && Date.now() - new Date(x.done || x.at).getTime() > 40 * 6e4; })[0] || R.filter(function (x) { return x.status === "queued" || x.status === "working"; })[0];
     if (!r) return;
+    /* p330: the same Google Meet recorded by the ERP app on more than one PC → only the first copy is mailed */
+    if (/^Google Meet/.test(String(r.title || ""))) {
+      var a0 = new Date(r.at).getTime(), a1 = a0 + (Number(r.secs) || 0) * 1000;
+      var dup = R.filter(function (x) { if (x.id === r.id || !/^Google Meet/.test(String(x.title || "")) || ["done", "sent", "working", "queued"].indexOf(x.status) < 0) return false;
+        if (x.status === "queued" && String(x.id) > String(r.id)) return false;
+        var b0 = new Date(x.at).getTime(), b1 = b0 + (Number(x.secs) || 0) * 1000, ov = Math.min(a1, b1) - Math.max(a0, b0), sh = Math.min(a1 - a0, b1 - b0);
+        return sh > 0 && ov > sh * 0.5; })[0];
+      if (dup) { r.status = "duplicate"; r.err = "Same meeting as " + (dup.title || dup.id) + " (recorded on another PC) - not mailed again"; r.done = new Date(); rc201Save(r); return; }
+    }
     r.status = "working"; r.done = new Date(); rc201Save(r);
     var key = rc201Key(), people = rc201J(r.people, []), file = DriveApp.getFileById(r.fileId), S = rc201J(r.summary, null), names = people.map(function (p) { return p.name; }).join(", ");
     if (!key) { rc201Finish(r, file, people, null, "", "No GEMINI_KEY in Script properties - mailed the recording only."); return; }
