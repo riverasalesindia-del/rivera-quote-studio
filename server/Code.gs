@@ -4488,7 +4488,7 @@ var DB323 = {
 var DB323_SKIP = /^(id|kind|del|data|row|_.*|token|hash|salt|pw|pass.*|sign|img|photo|scan|b64|html)$/i;
 function db323Root() {
   var r = String(props().getProperty("DB_ROOT") || "/Database").replace(/\/+$/, "");
-  var C = CacheService.getScriptCache(), k = "DB323_ROOT_OK|" + r; if (C.get(k)) return C.get(k);
+  var C = CacheService.getScriptCache(), k = "DB324_ROOT|" + r; if (C.get(k)) return C.get(k);
   var ok = r; try { var gi = nas271Call("api=SYNO.FileStation.List&version=2&method=getinfo&path=" + encodeURIComponent(JSON.stringify([r]))); if (!gi.files || !gi.files[0] || gi.files[0].code) ok = "/IT/Database"; } catch (e) { ok = "/IT/Database"; }   /* p324: a missing share answers success with code 408 */
   C.put(k, ok, 21600); return ok;
 }
