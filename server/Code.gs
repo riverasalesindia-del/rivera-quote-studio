@@ -4274,12 +4274,14 @@ function gemModel316(force) {
    job and the person presses Confirm. Jobs: open a page, add a lead (form opens filled), assign work (form opens filled), find a
    file (ERP records + the person's own Synology folders), summarise today's mails (Management / Admin only - the company Gmail).
    Same Gemini key and model as the recorder (gemModel316). Each person max 60 questions a day (ASK317_CAP). =============== */
-function gem317(prompt, json, maxTok) {
+function gem317(prompt, json, maxTok, deep) {
   var key = props().getProperty("GEMINI_KEY"); if (!key) throw "Ask Rivera AI needs the Gemini key (GEMINI_KEY) on the server";
   var main = props().getProperty("ASK_MODEL") || "gemini-3.5-flash-lite", big = props().getProperty("LG191_MODEL") || gemModel316();
   /* p319: chat uses the fast "lite" model first (answers in ~1 s; the big one is often busy - 503), then the big one, then the
      -latest names, so staff never see an error. Script property ASK_MODEL changes the first choice. */
-  var tries = [[main, 0], [big, 0], ["gemini-flash-lite-latest", 0], [main, 1500]], r = null, code = 0;
+  /* p326: thinking questions (plans, why, compare, letters, analysis, calculations) go to the bigger model first - better reasoning;
+     if it is busy the fast one answers, so staff never wait on an error */
+  var tries = deep ? [[big, 0], [main, 0], ["gemini-flash-latest", 0], [big, 2000]] : [[main, 0], [big, 0], ["gemini-flash-lite-latest", 0], [main, 1500]], r = null, code = 0;
   for (var k = 0; k < tries.length; k++) {
     if (tries[k][1]) Utilities.sleep(tries[k][1]);
     r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(tries[k][0]) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -4309,6 +4311,11 @@ function ask317(me, d) {
     "Be a full assistant like ChatGPT: answer ANY question - ERP how-to, engineering (motors, generators, coils, insulation, copper, testing, standards), business, maths, letters, e-mail drafts, translations, general knowledge. " +
     "Short questions get short answers; when they ask for a letter, mail, explanation or calculation give the full text (plain text, '- ' for lists, no # headings). " +
     "Never invent this company's own numbers, names, rates or records - for those say which ERP page has them.\n" +
+    /* p326: think like an experienced senior colleague, not a search box */
+    "HOW TO THINK: first understand what the person really needs (the goal behind the words) and who they are (their department). Think it through step by step in your head like an experienced Rivera manager / engineer who knows coil manufacturing, Indian industry, GST and the people here; " +
+    "use the company facts and the live ERP snapshot above. Then answer like a helpful senior colleague: the direct answer first, then the reason in one line, then the best next step (which ERP page or which person). " +
+    "When there are choices, recommend one and say why; point out a real risk or mistake if you see one (wrong rate, missing GST, late delivery, safety). For calculations show the working briefly and check the units. " +
+    "If the question is unclear, give your best answer for the most likely meaning and ask one short question at the end. Be warm and respectful (Sir / Madam when right), never robotic, never long-winded.\n" +
     "User: " + clean(me.name || "", 60) + " <" + me.email + ">" + (boss317(me) ? " (management)" : "") + ". Now on page: " + clean(d.page || "", 60) + ". Today: " + day + ".\n" +
     "Pages this user may open (index: name (module)):\n" + pages + "\n" + (hist ? "Conversation so far:\n" + hist + "\n" : "") +
     "Question: " + q + "\n\n" +
@@ -4321,7 +4328,8 @@ function ask317(me, d) {
     " {\"type\":\"image\",\"prompt\":\"detailed English description of the picture to draw\"} - when they ask to make / draw / generate a picture, poster, logo idea, diagram picture\n" +
     " {\"type\":\"cmd\",\"text\":\"one of these app commands, filled in\"} - app commands: \"leave tomorrow\" / \"leave on 2026-12-20 for 2 days reason ...\", \"permission 2 hours today\", \"salary certificate for NAME\", \"experience certificate for NAME\", \"offer letter for NAME\", \"buy 10 kg copper wire\" (indent), \"add asset ...\", \"my pending work\", \"mail to NAME about SUBJECT saying TEXT\", \"meeting tomorrow 11 am with NAMES about SUBJECT\", \"stock of ITEM\", \"courier docket NUMBER\"\n" +
     "}. Propose a job only when the user asks to do/add/give/find/open something; fill only fields the user said. You never do the job yourself: when you propose one, say what will happen and end with \"Press ✓ Confirm to do it.\" - never say it is already done, added, recorded or sent.";
-  var txt = gem317(prompt, true, 6000), j = {};
+  var deep326 = q.length > 140 || /\b(why|plan|strateg|compare|analy|best way|should (we|i)|improve|reduce|increase|calculat|design|draft|letter|mail to|email to|report|explain|difference|problem|issue|reason|suggest|advice|how (much|many|can we))\b/i.test(q);
+  var txt = gem317(prompt, true, 6000, deep326), j = {};
   try { j = JSON.parse(txt); } catch (e) { var m = String(txt).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : { answer: txt }; } catch (e2) { j = { answer: String(txt).slice(0, 800) }; } }
   var act = j.action && typeof j.action === "object" ? j.action : null;
   if (act && act.type === "mails" && !boss317(me)) act = null;
