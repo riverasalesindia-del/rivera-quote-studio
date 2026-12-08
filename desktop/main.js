@@ -163,8 +163,22 @@ function savePrefs(p) { try { fs.writeFileSync(prefsFile(), JSON.stringify({ ...
    background at 8:58 Mon–Sat; it records the screen (Google Meet) + system sound + mic from 9:00 to 9:30 by itself, uploads, and
    the server mails everyone the video + transcript + notes. Settings: prefs meetRec, meetS / meetE (HH:MM), meetDays (e.g. "1-6"). */
 let recWin = null;
+/* p315: no tick needed - the PC where the ERP is signed in as the meeting host (crm@rivera.co.in, or the "meetHost" pref) records by
+   itself. A tick in the tray still turns it on for another PC; un-ticking turns it off for good on this PC. */
+let hostCheck315 = 0;
+async function autoHost315() {
+  const P = prefs(); if (P.meetRec !== undefined || !win || win.isDestroyed() || Date.now() - hostCheck315 < 5 * 60000) return;
+  hostCheck315 = Date.now();
+  try {
+    const em = String(await win.webContents.executeJavaScript('(function(){try{return (typeof AUTH!=="undefined"&&AUTH.user&&AUTH.user.email)||""}catch(e){return ""}})()', true) || "").toLowerCase();
+    const hosts = String(P.meetHost || "crm@rivera.co.in").toLowerCase().split(/[,\s]+/).filter(Boolean);
+    if (em && hosts.includes(em)) { savePrefs({ meetRec: true, meetAuto: em }); try { tray && tray.setContextMenu(trayMenu315()); } catch (e) {} }
+  } catch (e) {}
+}
+let trayMenu315 = () => null;
 function meetRecTick(force) {
   try {
+    autoHost315();
     const P = prefs(); if (!P.meetRec) return;
     const now = new Date(), day = now.getDay(), d = String(P.meetDays || "1-6").match(/^(\d)-(\d)$/), days = d ? Array.from({ length: +d[2] - +d[1] + 1 }, (_, i) => (+d[1] + i) % 7) : String(P.meetDays).split(",").map(Number);
     const hm = t => { const [h, m] = String(t).split(":").map(Number); const x = new Date(now); x.setHours(h, m, 0, 0); return x.getTime(); };
@@ -189,13 +203,13 @@ function setupTray() {
     const menu = () => Menu.buildFromTemplate([
       { label: "Open Rivera ERP", click: showWin },
       { type: "separator" },
-      { label: "Record the morning meeting on this PC (Mon–Sat 9:00–9:30)", type: "checkbox", checked: !!prefs().meetRec, click: m => { savePrefs({ meetRec: m.checked }); tray.setContextMenu(menu()); if (m.checked) meetRecTick(true); } },
+      { label: "Record the morning meeting on this PC (Mon–Sat 9:00–9:30)" + (prefs().meetAuto ? " - on by itself (" + prefs().meetAuto + ")" : ""), type: "checkbox", checked: !!prefs().meetRec, click: m => { savePrefs({ meetRec: m.checked }); tray.setContextMenu(menu()); if (m.checked) meetRecTick(true); } },
       { label: "Start with Windows", type: "checkbox", checked: prefs().autoStart !== false, click: m => { setAutoStart(m.checked); tray.setContextMenu(menu()); } },
       { label: "Check for updates", click: () => { try { require("electron-updater").autoUpdater.checkForUpdates(); } catch (e) {} } },
       { type: "separator" },
       { label: "Quit", click: () => { app.isQuitting = true; app.quit(); } }
     ]);
-    tray.setContextMenu(menu()); tray.on("click", showWin); tray.on("double-click", showWin);
+    trayMenu315 = menu; tray.setContextMenu(menu()); tray.on("click", showWin); tray.on("double-click", showWin);
   } catch (e) {}
   if (prefs().autoStart === undefined) setAutoStart(true); else setAutoStart(prefs().autoStart);
 }
