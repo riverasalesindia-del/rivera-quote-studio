@@ -3888,7 +3888,7 @@ function nas271(me, d) {
   if (op === "put") {
     if (String(d.b64 || "").length > 28e6) throw "File too large (20 MB at most here)";
     var blob = Utilities.newBlob(Utilities.base64Decode(String(d.b64 || "")), d.type || "application/octet-stream", clean(d.name || "file", 200));
-    nas271Call("api=SYNO.FileStation.Upload&version=2&method=upload", { method: "post", payload: { path: path, create_parents: "true", overwrite: "true", file: blob } });
+    nas271Up(path, blob);
     log(me.email, "nas271-put", path + "/" + blob.getName()); return { ok: true };
   }
   if (op === "mkdir") { nas271Call("api=SYNO.FileStation.CreateFolder&version=2&method=create&folder_path=" + encodeURIComponent(JSON.stringify([folder])) + "&name=" + encodeURIComponent(JSON.stringify([clean(d.name || "New folder", 120)]))); log(me.email, "nas271-mkdir", folder + "/" + d.name); return { ok: true }; }
@@ -4489,7 +4489,7 @@ var DB323_SKIP = /^(id|kind|del|data|row|_.*|token|hash|salt|pw|pass.*|sign|img|
 function db323Root() {
   var r = String(props().getProperty("DB_ROOT") || "/Database").replace(/\/+$/, "");
   var C = CacheService.getScriptCache(), k = "DB323_ROOT_OK|" + r; if (C.get(k)) return C.get(k);
-  var ok = r; try { nas271Call("api=SYNO.FileStation.List&version=2&method=getinfo&path=" + encodeURIComponent(JSON.stringify([r]))); } catch (e) { ok = "/IT/Database"; }
+  var ok = r; try { var gi = nas271Call("api=SYNO.FileStation.List&version=2&method=getinfo&path=" + encodeURIComponent(JSON.stringify([r]))); if (!gi.files || !gi.files[0] || gi.files[0].code) ok = "/IT/Database"; } catch (e) { ok = "/IT/Database"; }   /* p324: a missing share answers success with code 408 */
   C.put(k, ok, 21600); return ok;
 }
 function db323Safe(s, n) { return String(s == null ? "" : s).replace(/[\\\/:*?"<>|\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, n || 80); }
@@ -4529,8 +4529,15 @@ function db323Pdf(o, p) {
     + "<table style='width:100%;border-collapse:collapse;margin-top:12px'>" + rows + "</table><p style='color:#888;font-size:9px;margin-top:14px'>Filed by Rivera ERP · " + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, h:mm a") + "</p></body></html>";
   return Utilities.newBlob(html, "text/html", "r.html").getAs("application/pdf").setName(p.name);
 }
-function db323Put(folder, blob) {
-  nas271Call("api=SYNO.FileStation.Upload&version=2&method=upload", { method: "post", payload: { path: folder, create_parents: "true", overwrite: "true", file: blob } });
+function db323Put(folder, blob) { nas271Up(folder, blob); }
+/* p324: Synology upload with a hand-built multipart body - the NAS needs path / create_parents / overwrite BEFORE the file part,
+   and Apps Script does not keep that order with a payload object (that gave "Synology error 401" on every upload) */
+function nas271Up(folder, blob) {
+  var b = "----rivera" + Utilities.getUuid().replace(/-/g, ""), nl = "\r\n", head = "";
+  [["path", folder], ["create_parents", "true"], ["overwrite", "true"]].forEach(function (f) { head += "--" + b + nl + 'Content-Disposition: form-data; name="' + f[0] + '"' + nl + nl + f[1] + nl; });
+  head += "--" + b + nl + 'Content-Disposition: form-data; name="file"; filename="' + String(blob.getName() || "file").replace(/"/g, "'") + '"' + nl + "Content-Type: " + (blob.getContentType() || "application/octet-stream") + nl + nl;
+  var bytes = Utilities.newBlob(head).getBytes().concat(blob.getBytes()).concat(Utilities.newBlob(nl + "--" + b + "--" + nl).getBytes());
+  return nas271Call("api=SYNO.FileStation.Upload&version=2&method=upload", { method: "post", contentType: "multipart/form-data; boundary=" + b, payload: bytes });
 }
 function db323Ensure() {
   if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "db323Job"; })) return;
