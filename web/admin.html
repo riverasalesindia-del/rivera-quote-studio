@@ -26628,6 +26628,65 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   };
 }
 
+/* ===================== p517: Tender details — "Price guide" (Tender247-style L1 price analysis): the details panel now shows what similar work went for before —
+   how many past results match this tender's item words, the lowest / middle / highest L1 price, who was L1 most often, and how Rivera did
+   (bids, times L1, last Rivera price). The 5 latest L1s are listed; tap one to open its full bidder list in "Results & L1 prices".
+   Uses the existing results search (trQuery) — no server change ===================== */
+{
+  const med517 = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  function guide517(rows, selfBid) {
+    const by = {};
+    (rows || []).forEach(x => { if (!x?.bid || x.bid === selfBid) return; (by[x.bid] ||= { bid: x.bid, org: x.org, item: x.item, date: x.resultDate || x.closing || "", rows: [] }).rows.push(x); });
+    const T = Object.values(by).map(g => {
+      const priced = g.rows.filter(x => num(x.price) > 0);
+      const l1 = g.rows.find(x => Number(x.rank) === 1 && num(x.price) > 0) || priced.sort((a, b) => num(a.price) - num(b.price))[0];
+      const rv = g.rows.find(x => /rivera/i.test(x.bidder || ""));
+      return { ...g, l1, rv, n: g.rows.length };
+    }).filter(g => g.l1);
+    T.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const P = T.map(g => num(g.l1.price)), W = {};
+    T.forEach(g => { const k = String(g.l1.bidder || "").trim(); if (k && !/rivera/i.test(k)) W[k] = (W[k] || 0) + 1; });
+    const top = Object.entries(W).sort((a, b) => b[1] - a[1])[0];
+    const RV = T.filter(g => g.rv), rvL1 = RV.filter(g => g.l1 === g.rv || /rivera/i.test(g.l1.bidder || "")).length;
+    return { T, P, top, RV, rvL1 };
+  }
+  function draw517(E, r, kw, d) {
+    const S = TDB(), G = guide517(d.rows, r.bid);
+    E.classList.remove("muted");
+    if (!G.T.length) { E.innerHTML = `<span class="muted">No past results with “${esc(kw)}” yet — results come in from award mails or “Results & L1 prices”.</span>`; return; }
+    const lo = Math.min(...G.P), hi = Math.max(...G.P), md = med517(G.P), lastRv = G.RV[0]?.rv;
+    const k = (l, v, t) => `<div${t ? ` title="${esc(t)}"` : ""}><span>${l}</span><b>${v}</b></div>`;
+    E.innerHTML = `<div class="pg517-k">${k("Past results", G.T.length, `Tenders with “${kw}” that have an L1 price`)}${k("Lowest L1", "₹" + tdbMoney(lo))}${k("Middle L1", "₹" + tdbMoney(md), "Median — half the L1 prices were below this")}${k("Highest L1", "₹" + tdbMoney(hi))}</div>
+      <p class="small" style="margin:8px 0">${G.top ? `Most often L1: <b>${esc(G.top[0])}</b> (${G.top[1]} time${G.top[1] > 1 ? "s" : ""})` : ""}${G.RV.length ? `${G.top ? " · " : ""}Rivera bid ${G.RV.length} of these, L1 in ${G.rvL1}${lastRv && num(lastRv.price) ? ` · last Rivera price <span style="white-space:nowrap">₹${tdbMoney(lastRv.price)}</span>` : ""}` : `${G.top ? " · " : ""}Rivera has no bid among these yet`}${num(r.value) ? ` · this tender's estimate <span style="white-space:nowrap">₹${tdbMoney(r.value)}</span>` : ""}</p>
+      <div class="scroll"><table class="t"><thead><tr><th>Bid / buyer</th><th>L1</th><th class="n">L1 price</th></tr></thead><tbody>${G.T.slice(0, 5).map((g, i) => `<tr class="pg517-r" data-pg517="${i}" tabindex="0" title="Open all bidders for ${esc(g.bid)}"><td><span class="mono" style="font-size:.72rem">${esc(g.bid)}</span><div class="muted small">${esc(String(g.org || g.item || "").slice(0, 60))}${g.date ? " · " + dmy(g.date) : ""}</div></td><td><b>${esc(g.l1.bidder || "?")}</b><div class="muted">${g.n} bidder${g.n > 1 ? "s" : ""}</div></td><td class="n">₹${tdbMoney(g.l1.price)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="small muted" style="margin:6px 0 0">Prices are whole-tender L1 prices — quantities differ, so use them as a guide, not a rate.</p>`;
+    $$("[data-pg517]", E).forEach(tr => {
+      const open = () => { const g = G.T[+tr.dataset.pg517]; if (!g) return; closeDrawer26(); S.rq = { q: "", bidder: "", bid: g.bid, page: 1 }; S.tab = "results"; if (STATE.route === "tdb") render(); else location.hash = "tdb"; };
+      tr.onclick = open; tr.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); open(); } };
+    });
+  }
+  const _drawer517 = drawer26;
+  drawer26 = function (r) {
+    const out = _drawer517.apply(this, arguments);
+    try {
+      const D = $("#dr26"), W = $("#dr26w1", D || document); if (!D || !W || !r?.bid || $("#pg517", D)) return out;
+      const kw = kw26(r.item || r.subject); if (!kw || !AUTH.api || !AUTH.user) return out;
+      W.closest(".dr26-sec")?.insertAdjacentHTML("beforebegin", `<section class="dr26-sec"><h3>Price guide — past L1 for “${esc(kw)}”</h3><div id="pg517" class="small muted">Loading past prices…</div></section>`);
+      dr26q("pg517:" + kw, "trQuery", { q: kw, size: 300 }).then(d => { const E = $("#pg517"); if (E && $("#dr26")?.contains(E)) draw517(E, r, kw, d || {}); })
+        .catch(e => { const E = $("#pg517"); if (E) E.textContent = "Couldn't load past prices: " + e.message; });
+    } catch (e) { console.warn("p517", e); }
+    return out;
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.pg517-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pg517-k>div{background:var(--sunk,#eef1f5);border-radius:8px;padding:6px 8px;min-width:0}
+.pg517-k span{display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted,#6b7280)}
+.pg517-k b{font-size:.92rem;white-space:nowrap}
+tr.pg517-r{cursor:pointer}tr.pg517-r:hover>td,tr.pg517-r:focus-visible>td{background:rgba(2,49,91,.05)}
+@media (max-width:520px){.pg517-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>`);
+
 boot();
 
 
