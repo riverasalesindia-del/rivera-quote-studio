@@ -179,7 +179,7 @@ let trayMenu315 = () => null;
 function meetRecTick(force) {
   try {
     autoHost315();
-    const P = prefs(); if (!P.meetRec) return;
+    const P = prefs(); if (!P.meetRec || P.meetAuto330 !== false) return;   /* p330: "record any Google Meet" replaces the fixed 9:00 slot */
     const now = new Date(), day = now.getDay(), d = String(P.meetDays || "1-6").match(/^(\d)-(\d)$/), days = d ? Array.from({ length: +d[2] - +d[1] + 1 }, (_, i) => (+d[1] + i) % 7) : String(P.meetDays).split(",").map(Number);
     const hm = t => { const [h, m] = String(t).split(":").map(Number); const x = new Date(now); x.setHours(h, m, 0, 0); return x.getTime(); };
     const S = P.meetS || "09:00", E = P.meetE || "09:30", today = now.toISOString().slice(0, 10);
@@ -194,6 +194,38 @@ function meetRecTick(force) {
     recWin.on("closed", () => { recWin = null; });
   } catch (e) {}
 }
+/* p330: any PC, any time - when a Google Meet window is open on this PC the app records it by itself (whole screen + meeting sound
+   + mic), and when the Meet has been closed for about 3 minutes it stops and uploads. A tray note says the meeting is being recorded.
+   The server mails the video + transcript once per meeting, even if several PCs recorded the same Meet. Tray tick turns it off. */
+let meetSeen330 = 0, meetGone330 = 0, meetRec330 = null; const meetOld330 = [];
+const meetName330 = n => /meet\.google\.com/i.test(n) || /^\s*Meet\s*[-–—|]/i.test(n) || /\bGoogle Meet\b/i.test(n);
+async function meetTick330() {
+  try {
+    for (let i = meetOld330.length - 1; i >= 0; i--) { const o = meetOld330[i]; if (o.isDestroyed()) meetOld330.splice(i, 1); else if (Date.now() - o._stopped > 75 * 60000) { o.destroy(); meetOld330.splice(i, 1); } }
+    if (prefs().meetAuto330 === false) return;
+    const src = await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
+    const w = src.find(s => meetName330(s.name || ""));
+    if (w) {
+      meetGone330 = 0;
+      if (meetRec330 && !meetRec330.isDestroyed()) return;
+      if (recWin && !recWin.isDestroyed()) return;   /* the old fixed-time recorder is already running */
+      if (++meetSeen330 < 2) return;                 /* seen on two checks in a row (about 40 s) */
+      const code = (w.name.match(/\b([a-z]{3}-[a-z]{4}-[a-z]{3})\b/i) || [])[1];
+      const t = "Google Meet " + (code || w.name.replace(/\s*[-–—]\s*(Google Chrome|Microsoft.? Edge|Brave|Opera|Mozilla Firefox).*$/i, "").replace(/^\s*Meet\s*[-–—|]\s*/i, "").trim().slice(0, 50));
+      meetRec330 = new BrowserWindow({ show: false, width: 1100, height: 800, title: "Rivera Recorder", icon: path.join(__dirname, "icon.png"), webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+      meetRec330.webContents.setAudioMuted(true);
+      meetRec330.loadURL(`rivera://app/recorder.html?auto=screen&meet=1&mt=${encodeURIComponent(t)}`);
+      const me = meetRec330; me.on("closed", () => { if (meetRec330 === me) meetRec330 = null; });
+      try { tray && tray.displayBalloon && tray.displayBalloon({ title: "Rivera ERP is recording this meeting", content: "Google Meet is open on this PC, so the meeting is being recorded. It stops by itself when the Meet closes." }); } catch (e) {}
+    } else {
+      meetSeen330 = 0;
+      if (meetRec330 && !meetRec330.isDestroyed() && ++meetGone330 >= 9) {   /* Meet gone for about 3 minutes */
+        const me = meetRec330; me._stopped = Date.now(); meetRec330 = null; meetGone330 = 0; meetOld330.push(me);
+        me.webContents.executeJavaScript("window.rivStop330 && window.rivStop330()").catch(() => {});
+      }
+    }
+  } catch (e) {}
+}
 function setAutoStart(on) { try { app.setLoginItemSettings({ openAtLogin: !!on, args: ["--hidden"] }); } catch (e) {} savePrefs({ autoStart: !!on }); }
 function showWin() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function setupTray() {
@@ -203,7 +235,7 @@ function setupTray() {
     const menu = () => Menu.buildFromTemplate([
       { label: "Open Rivera ERP", click: showWin },
       { type: "separator" },
-      { label: "Record the morning meeting on this PC (Mon–Sat 9:00–9:30)" + (prefs().meetAuto ? " - on by itself (" + prefs().meetAuto + ")" : ""), type: "checkbox", checked: !!prefs().meetRec, click: m => { savePrefs({ meetRec: m.checked }); tray.setContextMenu(menu()); if (m.checked) meetRecTick(true); } },
+      { label: "Record every Google Meet on this PC automatically", type: "checkbox", checked: prefs().meetAuto330 !== false, click: m => { savePrefs({ meetAuto330: m.checked }); tray.setContextMenu(menu()); } },
       { label: "Start with Windows", type: "checkbox", checked: prefs().autoStart !== false, click: m => { setAutoStart(m.checked); tray.setContextMenu(menu()); } },
       { label: "Check for updates", click: () => { try { require("electron-updater").autoUpdater.checkForUpdates(); } catch (e) {} } },
       { type: "separator" },
@@ -278,6 +310,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     setupTray();
     setInterval(meetRecTick, 30000); setTimeout(meetRecTick, 15000);
+    setInterval(meetTick330, 20000); setTimeout(meetTick330, 10000);
     setupAutoUpdate();
   });
   app.on("before-quit", () => { app.isQuitting = true; });
