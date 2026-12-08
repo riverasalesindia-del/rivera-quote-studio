@@ -4544,8 +4544,10 @@ function db323Ensure() {
   ScriptApp.newTrigger("db323Job").timeBased().everyMinutes(30).create();
 }
 function db323Job() {
-  var P = props(); if (P.getProperty("DB_OFF") === "1" || !P.getProperty("NAS_USER")) return;
-  var lock = LockService.getScriptLock(); if (!lock.tryLock(1000)) return;
+  var P = props(); if (P.getProperty("DB_OFF") === "1") return { ok: false, why: "paused (DB_OFF=1)" }; if (!P.getProperty("NAS_USER")) return { ok: false, why: "Synology login not set" };
+  /* p324: own run flag - the shared script lock is busy with the ERP's own traffic all day */
+  var CR = CacheService.getScriptCache(); if (CR.get("DB324_RUN")) return { ok: false, why: "another filing run is still going" }; CR.put("DB324_RUN", "1", 330);
+  var lock = { releaseLock: function () { CR.remove("DB324_RUN"); } };
   var t0 = Date.now(), done = 0, fails = 0;
   try {
     var sh = sheet("DB323", ["id", "sig", "path", "at"]), v = sh.getDataRange().getValues(), M = {}, rowOf = {};
