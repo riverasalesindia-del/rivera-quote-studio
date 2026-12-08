@@ -2457,16 +2457,32 @@ function meetGuests183(name, day) {
   return out.filter(function (x, i, A) { return /@/.test(x) && A.indexOf(x) === i; });
 }
 /* the meeting video: give every guest view access and send them the link (preview: only Admin gets the mail, nothing is shared) */
-function meetRec183(rec, key, day, cfg, extra) {
+function meetRec183(rec, key, day, cfg, extra, tr, gem) {
+  /* p327: Google Meet recorded the meeting by itself → EVERYONE in the ERP (not only the guests) gets ONE mail with the video, the
+     full transcript and the Gemini notes - nobody has to press anything. If the video cannot be shared from the organiser's file,
+     a copy is put in the Rivera Recorder folder and shared by link. */
   var name = key.split("|")[0], to = meetGuests183(name, day), url = rec.getUrl(), shared = 0, err = "";
   (extra || []).concat([md62()]).forEach(function (e) { e = String(e || "").toLowerCase(); if (/@/.test(e) && to.indexOf(e) < 0) to.push(e); });
-  if (cfg.live && to.length) { try { rec.addViewers(to); shared = to.length; } catch (e) { err = String(e); log("automation", "meet183-share", err); } }
-  var dd = Utilities.formatDate(new Date(day + "T12:00:00+05:30"), "Asia/Kolkata", "dd MMM yyyy");
-  var html = "<p>The recording of <b>" + esc(rec.getName()) + "</b> (" + dd + ") is ready.</p><p>" + btn(url, "Watch the recording", "#E26A0C") + btn(SITE + "#plan", "Open my work", "#02315B") + "</p>" +
-    (err ? "<p style='color:#8a5a00'>If the video does not open, ask the meeting organiser to share it - Meet normally shares it with everyone invited.</p>" : "");
-  if (cfg.live) to.forEach(function (e) { try { mail(e, APP + " — Meeting recording · " + dd, html); } catch (er) { } });
-  else { try { mail(ADMIN, APP + " — [PREVIEW] Meeting recording · " + dd, html + "<p style='background:#fff4e5;padding:8px 10px;border-radius:6px'><b>Preview mode:</b> nothing was shared. With MEET_LIVE = 1 these " + to.length + " people get view access and this mail: " + esc(to.join(", ")) + "</p>"); } catch (er) { } }
-  log("automation", "meet183-recording", rec.getName() + " · " + to.length + " people" + (cfg.live ? " · shared " + shared : " (preview)") + (err ? " · share error" : ""));
+  try { team62().forEach(function (u) { var e = String(u.email || "").toLowerCase(); if (/@/.test(e) && !/automation@|@rivera$/.test(e) && u.status !== "disabled" && to.indexOf(e) < 0) to.push(e); }); } catch (e) { }
+  if (cfg.live && to.length) {
+    try { rec.addViewers(to); shared = to.length; } catch (e) {
+      err = String(e); log("automation", "meet183-share", err);
+      try { var cp = rec.makeCopy(rec.getName(), rc201Folder()); cp.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); url = cp.getUrl(); shared = to.length; err = ""; } catch (e2) { err += " / copy: " + String(e2); }
+    }
+    [tr, gem].forEach(function (f) { if (!f) return; try { f.addViewers(to); } catch (e) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) { } } });
+  }
+  var dd = Utilities.formatDate(new Date(day + "T12:00:00+05:30"), "Asia/Kolkata", "dd MMM yyyy"), notes = "", text = "";
+  try { if (gem) notes = DocumentApp.openById(gem.getId()).getBody().getText().slice(0, 6000); } catch (e) { }
+  try { if (tr) text = DocumentApp.openById(tr.getId()).getBody().getText(); } catch (e) { }
+  var att = text ? [Utilities.newBlob(text, "text/plain", "Transcript - " + name + " - " + dd + ".txt")] : [];
+  var html = "<p>Today's <b>" + esc(rec.getName().replace(/\s*-\s*recording\s*$/i, "")) + "</b> (" + dd + ") was recorded automatically.</p><p>" + btn(url, "▶ Watch the video", "#E26A0C") +
+    (tr ? btn(tr.getUrl(), "Transcript", "#02315B") : "") + (gem ? btn(gem.getUrl(), "Meeting notes", "#1a7f37") : "") + btn(SITE + "#plan", "Open my work", "#5b6b80") + "</p>" +
+    (notes ? "<h3 style='margin:14px 0 6px'>Meeting notes</h3><div style='white-space:pre-wrap;background:#f5f7fa;border-radius:8px;padding:10px'>" + esc(notes) + "</div>" : "") +
+    (text ? "<h3 style='margin:14px 0 6px'>Transcript</h3><div style='white-space:pre-wrap;font-size:13px;color:#334'>" + esc(text.slice(0, 15000)) + (text.length > 15000 ? "\n… (full transcript attached)" : "") + "</div>" : "") +
+    (err ? "<p style='color:#8a5a00'>If the video does not open, ask Admin - " + esc(err.slice(0, 120)) + "</p>" : "");
+  if (cfg.live) to.forEach(function (e) { try { mail(e, APP + " — Morning meeting video + transcript · " + dd, html, att); } catch (er) { } });
+  else { try { mail(ADMIN, APP + " — [PREVIEW] Meeting video + transcript · " + dd, html + "<p style='background:#fff4e5;padding:8px 10px;border-radius:6px'><b>Preview mode:</b> nothing was shared. With MEET_LIVE = 1 these " + to.length + " people get it: " + esc(to.join(", ")) + "</p>"); } catch (er) { } }
+  log("automation", "meet183-recording", rec.getName() + " · " + to.length + " people" + (cfg.live ? " · shared " + shared : " (preview)") + (text ? " · transcript" : "") + (err ? " · share error" : ""));
   return to.length;
 }
 function meetSend183(f, items, day, cfg, PEOPLE, guess, rec) {
@@ -2529,7 +2545,7 @@ function meetJob183() {
       }
       /* the video: share it once the work list has gone out, or after 3 hours if there are no notes at all */
       if (g.rec && !done["r:" + key] && (done["k:" + key] || now - g.rec.getDateCreated().getTime() > 3 * 36e5)) {
-        try { meetRec183(g.rec, key, day, cfg, got); done[g.rec.getId()] = now; done["r:" + key] = now; } catch (e) { log("automation", "meet183-error", g.rec.getName() + " " + String(e)); }
+        try { meetRec183(g.rec, key, day, cfg, got, g.tr, g.gem); done[g.rec.getId()] = now; done["r:" + key] = now; } catch (e) { log("automation", "meet183-error", g.rec.getName() + " " + String(e)); }
       }
     });
   } catch (e) { log("automation", "meet183-error", String(e)); }
