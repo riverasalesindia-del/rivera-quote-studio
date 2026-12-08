@@ -27698,7 +27698,9 @@ try {
    ⬆ Upload copy files it on the Synology (/Quality/IMS Documents/<Department>/<Doc no>) and keeps who / when; 📄 opens the latest.
    The bar shows how many of the department's documents already have a copy in the ERP. Quality ▸ Master list still shows all. =============== */
 try {
-  const ML = window.ML325 || [], R325 = window.route325 || (() => "");
+  const ML = (window.ML325 || []).map(r => [...r]), R325 = window.route325 || (() => "");
+  /* "-do-" / blank retention = same as the row above (as in the Excel); the same doc no listed twice shows once */
+  { let last = "", dep = ""; ML.forEach(r => { if (r[0] !== dep) { dep = r[0]; last = ""; } if (/^-?\s*do\s*-?$/i.test(r[6] || "") || !r[6]) r[6] = last; else last = r[6]; }); const seen = new Set(); for (let i = ML.length - 1; i >= 0; i--) { const k = ML[i][0] + "|" + ML[i][3]; if (seen.has(k)) ML.splice(i, 1); else seen.add(k); } }
   const DM328 = { mgmt: ["Top Management"], quality: ["Quality assurance (QA)", "IMS Coordinator", "Design & Development (D&D)"], hr: ["HR", "HSE"], admin: ["HSE", "IMS Coordinator"],
     prod: ["Production", "PPC", "Maintenance", "Design & Development (D&D)"], ops: ["PPC", "Maintenance", "Production"], store: ["Stores"], purchase: ["Purchase", "Stores"], sales: ["Sales & Marketing", "Design & Development (D&D)"], mkt: ["Sales & Marketing"], service: ["Maintenance"] };
   const dn328 = d => String(d || "").replace("Producion", "Production");
