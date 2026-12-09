@@ -334,6 +334,7 @@ function installAutomation() {
   try { lgInstall191(); } catch (e) { } /* p191 */
   try { rec201Install(); meetLink201Install(); } catch (e) { } /* p201: recorder every 10 min + morning Meet link mail */
   try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
+  try { fuInstall184(); } catch (e) { } /* p332: 11:00 quotation follow-up timer always on (also picks up quotes mailed by hand) */
   try { cu266Install(); } catch (e) { } /* p266: copper rate every hour + morning mail */
   try { leadEve268Install(); } catch (e) { } /* p268: 6:45 PM sales leads report */
   try { fuInstall184(); } catch (e) { } /* p295: quotation follow-ups 11 AM - on from the start */
@@ -1040,7 +1041,8 @@ function api(d) {
   if (a === "fw296") return fw296(me, d); /* p296: 🏭 floor work update - pick the floor, tap your name, type your work */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
-  if (a === "autoFu331") return autoFuApi331(me, d); /* p331: 🔁 automatic supplier / customer reminders */
+  if (a === "autoFu331") return autoFuApi331(me, d);
+  if (a === "quoteScan332") { if (!(me.role === "admin" || me.email === ADMIN || me.role === "management")) throw "Admin / Management only"; return quoteScan332(); } /* p332 */ /* p331: 🔁 automatic supplier / customer reminders */
   if (a === "dmStop184") return dmStop184(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -4838,3 +4840,47 @@ function autoFuApi331(me, d) {
 }
 var track187old331 = track187;
 track187 = function () { var r = track187old331.apply(this, arguments); try { autoFu331(false); } catch (e) { log("automation", "autofu-error", String(e).slice(0, 200)); } return r; };
+
+
+/* =============== p332: 📨 quotations mailed BY HAND from Gmail get the same automatic follow-up (owner 09-12-2026: "quote share
+   pannitu 2 day aach no reply → automatic professional reminder from sales, CC info + riveratap").
+   Before the 11:00 follow-up job (fu184) runs, the server looks in this Gmail's SENT mail of the last 10 days for a mail with a PDF
+   whose subject or file name says quotation / quote (not "offer" - HR offer letters must never get these), sent to a customer (not @rivera.co.in). Each such mail that the ERP
+   does not know yet is added to Quotation follow-up (kind dm184, source "gmail") - from then on fu184 does the rest as for quotes
+   sent from the ERP: reply → stopped + sales told; no reply → polite mail 2, 5, 9 days after, from sales@, CC info@ + riveratap,
+   with the same PDF; after 3 → "please call". Red-flag / approval rules are not touched (this only follows mails already sent).
+   Script property QUOTE_SCAN_OFF = 1 stops the Gmail pick-up; FU184_OFF = 1 stops all follow-ups; one quote: Stop in the page.
+   =============== */
+function quoteScan332() {
+  var P = props(); if (P.getProperty("QUOTE_SCAN_OFF") === "1" || P.getProperty("FU184_OFF") === "1") return { ok: true, off: true };
+  var known = {}; rows62("dm184").forEach(function (r) { if (r.thread) known[r.thread] = 1; });
+  var q = 'in:sent newer_than:10d has:attachment filename:pdf {subject:quotation subject:quote filename:quotation filename:quote} -subject:letter -subject:appointment -subject:salary -subject:"purchase order"';
+  var th = GmailApp.search(q, 0, 40), add = [], own = /@rivera\.co\.in$|riveratap/i, me332 = ""; try { me332 = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { }
+  var sys = { email: "automation@rivera", name: "Quotation follow-up (auto)", role: "admin", status: "approved" };
+  th.forEach(function (t) {
+    try {
+      if (known[t.getId()] || add.length >= 20) return;
+      var ms = t.getMessages(), first = null;
+      for (var i = 0; i < ms.length; i++) { var m = ms[i], fr = String(m.getFrom()).toLowerCase(); if ((own.test(afuMail331(fr)) || (me332 && afuMail331(fr) === me332)) && m.getAttachments().some(function (a) { return /pdf/i.test(a.getContentType()); })) { first = m; break; } }
+      if (!first) return;
+      var to = mails184(String(first.getTo()).match(/[^<\s",;]+@[^>\s",;]+/g) || []).filter(function (e) { return !own.test(e); });
+      if (!to.length) return;
+      var cc = mails184(String(first.getCc() || "").match(/[^<\s",;]+@[^>\s",;]+/g) || []).filter(function (e) { return to.indexOf(e) < 0; });
+      var pdf = first.getAttachments().filter(function (a) { return /pdf/i.test(a.getContentType()); })[0], fn = pdf ? pdf.getName() : "";
+      var sub = String(first.getSubject() || ""); if (/offer letter|appointment|salary|purchase order|\bPO\b/i.test(sub)) return; var mm = (sub + " " + fn).match(/\b(?:RCM|RCR|RQ|QT|QTN|QUO|Q)[\/\-]?[A-Z0-9\/\-]*\d{2,}[A-Z0-9\/\-]*/i);
+      var dn = String(first.getTo()).split(",")[0].replace(/<.*$/, "").replace(/"/g, "").trim(), dom = to[0].split("@")[1] || "";
+      var party = dn && !/@/.test(dn) ? dn : dom.split(".")[0].replace(/^./, function (c) { return c.toUpperCase(); });
+      var by = afuMail331(first.getFrom());
+      add.push({ kind: "dm184", type: "quote", refKind: "gmail", refId: "", refNo: clean(mm ? mm[0] : sub, 60), party: clean(party, 120), contact: clean(dn, 80), to: to.slice(0, 6), cc: cc.concat([by]).slice(0, 8),
+        subject: clean(sub, 200), file: clean(fn, 100), thread: t.getId(), msgId: first.getId(), sentAt: first.getDate().toISOString(), sentBy: by, sentName: clean(String(first.getFrom()).replace(/<.*$/, "").replace(/"/g, ""), 60) || "Rivera Sales",
+        follow: true, fuCount: 0, status: "waiting", source: "gmail" });
+      known[t.getId()] = 1;
+    } catch (e) { log("automation", "quotescan-error", String(e).slice(0, 160)); }
+  });
+  if (add.length) recPut({ recs: add }, sys);
+  log("automation", "quotescan332", add.length + " hand-sent quotation(s) added to follow-up");
+  return { ok: true, added: add.length, refs: add.map(function (r) { return r.refNo + " → " + r.to.join(","); }) };
+}
+var fu184old332 = fu184;
+fu184 = function () { try { quoteScan332(); } catch (e) { log("automation", "quotescan-error", String(e).slice(0, 200)); } return fu184old332.apply(this, arguments); };
+try { AUTORUN167.fu184 = function () { return fu184(); }; } catch (e) { }
