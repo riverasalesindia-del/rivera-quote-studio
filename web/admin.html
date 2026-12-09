@@ -6415,7 +6415,7 @@ IC.copy26 = '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1
 IC.x26 = '<path d="M18 6 6 18M6 6l12 12"/>';
 const ROLE_LABEL26 = { admin: "Admin · everything", sales: "Sales", finance: "Finance", operation: "Operations", viewer: "Viewer" };
 const signed26 = () => !!AUTH.user && (!AUTH.required() || AUTH.valid?.());
-const canTdb26 = () => signed26() && (AUTH.isAdmin || typeof ROLE_PAGES === "undefined" || (ROLE_PAGES[AUTH.user.role] || []).includes("tdb"));
+const canTdb26 = () => signed26() && (AUTH.isAdmin || typeof ROLE_PAGES === "undefined" || (ROLE_PAGES[AUTH.user.role] || []).includes("tdb") || (typeof myD85 === "function" && (myD85() || []).some(d => ["mgmt", "sales", "tenders"].includes(d))) || /manag|director|\bmd\b|agm/i.test(AUTH.user?.role || ""));   /* p334: Management sees new tenders too */
 
 /* ---- instant lists: the last answer for each tender search is kept on this device and shown at once while the server refreshes it ---- */
 const TC26 = "rqs.tc26:";
@@ -16189,7 +16189,7 @@ LHDOC86.test = () => false;          /* the old letterhead step stands down - th
       table.lhW102{width:100%!important;border:0!important;margin:0!important;border-collapse:collapse}table.lhW102>thead>tr>td,table.lhW102>tfoot>tr>td,table.lhW102>tbody>tr>td{border:0!important;padding:0!important;background:none!important}
       .lhB102{padding:0 17.5mm 0 20mm}.hd,.lh85{display:none!important}.lhB102,.lhB102 *:not(.sgd103){font-family:Cambria,Caladea,Georgia,"Times New Roman",serif!important}.lhB102>:last-child{margin-bottom:0!important}.lhB102 .q99{padding:0!important;max-width:none!important}
       @media screen{.lhH102,.lhF102{position:static}}</style>`;
-    const headH = co === "RCR" ? 33 : 30, footH = co === "RCR" ? 30 : 24;
+    const headH = 50, footH = 34;   /* p334: new corporate letterheads */
     const page = `${head ? `<img class="lhH102" src="${head}" alt="">` : ""}${foot ? `<img class="lhF102" src="${foot}" alt="">` : ""}<table class="lhW102"><thead><tr><td><div style="height:${head ? headH : 12}mm"></div></td></tr></thead><tfoot><tr><td><div style="height:${foot ? footH : 12}mm"></div></td></tr></tfoot><tbody><tr><td><div class="lhB102">${h}</div></td></tr></tbody></table>${css}`;
     return _p.call(this, title, page);
   };
@@ -16340,7 +16340,7 @@ async function quoteDocx105(Q) {
   z.file("word/header1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}><w:p>${anchor(head, 0)}</w:p></w:hdr>`);
   z.file("word/footer1.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}><w:p>${anchor(foot, 0, true)}</w:p></w:ftr>`);
   imgs.forEach(([n, b]) => z.file("word/media/" + n, b, { base64: true }));
-  z.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${B.join("")}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1950" w:right="991" w:bottom="1500" w:left="1134" w:header="286" w:footer="283" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  z.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${B.join("")}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:footerReference w:type="default" r:id="rIdF"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="${head ? Math.round((210 * head.h / head.w + 4) * 56.7) : 1950}" w:right="991" w:bottom="${foot ? Math.round((210 * foot.h / foot.w + 4) * 56.7) : 1500}" w:left="1134" w:header="286" w:footer="283" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   return z.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
 }
 /* Word button → the new file; a tick for "e-signature & seal" next to the buttons (off = blank space to sign by hand) */
@@ -27792,6 +27792,116 @@ try {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible" || off333()) return; setTimeout(() => { try { if (Date.now() - (BIZ.t || 0) > 45000) bizSync28(true); } catch { } try { if (Date.now() - (Cloud.last || 0) > 120000) Cloud.sync().catch(() => { }); } catch { } }, 300); });
 } catch (e) { console.warn("p333", e); }
 
+</script>
+
+<script>
+/* =============== p334: new corporate letterheads (RCM + RCR Stator design) in every document; the PDF has the same letterhead
+   on every page as the printout; every Print button gets its own ⬇ PDF button next to it =============== */
+try {
+  LHSTATIC102.RCM = { head: "lh/rcm-head2.jpg", foot: "lh/rcm-foot2.jpg" };
+  LHSTATIC102.RCR = { head: "lh/rcr-head2.jpg", foot: "lh/rcr-foot2.jpg" };
+  /* letterheads uploaded before today are the old design - the new built-in ones win; an upload from now on still overrides */
+  lhImg102 = function (co, part) {
+    const r = all28("sig").filter(s => s.type === "lh" && s.company === co && s.part === part && !s.off && String(s.at || "") >= "2026-12-10").sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))[0];
+    if (r?.img) return r.img; const u = LHSTATIC102[co]?.[part]; return u ? new URL(u, location.href).href : (co !== "RCM" ? lhImg102("RCM", part) : "");
+  };
+  try { Object.assign(LH24, { head: null, foot: null, urls: null, tried: false }); } catch { }
+} catch (e) { console.warn("p334 lh", e); }
+
+{
+  const lhClean334 = h => String(h || "").replace(/<!--lh85s-->[\s\S]*?<!--lh85e-->/g, "").replace(/<img class="lh86"[^>]*>/g, "").replace(/<div class="ft8[56]">[\s\S]*?<\/div>/g, "")
+    .replace(/<img src="(?:blob|data):[^"]*" style="width:100%;margin-bottom:8px" alt="">/g, "").replace(/<div class="lh"[^>]*>[\s\S]*?<\/div>/, "");
+  const img334 = async u => {
+    if (!u) return null;
+    const im = new Image(); im.crossOrigin = "anonymous"; im.src = u; await im.decode();
+    const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0);
+    return { url: c.toDataURL("image/jpeg", 0.92), mm: 210 * im.naturalHeight / im.naturalWidth };
+  };
+  /* PDF: the page body is laid out between the letterhead's top and bottom bands, then the bands are stamped on every page */
+  window.pdf334 = async (title, inner) => {
+    if (!window.html2pdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
+    let h = String(inner || ""); const nolh = /<!--nolh-->/.test(h); if (!nolh) h = lhClean334(h);
+    const co = coOfHtml102(h), H = nolh ? null : await img334(lhImg102(co, "head")).catch(() => null), F = nolh ? null : await img334(lhImg102(co, "foot")).catch(() => null);
+    if (nolh && window.brand313) h = brand313(h);
+    const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-10000px;top:0;width:172.5mm;background:#fff";
+    box.innerHTML = `<style>.p334{font-family:Cambria,Caladea,Georgia,"Times New Roman",serif;font-size:12.5px;line-height:1.4;color:#000;width:172.5mm}.p334 *:not(.sgd103){font-family:Cambria,Caladea,Georgia,"Times New Roman",serif!important}
+      .p334 .hd,.p334 .lh85,.p334 .lhfoot24{display:none!important}.p334 img{max-width:100%}.p334 table{border-collapse:collapse}.p334 tr,.p334 .rg7s,.p334 .rg7acc,.p334 .rg7k,.p334 li{page-break-inside:avoid;break-inside:avoid}
+      .p334 .q99{padding:0!important;max-width:none!important}.p334 .rg7wm{display:none}.p334 .rg7{overflow:visible}</style><div class="p334">${h}</div>`;
+    document.body.appendChild(box);
+    try {
+      const top = H ? H.mm + 5 : 12, bot = F ? F.mm + 5 : 12;
+      const w = html2pdf().set({ margin: [top, 17.5, bot, 20], filename: String(title || "Rivera").replace(/[\\/:*?"<>|]/g, " ").trim() + ".pdf", image: { type: "jpeg", quality: 0.96 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fff" }, jsPDF: { unit: "mm", format: "a4" }, pagebreak: { mode: ["css", "legacy"], avoid: ["tr", "li", ".rg7s", ".rg7acc", ".rg7k", ".sgd103", "h1", "h2", "h3", "h4"] } })
+        .from(box.querySelector(".p334")).toPdf();
+      await w.get("pdf").then(pdf => { const n = pdf.internal.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); if (H) pdf.addImage(H.url, "JPEG", 0, 0, 210, H.mm); if (F) pdf.addImage(F.url, "JPEG", 0, 297 - F.mm, 210, F.mm); } });
+      await w.save(); toast("PDF downloaded");
+    } finally { box.remove(); }
+  };
+  window.pdf308 = window.pdf334;
+
+  /* supplier bills: every bill shows the supplier it was bought from (taken from its PO / GRN when it was saved without one),
+     and the Supplier bills tab starts with "Bought from" - each supplier, how many bills, how much bought and still to pay */
+  try {
+    const supOf334 = b => b.supplier || BIZ.rows[b.po]?.supplier || BIZ.rows[BIZ.rows[b.rn || b.grn]?.po]?.supplier || b.vendor || b.party || b.ocr?.supplier || "";
+    const fixSup334 = () => { try { all28("bill").forEach(b => { if (!b.supplier) { const s = supOf334(b); if (s) b.supplier = s; } }); } catch { } };
+    const _q = queue37; queue37 = function () { fixSup334(); return _q.apply(this, arguments); };
+    const _va = VIEWS.accounts;
+    VIEWS.accounts = v => {
+      fixSup334(); _va(v);
+      if (BIZ.ui.acc !== "bill" || BIZ.ui.pay63) return;
+      v.querySelectorAll("tr[data-bl] td:nth-child(2) b").forEach(e => { if (!e.textContent.trim()) { e.textContent = "Supplier not entered"; e.style.color = "#b42318"; } });
+      const by = new Map(); all28("bill").forEach(b => { const k = b.supplier || "Supplier not entered", o = by.get(k) || { n: 0, tot: 0, due: 0, last: "" }; o.n++; o.tot += Number(b.total) || 0; o.due += Math.max(0, billDue45(b)); if (String(b.date || "") > o.last) o.last = String(b.date || ""); by.set(k, o); });
+      const L = [...by.entries()].sort((a, b) => b[1].tot - a[1].tot); if (!L.length) return;
+      const t = v.querySelector("table.t"); if (!t || v.querySelector(".bf334")) return;
+      t.insertAdjacentHTML("beforebegin", `<details class="bf334" open><summary><b>Bought from</b> <span class="small muted">${L.length} supplier${L.length > 1 ? "s" : ""} · tap a name to see only their bills</span></summary>
+        <div style="overflow:auto"><table class="t" style="margin:6px 0 14px"><thead><tr><th>Supplier</th><th class="n">Bills</th><th class="n">Bought (incl. GST)</th><th class="n">Still to pay</th><th>Last bill</th></tr></thead><tbody>
+        ${L.map(([k, o]) => `<tr><td><a href="#" data-bf334="${esc(k)}"><b>${esc(k)}</b></a></td><td class="n">${o.n}</td><td class="n">${inr28(o.tot)}</td><td class="n">${o.due > 0.5 ? `<b>${inr28(o.due)}</b>` : '<span class="chip ok">nil</span>'}</td><td>${o.last ? dmy(o.last) : "—"}</td></tr>`).join("")}</tbody></table></div></details>`);
+      v.querySelectorAll("[data-bf334]").forEach(a => a.onclick = e => { e.preventDefault(); const q = a.dataset.bf334; const i = v.querySelector("input[type=search],#q29,.srch71 input,input[placeholder*='Search' i]"); if (i) { i.value = q; i.dispatchEvent(new Event("input", { bubbles: true })); } else v.querySelectorAll("tr[data-bl]").forEach(r => { r.style.display = r.children[1]?.textContent.trim() === q ? "" : "none"; }); });
+    };
+  } catch (e) { console.warn("p334 bills", e); }
+
+  /* tender bell: a tap opens the Tender database page with that tender open (not a side panel over the current page) */
+  try {
+    const _bp = bellPop26;
+    bellPop26 = function () {
+      const o = _bp.apply(this, arguments); const P = document.getElementById("bp26"); if (!P) return o;
+      const L = (typeof NEW26 !== "undefined" && NEW26.list) || [];
+      P.querySelectorAll("[data-bp]").forEach(b => b.onclick = () => { const r = L[+b.dataset.bp]; P.remove();
+        try { const S = TDB(); S.tab = "search"; S.f = { ...S.f, q: "", status: "", sort: "new" }; S.page = 1; } catch { }
+        if (STATE.route !== "tdb") location.hash = "tdb"; else render();
+        setTimeout(() => { try { drawer26(r); } catch (e) { console.warn("p334 tender", e); } }, 700); });
+      return o;
+    };
+  } catch (e) { console.warn("p334 bell", e); }
+
+  /* which button was pressed decides: a Print button prints, a PDF / Download button saves the PDF; anything else asks */
+  let mode334 = null, force334 = 0;
+  document.addEventListener("click", e => { if (Date.now() - force334 < 1500) return; const b = e.target.closest?.("button,a"); if (!b || b.closest(".sg106c")) return; const t = (b.dataset.m334 || b.textContent || "").trim();
+    mode334 = /\bpdf\b|download/i.test(t) ? { m: "d", at: Date.now() } : /\bprint\b|🖨/i.test(t) ? { m: "p", at: Date.now() } : null; }, true);
+  const _ph = printHtml28;
+  printHtml28 = function (title, inner) {
+    const m = mode334 && Date.now() - mode334.at < 15000 ? mode334.m : null; mode334 = null;
+    if (m === "d") { window.pdf334(title, inner).catch(er => toast("PDF failed - use Print ▸ Save as PDF: " + (er.message || er), "bad")); return; }
+    if (m === "p") { window.__noAsk308 = 1; try { return _ph.apply(this, arguments); } finally { window.__noAsk308 = 0; } }
+    return _ph.apply(this, arguments);
+  };
+
+  /* every Print button gets a ⬇ PDF button right next to it */
+  const pair334 = root => { try {
+    (root.querySelectorAll ? root : document).querySelectorAll("button").forEach(b => {
+      if (b.dataset.p334 || b.dataset.m334 || b.closest(".sg106c,.n51,.ab26,#nav51,.bp26")) return;
+      const t = (b.textContent || "").trim(); if (!/^[^A-Za-z0-9]*print\b/i.test(t) && !/^🖨/.test(t)) return;
+      if (/pdf/i.test(t)) return; b.dataset.p334 = "1";
+      const nx = b.nextElementSibling; if (nx && /\bpdf\b/i.test(nx.textContent || "")) return;
+      const d = document.createElement("button"); d.type = "button"; d.className = b.className.replace(/\bprimary\b/, "").trim() || "btn"; d.dataset.m334 = "PDF"; d.dataset.p334 = "1";
+      d.innerHTML = "⬇ PDF"; d.title = "Download as a PDF file - same letterhead as the printout";
+      d.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); force334 = Date.now(); mode334 = { m: "d", at: Date.now() }; b.click(); });
+      b.insertAdjacentElement("afterend", d);
+    });
+  } catch (e) { } };
+  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) pair334(n); }).observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => pair334(document), 1500);
+}
 </script>
 </body>
 </html>
