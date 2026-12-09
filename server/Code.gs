@@ -4884,3 +4884,42 @@ function quoteScan332() {
 var fu184old332 = fu184;
 fu184 = function () { try { quoteScan332(); } catch (e) { log("automation", "quotescan-error", String(e).slice(0, 200)); } return fu184old332.apply(this, arguments); };
 try { AUTORUN167.fu184 = function () { return fu184(); }; } catch (e) { }
+
+/* =============== p333: ⚡ speed - every signed-in call used to read the WHOLE Users sheet and the WHOLE Sessions sheet (all old
+   sessions too) before doing anything. Now a checked sign-in is kept in the script cache for 5 minutes (key = hash of the token),
+   so most calls skip both sheet reads. Safe: the token's own expiry and "Admin only" are still checked on every call; any change
+   to a user or a session (approve / reject / sign out / role / status / password / delete user) clears all kept sign-ins at once;
+   password, user, session, login and "me" calls always use the full check. Script property AUTH_CACHE_OFF = 1 → old way
+   (kept sign-ins run out within 5 minutes). =============== */
+var AU333_ACT = "";
+function au333Bump() { try { CacheService.getScriptCache().put("au333v", String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+var auth0_333 = auth;
+auth = function (t, needAdmin) {
+  if (/pw|pass|user|logout|session|login|verify|register|^me$/i.test(AU333_ACT)) return auth0_333(t, needAdmin);
+  var c = null, k = "", ver = "0";
+  try {
+    var p = String(t || "").split("."); if (p.length !== 2) return auth0_333(t, needAdmin);
+    c = CacheService.getScriptCache(); k = "au333:" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t)));
+    var got = c.getAll(["au333v", k]); ver = got["au333v"] || "0";
+    if (got[k]) {
+      var o = JSON.parse(got[k]);
+      if (o && o.v === ver && Number(o.exp) >= Date.now() && o.u && o.u.status === "approved") { if (needAdmin && o.u.role !== "admin") throw "Admin only"; return o.u; }
+    }
+  } catch (e) { if (e === "Admin only") throw e; }
+  var u = auth0_333(t, needAdmin);
+  try {
+    if (c && k && props().getProperty("AUTH_CACHE_OFF") !== "1") {
+      var body = Utilities.newBlob(Utilities.base64DecodeWebSafe(String(t).split(".")[0] + "===".slice((String(t).split(".")[0].length + 3) % 4))).getDataAsString();
+      c.put(k, JSON.stringify({ v: ver, exp: Number(body.split("|")[1]) || 0, u: u }), 300);
+    }
+  } catch (e) { }
+  return u;
+};
+var saveUser0_333 = saveUser; saveUser = function () { var r = saveUser0_333.apply(this, arguments); au333Bump(); return r; };
+var saveSession0_333 = saveSession; saveSession = function () { var r = saveSession0_333.apply(this, arguments); au333Bump(); return r; };
+var api0_333 = api;
+api = function (d) {
+  AU333_ACT = String(d && d.action || "");
+  try { return api0_333(d); }
+  finally { if (/user|session|logout|pw|pass|login|verify|register|approve|reject/i.test(AU333_ACT)) au333Bump(); AU333_ACT = ""; }
+};

@@ -27780,6 +27780,18 @@ try {
   HELP110.unshift([/auto(matic)? (follow.?up|reminder)|payment reminder|supplier reminder|po reminder|chase supplier/i, "Purchase · Sales ▸ PO tracking ▸ 🔁 Automatic reminders", "pot187", {}, "Late POs and overdue invoices are reminded by mail by themselves"]);
 } catch (e) { console.warn("p331", e); }
 
+/* ============ p333: ⚡ speed - tabs left open in the background (another window / minimised) kept calling the server every 30 s – 3 min
+   (record sync + the full team-register upload every 2 min). With 20+ open tabs those calls queue up on the Apps Script server
+   and make EVERYONE's clicks slow. Now a hidden tab syncs at most once in 10 minutes, and the moment it is opened again it syncs
+   at once. Visible tabs work exactly as before; saves and the Sync button are never held back. Turn off: localStorage rqs.fast333 = "0". */
+try {
+  const off333 = () => { try { return localStorage.getItem("rqs.fast333") === "0"; } catch { return false; } };
+  const HID333 = 10 * 60000;
+  if (typeof bizSync28 === "function") { const _b = bizSync28; bizSync28 = function (force) { try { if (!off333() && document.hidden && Date.now() - (BIZ.t || 0) < HID333) return Promise.resolve(); } catch { } return _b.apply(this, arguments); }; }
+  if (typeof Cloud === "object" && Cloud.sync) { const _c = Cloud.sync; Cloud.sync = function (throwErr) { try { if (!throwErr && !off333() && document.hidden && Date.now() - (this.last || 0) < HID333) return Promise.resolve(); } catch { } return _c.apply(this, arguments); }; }
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible" || off333()) return; setTimeout(() => { try { if (Date.now() - (BIZ.t || 0) > 45000) bizSync28(true); } catch { } try { if (Date.now() - (Cloud.last || 0) > 120000) Cloud.sync().catch(() => { }); } catch { } }, 300); });
+} catch (e) { console.warn("p333", e); }
+
 </script>
 </body>
 </html>
