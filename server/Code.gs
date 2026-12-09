@@ -1040,6 +1040,7 @@ function api(d) {
   if (a === "fw296") return fw296(me, d); /* p296: 🏭 floor work update - pick the floor, tap your name, type your work */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
+  if (a === "autoFu331") return autoFuApi331(me, d); /* p331: 🔁 automatic supplier / customer reminders */
   if (a === "dmStop184") return dmStop184(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -4750,3 +4751,90 @@ function trkJob325() {
 }
 /** Admin: run once - reads the tracking of every PO that has a docket now (shows what the ERP will see; nothing is mailed) */
 function trkTest325() { rows62("po").filter(function (p) { return p.ship && p.ship.docket && ["closed", "cancelled"].indexOf(p.status) < 0; }).slice(0, 6).forEach(function (p) { Logger.log((p.no || "") + " · " + p.ship.company + " " + p.ship.docket + " → " + JSON.stringify(trk325(p.ship.company, p.ship.docket))); }); }
+
+
+/* =============== p331: 🔁 Automatic follow-ups & reminders to SUPPLIERS and CUSTOMERS (owner, 09-12-2026: "follow-ups & reminders
+   only" - no approval is removed; POs, quotations and their approvals work as before).
+   Runs once a day with the 10:00 PO-tracking job (track187), Mon-Sat:
+     · 🚚 Supplier PO late (need-by date passed, not fully received) → polite reminder to the PO's supplier e-mail,
+       Reply-To + CC purchase@. Again every 3 days, at most 3 times per PO.
+     · 💰 Customer invoice overdue (balance left, due date passed) → polite payment reminder to the customer e-mail
+       (from leads / orders / invoices of that customer), Reply-To + CC sales@ and finance@. Again every 7 days, at most 3 times.
+   Never on a Sunday, at most AUTOFU_CAP (default 25) mails a day, stops when the mail quota is low. Every mail is written in the
+   "AutoFU331" tab. Script property AUTOFU_OFF = 1 (or ⏸ in the app) stops it; one PO / invoice can be stopped from the app.
+   =============== */
+var AFU331_H = ["key", "type", "no", "party", "to", "n", "last", "stop", "note"];
+function afuSheet331() { return sheet("AutoFU331", AFU331_H); }
+function afuMap331() { var v = afuSheet331().getDataRange().getValues(), m = {}; for (var i = 1; i < v.length; i++) { var o = { row: i + 1 }; AFU331_H.forEach(function (k, j) { o[k] = v[i][j]; }); if (o.key) m[o.key] = o; } return m; }
+function afuPut331(m, o) { var sh = afuSheet331(), r = AFU331_H.map(function (k) { return o[k] === undefined ? "" : o[k]; }); if (m[o.key] && m[o.key].row) sh.getRange(m[o.key].row, 1, 1, r.length).setValues([r]); else { sh.appendRow(r); o.row = sh.getLastRow(); } m[o.key] = o; }
+function afuNorm331(s) { return String(s || "").toLowerCase().replace(/\b(m\/s|pvt|private|ltd|limited|llp|the|and|&|co|company|india|\(i\))\b/g, " ").replace(/[^a-z0-9]+/g, ""); }
+function afuMail331(v) { var m = String(v || "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i); return m ? m[0].toLowerCase() : ""; }
+function afuPlan331(today) {
+  var D = function (v) { return String(v || "").slice(0, 10); }, num = function (v) { return Number(v) || 0; };
+  var add = function (d, n) { var x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  var po = rows62("po").filter(function (p) { return ["draft", "pending", "cancelled", "closed", "rejected"].indexOf(p.status) < 0; }), rn = rows62("rn");
+  var sup = {}; po.forEach(function (p) { var e = afuMail331(p.supplierEmail); if (e) sup[afuNorm331(p.supplier)] = e; });
+  var cus = {}; ["lead", "so", "inv", "quote", "qt"].forEach(function (k) { try { rows62(k).forEach(function (r) { var e = afuMail331(r.email || r.custEmail || r.contactEmail || r.customerEmail), n = afuNorm331(r.customer || r.company || r.name); if (e && n && !/@rivera\.co\.in$/.test(e)) cus[n] = cus[n] || e; }); } catch (e) { } });
+  var out = [], oldest = add(today, -Number(props().getProperty("AUTOFU_MAXAGE") || 120));   /* very old ones (default > 120 days late) are left to people */
+  po = po.filter(function (p) { return D(p.needBy) >= oldest; });
+  po.forEach(function (p) {
+    var L = p.lines || [], grn = rn.filter(function (g) { return g.po === p.id; }), full = L.length && L.every(function (l) { return num(l.recd) >= num(l.qty); });
+    var got = full || (grn.length && !L.some(function (l) { return l.recd != null && l.recd !== "" && num(l.recd) < num(l.qty); }));
+    if (!p.needBy || D(p.needBy) >= today || got || p.autoFuOff) return;
+    out.push({ key: "po|" + p.id, type: "po", no: p.no || p.id, party: p.supplier || "", to: afuMail331(p.supplierEmail) || sup[afuNorm331(p.supplier)] || "", gap: 3, due: D(p.needBy), part: grn.length > 0, lines: L, rec: p });
+  });
+  rows62("inv").forEach(function (i) {
+    if (i.status === "cancelled" || num(i.balance) <= 1 || !i.due || D(i.due) >= today || D(i.due) < oldest || i.autoFuOff) return;
+    out.push({ key: "inv|" + i.id, type: "inv", no: i.no || i.id, party: i.customer || "", to: afuMail331(i.email) || cus[afuNorm331(i.customer)] || "", gap: 7, due: D(i.due), bal: num(i.balance), total: num(i.total), date: D(i.date), rec: i });
+  });
+  var m = afuMap331();
+  out.forEach(function (o) {
+    var s = m[o.key]; o.n = s ? num(s.n) : 0; o.last = s ? D(s.last instanceof Date ? Utilities.formatDate(s.last, "Asia/Kolkata", "yyyy-MM-dd") : s.last) : "";
+    o.stop = s && String(s.stop) === "1";
+    o.why = o.stop ? "stopped" : !o.to ? "no e-mail" : o.n >= 3 ? "3 sent" : o.last && o.last > add(today, -o.gap) ? "next " + dmyS(add(o.last, o.gap)) : "";
+    o.send = !o.why;
+  });
+  return out;
+}
+function afuBody331(o) {
+  var foot = "<p style='margin-top:18px'>Regards,<br><b>Rivera Coil Manufacturing (I) Pvt Ltd</b><br>" + (o.type === "po" ? "Purchase team · purchase@rivera.co.in" : "Accounts / Sales team · sales@rivera.co.in") + "</p>";
+  if (o.type === "po") {
+    var rows = (o.lines || []).slice(0, 15).map(function (l) { return "<tr><td style='padding:3px 8px;border:1px solid #ddd'>" + esc(l.desc || l.item || "") + "</td><td style='padding:3px 8px;border:1px solid #ddd;text-align:right'>" + esc(String(l.qty || "")) + " " + esc(l.unit || "") + "</td><td style='padding:3px 8px;border:1px solid #ddd;text-align:right'>" + esc(String(l.recd || 0)) + "</td></tr>"; }).join("");
+    return "<p>Dear Sir / Madam,</p><p>This is a gentle reminder about our <b>Purchase Order " + esc(o.no) + "</b>. The material was needed by <b>" + dmyS(o.due) + "</b> and " + (o.part ? "has been received only in part" : "has not reached us yet") + ".</p>" +
+      (rows ? "<table style='border-collapse:collapse;font-size:13px'><tr><th style='padding:3px 8px;border:1px solid #ddd;text-align:left'>Item</th><th style='padding:3px 8px;border:1px solid #ddd'>Ordered</th><th style='padding:3px 8px;border:1px solid #ddd'>Received</th></tr>" + rows + "</table>" : "") +
+      "<p>Kindly reply with the dispatch date and the LR / docket number. If it is already dispatched, please share the details.</p>" + foot;
+  }
+  return "<p>Dear Sir / Madam,</p><p>This is a gentle reminder that our <b>Invoice " + esc(o.no) + "</b>" + (o.date ? " dated " + dmyS(o.date) : "") + " has a balance of <b>₹" + Math.round(o.bal).toLocaleString("en-IN") + "</b>, which was due on <b>" + dmyS(o.due) + "</b>.</p><p>We request you to arrange the payment at the earliest. If it is already paid, kindly share the UTR / payment details so we can update our records - and please ignore this mail.</p>" + foot;
+}
+function autoFu331(force) {
+  var P = props(), today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  if (P.getProperty("AUTOFU_OFF") === "1") return { ok: true, off: true };
+  if (!force && Utilities.formatDate(new Date(), "Asia/Kolkata", "u") === "7") return { ok: true, sunday: true };
+  if (!force && P.getProperty("AFU331_DAY") === today) return { ok: true, done: true };
+  P.setProperty("AFU331_DAY", today);
+  var cap = Number(P.getProperty("AUTOFU_CAP") || 25), plan = afuPlan331(today), m = afuMap331(), sent = 0, fail = 0;
+  plan.filter(function (o) { return o.send; }).forEach(function (o) {
+    if (sent >= cap) return; try { if (MailApp.getRemainingDailyQuota() < 15) return; } catch (e) { }
+    var po = o.type === "po", n = o.n + 1;
+    var sub = (n > 1 ? "Reminder " + n + ": " : "Reminder: ") + (po ? "our PO " + o.no + " - delivery was due " + dmyS(o.due) : "payment for invoice " + o.no + " - due " + dmyS(o.due));
+    try {
+      MailApp.sendEmail({ to: o.to, cc: po ? "purchase@rivera.co.in" : "sales@rivera.co.in,finance@rivera.co.in", replyTo: po ? "purchase@rivera.co.in" : "sales@rivera.co.in", name: po ? "Rivera Purchase" : "Rivera Accounts", subject: sub, htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px;color:#02315B">' + afuBody331(o) + "</div>" });
+      afuPut331(m, { key: o.key, type: o.type, no: o.no, party: o.party, to: o.to, n: n, last: today, stop: "", note: sub }); sent++;
+    } catch (e) { fail++; log("automation", "autofu-error", o.no + " " + String(e).slice(0, 120)); }
+  });
+  log("automation", "autofu", sent + " reminder(s) sent · " + plan.filter(function (o) { return o.why === "no e-mail"; }).length + " without e-mail" + (fail ? " · " + fail + " failed" : ""));
+  return { ok: true, sent: sent, fail: fail };
+}
+function autoFuApi331(me, d) {
+  var em331 = String(me.email || "").toLowerCase(), boss = me.role === "admin" || em331 === ADMIN || em331 === MGMT184 || me.role0 === "management" || me.role === "management", op = String(d.op || "status"), P = props();
+  var can = boss || /^(sales|purchase|finance|accounts)@/i.test(me.email);
+  if (!can) throw "Not allowed";
+  if (op === "pause" || op === "resume") { if (!boss) throw "Admin / Management only"; if (op === "pause") P.setProperty("AUTOFU_OFF", "1"); else P.deleteProperty("AUTOFU_OFF"); log(me.email, "autofu-" + op, ""); return { ok: true }; }
+  if (op === "stop" || op === "restart") { var m = afuMap331(), k = String(d.key || ""); if (!/^(po|inv)\|/.test(k)) throw "Bad item"; var o = m[k] || { key: k, type: k.split("|")[0], no: d.no || "", party: d.party || "", to: "", n: 0, last: "" }; o.stop = op === "stop" ? "1" : ""; o.note = (op === "stop" ? "stopped by " : "restarted by ") + me.email; afuPut331(m, o); return { ok: true }; }
+  if (op === "run") { if (!boss) throw "Admin / Management only"; return autoFu331(true); }
+  var today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd"), plan = afuPlan331(today).map(function (o) { return { key: o.key, type: o.type, no: o.no, party: o.party, to: o.to, due: o.due, bal: o.bal || 0, n: o.n, last: o.last, why: o.why, send: o.send }; });
+  var log331 = afuSheet331().getDataRange().getValues().slice(1).filter(function (r) { return Number(r[5]) > 0; }).map(function (r) { return { key: r[0], type: r[1], no: r[2], party: r[3], to: r[4], n: r[5], last: r[6] instanceof Date ? Utilities.formatDate(r[6], "Asia/Kolkata", "yyyy-MM-dd") : String(r[6]) }; }).slice(-200).reverse();
+  return { ok: true, paused: P.getProperty("AUTOFU_OFF") === "1", cap: Number(P.getProperty("AUTOFU_CAP") || 25), boss: boss, plan: plan, sent: log331, today: P.getProperty("AFU331_DAY") === today };
+}
+var track187old331 = track187;
+track187 = function () { var r = track187old331.apply(this, arguments); try { autoFu331(false); } catch (e) { log("automation", "autofu-error", String(e).slice(0, 200)); } return r; };

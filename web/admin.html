@@ -19213,7 +19213,7 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 
 /* ===================== p127: Purchase ▸ Inward tracker (every PO from order → dispatch / courier → reached reception → store → GRN → QC pass / not pass → bill),
    courier tracking links + ETA from the supplier's town, Store ↔ Purchase alerts, GRN quality check, Management ▸ Bank accounts repository (locked) ===================== */
-const CRTRK127 = [[/dtdc/i, "DTDC", n => `https://www.17track.net/en/track?nums=${n}&fc=100070`], [/blue\s?dart/i, "Blue Dart", n => `https://www.bluedart.com/web/guest/trackdartresultthirdparty?trackFor=0&trackNo=${n}`], [/delhivery/i, "Delhivery", n => `https://www.delhivery.com/track/package/${n}`], [/\bdhl\b/i, "DHL", n => `https://www.dhl.com/in-en/home/tracking.html?tracking-id=${n}`], [/fed\s?-?ex/i, "FedEx", n => `https://www.fedex.com/fedextrack/?trknbr=${n}`], [/india\s?post|speed\s?post/i, "India Post / Speed Post", n => `https://www.17track.net/en/track?nums=${n}`], [/professional|tpc/i, "Professional Couriers", n => `https://www.17track.net/en/track?nums=${n}`], [/\bst\b|s\.t\./i, "ST Courier", n => `https://www.17track.net/en/track?nums=${n}`], [/trackon/i, "Trackon", n => `https://www.17track.net/en/track?nums=${n}`], [/xpressbees/i, "XpressBees", n => `https://www.xpressbees.com/shipment/tracking?awbNo=${n}`], [/ecom/i, "Ecom Express", n => `https://www.17track.net/en/track?nums=${n}`], [/lorry|transport|road|lr\b/i, "Lorry / transport", null]];
+const CRTRK127 = [[/kpn/i, "KPN Express", n => `https://www.kpnexpress.in/customer-portal`], [/dtdc/i, "DTDC", n => `https://www.17track.net/en/track?nums=${n}&fc=100070`], [/blue\s?dart/i, "Blue Dart", n => `https://www.bluedart.com/web/guest/trackdartresultthirdparty?trackFor=0&trackNo=${n}`], [/delhivery/i, "Delhivery", n => `https://www.delhivery.com/track/package/${n}`], [/\bdhl\b/i, "DHL", n => `https://www.dhl.com/in-en/home/tracking.html?tracking-id=${n}`], [/fed\s?-?ex/i, "FedEx", n => `https://www.fedex.com/fedextrack/?trknbr=${n}`], [/india\s?post|speed\s?post/i, "India Post / Speed Post", n => `https://www.17track.net/en/track?nums=${n}`], [/professional|tpc/i, "Professional Couriers", n => `https://www.17track.net/en/track?nums=${n}`], [/\bst\b|s\.t\./i, "ST Courier", n => `https://www.17track.net/en/track?nums=${n}`], [/trackon/i, "Trackon", n => `https://www.17track.net/en/track?nums=${n}`], [/xpressbees/i, "XpressBees", n => `https://www.xpressbees.com/shipment/tracking?awbNo=${n}`], [/ecom/i, "Ecom Express", n => `https://www.17track.net/en/track?nums=${n}`], [/lorry|transport|road|lr\b/i, "Lorry / transport", null]];
 const trk127 = (company, docket) => { if (!docket) return ""; const n = encodeURIComponent(String(docket).replace(/\s+/g, "")); const h = CRTRK127.find(([re]) => re.test(company || "")); return h ? (h[2] ? h[2](n) : "") : `https://www.17track.net/en/track?nums=${n}`; };
 /* typical transit days to Erode from the supplier's town / state */
 const ZONE127 = [[/erode|perundurai|bhavani|gobi|chennimalai|kangeyam|tiruppur|tirupur/i, 1], [/coimbatore|salem|namakkal|karur|tiruchengode|kumarapalayam|pollachi|dindigul|trichy|tiruchi|madurai|mettupalayam|ooty|nilgiri|dharapuram/i, 1], [/chennai|hosur|krishnagiri|dharmapuri|vellore|thanjavur|tirunelveli|thoothukudi|tuticorin|nagercoil|sivakasi|virudhunagar|kanchipuram|cuddalore|villupuram|pondicherry|puducherry|tamil\s?nadu/i, 2], [/bangalore|bengaluru|kerala|kochi|cochin|palakkad|thrissur|calicut|kozhikode|trivandrum|karnataka|mysore|mysuru|andhra|hyderabad|telangana|vijayawada|vizag|visakhapatnam/i, 3], [/mumbai|pune|maharashtra|gujarat|ahmedabad|vadodara|surat|rajkot|goa|nagpur|nashik|indore|madhya/i, 4], [/delhi|noida|gurgaon|gurugram|faridabad|ghaziabad|haryana|punjab|ludhiana|rajasthan|jaipur|uttar|lucknow|kanpur|kolkata|west bengal|bihar|patna|odisha|bhubaneswar|jharkhand|ranchi|chandigarh|himachal|uttarakhand|assam|guwahati/i, 5]];
@@ -27605,6 +27605,9 @@ try {
         const t = p.ship.trk; const st = $(".chip", sec); if (t && st && !$(".trk325", sec)) st.insertAdjacentHTML("afterend", `<span class="trk325">${chip325(t)}</span>`);
         const a = [...sec.querySelectorAll("a")].find(x => /Track/.test(x.textContent)); const b = document.createElement("button");
         b.type = "button"; b.className = "btn sm"; b.textContent = "📍 Track"; b.title = "Read the courier's latest status here";
+        if (/kpn/i.test(p.ship.company || "")) { b.onclick = () => panel28({ title: "Courier tracking · " + (p.no || ""), chips: `<span class="chip navy">KPN Express ${esc(p.ship.docket || "")}</span>`,
+          body: `<p><b>KPN Express does not show parcel status publicly.</b> Their site shows a parcel only after logging in with the mobile number given at booking (OTP on WhatsApp), so the ERP cannot read it by itself.</p><p>Expected at Rivera: <b>${esc(p.ship.eta ? dmy(p.ship.eta) : "not entered")}</b>. KPN sends booking and delivery SMS / WhatsApp to the receiver's mobile number — ask the supplier to give the Rivera Store number as the receiver's mobile when booking.</p><p class="small muted">KPN Express, Salem · 0427 2333333</p>`,
+          foot: `<a class="btn primary" target="_blank" rel="noopener" href="https://www.kpnexpress.in/customer-portal">Open KPN Express (login with OTP)</a>` }); if (a) a.replaceWith(b); else $(".row:last-child", sec)?.prepend(b); return; }
         b.onclick = async () => { b.disabled = true; b.textContent = "📍 Reading…"; try { const r = await AUTH.call("trk325", { op: "po", id: p.id }, 120000); const R = JSON.parse(JSON.stringify(BIZ.rows[p.id] || p)); R.ship = R.ship || {}; R.ship.trk = r.trk; BIZ.rows[p.id] = R; show325(R, r.trk); } catch (e) { toast(e.message, "bad"); if (a) window.open(a.href, "_blank"); } b.disabled = false; b.textContent = "📍 Track"; };
         if (a) a.replaceWith(b); else $(".row:last-child", sec)?.prepend(b);
       });
@@ -27739,6 +27742,43 @@ try {
   /* Quality ▸ Master list: show the copy status there too */
   try { HELP110.unshift([/our (ims )?documents|my department documents|master list|controlled document/i, "Each module ▸ Masters ▸ 📑 Our IMS documents", "ml328", {}, "This department's documents from the Master list, with the latest copy"]); } catch { }
 } catch (e) { console.warn("p328", e); }
+
+/* ============ p331: 🔁 Automatic follow-ups & reminders (owner 09-12-2026: "follow-ups & reminders only" - no approval removed).
+   Card on Purchase · Sales ▸ PO tracking. The server (Code.gs autoFu331, with the 10:00 tracking job, Mon-Sat) mails late-PO
+   reminders to suppliers (CC purchase@) and overdue-invoice payment reminders to customers (CC sales@ + finance@); every 3 / 7 days,
+   at most 3 times each. Here: what goes next, what was sent, items with no e-mail, stop one item, pause all (Admin / Management). */
+try {
+  const AF = { d: null, busy: false, open: false };
+  const afLoad = async (force) => { if (AF.busy || (AF.d && !force)) return; AF.busy = true; try { AF.d = await AUTH.call("autoFu331", { op: "status" }, 60000); } catch (e) { AF.d = { err: String(e && e.message || e) }; } AF.busy = false; afDraw(); };
+  const row = (o, act) => '<tr><td style="padding:4px 8px"><b>' + esc(o.no) + '</b></td><td style="padding:4px 8px">' + esc(o.party) + '</td><td style="padding:4px 8px" class="small">' + esc(o.to || "—") + '</td><td style="padding:4px 8px" class="small">' + (o.type === "po" ? "PO due " : "Invoice due ") + dmy(o.due) + (o.bal ? " · " + inr28(o.bal) : "") + '</td><td style="padding:4px 8px" class="small">' + (o.n ? o.n + " sent" + (o.last ? ", last " + dmy(o.last) : "") : "none yet") + (o.why ? " · <i>" + esc(o.why) + "</i>" : "") + '</td><td style="padding:4px 8px">' + (act ? '<button class="btn sm ghost" type="button" data-afk="' + esc(o.key) + '" data-afo="' + (o.why === "stopped" ? "restart" : "stop") + '">' + (o.why === "stopped" ? "▶ Restart" : "⏹ Stop") + '</button>' : "") + '</td></tr>';
+  const tbl = (t, L, act) => L.length ? '<h4 style="margin:12px 0 4px">' + t + ' (' + L.length + ')</h4><div style="overflow:auto"><table style="border-collapse:collapse;font-size:13px;width:100%">' + L.map(o => row(o, act)).join("") + '</table></div>' : "";
+  function afDraw() {
+    const box = document.getElementById("afu331"); if (!box) return; const d = AF.d;
+    const head = '<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>🔁 Automatic reminders to suppliers &amp; customers</b><span class="row" style="gap:6px">' + '<button class="btn sm" type="button" data-afx="toggle">' + (AF.open ? "Hide" : "Show") + '</button>' + (AF.open ? '<button class="btn sm ghost" type="button" data-afx="ref">↻</button>' + (d && d.boss ? '<button class="btn sm" type="button" data-afx="' + (d.paused ? "resume" : "pause") + '">' + (d.paused ? "▶ Resume all" : "⏸ Pause all") + '</button><button class="btn sm" type="button" data-afx="run">Send due now</button>' : "") : "") + '</span></div>' +
+      '<p class="small muted" style="margin:4px 0 0">Every day at 10:00 (Mon–Sat) the ERP mails: late PO → supplier (CC purchase@), overdue invoice → customer (CC sales@ + finance@). Again every 3 / 7 days, at most 3 times. Approvals are not changed.</p>';
+    if (!AF.open) { box.innerHTML = head; return afWire(box); }
+    if (!d) { box.innerHTML = head + '<p class="small">Loading…</p>'; afWire(box); return afLoad(); }
+    if (d.err) { box.innerHTML = head + '<p class="small" style="color:#b3261e">' + esc(d.err) + '</p>'; return afWire(box); }
+    const P = d.plan || [], go = P.filter(o => o.send), wait = P.filter(o => !o.send && o.why !== "no e-mail"), nom = P.filter(o => o.why === "no e-mail");
+    box.innerHTML = head + '<p class="small" style="margin:6px 0">' + (d.paused ? '<span class="chip bad">⏸ Paused</span> ' : '<span class="chip ok">● On</span> ') + (d.today ? "Today's run is done. " : "") + 'At most ' + d.cap + ' mails a day.</p>' +
+      tbl("Goes at the next run", go, true) + tbl("Waiting (already reminded / stopped)", wait, true) +
+      tbl("⚠ No e-mail - add the supplier / customer e-mail on the PO or invoice", nom, false) +
+      ((d.sent || []).length ? '<h4 style="margin:12px 0 4px">Sent so far</h4><div class="small" style="max-height:220px;overflow:auto">' + d.sent.slice(0, 60).map(s => dmy(s.last) + " · " + (s.type === "po" ? "PO " : "Inv ") + "<b>" + esc(s.no) + "</b> · " + esc(s.party) + " → " + esc(s.to) + " (" + s.n + ")").join("<br>") + '</div>' : "") +
+      (!P.length ? '<p class="small muted">Nothing late or overdue right now 👍</p>' : "");
+    afWire(box);
+  }
+  function afWire(box) {
+    box.querySelectorAll("[data-afx]").forEach(b => b.onclick = async () => {
+      const x = b.dataset.afx; if (x === "toggle") { AF.open = !AF.open; return afDraw(); } if (x === "ref") return afLoad(true);
+      if (x === "run" && !confirm("Send all reminders that are due now?")) return;
+      b.disabled = true; try { const r = await AUTH.call("autoFu331", { op: x }, 300000); toast(x === "run" ? (r.off ? "Paused - nothing sent" : (r.sent || 0) + " reminder(s) sent") : x === "pause" ? "Automatic reminders paused" : "Automatic reminders on"); } catch (e) { toast(String(e && e.message || e)); } afLoad(true);
+    });
+    box.querySelectorAll("[data-afk]").forEach(b => b.onclick = async () => { b.disabled = true; try { await AUTH.call("autoFu331", { op: b.dataset.afo, key: b.dataset.afk }, 60000); toast(b.dataset.afo === "stop" ? "No more reminders for this one" : "Reminders restarted"); } catch (e) { toast(String(e && e.message || e)); } afLoad(true); });
+  }
+  const _pot = VIEWS.pot187;
+  if (_pot) VIEWS.pot187 = function (v) { const r = _pot.apply(this, arguments); try { const u = (AUTH.user && AUTH.user.email || "").toLowerCase(); if (isAdmin28() || (typeof isMD141 === "function" && isMD141()) || /^(sales|purchase|finance|accounts|gm|agm|md|riveratap)@/.test(u) || (AUTH.user && AUTH.user.role === "management")) { const c = document.createElement("div"); c.id = "afu331"; c.className = "card"; c.style.cssText = "margin:10px 0;padding:12px"; v.insertBefore(c, v.children[1] || null); afDraw(); } } catch (e) { console.warn("p331", e); } return r; };
+  HELP110.unshift([/auto(matic)? (follow.?up|reminder)|payment reminder|supplier reminder|po reminder|chase supplier/i, "Purchase · Sales ▸ PO tracking ▸ 🔁 Automatic reminders", "pot187", {}, "Late POs and overdue invoices are reminded by mail by themselves"]);
+} catch (e) { console.warn("p331", e); }
 
 </script>
 </body>
