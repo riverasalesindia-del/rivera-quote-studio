@@ -366,7 +366,7 @@ async function a264Finish() {
   if (!PEOPLE.length) await loadPeople();
   const c = a264(), d = new Date(v.t0);
   const item = { id: (crypto.randomUUID?.() || String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, "").slice(0, 32).toLowerCase(), at: v.t0,
-    title: c.t + " - " + d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }), people: PEOPLE.slice(), secs: s, mime: blob.type, marks: [], blob, name: "meeting-" + today264() + ".webm", big: true, auto: 1 };
+    title: (window.MEET330 || c.t) + " - " + d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }), people: PEOPLE.slice(), secs: s, mime: blob.type, marks: [], blob, name: "meeting-" + today264() + ".webm", big: true, auto: 1 };
   try { await dbPut(item); } catch { }
   a264Status("Saved on this PC (" + mm(s) + ", " + Math.round(blob.size / 1048576) + " MB) - uploading… keep this page open");
   await upload(item);
@@ -400,5 +400,13 @@ $("#a_test").onclick = async () => {
 $("#a_now").onclick = async () => { if (!$("#a_ok").checked) { alert("Tick the box that everyone knows the meeting is recorded."); return; } a264Read(); await a264Start("now"); };
 $("#a_stop").onclick = () => { if (confirm("Stop recording and send the video to everyone?")) a264Stop("stopped"); };
 a264Draw(); setInterval(a264Tick, 10000); setTimeout(a264Tick, 3000);
+/* p330: the Windows ERP app saw a Google Meet window on this PC - record from now (screen + meeting sound + mic) until the app
+   says the Meet has closed (rivStop330), then upload. Title "Google Meet <code>" so the server mails one copy per meeting. */
+(() => { try {
+  const q = new URLSearchParams(location.search); if (q.get("meet") !== "1") return;
+  window.MEET330 = (q.get("mt") || "Google Meet").slice(0, 80); let tries = 0;
+  const go = async () => { if (V) return; if (!AUTH.valid()) { if (++tries < 120) setTimeout(go, 5000); return; } const ok = await a264Start("now"); if (V) V.end = Date.now() + 4 * 36e5; else if (++tries < 8) setTimeout(go, 15000); };
+  window.rivStop330 = () => a264Stop("meeting closed"); setTimeout(go, 2500);
+} catch { } })();
 show();
 </script></body></html>

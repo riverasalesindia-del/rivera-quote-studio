@@ -1035,7 +1035,8 @@ function api(d) {
   if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
   if (a === "nas271") return nas271(me, d); /* p271: 🗄 Synology department folders live inside the ERP */
   if (a === "loan273") return loan273Api(me, d);
-  if (a === "ask317") return ask317(me, d); /* p317: Ask Rivera AI */ /* p273: 💍 jewel loans from Synology */
+  if (a === "ask317") return ask317(me, d); /* p317: Ask Rivera AI */
+  if (a === "trk325") return trk325Api(me, d); /* p325: courier tracking read inside the ERP */ /* p273: 💍 jewel loans from Synology */
   if (a === "fw296") return fw296(me, d); /* p296: 🏭 floor work update - pick the floor, tap your name, type your work */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
@@ -2456,16 +2457,32 @@ function meetGuests183(name, day) {
   return out.filter(function (x, i, A) { return /@/.test(x) && A.indexOf(x) === i; });
 }
 /* the meeting video: give every guest view access and send them the link (preview: only Admin gets the mail, nothing is shared) */
-function meetRec183(rec, key, day, cfg, extra) {
+function meetRec183(rec, key, day, cfg, extra, tr, gem) {
+  /* p327: Google Meet recorded the meeting by itself → EVERYONE in the ERP (not only the guests) gets ONE mail with the video, the
+     full transcript and the Gemini notes - nobody has to press anything. If the video cannot be shared from the organiser's file,
+     a copy is put in the Rivera Recorder folder and shared by link. */
   var name = key.split("|")[0], to = meetGuests183(name, day), url = rec.getUrl(), shared = 0, err = "";
   (extra || []).concat([md62()]).forEach(function (e) { e = String(e || "").toLowerCase(); if (/@/.test(e) && to.indexOf(e) < 0) to.push(e); });
-  if (cfg.live && to.length) { try { rec.addViewers(to); shared = to.length; } catch (e) { err = String(e); log("automation", "meet183-share", err); } }
-  var dd = Utilities.formatDate(new Date(day + "T12:00:00+05:30"), "Asia/Kolkata", "dd MMM yyyy");
-  var html = "<p>The recording of <b>" + esc(rec.getName()) + "</b> (" + dd + ") is ready.</p><p>" + btn(url, "Watch the recording", "#E26A0C") + btn(SITE + "#plan", "Open my work", "#02315B") + "</p>" +
-    (err ? "<p style='color:#8a5a00'>If the video does not open, ask the meeting organiser to share it - Meet normally shares it with everyone invited.</p>" : "");
-  if (cfg.live) to.forEach(function (e) { try { mail(e, APP + " — Meeting recording · " + dd, html); } catch (er) { } });
-  else { try { mail(ADMIN, APP + " — [PREVIEW] Meeting recording · " + dd, html + "<p style='background:#fff4e5;padding:8px 10px;border-radius:6px'><b>Preview mode:</b> nothing was shared. With MEET_LIVE = 1 these " + to.length + " people get view access and this mail: " + esc(to.join(", ")) + "</p>"); } catch (er) { } }
-  log("automation", "meet183-recording", rec.getName() + " · " + to.length + " people" + (cfg.live ? " · shared " + shared : " (preview)") + (err ? " · share error" : ""));
+  try { team62().forEach(function (u) { var e = String(u.email || "").toLowerCase(); if (/@/.test(e) && !/automation@|@rivera$/.test(e) && u.status !== "disabled" && to.indexOf(e) < 0) to.push(e); }); } catch (e) { }
+  if (cfg.live && to.length) {
+    try { rec.addViewers(to); shared = to.length; } catch (e) {
+      err = String(e); log("automation", "meet183-share", err);
+      try { var cp = rec.makeCopy(rec.getName(), rc201Folder()); cp.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); url = cp.getUrl(); shared = to.length; err = ""; } catch (e2) { err += " / copy: " + String(e2); }
+    }
+    [tr, gem].forEach(function (f) { if (!f) return; try { f.addViewers(to); } catch (e) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) { } } });
+  }
+  var dd = Utilities.formatDate(new Date(day + "T12:00:00+05:30"), "Asia/Kolkata", "dd MMM yyyy"), notes = "", text = "";
+  try { if (gem) notes = DocumentApp.openById(gem.getId()).getBody().getText().slice(0, 6000); } catch (e) { }
+  try { if (tr) text = DocumentApp.openById(tr.getId()).getBody().getText(); } catch (e) { }
+  var att = text ? [Utilities.newBlob(text, "text/plain", "Transcript - " + name + " - " + dd + ".txt")] : [];
+  var html = "<p>Today's <b>" + esc(rec.getName().replace(/\s*-\s*recording\s*$/i, "")) + "</b> (" + dd + ") was recorded automatically.</p><p>" + btn(url, "▶ Watch the video", "#E26A0C") +
+    (tr ? btn(tr.getUrl(), "Transcript", "#02315B") : "") + (gem ? btn(gem.getUrl(), "Meeting notes", "#1a7f37") : "") + btn(SITE + "#plan", "Open my work", "#5b6b80") + "</p>" +
+    (notes ? "<h3 style='margin:14px 0 6px'>Meeting notes</h3><div style='white-space:pre-wrap;background:#f5f7fa;border-radius:8px;padding:10px'>" + esc(notes) + "</div>" : "") +
+    (text ? "<h3 style='margin:14px 0 6px'>Transcript</h3><div style='white-space:pre-wrap;font-size:13px;color:#334'>" + esc(text.slice(0, 15000)) + (text.length > 15000 ? "\n… (full transcript attached)" : "") + "</div>" : "") +
+    (err ? "<p style='color:#8a5a00'>If the video does not open, ask Admin - " + esc(err.slice(0, 120)) + "</p>" : "");
+  if (cfg.live) to.forEach(function (e) { try { mail(e, APP + " — Morning meeting video + transcript · " + dd, html, att); } catch (er) { } });
+  else { try { mail(ADMIN, APP + " — [PREVIEW] Meeting video + transcript · " + dd, html + "<p style='background:#fff4e5;padding:8px 10px;border-radius:6px'><b>Preview mode:</b> nothing was shared. With MEET_LIVE = 1 these " + to.length + " people get it: " + esc(to.join(", ")) + "</p>"); } catch (er) { } }
+  log("automation", "meet183-recording", rec.getName() + " · " + to.length + " people" + (cfg.live ? " · shared " + shared : " (preview)") + (text ? " · transcript" : "") + (err ? " · share error" : ""));
   return to.length;
 }
 function meetSend183(f, items, day, cfg, PEOPLE, guess, rec) {
@@ -2528,7 +2545,7 @@ function meetJob183() {
       }
       /* the video: share it once the work list has gone out, or after 3 hours if there are no notes at all */
       if (g.rec && !done["r:" + key] && (done["k:" + key] || now - g.rec.getDateCreated().getTime() > 3 * 36e5)) {
-        try { meetRec183(g.rec, key, day, cfg, got); done[g.rec.getId()] = now; done["r:" + key] = now; } catch (e) { log("automation", "meet183-error", g.rec.getName() + " " + String(e)); }
+        try { meetRec183(g.rec, key, day, cfg, got, g.tr, g.gem); done[g.rec.getId()] = now; done["r:" + key] = now; } catch (e) { log("automation", "meet183-error", g.rec.getName() + " " + String(e)); }
       }
     });
   } catch (e) { log("automation", "meet183-error", String(e)); }
@@ -3156,6 +3173,8 @@ function watchdog200() {
   var P = props(), today = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
   if (P.getProperty("WD200_LAST") === today) return;
   var st = autoStatus167(), jobs = {}; (st.jobs || []).forEach(function (j) { jobs[j.action] = j; });
+  /* p325: newer versions of a job log under a new name (work-evening307, …) - count them for the old name too, else a false "stopped" mail */
+  (st.jobs || []).forEach(function (j) { var base = String(j.action || "").replace(/\d+$/, ""); if (base && base !== j.action && (!jobs[base] || Date.parse(j.last || 0) > Date.parse(jobs[base].last || 0))) jobs[base] = j; });
   var S = stale200(jobs); if (!S.length) return;
   P.setProperty("WD200_LAST", today);
   var f = function (s) { return s ? Utilities.formatDate(new Date(s), "Asia/Kolkata", "dd-MM-yyyy HH:mm") : "never"; };
@@ -3410,6 +3429,15 @@ function rec201Job() {
   try {
     var R = rc201Rows(), r = R.filter(function (x) { return x.status === "working" && Date.now() - new Date(x.done || x.at).getTime() > 40 * 6e4; })[0] || R.filter(function (x) { return x.status === "queued" || x.status === "working"; })[0];
     if (!r) return;
+    /* p330: the same Google Meet recorded by the ERP app on more than one PC → only the first copy is mailed */
+    if (/^Google Meet/.test(String(r.title || ""))) {
+      var a0 = new Date(r.at).getTime(), a1 = a0 + (Number(r.secs) || 0) * 1000;
+      var dup = R.filter(function (x) { if (x.id === r.id || !/^Google Meet/.test(String(x.title || "")) || ["done", "sent", "working", "queued"].indexOf(x.status) < 0) return false;
+        if (x.status === "queued" && String(x.id) > String(r.id)) return false;
+        var b0 = new Date(x.at).getTime(), b1 = b0 + (Number(x.secs) || 0) * 1000, ov = Math.min(a1, b1) - Math.max(a0, b0), sh = Math.min(a1 - a0, b1 - b0);
+        return sh > 0 && ov > sh * 0.5; })[0];
+      if (dup) { r.status = "duplicate"; r.err = "Same meeting as " + (dup.title || dup.id) + " (recorded on another PC) - not mailed again"; r.done = new Date(); rc201Save(r); return; }
+    }
     r.status = "working"; r.done = new Date(); rc201Save(r);
     var key = rc201Key(), people = rc201J(r.people, []), file = DriveApp.getFileById(r.fileId), S = rc201J(r.summary, null), names = people.map(function (p) { return p.name; }).join(", ");
     if (!key) { rc201Finish(r, file, people, null, "", "No GEMINI_KEY in Script properties - mailed the recording only."); return; }
@@ -4271,12 +4299,14 @@ function gemModel316(force) {
    job and the person presses Confirm. Jobs: open a page, add a lead (form opens filled), assign work (form opens filled), find a
    file (ERP records + the person's own Synology folders), summarise today's mails (Management / Admin only - the company Gmail).
    Same Gemini key and model as the recorder (gemModel316). Each person max 60 questions a day (ASK317_CAP). =============== */
-function gem317(prompt, json, maxTok) {
+function gem317(prompt, json, maxTok, deep) {
   var key = props().getProperty("GEMINI_KEY"); if (!key) throw "Ask Rivera AI needs the Gemini key (GEMINI_KEY) on the server";
   var main = props().getProperty("ASK_MODEL") || "gemini-3.5-flash-lite", big = props().getProperty("LG191_MODEL") || gemModel316();
   /* p319: chat uses the fast "lite" model first (answers in ~1 s; the big one is often busy - 503), then the big one, then the
      -latest names, so staff never see an error. Script property ASK_MODEL changes the first choice. */
-  var tries = [[main, 0], [big, 0], ["gemini-flash-lite-latest", 0], [main, 1500]], r = null, code = 0;
+  /* p326: thinking questions (plans, why, compare, letters, analysis, calculations) go to the bigger model first - better reasoning;
+     if it is busy the fast one answers, so staff never wait on an error */
+  var tries = deep ? [[big, 0], [main, 0], ["gemini-flash-latest", 0], [big, 2000]] : [[main, 0], [big, 0], ["gemini-flash-lite-latest", 0], [main, 1500]], r = null, code = 0;
   for (var k = 0; k < tries.length; k++) {
     if (tries[k][1]) Utilities.sleep(tries[k][1]);
     r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(tries[k][0]) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
@@ -4301,11 +4331,16 @@ function ask317(me, d) {
   var q = clean(d.q || "", 600); if (!q) throw "Type a question";
   var pages = (d.pages || []).slice(0, 220).map(function (x, i) { return i + ": " + clean(x[0] || "", 70) + (x[1] ? " (" + clean(x[1], 40) + ")" : ""); }).join("\n");
   var hist = (d.hist || []).slice(-6).map(function (h) { return (h.q ? "User: " + clean(h.q, 300) : "Assistant: " + clean(h.a, 300)); }).join("\n");
-  var prompt = "You are Ask Rivera, the assistant inside the Rivera ERP of Rivera Coil Manufacturing India Pvt Ltd and Rivera Coil Rewinding (Dindigul, Tamil Nadu) - makers of HT/LT motor and generator coils, Roebel bars and rewinding. " +
+  var prompt = "You are Ask Rivera, the assistant inside the Rivera ERP of Rivera Coil Manufacturing India Pvt Ltd and Rivera Coil Rewinding (Erode, Tamil Nadu)" + ". " + know325() + " - makers of HT/LT motor and generator coils, Roebel bars and rewinding. " +
     "Staff write in simple English, Tamil or Tanglish (Tamil in English letters). Answer in simple English (Tamil script only if they write Tamil script). " +
     "Be a full assistant like ChatGPT: answer ANY question - ERP how-to, engineering (motors, generators, coils, insulation, copper, testing, standards), business, maths, letters, e-mail drafts, translations, general knowledge. " +
     "Short questions get short answers; when they ask for a letter, mail, explanation or calculation give the full text (plain text, '- ' for lists, no # headings). " +
     "Never invent this company's own numbers, names, rates or records - for those say which ERP page has them.\n" +
+    /* p326: think like an experienced senior colleague, not a search box */
+    "HOW TO THINK: first understand what the person really needs (the goal behind the words) and who they are (their department). Think it through step by step in your head like an experienced Rivera manager / engineer who knows coil manufacturing, Indian industry, GST and the people here; " +
+    "use the company facts and the live ERP snapshot above. Then answer like a helpful senior colleague: the direct answer first, then the reason in one line, then the best next step (which ERP page or which person). " +
+    "When there are choices, recommend one and say why; point out a real risk or mistake if you see one (wrong rate, missing GST, late delivery, safety). For calculations show the working briefly and check the units. " +
+    "If the question is unclear, give your best answer for the most likely meaning and ask one short question at the end. Be warm and respectful (Sir / Madam when right), never robotic, never long-winded.\n" +
     "User: " + clean(me.name || "", 60) + " <" + me.email + ">" + (boss317(me) ? " (management)" : "") + ". Now on page: " + clean(d.page || "", 60) + ". Today: " + day + ".\n" +
     "Pages this user may open (index: name (module)):\n" + pages + "\n" + (hist ? "Conversation so far:\n" + hist + "\n" : "") +
     "Question: " + q + "\n\n" +
@@ -4318,7 +4353,8 @@ function ask317(me, d) {
     " {\"type\":\"image\",\"prompt\":\"detailed English description of the picture to draw\"} - when they ask to make / draw / generate a picture, poster, logo idea, diagram picture\n" +
     " {\"type\":\"cmd\",\"text\":\"one of these app commands, filled in\"} - app commands: \"leave tomorrow\" / \"leave on 2026-12-20 for 2 days reason ...\", \"permission 2 hours today\", \"salary certificate for NAME\", \"experience certificate for NAME\", \"offer letter for NAME\", \"buy 10 kg copper wire\" (indent), \"add asset ...\", \"my pending work\", \"mail to NAME about SUBJECT saying TEXT\", \"meeting tomorrow 11 am with NAMES about SUBJECT\", \"stock of ITEM\", \"courier docket NUMBER\"\n" +
     "}. Propose a job only when the user asks to do/add/give/find/open something; fill only fields the user said. You never do the job yourself: when you propose one, say what will happen and end with \"Press ✓ Confirm to do it.\" - never say it is already done, added, recorded or sent.";
-  var txt = gem317(prompt, true, 6000), j = {};
+  var deep326 = q.length > 140 || /\b(why|plan|strateg|compare|analy|best way|should (we|i)|improve|reduce|increase|calculat|design|draft|letter|mail to|email to|report|explain|difference|problem|issue|reason|suggest|advice|how (much|many|can we))\b/i.test(q);
+  var txt = gem317(prompt, true, 6000, deep326), j = {};
   try { j = JSON.parse(txt); } catch (e) { var m = String(txt).match(/\{[\s\S]*\}/); try { j = m ? JSON.parse(m[0]) : { answer: txt }; } catch (e2) { j = { answer: String(txt).slice(0, 800) }; } }
   var act = j.action && typeof j.action === "object" ? j.action : null;
   if (act && act.type === "mails" && !boss317(me)) act = null;
@@ -4375,6 +4411,8 @@ function img318(prompt) {
 }
 /* ✉ Ask by e-mail - timer every 10 minutes (askMail318Install, also started from installAutomation) */
 function askMail318() {
+  try { enqAuto325(); } catch (e325) { log("automation", "enq325-error", String(e325)); }   /* p325: customer enquiries auto-replied */
+  try { trkJob325(); } catch (t325) { log("automation", "trk325-error", String(t325)); }   /* p325: courier tracking every 3 h */
   var lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return;
   try {
     var team = {}; try { team62().forEach(function (u) { team[String(u.email).toLowerCase()] = u; }); } catch (e) { }
@@ -4582,3 +4620,133 @@ function db323Job() {
 }
 /** Admin: run once to file everything now and switch on the 30-minute filing (old data keeps going in batches) */
 function db323Now() { db323Ensure(); var r = db323Job(); Logger.log(JSON.stringify(r)); return r; }
+
+/* =============== p325: 🧠 Ask Rivera knows the company - fixed company profile (Script property COMPANY_PROFILE overrides) + a LIVE
+   snapshot of the ERP refreshed every 3 hours (enquiries, quotations, orders, purchase, people, work, copper) + how to use
+   India geography (states → districts) for sales. Nothing private like salaries, passwords or bank numbers goes into it. =============== */
+var KNOW325 = "COMPANY: Rivera Coil Manufacturing (India) Pvt Ltd and Rivera Coil Rewinding - Rivera Group of Companies, Erode, Tamil Nadu, India (website www.rivera.co.in). " +
+  "WHAT WE MAKE: coils for HT and LT motors, generators and alternators - diamond coils, half-bar coils, Roebel bars, main pole coils, equalizer coils, armature coils, field coils; complete rewinding and refurbishment of motors and generators; " +
+  "processes: conductor cutting, looping, stretching, taping (mica / glass tapes), moulding, shaping, SBC, VPI, electrical testing (IR, PI, HV / surge tests). Customers: power plants, steel, cement, sugar, mining, oil & gas, railways, motor and generator makers (BHEL, L&T-MHI and similar), repair shops, GeM / tenders. " +
+  "QUALITY: an Integrated Management System with a Master List of Documented Information (Doc IMS/D/03): QAP & ITP (QA/D/01, QA/R/01), master control plan (QA/D/02), incoming / in-process / final inspection reports (QA/R/06-08), electrical test report (QA/R/10), NCR, 8D/CAPA, COPQ; " +
+  "Production records: process flow charts (PRD/D/01-04), route card (PRD/R/01), trial & proto coil log, looping, stretching, taping, moulding, shaping and SBC logs (PRD/R/02-08); D&D: flow chart, FMEA, master list of drawings, bill of material, design input / review / verification / validation. " +
+  "DEPARTMENTS in the ERP: Sales & Marketing (enquiry → costing → quotation → follow-up → order), Lead Gen, Purchase (indent → RFQ → PO → dispatch tracking), Store (GRN, stock), Quality, Production (work update, coil process logs), Operations, Accounts & GST, HR & payroll, Admin, Tenders & GeM, Workshop, Management (MD cockpit). Files live on the Synology NAS (department folders, /Database).";
+function know325() {
+  var P = props(), base = P.getProperty("COMPANY_PROFILE") || KNOW325, live = "";
+  try { var c = JSON.parse(P.getProperty("ASK325_LIVE") || "{}"); if (!c.at || Date.now() - Date.parse(c.at) > 3 * 36e5) c = live325(); live = c.txt || ""; } catch (e) { }
+  return base + (live ? "\nLIVE ERP NOW (" + Utilities.formatDate(new Date(), "Asia/Kolkata", "dd-MM-yyyy HH:mm") + "): " + live : "") +
+    "\nSALES GEOGRAPHY: use your own knowledge of India - every state, its districts and industrial towns, the industries there (power plants, steel, cement, sugar, textiles, mining, ports) - to suggest where to find clients; for Tamil Nadu know all 38 districts. Do not invent phone numbers or e-mail addresses.";
+}
+function live325() {
+  var t = todayIST(), txt = [];
+  try { var L = rows62("lead").filter(function (l) { return ["won", "lost"].indexOf(l.stage) < 0; }); txt.push(L.length + " open enquiries / leads (follow-ups due today: " + L.filter(function (l) { return l.next && String(l.next).slice(0, 10) <= t; }).length + ")"); } catch (e) { }
+  try { var Q = rows62("dm184").filter(function (r) { return r.status === "waiting"; }); txt.push(Q.length + " quotations mailed and waiting for the customer's reply"); } catch (e) { }
+  try { var S = rows62("so").filter(function (o) { return ["closed", "cancelled", "draft"].indexOf(o.status) < 0; }); txt.push(S.length + " open sales orders" + (S.length ? " (latest: " + S.slice(-5).map(function (o) { return clean(o.customer || "", 40); }).join(", ") + ")" : "")); } catch (e) { }
+  try { var PO = rows62("po").filter(function (p) { return ["closed", "cancelled", "draft"].indexOf(p.status) < 0; }); txt.push(PO.length + " open purchase orders (" + PO.filter(function (p) { return p.ship && p.ship.docket; }).length + " with courier docket)"); } catch (e) { }
+  try { var E = rows62("emp").filter(function (e) { return !/left|resigned|inactive/i.test(e.status || ""); }); txt.push(E.length + " employees on roll"); } catch (e) { }
+  try { var W = rows62("wk").filter(function (x) { return ["done", "cancelled"].indexOf(x.status) < 0; }); txt.push(W.length + " open work items (" + W.filter(function (x) { return x.due && String(x.due).slice(0, 10) < t; }).length + " overdue)"); } catch (e) { }
+  try { var cu = JSON.parse(props().getProperty("CU266") || "{}"), qc = (cu.bme && cu.bme.items || []).filter(function (x) { return /cathod/i.test(x.name); })[0]; if (cu.lmeKg) txt.push("copper today: LME ₹" + Math.round(cu.lmeKg) + "/kg, India ₹" + Math.round((cu.india || {}).kg || 0) + "/kg" + (qc ? ", BME cathode ₹" + qc.rate + "/kg (rate for quotations, without GST)" : "")); } catch (e) { }
+  var o = { at: new Date().toISOString(), txt: txt.join("; ") + "." }; try { props().setProperty("ASK325_LIVE", JSON.stringify(o)); } catch (e) { } return o;
+}
+
+/* =============== p325: ✉ Customer enquiries answered by themselves - every ~10 minutes (with the Ask-by-mail timer) new mails in the
+   company inbox are read; the AI decides if it is a CUSTOMER ENQUIRY for coils / rewinding / motors / generators (not tenders,
+   suppliers, job seekers, newsletters, our own staff). For an enquiry: a professional reply goes at once (from the sales alias if
+   it is set up) with the quotation CC list (QUOTE_CC) - thanks them, says what Rivera does and asks for the name-plate / drawing /
+   quantity / delivery date - and the enquiry is added to Sales ▸ Leads (follow-up in 2 days). Same mail is never answered twice
+   (Gmail label "Rivera/Enquiry auto-replied"), at most 25 a day (ENQ_AUTO_CAP), ENQ_AUTO_OFF = 1 stops it. =============== */
+function enqAuto325() {
+  var P = props(); if (P.getProperty("ENQ_AUTO_OFF") === "1" || !P.getProperty("GEMINI_KEY")) return 0;
+  var run = Number(P.getProperty("ENQ325_RUN") || 0); if (Date.now() - run < 8 * 6e4) return 0; P.setProperty("ENQ325_RUN", String(Date.now())); /* one run at a time - never two replies */
+  var day = todayIST(), cnt = {}; try { cnt = JSON.parse(P.getProperty("ENQ325_CNT") || "{}"); } catch (e) { } if (cnt.d !== day) cnt = { d: day, n: 0 };
+  var cap = Number(P.getProperty("ENQ_AUTO_CAP") || 25); if (cnt.n >= cap) return 0;
+  var lab = GmailApp.getUserLabelByName("Rivera/Enquiry auto-replied") || GmailApp.createLabel("Rivera/Enquiry auto-replied");
+  var skip = GmailApp.getUserLabelByName("Rivera/Not enquiry") || GmailApp.createLabel("Rivera/Not enquiry");
+  var meAddr = String(props().getProperty("MAILBOX_ME") || "").toLowerCase(); /* the script's own Gmail is skipped by "-in:sent" and the fromUs check */
+  var ourDom = /@rivera\.co\.in$/i, robot = /noreply|no-reply|mailer-daemon|postmaster|notification|newsletter|gem\.gov\.in|anthropic\.com|google\.com|linkedin|indiamart|facebook|amazon/i;
+  var known = {}; [ADMIN, MGMT184, meAddr].concat(cc269()).forEach(function (a) { if (a) known[String(a).toLowerCase()] = 1; });
+  try { team62().forEach(function (u) { known[String(u.email).toLowerCase()] = 1; }); } catch (e) { }
+  try { rows62("po").forEach(function (p) { if (p.supplierEmail) known[String(p.supplierEmail).toLowerCase()] = 1; }); } catch (e) { }
+  var leads = rows62("lead"), add = [], done = 0;
+  GmailApp.search('in:inbox newer_than:2d -in:sent -label:"Rivera/Enquiry auto-replied" -label:"Rivera/Not enquiry" -category:promotions -category:social -category:updates', 0, 15).forEach(function (th) {
+    if (cnt.n >= cap) return;
+    var M = th.getMessages(), m = M[M.length - 1], from = String((m.getFrom().match(/<([^>]+)>/) || [0, m.getFrom()])[1]).trim().toLowerCase();
+    var fromUs = M.some(function (x) { var f = String((x.getFrom().match(/<([^>]+)>/) || [0, x.getFrom()])[1]).toLowerCase(); return ourDom.test(f) || known[f] && f !== from; });
+    if (ourDom.test(from) || robot.test(from) || known[from] || fromUs) { th.addLabel(skip); return; }
+    var body = m.getPlainBody().split(/\n(On .+wrote:|-----Original|From: )/)[0].replace(/\s+/g, " ").slice(0, 2500), sub = th.getFirstMessageSubject();
+    var j = {}; try { j = JSON.parse(gem317("You read one e-mail that arrived at an Indian company that makes HT/LT motor & generator coils, Roebel bars and does motor / generator rewinding. Decide if it is a CUSTOMER ENQUIRY / request for quotation or price for such products or services (or a related electrical repair need). " +
+      "NOT enquiries: tenders / GeM notices, supplier offers or quotations to us, invoices, payment mails, job applications, newsletters, spam, internal mails. Return JSON only: {\"enquiry\":true/false, \"company\":\"\", \"contact\":\"person name\", \"phone\":\"\", \"city\":\"\", \"need\":\"short description of what they want\"}.\nFrom: " + m.getFrom() + "\nSubject: " + sub + "\nBody: " + body, true, 400)); } catch (e) { return; }
+    if (!j.enquiry) { th.addLabel(skip); return; }
+    var name = clean(j.contact || String(m.getFrom()).replace(/<.*/, "").replace(/"/g, "").trim() || "Sir / Madam", 60), need = clean(j.need || sub, 200);
+    var tx = "Dear " + name + ",\n\nThank you for your enquiry" + (need ? " regarding " + need : "") + ". We have received it and our sales team is working on it.\n\n" +
+      "Rivera Coil Manufacturing (India) Pvt Ltd, Erode, makes HT/LT motor and generator coils - diamond coils, half-bar coils, Roebel bars, pole and field coils - and carries out complete motor and generator rewinding, with in-house electrical testing and quality documentation (QAP, inspection and test reports).\n\n" +
+      "To send you our best offer quickly, kindly share (whichever is available):\n1. Motor / generator name-plate details (kW / MW, voltage, rpm, make, frame)\n2. Coil or winding data / drawing / sample photos\n3. Quantity required\n4. Required delivery date and delivery location\n\n" +
+      "You will receive our quotation soon after we receive these details. For anything urgent, please reply to this mail.\n\nWith best regards,\nSales Team\nRivera Coil Manufacturing (I) Pvt Ltd\nErode, Tamil Nadu · www.rivera.co.in";
+    try { tx = fuAi325(tx, sub, body); } catch (e) { }
+    try {
+      m.reply(tx, from269({ htmlBody: html184(tx), cc: cc269().join(","), name: "Rivera Coil Manufacturing - Sales" }));
+      th.addLabel(lab); cnt.n++; done++;
+      var have = leads.concat(add).some(function (l) { return String(l.email || "").toLowerCase() === from && ["won", "lost"].indexOf(l.stage) < 0; });
+      if (!have) add.push({ kind: "lead", stage: "contacted", company: clean(j.company || from.split("@")[1] || "", 100), contact: name, phone: clean(j.phone || "", 30), email: from, city: clean(j.city || "", 60), need: need,
+        source: "Email enquiry (auto-replied)", owner: salesFrom257(), next: Utilities.formatDate(new Date(Date.now() + 2 * 864e5), "Asia/Kolkata", "yyyy-MM-dd"), created: new Date().toISOString(), lastAt: day,
+        log: [{ at: new Date().toISOString(), by: "automation@rivera", type: "Mail in", text: clean(sub + " - " + body, 400), dir124: "in" }, { at: new Date().toISOString(), by: "automation@rivera", type: "Auto reply", text: "Thank-you mail sent, asked for name-plate / drawing / qty / delivery (quotation CC list)", dir124: "out" }] });
+    } catch (e) { log("automation", "enq325-error", from + " " + String(e)); }
+  });
+  P.setProperty("ENQ325_CNT", JSON.stringify(cnt));
+  if (add.length) { try { recPut({ recs: add }, { email: "automation@rivera", name: "Enquiry auto-reply", role: "admin" }); } catch (e) { log("automation", "enq325-lead-error", String(e)); } }
+  if (done) log("automation", "enq325", done + " enquiries auto-replied · " + add.length + " new leads");
+  P.deleteProperty("ENQ325_RUN");
+  return done;
+}
+/* the fixed reply may be tailored by the AI to their need - no prices, dates or promises, else the fixed text goes */
+function fuAi325(tx, sub, body) {
+  var t = String(gem317("Improve this thank-you reply to a customer enquiry so it fits their need better. Keep it professional Indian business English, keep the numbered list and the exact signature. Do NOT add any price, delivery period, discount, guarantee or promise. Plain text only, 120-200 words.\nTheir subject: " + sub + "\nTheir mail: " + String(body).slice(0, 800) + "\n\nReply to improve:\n" + tx, false, 700) || "").trim();
+  return t && t.length > 300 && t.length < 2000 && t.indexOf("Rivera Coil Manufacturing (I) Pvt Ltd") >= 0 && !/₹|rs\.?\s?\d|\d+\s?%|discount/i.test(t) ? t : tx;
+}
+/** Admin: run once - lists the inbox mails of the last 7 days that the enquiry auto-reply would look at (nothing is sent) */
+function enqPreview325() { GmailApp.search('in:inbox newer_than:7d -in:sent -category:promotions -category:social', 0, 10).forEach(function (th) { var m = th.getMessages().pop(); Logger.log(m.getFrom() + " | " + th.getFirstMessageSubject()); }); }
+
+/* =============== p325: 📍 courier tracking inside the ERP - the server opens the courier's own tracking page, the AI reads the
+   latest status (booked / in transit / out for delivery / delivered), and the PO shows it. Every 3 hours (Mon-Sat 9-19, with the
+   Ask-by-mail timer) all POs in transit are checked by themselves; when one is DELIVERED, Store + Purchase (STORE_TO, else Admin)
+   get a mail to make the GRN. =============== */
+var TRK325 = [[/maruti|smile/i, function (n) { return ["https://shreemaruti.com/track-shipment/?awb=" + n, "https://clients.shreemaruti.com/track?awb=" + n]; }],
+  [/kpn/i, function (n) { return ["https://kpnexpress.in/tracking/?lrno=" + n, "https://www.kpnexpress.in/track?lr=" + n]; }],
+  [/dtdc/i, function (n) { return ["https://www.dtdc.in/trace.asp?strCnno=" + n]; }],
+  [/blue\s?dart/i, function (n) { return ["https://www.bluedart.com/web/guest/trackdartresultthirdparty?trackFor=0&trackNo=" + n]; }],
+  [/delhivery/i, function (n) { return ["https://www.delhivery.com/track/package/" + n]; }],
+  [/professional|tpc/i, function (n) { return ["https://www.tpcindia.com/Tracking2014.aspx?id=" + n + "&type=0&service=0"]; }],
+  [/\bst\b|s\.t\./i, function (n) { return ["https://stcourier.com/track/shipment?tracking_number=" + n]; }],
+  [/trackon/i, function (n) { return ["https://trackon.in/data/SingleShipment/?id=" + n]; }],
+  [/india\s?post|speed\s?post/i, function (n) { return ["https://www.indiapost.gov.in/_layouts/15/DOP.Portal.Tracking/TrackConsignment.aspx?id=" + n]; }]];
+function trk325(company, docket) {
+  var raw = String(docket || "").replace(/\s+/g, ""), n = encodeURIComponent(raw); if (!raw) throw "No docket number";
+  var h = TRK325.filter(function (x) { return x[0].test(company || ""); })[0], urls = (h ? h[1](n) : []).concat(["https://www.17track.net/en/track?nums=" + n]), tried = [];
+  for (var i = 0; i < urls.length; i++) {
+    try {
+      var r = UrlFetchApp.fetch(urls[i], { muteHttpExceptions: true, followRedirects: true, headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36" } });
+      var txt = String(r.getContentText() || "").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+      tried.push(urls[i].replace(/\?.*/, "") + " " + r.getResponseCode());
+      if (r.getResponseCode() !== 200 || txt.indexOf(raw) < 0 || txt.length < 200) continue;
+      var k = txt.indexOf(raw), part = txt.slice(Math.max(0, k - 1500), k + 3500);
+      var j = JSON.parse(gem317("This is text from a courier tracking page for docket " + raw + ". Return JSON only: {\"found\":true/false, \"status\":\"Booked|In transit|Reached destination|Out for delivery|Delivered|Returned|Not found\", \"last\":\"latest event in a few words\", \"place\":\"\", \"at\":\"date and time of the latest event\", \"delivered\":true/false}. If the page does not show this docket's events, found=false.\n\n" + part, true, 300));
+      if (j && j.found) { j.src = urls[i]; j.checked = new Date().toISOString(); return j; }
+    } catch (e) { tried.push(urls[i].replace(/\?.*/, "") + " error"); }
+  }
+  return { found: false, status: "Not readable", last: "The courier's site needs a browser - open it with the Track button", tried: tried, checked: new Date().toISOString(), src: urls[0] };
+}
+function trk325Api(me, d) {
+  if (d.op === "po") { var p = rows62("po").filter(function (x) { return x.id === d.id; })[0]; if (!p || !p.ship || !p.ship.docket) throw "This PO has no docket number"; var r = trk325(p.ship.company, p.ship.docket); trkSave325(p, r); return { ok: true, trk: r }; }
+  return { ok: true, trk: trk325(d.company, d.docket) };
+}
+function trkSave325(p, r) { try { var c = JSON.parse(JSON.stringify(p)); c.ship = c.ship || {}; c.ship.trk = r; recPut({ recs: [c] }, { email: "automation@rivera", name: "Courier tracking", role: "admin" }); } catch (e) { log("automation", "trk325-save", String(e)); } }
+function trkJob325() {
+  var P = props(), hr = Number(Utilities.formatDate(new Date(), "Asia/Kolkata", "H")); if (hr < 9 || hr > 19 || Utilities.formatDate(new Date(), "Asia/Kolkata", "u") === "7") return;
+  var last = Number(P.getProperty("TRK325_AT") || 0); if (Date.now() - last < 3 * 36e5 - 6e5) return; P.setProperty("TRK325_AT", String(Date.now()));
+  var L = rows62("po").filter(function (p) { return p.ship && p.ship.docket && !p.ship.arrivedAt && ["closed", "cancelled", "draft"].indexOf(p.status) < 0 && !(p.ship.trk && p.ship.trk.delivered); }).slice(0, 12), n = 0;
+  L.forEach(function (p) { try { var r = trk325(p.ship.company, p.ship.docket); trkSave325(p, r); n++;
+    if (r.delivered) mail(String(P.getProperty("STORE_TO") || ADMIN), "Delivered by courier: " + (p.no || "") + " · " + clean(p.supplier || "", 60), "<p>The courier shows PO <b>" + esc(p.no || "") + "</b> from <b>" + esc(p.supplier || "") + "</b> as <b>DELIVERED</b>" + (r.at ? " (" + esc(r.at) + (r.place ? ", " + esc(r.place) : "") + ")" : "") + ".</p><p>Please check the goods and make the GRN.</p>" + btn(link62("inw127"), "Open Inward tracker", "#02315B"));
+  } catch (e) { log("automation", "trk325-error", (p.no || "") + " " + String(e)); } });
+  if (n) log("automation", "trk325", n + " dockets checked");
+}
+/** Admin: run once - reads the tracking of every PO that has a docket now (shows what the ERP will see; nothing is mailed) */
+function trkTest325() { rows62("po").filter(function (p) { return p.ship && p.ship.docket && ["closed", "cancelled"].indexOf(p.status) < 0; }).slice(0, 6).forEach(function (p) { Logger.log((p.no || "") + " · " + p.ship.company + " " + p.ship.docket + " → " + JSON.stringify(trk325(p.ship.company, p.ship.docket))); }); }
