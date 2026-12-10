@@ -334,6 +334,7 @@ function installAutomation() {
   try { lgInstall191(); } catch (e) { } /* p191 */
   try { rec201Install(); meetLink201Install(); } catch (e) { } /* p201: recorder every 10 min + morning Meet link mail */
   try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
+  try { fuInstall184(); } catch (e) { } /* p332: 11:00 quotation follow-up timer always on (also picks up quotes mailed by hand) */
   try { cu266Install(); } catch (e) { } /* p266: copper rate every hour + morning mail */
   try { leadEve268Install(); } catch (e) { } /* p268: 6:45 PM sales leads report */
   try { fuInstall184(); } catch (e) { } /* p295: quotation follow-ups 11 AM - on from the start */
@@ -1040,7 +1041,8 @@ function api(d) {
   if (a === "fw296") return fw296(me, d); /* p296: 🏭 floor work update - pick the floor, tap your name, type your work */
   if (a === "dbHealth259") return dbHealth259(me); /* p259: 🩺 Data health - read only, Admin */
   if (a === "backup262") return backup262(me, d); /* p262: 💾 backup to Drive - Admin */
-  if (a === "autoFu331") return autoFuApi331(me, d); /* p331: 🔁 automatic supplier / customer reminders */
+  if (a === "autoFu331") return autoFuApi331(me, d);
+  if (a === "quoteScan332") { if (!(me.role === "admin" || me.email === ADMIN || me.role === "management")) throw "Admin / Management only"; return quoteScan332(); } /* p332 */ /* p331: 🔁 automatic supplier / customer reminders */
   if (a === "dmStop184") return dmStop184(me, d);
   if (a === "gemAlerts") {
     var gc = CacheService.getScriptCache(), hit = gc.get("gemAlerts");
@@ -1221,6 +1223,7 @@ function recCan(kind, me) {
   var P = userPages(me);
   if ((kind === "ph" || kind === "shs") && P.some(function (x) { return x === "dept.mgmt" || x === "san145" || x === "pan145"; })) return true; /* p149: Management charts */
   if (kind === "qtr" && P.some(function (x) { return /^(prod|tr148|quality|dept\.prod|dept\.quality)/.test(x); })) return true; /* p148 */
+  if (["bill", "spay"].indexOf(kind) >= 0 && (me.role === "management" || me.role === "finance" || P.some(function (x) { return /^(purchase|store|accounts|dept\.purchase|dept\.store|dept\.accounts|dept\.mgmt)/.test(x); }))) return true; /* p335: Purchase, Store and Management see supplier bills */
   if (["emp", "att", "sal", "leave"].indexOf(kind) >= 0 && (me.role === "management" || P.some(function (x) { return x === "dept.accounts" || x === "dept.mgmt"; }))) return true; /* p185: payroll (salary, PF, ESI) is with HR, Management and Accounts */
   if (P.length) { var pg = KIND_PAGE[kind]; if (!pg) return true; return P.some(function (x) { return x === pg || x.indexOf(pg + ".") === 0; }) || (kind === "item" || kind === "move") && P.some(function (x) { return /^jobs|^purchase/.test(x); }) || kind === "inv" && P.some(function (x) { return x.indexOf("purchase.so") === 0 || x.indexOf("purchase.dn") === 0; }) || kind === "fa" && P.some(function (x) { return x === "dept.quality" || x === "dept.store" || x === "dept.admin"; }) || kind === "po" && P.indexOf("dept.accounts") >= 0 || kind === "so" && (P.indexOf("dept.mgmt") >= 0 || P.indexOf("dept.accounts") >= 0); }
   var a = REC_ACCESS[kind]; return !a || a.indexOf(me.role) >= 0;
@@ -4838,3 +4841,86 @@ function autoFuApi331(me, d) {
 }
 var track187old331 = track187;
 track187 = function () { var r = track187old331.apply(this, arguments); try { autoFu331(false); } catch (e) { log("automation", "autofu-error", String(e).slice(0, 200)); } return r; };
+
+
+/* =============== p332: 📨 quotations mailed BY HAND from Gmail get the same automatic follow-up (owner 09-12-2026: "quote share
+   pannitu 2 day aach no reply → automatic professional reminder from sales, CC info + riveratap").
+   Before the 11:00 follow-up job (fu184) runs, the server looks in this Gmail's SENT mail of the last 10 days for a mail with a PDF
+   whose subject or file name says quotation / quote (not "offer" - HR offer letters must never get these), sent to a customer (not @rivera.co.in). Each such mail that the ERP
+   does not know yet is added to Quotation follow-up (kind dm184, source "gmail") - from then on fu184 does the rest as for quotes
+   sent from the ERP: reply → stopped + sales told; no reply → polite mail 2, 5, 9 days after, from sales@, CC info@ + riveratap,
+   with the same PDF; after 3 → "please call". Red-flag / approval rules are not touched (this only follows mails already sent).
+   Script property QUOTE_SCAN_OFF = 1 stops the Gmail pick-up; FU184_OFF = 1 stops all follow-ups; one quote: Stop in the page.
+   =============== */
+function quoteScan332() {
+  var P = props(); if (P.getProperty("QUOTE_SCAN_OFF") === "1" || P.getProperty("FU184_OFF") === "1") return { ok: true, off: true };
+  var known = {}; rows62("dm184").forEach(function (r) { if (r.thread) known[r.thread] = 1; });
+  var q = 'in:sent newer_than:10d has:attachment filename:pdf {subject:quotation subject:quote filename:quotation filename:quote} -subject:letter -subject:appointment -subject:salary -subject:"purchase order"';
+  var th = GmailApp.search(q, 0, 40), add = [], own = /@rivera\.co\.in$|riveratap/i, me332 = ""; try { me332 = String(Session.getEffectiveUser().getEmail() || "").toLowerCase(); } catch (e) { }
+  var sys = { email: "automation@rivera", name: "Quotation follow-up (auto)", role: "admin", status: "approved" };
+  th.forEach(function (t) {
+    try {
+      if (known[t.getId()] || add.length >= 20) return;
+      var ms = t.getMessages(), first = null;
+      for (var i = 0; i < ms.length; i++) { var m = ms[i], fr = String(m.getFrom()).toLowerCase(); if ((own.test(afuMail331(fr)) || (me332 && afuMail331(fr) === me332)) && m.getAttachments().some(function (a) { return /pdf/i.test(a.getContentType()); })) { first = m; break; } }
+      if (!first) return;
+      var to = mails184(String(first.getTo()).match(/[^<\s",;]+@[^>\s",;]+/g) || []).filter(function (e) { return !own.test(e); });
+      if (!to.length) return;
+      var cc = mails184(String(first.getCc() || "").match(/[^<\s",;]+@[^>\s",;]+/g) || []).filter(function (e) { return to.indexOf(e) < 0; });
+      var pdf = first.getAttachments().filter(function (a) { return /pdf/i.test(a.getContentType()); })[0], fn = pdf ? pdf.getName() : "";
+      var sub = String(first.getSubject() || ""); if (/offer letter|appointment|salary|purchase order|\bPO\b/i.test(sub)) return; var mm = (sub + " " + fn).match(/\b(?:RCM|RCR|RQ|QT|QTN|QUO|Q)[\/\-]?[A-Z0-9\/\-]*\d{2,}[A-Z0-9\/\-]*/i);
+      var dn = String(first.getTo()).split(",")[0].replace(/<.*$/, "").replace(/"/g, "").trim(), dom = to[0].split("@")[1] || "";
+      var party = dn && !/@/.test(dn) ? dn : dom.split(".")[0].replace(/^./, function (c) { return c.toUpperCase(); });
+      var by = afuMail331(first.getFrom());
+      add.push({ kind: "dm184", type: "quote", refKind: "gmail", refId: "", refNo: clean(mm ? mm[0] : sub, 60), party: clean(party, 120), contact: clean(dn, 80), to: to.slice(0, 6), cc: cc.concat([by]).slice(0, 8),
+        subject: clean(sub, 200), file: clean(fn, 100), thread: t.getId(), msgId: first.getId(), sentAt: first.getDate().toISOString(), sentBy: by, sentName: clean(String(first.getFrom()).replace(/<.*$/, "").replace(/"/g, ""), 60) || "Rivera Sales",
+        follow: true, fuCount: 0, status: "waiting", source: "gmail" });
+      known[t.getId()] = 1;
+    } catch (e) { log("automation", "quotescan-error", String(e).slice(0, 160)); }
+  });
+  if (add.length) recPut({ recs: add }, sys);
+  log("automation", "quotescan332", add.length + " hand-sent quotation(s) added to follow-up");
+  return { ok: true, added: add.length, refs: add.map(function (r) { return r.refNo + " → " + r.to.join(","); }) };
+}
+var fu184old332 = fu184;
+fu184 = function () { try { quoteScan332(); } catch (e) { log("automation", "quotescan-error", String(e).slice(0, 200)); } return fu184old332.apply(this, arguments); };
+try { AUTORUN167.fu184 = function () { return fu184(); }; } catch (e) { }
+
+/* =============== p333: ⚡ speed - every signed-in call used to read the WHOLE Users sheet and the WHOLE Sessions sheet (all old
+   sessions too) before doing anything. Now a checked sign-in is kept in the script cache for 5 minutes (key = hash of the token),
+   so most calls skip both sheet reads. Safe: the token's own expiry and "Admin only" are still checked on every call; any change
+   to a user or a session (approve / reject / sign out / role / status / password / delete user) clears all kept sign-ins at once;
+   password, user, session, login and "me" calls always use the full check. Script property AUTH_CACHE_OFF = 1 → old way
+   (kept sign-ins run out within 5 minutes). =============== */
+var AU333_ACT = "";
+function au333Bump() { try { CacheService.getScriptCache().put("au333v", String(Date.now()) + Math.random().toString(36).slice(2, 6), 21600); } catch (e) { } }
+var auth0_333 = auth;
+auth = function (t, needAdmin) {
+  if (/pw|pass|user|logout|session|login|verify|register|^me$/i.test(AU333_ACT)) return auth0_333(t, needAdmin);
+  var c = null, k = "", ver = "0";
+  try {
+    var p = String(t || "").split("."); if (p.length !== 2) return auth0_333(t, needAdmin);
+    c = CacheService.getScriptCache(); k = "au333:" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(t)));
+    var got = c.getAll(["au333v", k]); ver = got["au333v"] || "0";
+    if (got[k]) {
+      var o = JSON.parse(got[k]);
+      if (o && o.v === ver && Number(o.exp) >= Date.now() && o.u && o.u.status === "approved") { if (needAdmin && o.u.role !== "admin") throw "Admin only"; return o.u; }
+    }
+  } catch (e) { if (e === "Admin only") throw e; }
+  var u = auth0_333(t, needAdmin);
+  try {
+    if (c && k && props().getProperty("AUTH_CACHE_OFF") !== "1") {
+      var body = Utilities.newBlob(Utilities.base64DecodeWebSafe(String(t).split(".")[0] + "===".slice((String(t).split(".")[0].length + 3) % 4))).getDataAsString();
+      c.put(k, JSON.stringify({ v: ver, exp: Number(body.split("|")[1]) || 0, u: u }), 300);
+    }
+  } catch (e) { }
+  return u;
+};
+var saveUser0_333 = saveUser; saveUser = function () { var r = saveUser0_333.apply(this, arguments); au333Bump(); return r; };
+var saveSession0_333 = saveSession; saveSession = function () { var r = saveSession0_333.apply(this, arguments); au333Bump(); return r; };
+var api0_333 = api;
+api = function (d) {
+  AU333_ACT = String(d && d.action || "");
+  try { return api0_333(d); }
+  finally { if (/user|session|logout|pw|pass|login|verify|register|approve|reject/i.test(AU333_ACT)) au333Bump(); AU333_ACT = ""; }
+};
