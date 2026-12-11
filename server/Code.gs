@@ -4530,11 +4530,12 @@ var DB323 = {
   /* p336b: every other kind of ERP record is filed too */
   task: ["*", "Tasks"], rm: ["*", "Reminders"], cust: ["Sales", "Customers"], tenders: ["Sales", "Tenders"], results: ["Sales", "Tender results"], reg: ["Sales", "Quotation register"], srf307: ["Sales", "Service request forms"],
   copper: ["Purchase", "Copper rates"], insulation: ["Store", "Insulation stock"], manufacturing: ["Production", "Manufacturing"], vpi: ["Production", "VPI"], testing: ["Quality", "Testing"], ims328: ["Quality", "IMS documents"],
-  eval: ["HR", "Evaluations"], pf: ["HR", "PF & ESI"], cv: ["HR", "CV repository"], doc: ["Admin", "Documents"], doc133: ["Admin", "Documents"], template: ["Admin", "Templates"]
+  eval: ["HR", "Evaluations"], pf: ["HR", "PF & ESI"], cv: ["HR", "CV repository"], doc: ["Admin", "Documents"], doc133: ["Admin", "Documents"], template: ["Admin", "Templates"],
+  pd: ["HR", "Attendance punches"], shs: ["Sales", "Monthly sales summary"]
 };
 /* p336b: neat numbered department folders on the Synology (00 Common first) */
 var DEPT336 = { Common: "00 Common", Sales: "01 Sales", Purchase: "02 Purchase", Store: "03 Store", Production: "04 Production", Quality: "05 Quality", Finance: "06 Finance", HR: "07 HR", Operations: "08 Operations", Admin: "09 Admin", Marketing: "10 Marketing", Management: "11 Management", Others: "99 Others" };
-var DB336_SKIP = /^(vlt|sig|bank|backup\d*|nas\d*|cmt|sess.*|tok.*|cfg.*|set.*)$/i;
+var DB336_SKIP = /^(pp|vlt|sig|bank|backup\d*|nas\d*|cmt|sess.*|tok.*|cfg.*|set.*)$/i;
 function dept336(d) { d = db323Safe(d || "Others", 40); var k = Object.keys(DEPT336).filter(function (x) { return x.toLowerCase() === d.toLowerCase(); })[0]; return k ? DEPT336[k] : d; }
 function kind336(k) { return DB323[k] || (DB336_SKIP.test(k) ? null : ["Others", "Other records (" + k + ")"]); }
 var DB323_SKIP = /^(id|kind|del|data|row|_.*|token|hash|salt|pw|pass.*|sign|img|photo|scan|b64|html)$/i;
