@@ -75,7 +75,7 @@ jobs:
         run: |
           mkdir -p dist
           cp android/app/build/outputs/apk/full/release/app-full-release.apk dist/RiveraQuoteStudio.apk
-          cp dist/RiveraQuoteStudio.apk "dist/RiveraQuoteStudio-v1.0.${{ github.run_number }}.apk"
+          cp dist/RiveraQuoteStudio.apk "dist/RiveraQuoteStudio-v2.0.${{ github.run_number }}.apk"
           cp android/app/build/outputs/apk/courier/release/app-courier-release.apk dist/RiveraCourier.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -84,8 +84,8 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Rivera Quote Studio v1.0.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
+          name: Rivera ERP v2.0.${{ github.run_number }}
           make_latest: true
           body: |
             Android app for Rivera Quote Studio.
@@ -115,7 +115,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           npm install --no-audit --no-fund
-          npx electron-builder --win --publish never -c.extraMetadata.version=1.0.${{ github.run_number }}
+          npx electron-builder --win --publish never -c.extraMetadata.version=2.0.${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: RiveraQuoteStudio-windows
@@ -123,7 +123,7 @@ jobs:
       - name: Add to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
           files: |
             desktop/dist/RiveraQuoteStudio-Setup.exe
             desktop/dist/RiveraQuoteStudio-Setup.exe.blockmap

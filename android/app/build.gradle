@@ -14,7 +14,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode runNo
-        versionName "1.0.${runNo}"
+        versionName "2.0.${runNo}"
     }
 
     buildFeatures { buildConfig true }
