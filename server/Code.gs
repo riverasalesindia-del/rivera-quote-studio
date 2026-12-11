@@ -4533,6 +4533,8 @@ var DB323 = {
   eval: ["HR", "Evaluations"], pf: ["HR", "PF & ESI"], cv: ["HR", "CV repository"], doc: ["Admin", "Documents"], doc133: ["Admin", "Documents"], template: ["Admin", "Templates"],
   pd: ["HR", "Attendance punches"], shs: ["Sales", "Monthly sales summary"]
 };
+/* p336e: a second copy in the Purchase folder for the documents Purchase follows up (delivery notes, GRN, supplier bills, payments, gate passes, stock entries) */
+var ALSO336 = { dn: ["Purchase", "Delivery notes"], rn: ["Purchase", "Receipt notes (GRN)"], bill: ["Purchase", "Supplier bills"], spay: ["Purchase", "Supplier payments"], mg: ["Purchase", "Gate passes"], move: ["Purchase", "Stock entries"] };
 /* p336b: neat numbered department folders on the Synology (00 Common first) */
 var DEPT336 = { Common: "00 Common", Sales: "01 Sales", Purchase: "02 Purchase", Store: "03 Store", Production: "04 Production", Quality: "05 Quality", Finance: "06 Finance", HR: "07 HR", Operations: "08 Operations", Admin: "09 Admin", Marketing: "10 Marketing", Management: "11 Management", Others: "99 Others" };
 var DB336_SKIP = /^(pp|vlt|sig|bank|backup\d*|nas\d*|cmt|sess.*|tok.*|cfg.*|set.*)$/i;
@@ -4614,8 +4616,10 @@ function db323Job() {
     /* 1) records, newest first */
     var R = recRows().filter(function (r) { return kind336(r.kind) && r.del !== "1" && String(r.del) !== "true"; }).sort(function (a, b) { return String(b.at) < String(a.at) ? -1 : 1; });
     for (var k = 0; k < R.length && Date.now() - t0 < 240000; k++) {
-      var r = R[k], sig = String(r.at || ""); if (M[r.id] === sig) continue;
-      try { var o = recOut(r); if (o.del) continue; var p = db323Path(o, emps); if (!p) continue; db323Put(p.folder, db323Pdf(o, p)); mark(r.id, sig, p.folder + "/" + p.name); done++; }
+      var r = R[k], sig = String(r.at || "") + (ALSO336[r.kind] ? "|p336e" : ""); if (M[r.id] === sig) continue;
+      try { var o = recOut(r); if (o.del) continue; var p = db323Path(o, emps); if (!p) continue; var pdf = db323Pdf(o, p); db323Put(p.folder, pdf);
+        var a2 = ALSO336[r.kind]; if (a2) db323Put(p.folder.replace(db323Root() + "/" + dept336(p.dept) + "/" + p.type, db323Root() + "/" + dept336(a2[0]) + "/" + a2[1]), pdf.copyBlob().setName(p.name));
+        mark(r.id, sig, p.folder + "/" + p.name); done++; }
       catch (e) { fails++; log("automation", "db323-rec", r.kind + " " + r.id + ": " + String(e).slice(0, 150)); if (fails > 15) break; }
     }
     /* 2) uploaded files (kept as they are, with a proper name) */
