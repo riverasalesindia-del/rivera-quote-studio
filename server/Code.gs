@@ -4714,6 +4714,29 @@ function db336Refile() {
   props().deleteProperty("DOCS336"); db323Ensure(); common336Ensure();
   var r = db323Job(); try { common336Docs(true); } catch (e) { } r.root = db323Root(); Logger.log(JSON.stringify(r)); return r;
 }
+/** p336g - Admin: run once after the "Database" shared folder is made in DSM - MOVES the ERP filing (00 Common, 01 Sales … 99 Others,
+    _Old filing) from the old place (/IT/Database) into /Database and makes /Database the home for every new record. Nothing is deleted;
+    folders the ERP did not make stay where they are. */
+function db336Move(to) {
+  to = String(to || "/Database").replace(/\/+$/, ""); var P = props(), C = CacheService.getScriptCache(), out = { to: to };
+  var gi = nas271Call("api=SYNO.FileStation.List&version=2&method=getinfo&path=" + encodeURIComponent(JSON.stringify([to])));
+  if (!gi.files || !gi.files[0] || gi.files[0].code) throw "The ERP's Synology login cannot open " + to + " - give it Read/Write on that shared folder in DSM";
+  C.remove("DB336_ROOT|" + String(P.getProperty("DB_ROOT") || "").replace(/\/+$/, "")); C.remove("DB336_ROOT|");
+  var from = db323Root(); out.from = from;
+  if (from.toLowerCase() !== to.toLowerCase()) {
+    var L = (nas271Call("api=SYNO.FileStation.List&version=2&method=list&folder_path=" + encodeURIComponent(from) + "&limit=500").files || []).filter(function (f) { return f.isdir; }).map(function (f) { return f.name; });
+    var go = L.filter(function (n) { return /^\d\d /.test(n) || /^_Old filing/.test(n); }).map(function (n) { return from + "/" + n; });
+    out.left = L.filter(function (n) { return !(/^\d\d /.test(n) || /^_Old filing/.test(n)); });
+    if (go.length) {
+      var t = nas271Call("api=SYNO.FileStation.CopyMove&version=3&method=start&path=" + encodeURIComponent(JSON.stringify(go)) + "&dest_folder_path=" + encodeURIComponent(JSON.stringify(to)) + "&overwrite=true&remove_src=true");
+      for (var i = 0; i < 70; i++) { Utilities.sleep(4000); var st = nas271Call("api=SYNO.FileStation.CopyMove&version=3&method=status&taskid=" + encodeURIComponent(JSON.stringify(t.taskid))); if (st.finished) { out.status = { finished: true, processed: st.processed_num }; break; } }
+    }
+    out.moved = go;
+  }
+  P.setProperty("DB_ROOT", to); C.remove("DB336_ROOT|" + to); out.root = db323Root();
+  try { out.purchase = (nas271Call("api=SYNO.FileStation.List&version=2&method=list&folder_path=" + encodeURIComponent(to + "/" + DEPT336.Purchase) + "&limit=200").files || []).map(function (f) { return f.name; }); } catch (e) { out.purchase = String(e); }
+  log("automation", "db336Move", JSON.stringify(out).slice(0, 400)); Logger.log(JSON.stringify(out)); return out;
+}
 /** Admin: run once - tidy the Database: the old un-numbered folders of the first filing (Sales, Purchase, HR …) and the attendance punches
     that went to 99 Others are MOVED (not deleted) into "_Old filing (before 11-12-2026)". Folders the ERP did not make are left alone. */
 function tidy336() {
