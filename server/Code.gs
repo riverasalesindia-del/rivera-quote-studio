@@ -4722,7 +4722,7 @@ function db336Move(to) {
   var gi = nas271Call("api=SYNO.FileStation.List&version=2&method=getinfo&path=" + encodeURIComponent(JSON.stringify([to])));
   if (!gi.files || !gi.files[0] || gi.files[0].code) throw "The ERP's Synology login cannot open " + to + " - give it Read/Write on that shared folder in DSM";
   C.remove("DB336_ROOT|" + String(P.getProperty("DB_ROOT") || "").replace(/\/+$/, "")); C.remove("DB336_ROOT|");
-  var from = db323Root(); out.from = from;
+  var from = "/IT/Database"; out.from = from;   /* p336h: the first filing went to /IT/Database */
   if (from.toLowerCase() !== to.toLowerCase()) {
     var L = (nas271Call("api=SYNO.FileStation.List&version=2&method=list&folder_path=" + encodeURIComponent(from) + "&limit=500").files || []).filter(function (f) { return f.isdir; }).map(function (f) { return f.name; });
     var go = L.filter(function (n) { return /^\d\d /.test(n) || /^_Old filing/.test(n); }).map(function (n) { return from + "/" + n; });
