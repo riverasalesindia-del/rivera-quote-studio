@@ -27998,12 +27998,17 @@ try {
   const rows339 = k => all28("dc").filter(x => x.reg339 === k && !x.del).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.no || "").localeCompare(String(a.no || "")));
   const no339 = (k, d) => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7), s = m >= 4 ? y : y - 1, fy = `${String(s).slice(2)}-${String(s + 1).slice(2)}`; const n = Math.max(0, ...rows339(k).filter(x => String(x.no || "").includes(`/${fy}/`)).map(x => +String(x.no).split("/").pop() || 0)) + 1; return `${QR339[k].pre}/${fy}/${String(n).padStart(3, "0")}`; };
   const people339 = () => [...new Set(all28("emp").filter(e => e.status !== "left").map(e => e.name).filter(Boolean))].sort();
-  const kpis339 = () => { const t = todayISO(), y1 = addDays(t, -365), I = rows339("iir").filter(x => x.date >= y1), F = rows339("fir").filter(x => x.date >= y1);
+  const QT340 = () => { const c = all28("qcfg340").filter(x => !x.del).sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")))[0] || {}; return { iir: +c.iir || 2, fir: +c.fir || 98, cc: +c.cc || 7 }; };
+  const kpis339 = () => { const G = QT340(), t = todayISO(), y1 = addDays(t, -365), I = rows339("iir").filter(x => x.date >= y1), F = rows339("fir").filter(x => x.date >= y1);
     const rq = I.reduce((a, x) => a + (+x.qtyR || 0), 0), rj = I.reduce((a, x) => a + (+x.qtyRj || 0), 0), fp = F.length ? F.filter(x => x.result === "Pass").length / F.length * 100 : null;
     const N = (typeof ncrs175 === "function" ? ncrs175() : []), C = rows339("cc").filter(x => x.status !== "Closed"), A = rows339("ia").filter(x => x.status === "Planned");
     const k = (l, v, tone, sub) => `<div class="panel" style="padding:10px 12px;min-width:130px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.25rem;font-weight:800;${tone ? "color:" + tone : ""}">${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
-    return `<div class="row" style="gap:8px;flex-wrap:wrap;margin:0 0 12px">${k("Incoming rejection (12 m)", rq ? (rj / rq * 100).toFixed(1) + " %" : "—", rq && rj / rq > 0.02 ? "#b42318" : "#1a7f37", "objective ≤ 2 %")}${k("Final first-pass (12 m)", fp == null ? "—" : fp.toFixed(1) + " %", fp != null && fp < 98 ? "#b42318" : "#1a7f37", "objective ≥ 98 %")}
-      ${k("Open complaints", C.length, C.some(QR339.cc.late) ? "#b42318" : "", C.filter(QR339.cc.late).length ? C.filter(QR339.cc.late).length + " late" : "none late")}${k("Open NCRs", N.filter(x => x.status !== "Closed").length, N.some(x => typeof ncrLate175 === "function" && ncrLate175(x)) ? "#b42318" : "", N.filter(x => typeof ncrLate175 === "function" && ncrLate175(x)).length + " late")}${k("Audits planned", A.length, A.some(QR339.ia.late) ? "#b42318" : "", A.filter(QR339.ia.late).length + " overdue")}</div>`; };
+    return `<div class="row" style="gap:8px;flex-wrap:wrap;margin:0 0 12px">${k("Incoming rejection (12 m)", rq ? (rj / rq * 100).toFixed(1) + " %" : "—", rq && rj / rq * 100 > G.iir ? "#b42318" : "#1a7f37", `target ≤ ${G.iir} %`)}${k("Final first-pass (12 m)", fp == null ? "—" : fp.toFixed(1) + " %", fp != null && fp < G.fir ? "#b42318" : "#1a7f37", `target ≥ ${G.fir} %`)}
+      ${k("Open complaints", C.length, C.some(QR339.cc.late) ? "#b42318" : "", (C.filter(QR339.cc.late).length ? C.filter(QR339.cc.late).length + " late" : "none late") + ` · close in ${G.cc} days`)}${k("Open NCRs", N.filter(x => x.status !== "Closed").length, N.some(x => typeof ncrLate175 === "function" && ncrLate175(x)) ? "#b42318" : "", N.filter(x => typeof ncrLate175 === "function" && ncrLate175(x)).length + " late")}${k("Audits planned", A.length, A.some(QR339.ia.late) ? "#b42318" : "", A.filter(QR339.ia.late).length + " overdue")}${isAdmin28() || (typeof isMD141 === "function" && isMD141()) ? `<button type="button" class="btn ghost sm" data-qt340 style="align-self:center" title="Change the quality targets">🎯 Targets</button>` : ""}</div>`; };
+  addEventListener("click", async e => { const b = e.target.closest?.("[data-qt340]"); if (!b) return; e.preventDefault(); const G = QT340();
+    const a = prompt("Quality targets - incoming rejection max %, final first-pass min %, complaint close days (comma separated)", `${G.iir}, ${G.fir}, ${G.cc}`); if (!a) return;
+    const [i, f, c] = a.split(/[,\s]+/).map(Number); if (![i, f, c].every(x => x > 0)) { toast("Write three numbers, e.g. 2, 98, 7", "bad"); return; }
+    const old = all28("qcfg340")[0]; await save28(b, { ...(old || { kind: "qcfg340" }), iir: i, fir: f, cc: c, at: now62(), by: me28() }, "Quality targets saved"); render(); }, true);
   const raise339 = async (k, r) => { const Q = QR339[k]; if (!Q.bad(r) || typeof ncrNo175 !== "function") return 0;
     const lines = Q.many ? Q.many(r) : [null], have = new Set(typeof ncrs175 === "function" ? ncrs175().filter(x => x.from339 === r.id).map(x => x.line339 || "") : []), recs = [];
     lines.forEach(line => { if (have.has(line || "")) return; const d = todayISO(); recs.push({ kind: "dc", reg116: "ncr175", date: d, severity: "Major", status: "Open", due: addDays(d, 15), ...Q.ncr(r, line), ncrNo: "", from339: r.id, line339: line || "", by: me28() }); });
@@ -28011,7 +28016,7 @@ try {
     if (recs.length) { await save28(null, recs, `${recs.length} NCR${recs.length > 1 ? "s" : ""} raised`); }
     return recs.length; };
   const panel339 = (k, src) => {
-    const Q = QR339[k], P = people339(), r = src ? JSON.parse(JSON.stringify(src)) : { kind: "dc", reg339: k, date: todayISO(), ...(k === "cc" ? { status: "Open", severity: "Major", due: addDays(todayISO(), 7) } : {}), ...(k === "ia" ? { status: "Planned" } : {}) };
+    const Q = QR339[k], P = people339(), r = src ? JSON.parse(JSON.stringify(src)) : { kind: "dc", reg339: k, date: todayISO(), ...(k === "cc" ? { status: "Open", severity: "Major", due: addDays(todayISO(), QT340().cc) } : {}), ...(k === "ia" ? { status: "Planned" } : {}) };
     const fld = f => { const [key, l, ty, opt] = f; if (ty === "people") return field28([key, l, "list", P], r); if (ty === "list" && typeof opt === "function") { let o = []; try { o = opt(); } catch { } return field28([key, l, "list", o], r); } return field28(f, r); };
     const N = (typeof ncrs175 === "function" && r.id) ? ncrs175().filter(x => x.from339 === r.id) : [];
     const D = panel28({ title: (r.no ? r.no + " · " : "New ") + Q.one, chips: N.length ? `<span class="chip warn">${N.length} NCR</span>` : "",
@@ -28047,6 +28052,15 @@ try {
   if (QM) { const T = (QM.groups.Transactions ||= []); [["🔍 Incoming inspection", "q339iir", {}, "Check material from suppliers - rejections raise an NCR"], ["✅ Final inspection", "q339fir", {}, "Before dispatch - dimensions, electrical, visual, packing"], ["📣 Customer complaints", "q339cc", {}, "Owner, target date, reply - raises an NCR"], ["🗓 Internal audits", "q339ia", {}, "IMS audit plan and findings"]].reverse().forEach(c => { if (!T.some(x => x[1] === c[1])) { T.splice(1, 0, c); try { CARDMOD64.set(c, "quality"); } catch { } } }); }
   try { HELP110.unshift([/incoming inspection|final inspection|customer complaint|internal audit|quality objective/i, "Quality ▸ inspections, complaints, audits", "q339iir", {}, "Incoming / final inspection, customer complaints and internal audits - failures raise NCRs by themselves"]); } catch { }
 } catch (e) { console.warn("p339 quality", e); }
+
+/* p340: RIVERA ERP - Paperless · Faceless · Effortless (sign-in, side menu, module bar, browser title) */
+try {
+  const TAG340 = "Paperless · Faceless · Effortless";
+  document.head.insertAdjacentHTML("beforeend", `<style>.tag340{font:600 10.5px/1.3 Arial,sans-serif;letter-spacing:.08em;color:#E8711A;text-transform:uppercase;margin-top:3px}.auth-brand .tag340,.as32-brand .tag340{display:block}</style>`);
+  const put340 = root => { try { (root.querySelectorAll ? root : document).querySelectorAll(".auth-brand>div,.as32-brand>div").forEach(d => { if (!d.querySelector(".tag340")) d.insertAdjacentHTML("beforeend", `<span class="tag340">${TAG340}</span>`); }); } catch { } };
+  put340(document); new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.(".auth-brand,.as32-brand,.as32,.auth") || n.querySelector?.(".auth-brand,.as32-brand"))) put340(n); }).observe(document.body, { childList: true, subtree: true });
+  if (!/Effortless/.test(document.title)) document.title = document.title.replace(/^Rivera ERP/, "Rivera ERP · " + TAG340);
+} catch (e) { console.warn("p340 tag", e); }
 
 </script>
 </body>
