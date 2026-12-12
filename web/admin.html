@@ -1444,7 +1444,7 @@ function quoteBlocks(Q) {
   B.push({ t: [{ t: "Amount in words: ", b: true }, { t: amountInWords(Q.showGst ? t.grand : t.sub, cur, Q.incoterm || "EXW") }], before: 120 });
   if (Q.note) B.push({ t: [{ t: "Note: ", b: true }, { t: Q.note }] });
   B.push({ t: "TERMS AND CONDITIONS", b: true, sz: 11, color: "02315B", before: 160 });
-  Q.clauses.filter(c => c.on).forEach((c, i) => { B.push({ t: `${i + 1}. ${c.title.toUpperCase()}`, b: true, before: 80, after: 20 }); B.push({ t: c.body, ind: 280 }); });
+  Q.clauses.filter(c => c.on).forEach((c, i) => { B.push({ t: `${i + 1}. ${c.title.toUpperCase()}`, b: true, before: 80, after: 20 }); B.push({ t: plain339(c.body), ind: 280 }); });
   if (Q.bank) { const k = SETTINGS.bank; B.push({ t: "OUR BANK DETAILS", b: true, before: 120 }); B.push({ t: `Bank Name: ${k.name}\nAccount No: ${k.acc}\nAccount Type: ${k.type}\nIFSC Code: ${k.ifsc}\nMICR: ${k.micr}\nSWIFT Code: ${k.swift}\nBranch: ${k.branch}` }); }
   B.push({ t: "Hope our quotation is in line with your expectation and we look forward to your valuable Purchase Order.", before: 160 });
   B.push({ t: "For " + C.name + ",", b: true, before: 120, after: 600 });
@@ -1527,7 +1527,7 @@ async function quotePdf(Q) {
     P.text("Amount in words: " + amountInWords(Q.showGst ? t.grand : t.sub, cur, Q.incoterm || "EXW"), { bold: true, size: 9 });
     if (Q.note) P.text("Note: " + Q.note, { size: 8.8, color: P.GREY });
     P.gap(6); P.text("TERMS AND CONDITIONS", { bold: true, size: 10.5, color: P.NAVY, after: 4 });
-    Q.clauses.filter(c => c.on).forEach((c, i) => { P.text(`${i + 1}. ${c.title.toUpperCase()}`, { bold: true, size: 8.8, after: 0 }); P.text(c.body, { size: 8.5, indent: 12, after: 3 }); });
+    Q.clauses.filter(c => c.on).forEach((c, i) => { P.text(`${i + 1}. ${c.title.toUpperCase()}`, { bold: true, size: 8.8, after: 0 }); P.text(plain339(c.body), { size: 8.5, indent: 12, after: 3 }); });
     if (Q.bank) { const k = SETTINGS.bank; P.gap(4); P.text("OUR BANK DETAILS", { bold: true, size: 9 }); P.text(`Bank Name: ${k.name}   ·   Account No: ${k.acc}   ·   Account Type: ${k.type}\nIFSC: ${k.ifsc}   ·   MICR: ${k.micr}   ·   SWIFT: ${k.swift}   ·   Branch: ${k.branch}`, { size: 8.5 }); }
     P.gap(6); P.text("Hope our quotation is in line with your expectation and we look forward to your valuable Purchase Order.", { size: 9 });
     P.gap(8); P.text("For " + SETTINGS.company.name + ",", { bold: true }); P.gap(30); P.text(SETTINGS.company.signatory || "Authorized Signature");
@@ -2132,7 +2132,7 @@ function drawQLines() {
 }
 function drawClauses() {
   const Q = STATE.quote, el = $("#clauses"); if (!el) return;
-  el.innerHTML = Q.clauses.map((c, i) => `<div class="clause"><input type="checkbox" data-p="clauses.${i}.on" ${c.on ? "checked" : ""} aria-label="Include clause"><div class="stack" style="gap:6px;min-width:0"><div class="row" style="flex-wrap:nowrap"><input type="text" data-p="clauses.${i}.title" value="${esc(c.title)}"><button class="btn ghost sm" data-cup="${i}" aria-label="Move up">↑</button><button class="btn ghost sm" data-cdel="${i}" aria-label="Delete clause">${icon("x")}</button></div><textarea data-p="clauses.${i}.body" rows="3">${esc(c.body)}</textarea></div></div>`).join("");
+  el.innerHTML = Q.clauses.map((c, i) => `<div class="clause"><input type="checkbox" data-p="clauses.${i}.on" ${c.on ? "checked" : ""} aria-label="Include clause"><div class="stack" style="gap:6px;min-width:0"><div class="row" style="flex-wrap:nowrap"><input type="text" data-p="clauses.${i}.title" value="${esc(c.title)}"><button class="btn ghost sm" data-cup="${i}" aria-label="Move up">↑</button><button class="btn ghost sm" data-cdel="${i}" aria-label="Delete clause">${icon("x")}</button></div><div class="row tb339" style="gap:4px;flex-wrap:wrap"><button type="button" class="btn ghost sm" data-mk339="**" title="Bold the selected words"><b>B</b> Bold</button><button type="button" class="btn ghost sm" data-mk339="==" title="Highlight the selected words"><mark style="padding:0 3px">H</mark> Highlight</button><button type="button" class="btn ghost sm" data-mk339="x" title="Remove bold / highlight from the selected words">Clear</button><span class="small muted">select words, then tap</span></div><textarea data-p="clauses.${i}.body" rows="3">${esc(c.body)}</textarea></div></div>`).join("");
   $$("[data-cdel]", el).forEach(b => b.onclick = () => { Q.clauses.splice(+b.dataset.cdel, 1); drawClauses(); drawPaper(); });
   $$("[data-cup]", el).forEach(b => b.onclick = () => { const i = +b.dataset.cup; if (!i) return; [Q.clauses[i - 1], Q.clauses[i]] = [Q.clauses[i], Q.clauses[i - 1]]; drawClauses(); drawPaper(); });
 }
@@ -7415,7 +7415,7 @@ VIEWS.hr = v => {
     const dirty = {}, mark = (btn, code) => { btn.textContent = code || "·"; btn.className = "at29 " + code; (dirty[btn.dataset.ae] ||= {})[btn.dataset.ad] = code; $("#at29s").disabled = false; const D = { ...attDays29(btn.dataset.ae, mm), ...dirty[btn.dataset.ae] }; $(`[data-pd="${btn.dataset.ae}"]`).innerHTML = `<b>${attSum29(D).paid}</b>`; };
     $$("[data-ae]", v).forEach(b => b.onclick = () => { const cur = b.textContent === "·" ? "" : b.textContent, i = ATT_CODES.indexOf(cur); mark(b, ATT_CODES[(i + 1) % ATT_CODES.length]); });
     $("#at29all").onclick = () => { const d = todayISO().slice(8, 10); if (todayISO().slice(0, 7) !== mm) return toast("Switch to this month first", "bad"); $$(`[data-ad="${d}"]`, v).forEach(b => { if (!b.textContent.trim() || b.textContent === "·") mark(b, "P"); }); };
-    $("#at29s").onclick = async e => { const recs = Object.entries(dirty).map(([emp, ch]) => { const a = attRec29(emp, mm) ? { ...attRec29(emp, mm) } : { kind: "att", emp, month: mm, days: {} }; a.days = { ...attDays29(emp, mm), ...(a.days || {}), ...ch }; return a; }); if (await save28(e.target, recs, "Attendance saved")) render(); };
+    $("#at29s").onclick = async e => { const recs = Object.entries(dirty).map(([emp, ch]) => { const a = attRec29(emp, mm) ? { ...attRec29(emp, mm) } : { kind: "att", emp, month: mm, days: {} }; a.days = { ...attDays29(emp, mm), ...(a.days || {}), ...ch }; a.man = { ...(a.man || {}) }; Object.keys(ch).forEach(k => { a.man[k] = me28(); }); return a; }); /* p339: days typed by hand are remembered (a.man) - the fingerprint auto-fill never overwrites them */ if (await save28(e.target, recs, "Attendance saved")) render(); };
   }
   if (U.hr === "pay") {
     const ex = JSON.parse(JSON.stringify(sal?.extra || {}));
@@ -15029,7 +15029,7 @@ async function fillGrid89(mm, btn) {
   const last = new Date(+mm.slice(0, 4), +mm.slice(5, 7), 0).getDate();
   for (const e of E) {
     const cur = { ...attDays29(e.id, mm) }, ch = {};
-    for (let d = 1; d <= last; d++) { const dd = String(d).padStart(2, "0"), iso = `${mm}-${dd}`; if (iso > today) break; if (["L", "WO", "HO"].includes(cur[dd])) continue;
+    for (let d = 1; d <= last; d++) { const dd = String(d).padStart(2, "0"), iso = `${mm}-${dd}`; if (iso > today) break; if (["L", "WO", "HO"].includes(cur[dd])) continue; if ((attRec29(e.id, mm)?.man || {})[dd]) continue;
       const p = P.find(x => x.day === iso && empOfPd89(x, [e]) === e);
       if (p) { const h = hrs89(p), both = p.out && p.out !== p.in && h > 0.05, code = !both ? (iso < todayISO() ? "A" : "P") : h < 4.5 ? "H" : "P"; if (cur[dd] !== code) ch[dd] = code; }
       else if (iso < today && new Date(iso + "T00:00:00").getDay() !== 0 && !cur[dd] && all28("pd").some(x => x.day === iso)) ch[dd] = "A"; }
@@ -15946,6 +15946,21 @@ const QCSS99 = `.q99{font-family:"Times New Roman",Georgia,serif;font-size:12.5p
 .q99 .lh img{width:100%;display:block}.q99 .top{display:flex;justify-content:space-between;font-weight:700;margin:12px 0}.q99 .to{font-weight:700;margin:0 0 10px}.q99 table.it{width:100%;border-collapse:collapse;margin:8px 0}.q99 .it th{background:#0B2A5B;color:#fff;font-weight:700;padding:7px 6px;border:1px solid #0B2A5B}.q99 .it td{border:1px solid #333;padding:6px}.q99 .n{text-align:right;white-space:nowrap}
 .q99 .aw{color:#1a8a3a;font-weight:700}.q99 h4{color:#0B2A5B;font-size:12.5px;margin:12px 0 3px}.q99 ul{margin:2px 0 0 18px;padding:0}.q99 li{margin:3px 0}.q99 .bank{border-collapse:collapse;margin:14px 0;min-width:360px}.q99 .bank td{border:1px solid #0B2A5B;padding:5px 10px}.q99 .bank tr:first-child td{background:#0B2A5B;color:#fff;font-weight:700}
 .q99 .close{color:#1a8a3a;font-weight:700;margin-top:14px}.q99 .ft img{width:100%;display:block;margin-top:14px}`;
+/* p339: quotation T&C - sales can bold (**words**) or highlight (==words==) any part of a clause */
+function rich339(s) { const out = []; String(s || "").split(/(\*\*[^*]+?\*\*|==[^=]+?==)/).forEach(p => { if (!p) return; if (/^\*\*[\s\S]+\*\*$/.test(p)) out.push([p.slice(2, -2), true, false]); else if (/^==[\s\S]+==$/.test(p)) out.push([p.slice(2, -2), true, true]); else out.push([p, false, false]); }); return out; }
+const plain339 = s => String(s || "").replace(/\*\*([^*]+?)\*\*/g, "$1").replace(/==([^=]+?)==/g, "$1");
+const richHtml339 = h => String(h || "").replace(/\*\*([^*<>]+?)\*\*/g, "<b>$1</b>").replace(/==([^=<>]+?)==/g, '<mark style="background:#fff200;color:#000;font-weight:700;padding:0 2px">$1</mark>');
+addEventListener("click", e => {
+  const b = e.target.closest?.("[data-mk339]"); if (!b) return; e.preventDefault();
+  const ta = b.closest(".stack")?.querySelector("textarea"); if (!ta) return;
+  let a = ta.selectionStart, z = ta.selectionEnd, v = ta.value, m = b.dataset.mk339;
+  if (a === z) { toast("Select the words first, then tap " + (m === "**" ? "Bold" : m === "==" ? "Highlight" : "Clear")); ta.focus(); return; }
+  while (a < z && /\s/.test(v[a])) a++; while (z > a && /\s/.test(v[z - 1])) z--;
+  const sel = v.slice(a, z), clean = plain339(sel);
+  const rep = m === "x" ? clean : m + clean + m;
+  ta.value = v.slice(0, a) + rep + v.slice(z); ta.focus(); ta.setSelectionRange(a, a + rep.length);
+  ta.dispatchEvent(new Event("input", { bubbles: true })); ta.dispatchEvent(new Event("change", { bubbles: true }));
+}, true);
 function quoteHtml99(Q, forPrint) {
   const C = SETTINGS.company, cur = Q.currency, t = quoteTotals(Q), k = SETTINGS.bank || {}, head = !forPrint && LHD86.head ? `<div class="lh"><img src="${LHD86.head}" alt="Rivera letterhead"></div>` : (!forPrint ? `<div class="lh" style="display:flex;gap:12px;align-items:center;border-bottom:3px solid #FE6902;padding-bottom:8px"><img src="${esc(brandLogo())}" style="width:60px"><b style="color:#02315B;font-size:17px">${esc(C.name)}</b></div>` : "");
   const bullets = s => { const L = String(s || "").split(/\n+|•\s*/).map(x => x.trim()).filter(Boolean); return L.length > 1 ? `<ul>${L.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<ul><li>${esc(L[0] || "")}</li></ul>`; };
@@ -16316,7 +16331,7 @@ async function quoteDocx105(Q) {
   B.push(P(R("TERMS AND CONDITIONS:", { b: true }), { after: 120 }));
   Q.clauses.filter(c => c.on).forEach((c, i) => {
     B.push(P(R(`${i + 1}. ${c.title.toUpperCase()}:`, { b: true, color: HEAD }), { before: 120, after: 60 }));
-    String(c.body || "").split(/\n+|•\s*/).map(s => s.trim()).filter(Boolean).forEach(s => B.push(P([R("•", { sz: 12 }), R("\t" + s)], { ind: 'w:left="720" w:hanging="360"', tabs: '<w:tab w:val="left" w:pos="720"/>', after: 80 })));
+    String(c.body || "").split(/\n+|•\s*/).map(s => s.trim()).filter(Boolean).forEach(s => B.push(P([R("•", { sz: 12 }), R("\t"), ...rich339(s).map(([t, b, h]) => h ? R(t, { b: true }).replace("<w:rPr>", '<w:rPr><w:highlight w:val="yellow"/>') : R(t, { b }))], { ind: 'w:left="720" w:hanging="360"', tabs: '<w:tab w:val="left" w:pos="720"/>', after: 80 })));
   });
   if (k.acc) {
     const bw = [2600, 3400]; let bt = `<w:tbl><w:tblPr><w:tblW w:w="6000" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${bw.map(w => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid><w:tr>${TC("OUR BANK DETAILS", 6000, { span: 2, b: true, fill: NAVY, color: "FFFFFF" })}</w:tr>`;
@@ -18422,7 +18437,7 @@ async function autoAtt122(force) {
         const cur = { ...attDays29(e.id, mm) }, ch = {};
         for (let d = 1; d <= last; d++) {
           const dd = String(d).padStart(2, "0"), iso = `${mm}-${dd}`; if (iso > today) break;
-          if (["L", "WO", "HO", "CL", "SL", "EL", "OD"].includes(cur[dd])) continue;
+          if (["L", "WO", "HO", "CL", "SL", "EL", "OD"].includes(cur[dd])) continue; if ((attRec29(e.id, mm)?.man || {})[dd]) continue;
           const p = P.find(x => x.day === iso && empOfPd89(x, [e]) === e);
           if (p) { const h = hrs89(p), both = p.out && p.out !== p.in && h > 0.05, code = !both ? (iso < todayISO() ? "A" : "P") : h < 4.5 ? "H" : "P"; if (cur[dd] !== code && (cur[dd] === "" || cur[dd] === "A" || cur[dd] === "P" || cur[dd] === "H" || cur[dd] == null)) ch[dd] = code; }
           else if (iso < today && new Date(iso + "T00:00:00").getDay() !== 0 && !cur[dd] && devDays.has(iso)) ch[dd] = "A";
@@ -21947,8 +21962,8 @@ try {
   setTimeout(() => { try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch { } }, 15000);
 } catch (e) { console.warn("p164 fast", e); }
 
-/* (3) PO print: one page */
-try {
+/* (3) PO print: one page - p339: retired; it zoomed the whole sheet, letterhead included (that made the letterhead narrow). p339 fits only the body. */
+if (false) try {
   const _pp = poPrint85;
   poPrint85 = async function (r) {
     const _p = printHtml28;
@@ -26983,6 +26998,10 @@ try {
   }
 
   /* ---------- 4) + 5) Offer letters and exit formalities - Rivera Group of Companies format ---------- */
+  var coBand339 = c => /rewind/i.test(c || "") ? `<b>RIVERA COIL REWINDING</b><span>A Rivera Group company</span><small>GSTIN ${CORCR95.gst}</small>`
+    : /manufactur/i.test(c || "") ? `<b style="font-size:15.5px;letter-spacing:.05em;white-space:nowrap">RIVERA COIL MANUFACTURING (I) PVT. LTD.</b><span>A Rivera Group company</span><small>CIN ${CO85.cin} &nbsp;·&nbsp; GSTIN ${CO85.gst}</small>`
+    : `<b>RIVERA GROUP OF COMPANIES</b><span>Rivera Coil Manufacturing (I) Pvt. Ltd. &nbsp;|&nbsp; Rivera Coil Rewinding</span>`;
+  var coFoot339 = c => `<b>${esc(/rewind/i.test(c || "") ? "RIVERA COIL REWINDING" : /manufactur/i.test(c || "") ? "RIVERA COIL MANUFACTURING (I) PVT. LTD." : "RIVERA GROUP OF COMPANIES")}</b><br>${esc(CO85.foot)}<br>${esc(CO85.foot2)}`;
   {
     const CO7 = ["Rivera Group of Companies", "Rivera Coil Manufacturing (I) Pvt. Ltd.", "Rivera Coil Rewinding"];
     const ADDR7 = "191/1, Perundurai Main Road, Opp. Veerappampalayam By-Pass Road, Thindal (Post), Erode – 638 012, Tamil Nadu";
@@ -26992,13 +27011,13 @@ try {
     const shell = (r, title, inner0) => { const S = sigImg(), ai = inner0.indexOf('<div class="rg7acc">'), inner = ai >= 0 ? inner0.slice(0, ai) : inner0, acc = ai >= 0 ? inner0.slice(ai) : "";
       const key = /offer|appointment/i.test(title) ? [["Position", r.position], ["Department", r.dept], ["Company", r.company || CO7[0]], ["Work location", r.location || "Erode"], ["Date of joining", dLong(r.start)], ["Reporting to", r.reportTo], ["Probation", r.probation], ["Working hours", r.hours]].filter(x => x[1]) : [];
       return `<div class="rg7"><img class="rg7wm" src="${LOGO89}" alt="">
-        <div class="rg7band"><div class="rg7lg"><img src="${LOGO89}" alt=""></div><div class="rg7bt"><b>RIVERA GROUP OF COMPANIES</b><span>Rivera Coil Manufacturing (I) Pvt. Ltd. &nbsp;|&nbsp; Rivera Coil Rewinding</span></div><div class="rg7tag">Coils · Rewinding · Overhauling<br>Generators & Motors</div></div>
+        <div class="rg7band"><div class="rg7lg"><img src="${LOGO89}" alt=""></div><div class="rg7bt">${coBand339(r.company)}</div><div class="rg7tag">Coils · Rewinding · Overhauling<br>Generators & Motors</div></div>
         <div class="rg7ct">${ADDR7} &nbsp;·&nbsp; +91 90039 83393 &nbsp;·&nbsp; hr@rivera.co.in &nbsp;·&nbsp; www.rivera.co.in</div>
         <div class="rg7m"><span><small>Ref.</small> ${esc(r.no || "—")}</span><span><small>Date</small> ${esc(dLong(r.date || todayISO()))}</span></div>
         <div class="rg7t"><span>${title}</span></div>
         ${key.length ? `<div class="rg7k">${key.map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join("")}</div>` : ""}${inner}
-        <div class="rg7s"><p>For <b>${esc(r.company || CO7[0])}</b>,</p><div class="rg7si">${S.seal ? `<img src="${S.seal}" alt="" style="height:74px;opacity:.9">` : ""}${S.p ? `<img src="${S.p}" alt="" style="max-height:56px;max-width:190px">` : ""}</div><p class="rg7sn"><b>${SIGN7.name}</b><br>${SIGN7.desig}<br><small>Rivera Group of Companies</small></p></div>${acc}
-        <div class="rg7f"><span>Rivera Group of Companies</span><span>Erode · Tamil Nadu · India</span><span>www.rivera.co.in</span></div></div>`; };
+        <div class="rg7s"><p>For <b>${esc(r.company || CO7[0])}</b>,</p><div class="rg7si">${S.seal ? `<img src="${S.seal}" alt="" style="height:74px;opacity:.9">` : ""}${S.p ? `<img src="${S.p}" alt="" style="max-height:56px;max-width:190px">` : ""}</div><p class="rg7sn"><b>${SIGN7.name}</b><br>${SIGN7.desig}<br><small>${esc(r.company || CO7[0])}</small></p></div>${acc}
+        <div class="rg7f">${coFoot339(r.company)}</div></div>`; };
     const CSS7 = `<style>.rg7{position:relative;font:13px/1.65 Arial,Helvetica,sans-serif;color:#1d2530;overflow:hidden}.rg7wm{position:absolute;left:50%;top:46%;width:340px;transform:translate(-50%,-50%);opacity:.03;pointer-events:none}
       .rg7band{display:flex;align-items:center;gap:14px;background:linear-gradient(100deg,#02315B 0%,#0b4f8a 70%,#E8711A 140%);background-color:#02315B;color:#fff;border-radius:10px;padding:12px 16px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
       .rg7lg{background:#fff;border-radius:50%;width:58px;height:58px;display:flex;align-items:center;justify-content:center;flex:none}.rg7lg img{width:46px;height:auto}.rg7bt{flex:1}.rg7bt b{display:block;font-size:20px;letter-spacing:.12em}.rg7bt span{display:block;font-size:11.5px;color:#ffd2b0;font-weight:700;letter-spacing:.02em}.rg7tag{text-align:right;font-size:10px;line-height:1.4;opacity:.9;letter-spacing:.04em;text-transform:uppercase}
@@ -27010,7 +27029,8 @@ try {
       .rg7 ol{padding-left:20px;margin:8px 0}.rg7 li{margin:4px 0}.rg7 li::marker{color:#E8711A;font-weight:700}
       .rg7s{margin-top:20px;page-break-inside:avoid}.rg7si{height:72px;display:flex;align-items:flex-end;gap:12px}.rg7sn{margin:2px 0 0;border-top:1px solid #9aa5b1;display:inline-block;padding-top:4px;min-width:230px}.rg7sn small{color:#8592a3}
       .rg7acc{margin-top:18px;border:1.5px dashed #9aa5b1;border-radius:8px;padding:10px 14px;page-break-inside:avoid;background:#fcfcfd}
-      .rg7f{margin-top:22px;display:flex;justify-content:space-between;border-top:3px solid #02315B;padding-top:6px;font-size:10px;color:#5b6b80;letter-spacing:.04em}</style>`;
+      .rg7f{margin-top:22px;border-top:3px solid #02315B;padding-top:6px;font-size:9.8px;line-height:1.5;color:#5b6b80;letter-spacing:.02em;text-align:center}.rg7f b{color:#02315B;letter-spacing:.06em}
+      .rg7bt small{display:block;font-size:10px;color:#dbe6f3;letter-spacing:.03em;margin-top:2px}</style>`;
     const payTable = r => { const b = [["Basic", r.basic], ["HRA", r.hra], ["Other allowances", r.allow]].filter(x => N7(x[1])); const g = N7(r.gross) || b.reduce((s, x) => s + N7(x[1]), 0);
       return g ? `<table><tr><th>Salary component</th><th style="text-align:right">Per month (₹)</th></tr>${b.map(([l, x]) => `<tr><td>${l}</td><td style="text-align:right">${F7(N7(x), 0)}</td></tr>`).join("")}<tr><td><b>Gross salary</b></td><td style="text-align:right"><b>${F7(g, 0)}</b></td></tr>${N7(r.ctc) ? `<tr><td>Cost to company (per year)</td><td style="text-align:right">${F7(N7(r.ctc), 0)}</td></tr>` : ""}</table><p class="small" style="font-size:11.5px">PF and ESI are deducted as per law where applicable.</p>` : ""; };
     const LET7 = {
@@ -27043,7 +27063,8 @@ try {
         <p>This is to certify that <b>${esc(r.salut)} ${esc(r.name)}</b>${r.code ? ` (Emp. code ${esc(r.code)})` : ""} was employed with <b>${esc(r.company || CO7[0])}</b>, Erode, as <b>${esc(r.position || "")}</b>${r.dept ? ` in the ${esc(r.dept)} department` : ""} from <b>${esc(dLong(r.doj))}</b> to <b>${esc(dLong(r.lwd))}</b>.</p>
         <p>During this period ${r.salut === "Mr." ? "his" : "her"} conduct and performance were found to be ${esc(r.conduct || "good")}.</p><p>We wish ${r.salut === "Mr." ? "him" : "her"} all the best in future endeavours.</p>` }
     };
-    const html7 = (type, r) => CSS7 + shell(r, LET7[type].t, LET7[type].body(r));
+    /* p339: offer / appointment / relieving / experience letters print in their OWN corporate format - never on the letterhead */
+    const html7 = (type, r) => `<!--nolh--><style>@page{size:A4;margin:12mm 14mm 12mm}</style>` + CSS7 + shell(r, LET7[type].t, LET7[type].body(r));
     const mailIt = async (btn, type, r, toGiven) => {
       const to = toGiven || await ask313(`Email the ${LET7[type].t.toLowerCase()}`, r.email || "", { label: "Email address", type: "email", ok: "Send", icon: "✉️" }); if (!to) return; btn.disabled = true; const t0 = btn.textContent; btn.textContent = "Sending…";
       try { const file = `${LET7[type].t} - ${r.name}`.replace(/[\\/:*?"<>|]/g, " ");
@@ -27096,9 +27117,9 @@ try {
       return { sal, enc, add, notice, ded, net: sal + enc + add - ded }; };
     const exPanel = src => {
       const E = all28("emp").filter(e => e.status !== "left" || (src && e.id === src.emp)).sort((a, b) => String(a.name).localeCompare(String(b.name)));
-      const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "exit307", resignDate: todayISO(), lwd: "", reason: "Resigned", ck: {}, monthDays: 30 };
-      const F = () => `<div class="fields"><label class="f" style="grid-column:1/-1">Employee *<select data-k="emp"><option value="">Choose…</option>${E.map(e => `<option value="${e.id}" ${r.emp === e.id ? "selected" : ""}>${esc(e.name)}${e.designation ? " · " + esc(e.designation) : ""}</option>`).join("")}</select></label>
-        ${[["reason", "Reason", "select", ["Resigned", "Retired", "Contract ended", "Terminated", "Absconding", "Other"]], ["resignDate", "Resignation date", "date"], ["lwd", "Last working day *", "date"], ["noticeDays", "Notice period served (days)", "number"], ["email", "Personal email (for letters)", "email"], ["conduct", "Conduct for the certificate", "select", ["good", "very good", "excellent", "satisfactory"]], ["company", "Company", "select", CO7]].map(f => field28(f, r)).join("")}</div>
+      const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "exit307", resignDate: todayISO(), lwd: "", reason: "Resigned", ck: {}, monthDays: 30, company: CO7[1] }; if (!CO7.slice(1).includes(r.company)) r.company = /rewind|rcr/i.test(r.company || "") ? CO7[2] : CO7[1];
+      const F = () => `<div class="fields"><label class="f" style="grid-column:1/-1">Employee *<select data-k="emp"><option value="">Choose…</option>${E.map(e => `<option value="${e.id}" ${r.emp === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></label>
+        ${[["reason", "Reason", "select", ["Resigned", "Retired", "Contract ended", "Terminated", "Absconding", "Other"]], ["resignDate", "Resignation date", "date"], ["lwd", "Last working day *", "date"], ["noticeDays", "Notice period served (days)", "number"], ["email", "Personal email (for letters)", "email"], ["conduct", "Conduct for the certificate", "select", ["good", "very good", "excellent", "satisfactory"]], ["company", "Company *", "select", CO7.slice(1)]].map(f => field28(f, r)).join("")}</div>
         <h3 style="margin:14px 0 6px">Checklist</h3><div class="ex7ck">${CK7.map(([k, l]) => `<label><input type="checkbox" data-ck="${k}" ${r.ck?.[k] ? "checked" : ""}> <span>${l}</span>${r.ck?.[k] ? `<small>${esc(dmy(String(r.ck[k]).slice(0, 10)))}</small>` : ""}</label>`).join("")}</div>
         <h3 style="margin:14px 0 6px">Full & final settlement</h3><div class="fields">${[["monthGross", "Monthly gross ₹", "number"], ["monthDays", "Days in last month", "number"], ["daysWorked", "Days worked in last month", "number"], ["leaveEnc", "Leave to encash (days)", "number"], ["basicM", "Basic ₹ (for leave)", "number"], ["bonus", "Bonus / incentive ₹", "number"], ["otherAdd", "Other payable ₹", "number"], ["advance", "Advance / loan to recover ₹", "number"], ["noticeShort", "Notice short (days)", "number"], ["otherDed", "Other deductions ₹", "number"]].map(f => field28(f, r)).join("")}</div>
         <div class="hero-strip" id="ex7ff" style="margin-top:10px"></div>${field28(["notes", "Notes / exit interview", "textarea"], r)}`;
@@ -27902,6 +27923,131 @@ try {
   new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) pair334(n); }).observe(document.body, { childList: true, subtree: true });
   setTimeout(() => pair334(document), 1500);
 }
+/* =============== p339: printing - (1) the page is never wider than A4, so Chrome no longer shrinks the whole sheet and the letterhead
+   top / bottom bands always run the full width (before, one wide line made the letterhead look narrow); (2) a document with
+   signatures (PO, quotation, letters, work orders…) that runs just over one page is fitted onto ONE page with Prepared / Verified /
+   Authorised on it - up to 30 % smaller; longer ones keep the signatures together on the last page. =============== */
+try {
+  const _p339 = printHtml28;
+  printHtml28 = function (title, inner) {
+    let h = String(inner || "");
+    if (/<!--nolh-->/.test(h) && !/<!--p339-->/.test(h)) h = `<!--p339--><style>body>.hd{display:none!important}body{margin:0!important}tr,li,.rg7s,.rg7acc,.rg7k,.sg,.sg85,.sgd103{break-inside:avoid;page-break-inside:avoid}</style>` + h;
+    if (!/<!--p339-->/.test(h)) {
+      const css = `<!--p339--><style>html,body{width:210mm!important;max-width:210mm!important;overflow-x:hidden}.lhB102{width:210mm;max-width:210mm;box-sizing:border-box}.lhB102 *{max-width:100%;box-sizing:border-box}
+        .lhB102 td,.lhB102 th,.lhB102 p,.lhB102 li,.lhB102 div{overflow-wrap:anywhere}.lhB102 img{max-width:100%!important;height:auto}.lhH102,.lhF102{width:210mm!important;max-width:none!important}
+        .sg,.sg85,.sg106,.sgd103,table.sg85,.sg99{break-inside:avoid;page-break-inside:avoid}
+        body.cmp339 .lhB102{line-height:1.25}body.cmp339 .lhB102 td,body.cmp339 .lhB102 th{padding-top:2px!important;padding-bottom:2px!important}body.cmp339 .lhB102 p{margin-top:3px!important;margin-bottom:3px!important}body.cmp339 .lhB102 h1,body.cmp339 .lhB102 h2,body.cmp339 .lhB102 h3{margin-top:2px!important;margin-bottom:6px!important}body.cmp339 .lhB102 table{margin-top:4px!important;margin-bottom:4px!important}body.cmp339 .lhB102 .sg{margin-top:22px!important}</style>`;
+      const js = `<script>(function(){function fit(){try{var b=document.querySelector(".lhB102")||document.body,mm=96/25.4;
+        var sig=/Authori[sz]ed|Verified|Prepared by|For Rivera/i.test(b.textContent||"");
+        var top=document.querySelector(".lhH102")?50:12,bot=document.querySelector(".lhF102")?34:12,avail=(297-top-bot-4)*mm,h=b.scrollHeight,r=h/avail;
+        if(sig&&r>1){document.body.classList.add("cmp339");h=b.scrollHeight;r=h/avail;if(r>1&&r<=2.4){var z=1;for(var k=0;k<5;k++){var nz=Math.max(0.57,Math.min(1,avail/b.scrollHeight*0.985));if(Math.abs(nz-z)<0.004)break;z=nz;b.style.zoom=String(z);b.style.width=(210/z)+"mm";b.style.maxWidth="none";}if(b.scrollHeight*z>avail*1.01){b.style.zoom="";b.style.width="";b.style.maxWidth="";}}}}catch(e){}}fit();addEventListener("load",function(){var b=document.querySelector(".lhB102");if(b){b.style.zoom="";b.style.width="";b.style.maxWidth="";}document.body.classList.remove("cmp339");fit();});})();<\/script>`;
+      h = css + h + js;
+    }
+    return _p339.call(this, title, h);
+  };
+} catch (e) { console.warn("p339 print", e); }
+
+/* p339: T&C bold / highlight show on the quotation preview, print and PDF */
+try { const _q339 = quoteHtml99; quoteHtml99 = function () { return richHtml339(_q339.apply(this, arguments)); }; } catch (e) { console.warn("p339 tc", e); }
+
+/* p339: HR letters and certificates (salary certificate, warning, NOC, internship…) now print on the Rivera letterhead like every other
+   company document; offer / appointment / relieving / experience keep their own corporate format */
+try {
+  const _hd339 = hrDoc110;
+  hrDoc110 = function (co, o) {
+    const h = _hd339.apply(this, arguments);
+    if (/offer|appointment|reliev|experience/i.test(String(o?.title || ""))) return h;
+    return h.replace("<!--nolh-->", co === "RCR" ? "<!--co:RCR-->" : "").replace(/@page\{[^}]*\}/, "").replace(/<div class="hd110">[\s\S]*?<div class="rule110"><\/div>/, "").replace(/<div class="ft110">[\s\S]*?<\/div>\s*$/, "");
+  };
+} catch (e) { console.warn("p339 hr lh", e); }
+
+/* =============== p339: Quality - the registers that were still missing, each with automation:
+   🔍 Incoming inspection (from the GRN list; Rejected / Accepted with deviation → NCR "Incoming material" raised by itself)
+   ✅ Final inspection report (before dispatch; Fail → NCR "In-process" raised by itself; job / order picked from the list)
+   📣 Customer complaints (logged → NCR "Customer complaint" raised by itself, owner + target date, overdue shown in red)
+   🗓 Internal audits (plan per department; findings → NCR "Internal audit")
+   🎯 Quality objectives strip on each: incoming rejection %, final first-pass %, open complaints, open / late NCRs, audits due.
+   Records are kind "dc" with reg339 = iir | fir | cc | ia (same store as the NCRs - no new sheet). =============== */
+try {
+  const QR339 = {
+    iir: { t: "🔍 Incoming inspection", one: "incoming inspection", pre: "IIR", blurb: "Every material received is checked before it goes to the store. Rejected material raises an NCR by itself.",
+      f: [["date", "Date", "date"], ["grn", "GRN / DC no", "list", () => all28("grn").filter(x => !x.del).map(x => x.no).filter(Boolean).slice(-200)], ["supplier", "Supplier *", "list", () => [...new Set(all28("supplier").map(x => x.name).concat(all28("po").map(x => x.supplier)).filter(Boolean))].sort()],
+        ["item", "Material / item *", "list", () => [...new Set(Object.values(BIZ.rows).filter(x => x.kind === "item").map(x => x.name).filter(Boolean))].sort()], ["qtyR", "Qty received", "number"], ["qtyA", "Qty accepted", "number"], ["qtyRj", "Qty rejected", "number"],
+        ["checks", "Checked (size, grade, insulation, visual…)", "textarea"], ["tc", "Test certificate", "select", ["Received", "Not received", "Not needed"]], ["result", "Result", "select", ["Accepted", "Accepted with deviation", "Rejected", "Hold"]], ["by", "Inspected by", "people"], ["remarks", "Remarks", "textarea"]],
+      bad: r => /Rejected|deviation/.test(r.result || "") || Number(r.qtyRj) > 0, ncr: r => ({ source: "Incoming material", customer: r.supplier, product: r.item, qty: r.qtyRj || r.qtyR, desc: `Incoming inspection ${r.no}: ${r.result}${r.checks ? " - " + r.checks : ""}${r.remarks ? " - " + r.remarks : ""}`, ref: `${r.no}${r.grn ? " / GRN " + r.grn : ""}` }),
+      cols: r => [esc(r.supplier || ""), esc(r.item || ""), `${r.qtyA || 0} / ${r.qtyR || 0}`, r.result] },
+    fir: { t: "✅ Final inspection", one: "final inspection report", pre: "FIR", blurb: "Before dispatch: dimensions, electrical tests, visual and packing. A Fail raises an NCR by itself; Pass with the report gives the go-ahead to dispatch.",
+      f: [["date", "Date", "date"], ["job", "Job / order no *", "list", () => all28("so").concat(all28("wo")).filter(x => !x.del).map(x => x.no).filter(Boolean).slice(-300)], ["customer", "Customer", "list", () => [...new Set(all28("so").map(x => x.customer).filter(Boolean))].sort()],
+        ["item", "Item / coil type", "text"], ["qty", "Qty inspected", "number"], ["dim", "Dimensions (as per drawing / balloon)", "select", ["OK", "Not OK", "NA"]], ["elec", "Electrical tests (IR, HV, DCR, surge, tan δ)", "select", ["OK", "Not OK", "NA"]],
+        ["visual", "Visual / finish / marking", "select", ["OK", "Not OK"]], ["pack", "Packing", "select", ["OK", "Not OK", "NA"]], ["docs", "Documents (test report, TC, PPAP pack)", "select", ["Ready", "Pending"]], ["result", "Result", "select", ["Pass", "Pass with deviation", "Fail"]], ["by", "Inspected by", "people"], ["remarks", "Remarks", "textarea"]],
+      bad: r => /Fail|deviation/.test(r.result || "") || [r.dim, r.elec, r.visual, r.pack].includes("Not OK"), ncr: r => ({ source: "In-process", customer: r.customer, product: r.item, qty: r.qty, desc: `Final inspection ${r.no} (${r.job || ""}): ${r.result}. ${[["Dimensions", r.dim], ["Electrical", r.elec], ["Visual", r.visual], ["Packing", r.pack]].filter(x => x[1] === "Not OK").map(x => x[0] + " not OK").join(", ")} ${r.remarks || ""}`.trim(), ref: `${r.no} / ${r.job || ""}` }),
+      cols: r => [esc(r.job || ""), esc(r.customer || ""), esc(r.item || ""), r.result] },
+    cc: { t: "📣 Customer complaints", one: "customer complaint", pre: "CC", blurb: "Every complaint from a customer: owner, target date, root cause and reply. Logging one raises an NCR by itself; late ones show in red and in the morning list.",
+      f: [["date", "Received on", "date"], ["customer", "Customer *", "list", () => [...new Set(all28("so").map(x => x.customer).concat(all28("lead").map(x => x.company || x.name)).filter(Boolean))].sort()], ["job", "Order / invoice / job", "text"], ["product", "Product", "text"],
+        ["how", "Received by", "select", ["Phone", "Email", "Visit", "WhatsApp", "Letter"]], ["desc", "Complaint *", "textarea"], ["severity", "Severity", "select", ["Minor", "Major", "Critical"]], ["owner", "Owner", "people"], ["due", "Target date", "date"],
+        ["rootCause", "Root cause", "textarea"], ["action", "Action taken / reply to customer", "textarea"], ["status", "Status", "select", ["Open", "Action in progress", "Replied to customer", "Closed"]], ["closedOn", "Closed on", "date"]],
+      bad: () => true, ncr: r => ({ source: "Customer complaint", customer: r.customer, product: r.product, desc: `Customer complaint ${r.no}: ${r.desc || ""}`, severity: r.severity || "Major", owner: r.owner, due: r.due, ref: `${r.no}${r.job ? " / " + r.job : ""}` }),
+      late: r => r.status !== "Closed" && r.due && r.due < todayISO(), cols: r => [esc(r.customer || ""), esc(String(r.desc || "").slice(0, 70)), esc(r.owner || ""), r.status || "Open"] },
+    ia: { t: "🗓 Internal audits", one: "internal audit", pre: "IA", blurb: "IMS internal audit plan for every department. Write the findings - each finding raises an NCR by itself.",
+      f: [["date", "Planned date", "date"], ["dept", "Department *", "list", () => typeof DEPTS !== "undefined" ? DEPTS : ["Production", "Quality", "Stores", "Purchase", "Sales", "HR", "Accounts", "Maintenance", "Design", "Top Management"]], ["clause", "Standard / clauses", "text"], ["auditor", "Auditor", "people"], ["auditee", "Auditee", "people"],
+        ["done", "Audit done on", "date"], ["findings", "Findings - one per line (NC: … / OBS: …)", "textarea"], ["status", "Status", "select", ["Planned", "Done", "Findings closed"]]],
+      bad: r => /\S/.test(r.findings || "") && r.done, many: r => String(r.findings || "").split(/\n+/).map(x => x.trim()).filter(x => x && !/^obs/i.test(x)),
+      ncr: (r, line) => ({ source: "Internal audit", product: r.dept, desc: `Internal audit ${r.no} (${r.dept}): ${line}`, owner: r.auditee, ref: r.no, severity: "Minor" }),
+      late: r => r.status === "Planned" && r.date && r.date < todayISO(), cols: r => [esc(r.dept || ""), esc(r.auditor || ""), r.done ? dmy(r.done) : "—", r.status || "Planned"] }
+  };
+  const rows339 = k => all28("dc").filter(x => x.reg339 === k && !x.del).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.no || "").localeCompare(String(a.no || "")));
+  const no339 = (k, d) => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7), s = m >= 4 ? y : y - 1, fy = `${String(s).slice(2)}-${String(s + 1).slice(2)}`; const n = Math.max(0, ...rows339(k).filter(x => String(x.no || "").includes(`/${fy}/`)).map(x => +String(x.no).split("/").pop() || 0)) + 1; return `${QR339[k].pre}/${fy}/${String(n).padStart(3, "0")}`; };
+  const people339 = () => [...new Set(all28("emp").filter(e => e.status !== "left").map(e => e.name).filter(Boolean))].sort();
+  const kpis339 = () => { const t = todayISO(), y1 = addDays(t, -365), I = rows339("iir").filter(x => x.date >= y1), F = rows339("fir").filter(x => x.date >= y1);
+    const rq = I.reduce((a, x) => a + (+x.qtyR || 0), 0), rj = I.reduce((a, x) => a + (+x.qtyRj || 0), 0), fp = F.length ? F.filter(x => x.result === "Pass").length / F.length * 100 : null;
+    const N = (typeof ncrs175 === "function" ? ncrs175() : []), C = rows339("cc").filter(x => x.status !== "Closed"), A = rows339("ia").filter(x => x.status === "Planned");
+    const k = (l, v, tone, sub) => `<div class="panel" style="padding:10px 12px;min-width:130px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.25rem;font-weight:800;${tone ? "color:" + tone : ""}">${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ""}</div>`;
+    return `<div class="row" style="gap:8px;flex-wrap:wrap;margin:0 0 12px">${k("Incoming rejection (12 m)", rq ? (rj / rq * 100).toFixed(1) + " %" : "—", rq && rj / rq > 0.02 ? "#b42318" : "#1a7f37", "objective ≤ 2 %")}${k("Final first-pass (12 m)", fp == null ? "—" : fp.toFixed(1) + " %", fp != null && fp < 98 ? "#b42318" : "#1a7f37", "objective ≥ 98 %")}
+      ${k("Open complaints", C.length, C.some(QR339.cc.late) ? "#b42318" : "", C.filter(QR339.cc.late).length ? C.filter(QR339.cc.late).length + " late" : "none late")}${k("Open NCRs", N.filter(x => x.status !== "Closed").length, N.some(x => typeof ncrLate175 === "function" && ncrLate175(x)) ? "#b42318" : "", N.filter(x => typeof ncrLate175 === "function" && ncrLate175(x)).length + " late")}${k("Audits planned", A.length, A.some(QR339.ia.late) ? "#b42318" : "", A.filter(QR339.ia.late).length + " overdue")}</div>`; };
+  const raise339 = async (k, r) => { const Q = QR339[k]; if (!Q.bad(r) || typeof ncrNo175 !== "function") return 0;
+    const lines = Q.many ? Q.many(r) : [null], have = new Set(typeof ncrs175 === "function" ? ncrs175().filter(x => x.from339 === r.id).map(x => x.line339 || "") : []), recs = [];
+    lines.forEach(line => { if (have.has(line || "")) return; const d = todayISO(); recs.push({ kind: "dc", reg116: "ncr175", date: d, severity: "Major", status: "Open", due: addDays(d, 15), ...Q.ncr(r, line), ncrNo: "", from339: r.id, line339: line || "", by: me28() }); });
+    recs.forEach((x, i) => { x.ncrNo = ncrNo175(x.date).replace(/(\d+)$/, m => String(+m + i).padStart(m.length, "0")); });
+    if (recs.length) { await save28(null, recs, `${recs.length} NCR${recs.length > 1 ? "s" : ""} raised`); }
+    return recs.length; };
+  const panel339 = (k, src) => {
+    const Q = QR339[k], P = people339(), r = src ? JSON.parse(JSON.stringify(src)) : { kind: "dc", reg339: k, date: todayISO(), ...(k === "cc" ? { status: "Open", severity: "Major", due: addDays(todayISO(), 7) } : {}), ...(k === "ia" ? { status: "Planned" } : {}) };
+    const fld = f => { const [key, l, ty, opt] = f; if (ty === "people") return field28([key, l, "list", P], r); if (ty === "list" && typeof opt === "function") { let o = []; try { o = opt(); } catch { } return field28([key, l, "list", o], r); } return field28(f, r); };
+    const N = (typeof ncrs175 === "function" && r.id) ? ncrs175().filter(x => x.from339 === r.id) : [];
+    const D = panel28({ title: (r.no ? r.no + " · " : "New ") + Q.one, chips: N.length ? `<span class="chip warn">${N.length} NCR</span>` : "",
+      body: `<div class="fields">${Q.f.map(fld).join("")}</div>${N.length ? `<p class="small" style="margin-top:10px">NCR raised: ${N.map(x => `<b>${esc(x.ncrNo || "")}</b> (${esc(x.status)})`).join(", ")} - follow it in Quality ▸ NCR / CAPA.</p>` : `<p class="small muted" style="margin-top:10px">${k === "cc" ? "Saving raises an NCR by itself." : k === "ia" ? "Each finding line (not OBS) raises an NCR by itself when the audit is done." : "A rejection / failure raises an NCR by itself."}</p>`}`,
+      foot: `<button type="button" class="btn primary" id="q339s">Save</button>${r.id ? `<button type="button" class="btn" id="q339p">🖨 Print</button>` : ""}` });
+    $("#q339s", D).onclick = async e => { readForm28(D, r); const need = Q.f.filter(f => /\*$/.test(f[1])).find(f => !String(r[f[0]] || "").trim()); if (need) { toast("Fill " + need[1].replace(/\s*\*$/, ""), "bad"); return; }
+      if (k === "iir" && !r.qtyA && r.qtyR && r.result === "Accepted") r.qtyA = r.qtyR; if (k === "cc" && r.status === "Closed" && !r.closedOn) r.closedOn = todayISO();
+      if (!r.no) r.no = no339(k, r.date || todayISO()); r.by ||= me28(); const out = await save28(e.target, r, "Saved"); if (out?.[0]) Object.assign(r, out[0]);
+      try { const n = await raise339(k, r); if (n) toast(`${n} NCR raised by itself - see Quality ▸ NCR / CAPA`); } catch (er) { console.warn("p339 ncr", er); }
+      closeDrawer26(); render(); };
+    $("#q339p", D) && ($("#q339p", D).onclick = () => printHtml28(`${Q.one} ${r.no}`, `<h2 style="text-align:center;letter-spacing:.06em;margin:4px 0 12px">${esc(Q.one.toUpperCase())}</h2><table style="width:100%;border-collapse:collapse">${[["No.", r.no]].concat(Q.f.map(f => [f[1].replace(/\s*\*$/, ""), f[2] === "date" ? dmy(r[f[0]]) : r[f[0]]])).filter(x => x[1] !== undefined && x[1] !== "").map(([a, b]) => `<tr><td style="border:1px solid #999;padding:5px 8px;width:34%;background:#f3f5f8"><b>${esc(a)}</b></td><td style="border:1px solid #999;padding:5px 8px;white-space:pre-wrap">${esc(String(b))}</td></tr>`).join("")}</table>
+      <table class="sg85" style="width:100%;margin-top:40px"><tr><td style="text-align:center"><b>Prepared by</b></td><td style="text-align:center"><b>Verified</b></td><td style="text-align:center"><b>Authorized Signature</b></td></tr></table>`));
+  };
+  Object.keys(QR339).forEach(k => {
+    const id = "q339" + k, Q = QR339[k];
+    ROUTES.push([id, Q.t.replace(/^\S+\s/, ""), "check28"]);
+    { const _al = allowed21; allowed21 = function (x) { if (x === id) { try { return isAdmin28() || (typeof isMD141 === "function" && isMD141()) || _al.call(this, "quality") || _al.call(this, "qa175"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+    VIEWS[id] = v => {
+      const L = rows339(k), U = BIZ.ui, q = String(U["q" + id] || "").toLowerCase(), S = q ? L.filter(x => JSON.stringify(x).toLowerCase().includes(q)) : L;
+      const head = { iir: ["Supplier", "Material", "Accepted / received", "Result"], fir: ["Job", "Customer", "Item", "Result"], cc: ["Customer", "Complaint", "Owner", "Status"], ia: ["Department", "Auditor", "Done on", "Status"] }[k];
+      const chip = (x, s) => { const b = Q.late?.(x) ? "bad" : /Reject|Fail|Critical/.test(s) ? "bad" : /deviation|Hold|Open|progress|Planned|Replied/.test(s) ? "warn" : "ok"; return `<span class="chip ${b}">${esc(s || "")}${Q.late?.(x) ? " · late" : ""}</span>`; };
+      v.innerHTML = top62("Quality", Q.t, Q.blurb, `<button type="button" class="btn primary" id="q339n">＋ New ${Q.one}</button>`) + kpis339()
+        + `<section class="panel"><div class="body" style="overflow:auto"><input type="search" id="q339q" placeholder="Search ${esc(Q.one)}s…" value="${esc(U["q" + id] || "")}" style="max-width:320px;margin-bottom:8px">
+        ${S.length ? `<table class="t"><thead><tr><th>No.</th><th>Date</th>${head.map(h => `<th>${h}</th>`).join("")}<th>NCR</th></tr></thead><tbody>${S.map(x => { const c = Q.cols(x), n = typeof ncrs175 === "function" ? ncrs175().filter(y => y.from339 === x.id) : [];
+          return `<tr data-q339="${x.id}" style="cursor:pointer"><td class="mono small">${esc(x.no || "")}</td><td>${dmy(x.date)}</td><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td><td>${chip(x, c[3])}</td><td>${n.length ? n.map(y => `<span class="chip ${y.status === "Closed" ? "ok" : "warn"}">${esc(y.ncrNo || "")}</span>`).join(" ") : "—"}</td></tr>`; }).join("")}</tbody></table>`
+          : `<div class="empty"><b>No ${esc(Q.one)}s yet</b>Press ＋ New to add the first one.</div>`}</div></section>`;
+      $("#q339n", v).onclick = () => panel339(k);
+      $("#q339q", v).oninput = e => { U["q" + id] = e.target.value; clearTimeout(VIEWS[id]._t); VIEWS[id]._t = setTimeout(() => { render(); const i = $("#q339q"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); };
+      $$("[data-q339]", v).forEach(t => t.onclick = () => panel339(k, BIZ.rows[t.dataset.q339]));
+    };
+  });
+  const QM = MODS32.find(m => m.id === "quality");
+  if (QM) { const T = (QM.groups.Transactions ||= []); [["🔍 Incoming inspection", "q339iir", {}, "Check material from suppliers - rejections raise an NCR"], ["✅ Final inspection", "q339fir", {}, "Before dispatch - dimensions, electrical, visual, packing"], ["📣 Customer complaints", "q339cc", {}, "Owner, target date, reply - raises an NCR"], ["🗓 Internal audits", "q339ia", {}, "IMS audit plan and findings"]].reverse().forEach(c => { if (!T.some(x => x[1] === c[1])) { T.splice(1, 0, c); try { CARDMOD64.set(c, "quality"); } catch { } } }); }
+  try { HELP110.unshift([/incoming inspection|final inspection|customer complaint|internal audit|quality objective/i, "Quality ▸ inspections, complaints, audits", "q339iir", {}, "Incoming / final inspection, customer complaints and internal audits - failures raise NCRs by themselves"]); } catch { }
+} catch (e) { console.warn("p339 quality", e); }
+
 </script>
 </body>
 </html>

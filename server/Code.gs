@@ -2058,6 +2058,7 @@ function attFill127() {
         var dd = (d < 10 ? "0" : "") + d, iso = mm + "-" + dd; if (iso > today) break;
         var cur = days[dd] || "", sun = new Date(iso + "T12:00:00Z").getUTCDay() === 0;
         if (["L", "WO", "HO", "CL", "SL", "EL", "OD"].indexOf(cur) >= 0) continue;
+        if (a && a.man && a.man[dd]) continue; /* p339: marked by hand in HR ▸ Attendance - never overwritten by the machine */
         var p = (byEmp[e.id] || {})[iso];
         if (p) { var h = p.in && p.out ? Math.max(0, (mins(p.out) - mins(p.in)) / 60) : 0, both = p.out && p.out !== p.in && h > 0.05, code = !both ? (iso < today ? "A" : "P") : h < 4.5 ? "H" : "P"; if (cur !== code && ["", "A", "P", "H"].indexOf(cur) >= 0) { ch[dd] = code; n++; } }
         else if (iso < today && !sun && !cur && devDays[iso]) { ch[dd] = "A"; n++; }
@@ -3459,21 +3460,26 @@ function rec201Job() {
       if (g.state !== "ACTIVE") { r.gfile = ""; rc201Save(r); throw "Gemini could not read the file (" + g.state + ")"; }
     }
     if (!S) {
-      var p1 = RC201CTX + "People in this meeting (use these spellings when you hear them): " + (names || "unknown") + ".\nListen to the whole recording and return JSON only:\n" +
-        '{"title": "short meeting title in English", "summary": ["5 to 8 short sentences in simple English: what was discussed"], "decisions": ["each decision taken"], ' +
+      var p1 = RC201CTX + "People in this meeting (use these spellings when you hear them): " + (names || "unknown") + ".\nListen to the whole recording. Only the MEETING itself counts: leave out talk before the meeting really starts (joining, waiting, sound check, side chat) and after it ends.\nReturn JSON only:\n" +
+        '{"title": "short meeting title in English", "host": "name of the person who conducted / chaired the meeting (from the list when possible)", "start": "mm:ss where the meeting really starts", "end": "mm:ss where it ends", ' +
+        '"speakers": [{"name": "each person who spoke, in speaking order (names from the list when possible)", "said": ["every work update, problem, figure or point this person gave - full, in simple English, one line each"]}], "summary": ["5 to 8 short sentences in simple English: what was discussed"], "decisions": ["each decision taken"], ' +
         '"actions": [{"who": "person name exactly as in the list above when possible, else as heard, else empty", "task": "the work in simple English, starting with a verb", "due": "deadline as said (e.g. tomorrow, Friday, 10th) or empty"}], "minutes": total length in minutes as a number}\n' +
         "Rules: only what was really said - never invent names, numbers, dates or prices; keep numbers, coil / machine terms and customer names exactly; if nothing was decided give an empty list." +
         (rc201J(r.marks, []).length ? "\nThe recorder pressed ★ Important at these moments (mm:ss) - make sure what was said there is in the summary or action points: " + rc201J(r.marks, []).map(function (s) { return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(Math.floor(s % 60)).padStart(2, "0"); }).join(", ") : "");
       var txt = rc201Ask(g, key, p1, true, 8192), j = {};
       try { j = JSON.parse(txt); } catch (e) { var m = txt.match(/\{[\s\S]*\}/); j = m ? JSON.parse(m[0]) : {}; }
-      S = { title: clean(j.title || "", 120), summary: (j.summary || []).map(String).slice(0, 12), decisions: (j.decisions || []).map(String).slice(0, 30), actions: (j.actions || []).filter(function (a) { return a && a.task; }).map(function (a) { return { who: clean(a.who || "", 80), task: clean(a.task, 300), due: clean(a.due || "", 40) }; }).slice(0, 60), minutes: Number(j.minutes) || Math.ceil((Number(r.secs) || 0) / 60) };
+      var mmss339 = function (v) { var m = String(v || "").match(/(\d+):(\d{2})/); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+      S = { host: clean(j.host || "", 80), start: mmss339(j.start), end: mmss339(j.end), speakers: (j.speakers || []).filter(function (x) { return x && x.name; }).map(function (x) { return { name: clean(x.name, 80), said: (x.said || []).map(function (y) { return clean(String(y), 400); }).filter(String).slice(0, 40) }; }).slice(0, 40),
+        title: clean(j.title || "", 120), summary: (j.summary || []).map(String).slice(0, 12), decisions: (j.decisions || []).map(String).slice(0, 30), actions: (j.actions || []).filter(function (a) { return a && a.task; }).map(function (a) { return { who: clean(a.who || "", 80), task: clean(a.task, 300), due: clean(a.due || "", 40) }; }).slice(0, 60), minutes: Number(j.minutes) || Math.ceil((Number(r.secs) || 0) / 60) };
       r.summary = S; r.seg = 0; rc201Save(r);
     }
     /* transcript, 10 minutes per call, appended to a text file in the folder; continues next run if time runs short */
     var mins = Math.max(1, Math.ceil(Math.max(Number(r.secs) || 0, (S.minutes || 0) * 60) / 60)), seg = Number(r.seg) || 0, step = rc201Seg() / 60, folder = rc201Folder();
+    /* p339: transcript of the meeting only - from where it really starts to where it ends */
+    var off339 = S.start > 0 ? Math.floor(S.start / 60) : 0; if (S.end > 0 && S.end / 60 > off339) mins = Math.min(mins, Math.ceil(S.end / 60));
     var tname = "rc201-" + r.id + ".transcript.txt", tf = folder.getFilesByName(tname), tfile = tf.hasNext() ? tf.next() : folder.createFile(tname, "", MimeType.PLAIN_TEXT);
-    while (seg * step < mins && Date.now() - t0 < 4 * 6e4) {
-      var a = seg * step, b = Math.min(mins, a + step), mm = function (n) { return String(Math.floor(n)).padStart(2, "0") + ":00"; };
+    while (off339 + seg * step < mins && Date.now() - t0 < 4 * 6e4) {
+      var a = off339 + seg * step, b = Math.min(mins, a + step), mm = function (n) { return String(Math.floor(n)).padStart(2, "0") + ":00"; };
       var p2 = RC201CTX + "People: " + (names || "unknown") + ".\nWrite the word-for-word transcript of ONLY the part from " + mm(a) + " to " + mm(b) + " (mm:ss) of the recording. " +
         "Format: one line per turn - [mm:ss] Name: what they said. Use the names above when you can tell who speaks, else Speaker 1, Speaker 2. Write Tamil in Tamil script and English in English, as spoken. " +
         "No summary, no notes, nothing else. If nobody speaks in this part, write (silence).";
@@ -3481,7 +3487,7 @@ function rec201Job() {
       tfile.setContent(tfile.getBlob().getDataAsString() + (seg ? "\n" : "") + String(part || "").trim());
       seg++; r.seg = seg; rc201Save(r);
     }
-    if (seg * step < mins) { r.status = "queued"; rc201Save(r); return; } /* next run continues */
+    if (off339 + seg * step < mins) { r.status = "queued"; rc201Save(r); return; } /* next run continues */
     rc201Finish(r, file, people, S, tfile.getBlob().getDataAsString(), "");
     try { UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/" + g.name + "?key=" + encodeURIComponent(key), { method: "delete", muteHttpExceptions: true }); } catch (e) { }
     try { tfile.setTrashed(true); } catch (e) { }
@@ -3490,6 +3496,19 @@ function rec201Job() {
     try { if (r) { var n = (Number((String(r.err || "").match(/^#(\d+)/) || [0, 0])[1]) || 0) + 1; r.err = "#" + n + " " + String(e).slice(0, 400); r.status = n >= 3 ? "error" : "queued"; rc201Save(r); } } catch (e2) { }
     log("automation", "rec201-error", String(e).slice(0, 300));
   } finally { lock.releaseLock(); }
+}
+/* p339: one block per person - what they reported in the meeting and the work given to them */
+function rc201Each339(S) {
+  var out = [], key = function (n) { return String(n || "").toLowerCase().replace(/^(mr|ms|mrs|dr)\.?\s+/, "").replace(/[^a-z\u0B80-\u0BFF]/g, ""); }, find = function (n) { var k = key(n); if (!k) return null; for (var i = 0; i < out.length; i++) { var o = key(out[i].name); if (o === k || o.indexOf(k) === 0 || k.indexOf(o) === 0) return out[i]; } return null; };
+  (S.speakers || []).forEach(function (x) { var o = find(x.name); if (o) o.said = o.said.concat(x.said || []); else out.push({ name: x.name, said: (x.said || []).slice(), work: [] }); });
+  (S.actions || []).forEach(function (a) { var n = a.who || "Not named"; var o = find(n); if (!o) { o = { name: n, said: [], work: [] }; out.push(o); } o.work.push(a); });
+  return out;
+}
+function rc201EachHtml339(S, li) {
+  var L = rc201Each339(S); if (!L.length) return "<p>No work was given in this meeting.</p>";
+  return L.map(function (o) { return '<div style="border:1px solid #e3e8ef;border-left:4px solid #02315B;border-radius:6px;padding:8px 12px;margin:0 0 10px"><b style="font-size:14px;color:#02315B">' + esc(o.name) + (S.host && o.name === S.host ? ' <span style="font-weight:400;color:#5b6b7f;font-size:12px">· conducted the meeting</span>' : "") + "</b>" +
+    (o.said.length ? '<div style="margin-top:4px;color:#5b6b7f;font-size:12px">Reported / said</div>' + li(o.said) : "") +
+    (o.work.length ? '<div style="margin-top:4px;color:#E8711A;font-size:12px;font-weight:700">Work given</div>' + li(o.work.map(function (a) { return a.task + (a.due ? " - by " + a.due : ""); })) : "") + "</div>"; }).join("");
 }
 function rc201Finish(r, file, people, S, transcript, note) {
   var when = new Date(r.at instanceof Date ? r.at : String(r.at)), dd = Utilities.formatDate(when, "Asia/Kolkata", "dd MMM yyyy, HH:mm"), day = Utilities.formatDate(when, "Asia/Kolkata", "yyyy-MM-dd");
@@ -3501,6 +3520,10 @@ function rc201Finish(r, file, people, S, transcript, note) {
       var doc = DocumentApp.create(Utilities.formatDate(when, "Asia/Kolkata", "yyyy-MM-dd HH.mm") + " - " + title + " - Notes"), B = doc.getBody();
       B.appendParagraph(title).setHeading(DocumentApp.ParagraphHeading.TITLE);
       B.appendParagraph(dd + " · recorded by " + r.byName + " · " + people.map(function (p) { return p.name; }).join(", "));
+      if (S.host) B.appendParagraph("Conducted by: " + S.host).setBold(true);
+      if ((S.speakers || []).length) B.appendParagraph("Speakers: " + S.speakers.map(function (x) { return x.name; }).join(", ")).setBold(false);
+      B.appendParagraph("Each person's work").setHeading(DocumentApp.ParagraphHeading.HEADING2);
+      rc201Each339(S).forEach(function (o) { B.appendParagraph(o.name).setHeading(DocumentApp.ParagraphHeading.HEADING3); o.said.forEach(function (x) { B.appendListItem(x); }); o.work.forEach(function (a) { B.appendListItem("WORK: " + a.task + (a.due ? " (by " + a.due + ")" : "")); }); });
       B.appendParagraph("Summary").setHeading(DocumentApp.ParagraphHeading.HEADING2); (S.summary.length ? S.summary : ["-"]).forEach(function (s) { B.appendListItem(s); });
       B.appendParagraph("Decisions").setHeading(DocumentApp.ParagraphHeading.HEADING2); (S.decisions.length ? S.decisions : ["No decision was recorded."]).forEach(function (s) { B.appendListItem(s); });
       B.appendParagraph("Action points").setHeading(DocumentApp.ParagraphHeading.HEADING2); (S.actions.length ? S.actions : [{ who: "", task: "None", due: "" }]).forEach(function (a) { B.appendListItem((a.who ? a.who + " - " : "") + a.task + (a.due ? " (by " + a.due + ")" : "")); });
@@ -3533,7 +3556,8 @@ function rc201Finish(r, file, people, S, transcript, note) {
     var html = '<div style="max-width:640px;border:1px solid #e3e8ef;border-top:6px solid #02315B;border-radius:10px;padding:18px 22px">' +
       '<p style="margin:0;color:#5b6b7f;font-size:13px">🎙 Rivera Recorder · ' + esc(dd) + ' · recorded by ' + esc(r.byName) + '</p><h2 style="margin:6px 0 12px">' + esc(title) + '</h2>' +
       (mine.length ? '<div style="background:#fff4e5;border-left:4px solid #E8711A;padding:10px 14px;border-radius:6px;margin-bottom:14px"><b>Your work</b>' + li(mine.map(function (a) { return a.task + (a.due ? " - by " + a.due : ""); })) + '</div>' : "") +
-      (S ? "<b>Summary</b>" + li(S.summary.length ? S.summary : ["-"]) + (S.decisions.length ? "<b>Decisions</b>" + li(S.decisions) : "") + "<b>Everyone's work</b>" + all : "<p>" + esc(note || "The notes are not ready.") + "</p>") +
+      (S && (S.host || (S.speakers || []).length) ? '<table style="border-collapse:collapse;font-size:13px;margin:0 0 14px">' + (S.host ? '<tr><td style="padding:3px 10px 3px 0;color:#5b6b7f">Conducted by</td><td><b>' + esc(S.host) + '</b></td></tr>' : "") + ((S.speakers || []).length ? '<tr><td style="padding:3px 10px 3px 0;color:#5b6b7f;vertical-align:top">Speakers</td><td><b>' + esc(S.speakers.map(function (x) { return x.name; }).join(", ")) + '</b></td></tr>' : "") + "</table>" : "") +
+      (S ? "<b>Summary</b>" + li(S.summary.length ? S.summary : ["-"]) + (S.decisions.length ? "<b>Decisions</b>" + li(S.decisions) : "") + "<b>Each person's work</b>" + rc201EachHtml339(S, li) : "<p>" + esc(note || "The notes are not ready.") + "</p>") +
       '<p style="margin-top:16px">' + btn(file.getUrl(), /^video\//.test(String(r.mime || "")) ? "▶ Watch the video" : "▶ Listen to the recording", "#1a7f37") + (docUrl ? btn(docUrl, "📄 Notes + transcript", "#02315B") : "") + (mine.length ? btn(SITE + "#plan", "Open my work", "#E8711A") : "") + '</p>' +
       '<p style="font-size:12px;color:#7b8794">Notes are made by AI from the recording - check names, numbers and technical words against the recording.</p></div>';
     try { mail(e, "Meeting notes: " + title + " · " + Utilities.formatDate(when, "Asia/Kolkata", "dd MMM"), html, att); } catch (er) { log("automation", "rec201-mail-error", e + " " + String(er)); }
