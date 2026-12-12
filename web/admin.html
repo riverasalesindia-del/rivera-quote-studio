@@ -26764,6 +26764,67 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.rc518{display:none}}
 </style>`);
 
+/* ===================== p519: Tender pages — "CSV" download (Tender247-style export): a button next to "WhatsApp list" in Tender search saves the tenders you see
+   on this page as a .csv file (opens in Excel / Google Sheets) — bid no, item, buyer, city, state, portal, published, closing, days left, value, EMD, match %, status, tracked, link.
+   Rows hidden with "Not for us" are left out, and with "Not seen yet" on only the unread tenders go. Results & L1 prices gets the same button: every bidder price
+   on the page (bid no, buyer, item, result date, rank, bidder, price, % over L1, awarded) — for competitor analysis. (Labelled "CSV", not "Excel", so the old p12 rename-to-PDF rule leaves it alone.) Client-side only — no server change ===================== */
+{
+  const vis519 = (B, rows) => {
+    const trs = $$("table.t tbody > tr", B);
+    if (!rows.length || trs.length !== rows.length) return rows;
+    return rows.filter((r, i) => getComputedStyle(trs[i]).display !== "none");
+  };
+  const stamp519 = () => todayISO().replace(/-/g, "");
+  const nm519 = s => safeName(String(s || "").trim()).replace(/\s+/g, "-").slice(0, 30);
+  function searchCsv519(B, S, d) {
+    const all = d.rows || [], V = vis519(B, all);
+    if (!V.length) return toast("No tenders on screen to download", "bad");
+    const head = ["Sl", "Bid / tender no", "Item", "Buyer", "City", "State", "Portal", "Published", "Closing", "Days left", "Value (Rs)", "EMD (Rs)", "Match %", "Status", "Tracked", "Link"];
+    const rows = V.map((r, i) => {
+      const n = r.status === "live" && r.closing ? daysLeft40(r.closing) : null, link = r.link || (typeof portalUrl21 === "function" ? portalUrl21(r) : "");
+      return [i + 1, r.bid, String(r.item || r.subject || "").replace(/\s+/g, " ").trim(), r.org || "", r.city || "", r.state || "", r.portal || "",
+        r.published ? dmy(r.published) : "", r.closing ? dmy(r.closing) : "", n != null && n >= 0 ? n : "", num(r.value) || "", num(r.emd) || "",
+        r.fit != null && r.fit !== "" ? r.fit : "", r.status || "", r.tracked ? "Yes" : "", link];
+    });
+    saveFile(`Rivera-tenders-${S.f?.q ? nm519(S.f.q) + "-" : ""}${stamp519()}-p${S.page || 1}.csv`, csvBlob([head, ...rows]), "text/csv");
+  }
+  function resultsCsv519(S) {
+    const R = S.rq, body = { q: R.q, bidder: R.bidder, bid: R.bid, page: R.page, size: 100 }, d = S.cache["r:" + JSON.stringify(body)]?.d;
+    const L = d?.rows || []; if (!L.length) return toast("No results on screen to download", "bad");
+    const lo = {}; L.forEach(r => { const p = num(r.price); if (p && (!(r.bid in lo) || p < lo[r.bid])) lo[r.bid] = p; });
+    const head = ["Bid / tender no", "Buyer", "Item", "Result date", "Rank", "Bidder", "Price (Rs)", "% over L1", "Awarded", "Source"];
+    const rows = L.map(r => { const p = num(r.price), l = lo[r.bid]; const dt = r.resultDate || r.closing;
+      return [r.bid, r.org || "", String(r.item || "").replace(/\s+/g, " ").trim(), dt ? dmy(dt) : "", r.rank ? "L" + r.rank : "", r.bidder || "", p || "",
+        p && l && p > l ? ((p - l) / l * 100).toFixed(1) : (p && l ? "0" : ""), r.awarded === "yes" ? "Yes" : r.awarded === "no" ? "No" : "", r.source || ""]; });
+    saveFile(`Rivera-tender-results-${R.bidder ? nm519(R.bidder) + "-" : R.q ? nm519(R.q) + "-" : ""}${stamp519()}.csv`, csvBlob([head, ...rows]), "text/csv");
+  }
+  const _share519 = tdbListShare42;
+  tdbListShare42 = function (B, S, d) {
+    const out = _share519.apply(this, arguments);
+    try {
+      const h = $("table.t", B)?.closest(".panel")?.querySelector("header");
+      if (h && !$(".xl519", h)) {
+        h.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm xl519" title="Download the tenders you see on this page as a CSV file (opens in Excel / Google Sheets)">${icon("dl")}CSV</button>`);
+        $(".xl519", h).onclick = () => { try { searchCsv519(B, S, d); } catch (e) { console.warn("p519", e); toast("Could not make the file — try again", "bad"); } };
+      }
+    } catch (e) { console.warn("p519", e); }
+    return out;
+  };
+  const _tdb519 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb519(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
+      const h = $$("section.panel > header", B).find(x => /bidder price/i.test(x.querySelector("h2")?.textContent || ""));
+      if (h && !$(".xl519", h)) {
+        h.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm xl519" title="Download the bidder prices on this page as a CSV file (opens in Excel / Google Sheets)">${icon("dl")}CSV</button>`);
+        $(".xl519", h).onclick = () => { try { resultsCsv519(S); } catch (e) { console.warn("p519", e); toast("Could not make the file — try again", "bad"); } };
+      }
+    } catch (e) { console.warn("p519", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>.xl519{margin-left:6px}@media print{.xl519{display:none}}</style>`);
+
 
 boot();
 
