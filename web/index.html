@@ -26825,6 +26825,88 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 }
 document.head.insertAdjacentHTML("beforeend", `<style>.xl519{margin-left:6px}@media print{.xl519{display:none}}</style>`);
 
+/* ===================== p520: Results & L1 prices — "Rivera vs L1" on every tender (Tender247-style win / loss analysis): each tender's header gets a small chip —
+   green "Rivera L1" when Rivera was lowest, amber "Rivera L3 · 4.2 % over L1 (₹18,500 more)" when not — so the gap is seen without reading every price.
+   A "Only tenders Rivera bid" button on the bidder-price header hides the other tenders on this page and shows "Rivera bid X of Y · L1 in Z".
+   Works on the prices already on screen — no server change ===================== */
+{
+  const grp520 = rows => { const G = []; let g = null; for (const r of rows || []) { if (!g || g.bid !== r.bid) G.push(g = { bid: r.bid, rows: [] }); g.rows.push(r); } return G; };
+  const gap520 = g => {
+    const P = g.rows.filter(r => num(r.price) > 0), rv = g.rows.find(r => /rivera/i.test(r.bidder || ""));
+    if (!rv) return null;
+    const p = num(rv.price); if (!p || !P.length) return { in: true };
+    const lo = Math.min(...P.map(r => num(r.price))), rank = Number(rv.rank) || (P.filter(r => num(r.price) < p).length + 1);
+    return { in: true, l1: p <= lo, rank, pct: lo ? (p - lo) / lo * 100 : 0, diff: p - lo };
+  };
+  function rv520(B, S) {
+    const R = S.rq, body = { q: R.q, bidder: R.bidder, bid: R.bid, page: R.page, size: 100 }, d = S.cache["r:" + JSON.stringify(body)]?.d;
+    if (!d?.rows?.length) return;
+    const G = grp520(d.rows), P = $$("section.panel > .body.stack > div.panel", B);
+    if (!P.length || P.length !== G.length) return;
+    let n = 0, l1 = 0;
+    G.forEach((g, i) => {
+      const x = gap520(g), h = P[i].querySelector(":scope > header"); P[i].classList.toggle("nr520", !x);
+      if (!x) return; n++; if (x.l1) l1++;
+      if (!h || $(".rv520", h)) return;
+      const t = x.l1 ? `<span class="chip ok rv520" title="Rivera had the lowest price">Rivera L1 ✓</span>`
+        : x.rank && x.pct ? `<span class="chip warn rv520" title="How far Rivera's price was above the L1 price">Rivera L${x.rank} · ${x.pct.toFixed(1)}% over L1 <small>(₹${tdbMoney(x.diff)} more)</small></span>`
+        : `<span class="chip rv520">Rivera bid</span>`;
+      h.insertAdjacentHTML("beforeend", t);
+    });
+    const hd = $$("section.panel > header", B).find(x => /bidder price/i.test(x.querySelector("h2")?.textContent || ""));
+    if (!hd || $(".rvb520", hd)) return;
+    hd.insertAdjacentHTML("beforeend", `<span class="small muted rvs520">${n ? `Rivera bid ${n} of ${G.length} on this page · L1 in ${l1}` : "Rivera has no bid on this page"}</span>
+      <button type="button" class="btn sm rvb520${S.rv520 ? " on" : ""}" aria-pressed="${!!S.rv520}" ${n || S.rv520 ? "" : "disabled"} title="Show only the tenders where Rivera put a price">${S.rv520 ? "Show all tenders" : "Only tenders Rivera bid"}</button>`);
+    B.classList.toggle("rvo520", !!S.rv520);
+    $(".rvb520", hd).onclick = e => { S.rv520 = !S.rv520; B.classList.toggle("rvo520", S.rv520); const b = e.currentTarget; b.classList.toggle("on", S.rv520); b.setAttribute("aria-pressed", S.rv520); b.textContent = S.rv520 ? "Show all tenders" : "Only tenders Rivera bid"; };
+  }
+  const _tdb520 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb520(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B) return;
+    if (S.tab !== "results" || !AUTH.api || !AUTH.user) { B.classList.remove("rvo520"); return; }
+    try { rv520(B, S); } catch (e) { console.warn("p520", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.rv520{margin-left:auto;white-space:nowrap}.rv520 small{font-weight:400;opacity:.85}
+.rvs520{margin-left:auto}.rvb520{margin-left:6px}.rvb520.on{border-color:var(--navy,#02315B);background:rgba(2,49,91,.08)}
+#tdbBody.rvo520 div.panel.nr520{display:none}
+@media (max-width:560px){.rv520{margin-left:0;white-space:normal}}
+@media print{.rvb520{display:none}#tdbBody.rvo520 div.panel.nr520{display:block}}
+</style>`);
+
+/* ===================== p521: Tender details — "Copy details" (Tender247-style quick share): one button in the details panel copies a neat text block —
+   bid no, item, buyer, location, closing with days left, value, EMD, Rivera match, portal and link, plus the team note — ready to paste into
+   a mail, WhatsApp Web, Teams or an Excel cell. Client-side only — no server change ===================== */
+{
+  const txt521 = r => {
+    const link = r.link || (typeof portalUrl21 === "function" ? portalUrl21(r) : ""), c = String(r.closing || "").slice(0, 10);
+    const left = c ? Math.round((new Date(c + "T00:00:00") - new Date(todayISO() + "T00:00:00")) / 864e5) : null;
+    return [`Tender: ${r.bid}`, `Item: ${String(r.item || r.subject || "").replace(/\s+/g, " ").trim().slice(0, 400) || "—"}`, `Buyer: ${r.org || "—"}`,
+      [r.city, r.state].filter(Boolean).length ? `Location: ${[r.city, r.state].filter(Boolean).join(", ")}` : "",
+      c ? `Closing: ${dmy(c)}${left == null ? "" : left > 1 ? ` (${left} days left)` : left === 1 ? " (tomorrow)" : left === 0 ? " (today)" : " (closed)"}` : "",
+      num(r.value) ? `Value: ₹${tdbMoney(r.value)}` : "", num(r.emd) ? `EMD: ₹${tdbMoney(r.emd)}` : "",
+      r.fit != null && r.fit !== "" ? `Rivera match: ${num(r.fit)}%` : "", r.portal ? `Portal: ${r.portal}` : "", link ? `Link: ${link}` : "",
+      r.notes?.note ? `Team note: ${String(r.notes.note).trim()}` : ""].filter(Boolean).join("\n");
+  };
+  const copy521 = async s => {
+    try { await navigator.clipboard.writeText(s); return true; } catch { }
+    try { const t = document.createElement("textarea"); t.value = s; t.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); return ok; } catch { return false; }
+  };
+  const _drawer521 = drawer26;
+  drawer26 = function (r) {
+    const out = _drawer521.apply(this, arguments);
+    try {
+      const D = $("#dr26"), a = $(".dr26-a", D || document);
+      if (D && a && r?.bid && !$("#dr26cp521", D)) {
+        a.insertAdjacentHTML("beforeend", `<button class="btn" id="dr26cp521" type="button" title="Copy all details of this tender as text">${icon("copy26")}Copy details</button>`);
+        $("#dr26cp521", D).onclick = async () => { const n = $("#dr26n", D)?.value; const ok = await copy521(txt521(n != null ? { ...r, notes: { ...(r.notes || {}), note: n } } : r)); toast(ok ? "Tender details copied — paste anywhere" : "Could not copy — try again", ok ? "" : "bad"); };
+      }
+    } catch (e) { console.warn("p521", e); }
+    return out;
+  };
+}
 
 boot();
 
