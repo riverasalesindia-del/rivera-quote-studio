@@ -3047,24 +3047,52 @@ function lgFind191(me, d) {
    nothing is saved or mailed. Cached 6 h per question so repeated taps cost nothing. */
 function lgLike270(me, d) {
   var key = props().getProperty("GEMINI_KEY"); if (!key) throw "🤖 needs the free Gemini key - Admin adds GEMINI_KEY in Apps Script ▸ Project settings ▸ Script properties. The ready list below works without it.";
-  var like = clean(d.like || "Larsen & Toubro", 80), ck = "lk270_" + Utilities.base64EncodeWebSafe(like.toLowerCase()).slice(0, 200), C = CacheService.getScriptCache(), hit = C.get(ck);
-  if (hit) return { ok: true, list: JSON.parse(hit), cached: true };
+  var like = clean(d.like || "Larsen & Toubro", 200), ck = "lk345_" + Utilities.base64EncodeWebSafe(like.toLowerCase()).slice(0, 200), C = CacheService.getScriptCache(), hit = C.get(ck);
+  if (hit) { var hj = JSON.parse(hit); return Array.isArray(hj) ? { ok: true, list: hj, cached: true } : { ok: true, list: hj.list, about: hj.about, site: hj.site, cached: true }; }
+  /* p345: a website (or a name + "read the website") - the server reads the company's own site first, so the AI knows exactly what
+     they do and finds companies of the same kind */
+  var site = "", webTxt = "", um = like.match(/https?:\/\/[^\s]+/i) || like.match(/(www\.)?([a-z0-9-]+\.)+(com|in|co\.in|net|org|co|biz|info|io|org\.in|net\.in|ind\.in|gov\.in|nic\.in|de|jp|uk|us|ae|cn|kr|fr|it|eu)(\/[^\s]*)?(?![a-z])/i);
+  if (um) { site = /^https?:/i.test(um[0]) ? um[0] : "https://" + um[0]; var h = lgGet191(site) || (/^https:\/\/(?!www\.)/i.test(site) ? lgGet191(site.replace(/^https:\/\//i, "https://www.")) : null);
+    if (h) { var tt = (h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "", md = (h.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)/i) || [])[1] || "";
+      webTxt = clean((tt + " . " + md + " . " + h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;|&#\d+;/g, " ")).replace(/\s+/g, " "), 5000); } }
   /* p344: the fast model first with fall-backs (gem317) - the big model sat on "Thinking…" for minutes. Service / rebuild firms
      (like TGRS) get firms of the same kind: they repair big generators but have no coil plant - they buy coils from us. */
-  var svc = /rewind|rebuild|repair|overhaul|service|refurb|tgrs|turbine generator|generator (service|rewind)|no coil|without coil/i.test(like);
+  var svc = /rewind|rebuild|repair|overhaul|service|refurb|tgrs|turbine generator|generator (service|rewind)|no coil|without coil/i.test(like + " " + webTxt.slice(0, 1500));
   var prompt = (svc
     ? "List 20 real companies in India that do the same kind of work as \"" + like + "\": repair, rewinding, overhaul or rebuild of large generators, turbo-generators, hydro generators or HT motors for power plants and industry, "
       + "but do NOT have their own coil-manufacturing plant (they buy stator / rotor coils and Roebel bars from coil makers). These are channel customers for a coil manufacturer in Erode, Tamil Nadu.\n"
     : "List 20 real companies or organisations in India that do the same kind of work as \"" + like + "\" (or are in that industry / place) AND run or service many HT/LT electric motors, generators, alternators or transformers - so they could buy motor / generator coils or rewinding from a coil manufacturer in Erode, Tamil Nadu.\n")
     + "Prefer well-known, currently operating companies across India; include some in Tamil Nadu / South India if they fit. Do not invent companies, phone numbers or e-mails. If unsure about the website, leave it empty.\n"
-    + "Return JSON only: {\"list\":[{\"name\":\"...\",\"city\":\"head office or main works city\",\"web\":\"official domain or empty\",\"why\":\"one line: what they do and why they may need our coils\"}]}";
+    + (webTxt ? "\nThis is the text of the company's own website (" + site + ") - read it to understand exactly what they do, then find equivalent companies:\n\"\"\"" + webTxt + "\"\"\"\n" : "")
+    + "Return JSON only: {\"about\":\"two lines: what the given company does and who its customers are\",\"list\":[{\"name\":\"...\",\"city\":\"head office or main works city\",\"web\":\"official domain or empty\",\"why\":\"one line: what they do and why they may need our coils\"}]}";
   var txt = gem317(prompt, true, 4096), j = {};
   txt = String(txt || "").replace(/^```(json)?\s*/i, "").replace(/```\s*$/, "");
   try { j = JSON.parse(txt); } catch (e) { throw "AI answer was not readable - try again"; }
   var list = (j.list || []).slice(0, 20).map(function (x) { return { name: clean(x.name || "", 120), city: clean(x.city || "", 60), web: clean(String(x.web || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), 80), why: clean(x.why || "", 240) }; }).filter(function (x) { return x.name; });
-  try { C.put(ck, JSON.stringify(list), 21600); } catch (e) { }
-  log(me.email, "lg270-like", like + " → " + list.length);
-  return { ok: true, list: list };
+  var about = clean(j.about || "", 400);
+  try { C.put(ck, JSON.stringify({ list: list, about: about, site: webTxt ? site : "" }), 21600); } catch (e) { }
+  log(me.email, "lg270-like", like + (webTxt ? " (website read)" : "") + " → " + list.length);
+  return { ok: true, list: list, about: about, site: webTxt ? site : "" };
+}
+/* p345: save the AI list as Prospects - from there the usual automatic chain works: 🌐 Read websites (finds e-mails / phones),
+   ✍️ AI drafts the first mail, ✉️ Approve & send, 📬 replies and follow-ups. Duplicates and companies already in CRM are skipped. */
+function lgLikeSave345(me, d) {
+  var have = rows62("lg191").filter(function (x) { return !x.cfg; }), seen = {}, crm = {};
+  have.forEach(function (x) { seen[lgNorm191(x.name)] = 1; });
+  rows62("lead").forEach(function (l) { crm[lgNorm191(l.company)] = 1; });
+  var kw = lgCfg191().kw || LG191_KW, add = [], dup = 0, inCrm = 0, like = clean(d.like || "", 120);
+  (d.list || []).slice(0, 40).forEach(function (c) {
+    var name = clean(c.name || "", 120), nk = lgNorm191(name); if (!name) return; if (seen[nk]) { dup++; return; } if (crm[nk]) { inCrm++; return; }
+    var web = clean(String(c.web || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), 80), site = web ? "https://" + (/^www\./i.test(web) ? web : "www." + web) : "";
+    var p = { kind: "lg191", name: name, category: "AI: like " + like.slice(0, 60), city: clean(c.city || "", 60), area: clean(c.city || "", 60), type: "ai-like", address: "", phone: "", website: site, email: "", emailSrc: "", operator: "", osm: "",
+      srcUrl: site, status: "new", owner: String(me.email).toLowerCase(), foundAt: new Date().toISOString(), why297: clean(c.why || "", 240) };
+    lgAddEv191(p, site || "AI suggestion", "AI suggested as a company like " + like + ": " + (c.why || ""));
+    var sc = lgScore191(p, kw); p.score = Math.max(sc.score, 50); p.scoreWhy = (sc.why ? sc.why + " · " : "") + "AI: like " + like.slice(0, 40);
+    seen[nk] = 1; add.push(p);
+  });
+  var saved = add.length ? recPut({ recs: add }, { email: me.email, name: me.name, role: "admin" }).recs : [];
+  log(me.email, "lg345-like-save", like + " → " + saved.length + " new, " + dup + " dup, " + inCrm + " in CRM");
+  return { ok: true, added: saved.length, dup: dup, inCrm: inCrm, recs: saved };
 }
 function lgGet191(url) {
   try { var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { "User-Agent": "Mozilla/5.0 (compatible; RiveraERP-LeadFinder/1.0)" } }); if (r.getResponseCode() >= 400) return null; return r.getContentText().slice(0, 400000); } catch (e) { return null; }
@@ -3186,6 +3214,7 @@ function lg191(me, d) {
   if (op === "send") return lgSend191(me, d);
   if (op === "replies") return lgReplies191();
   if (op === "like") return lgLike270(me, d);   /* p270: Find clients v2 - "more companies like L&T" */
+  if (op === "like_save") return lgLikeSave345(me, d); /* p345: AI list → Prospects (then Read websites → AI mail → Approve & send) */
   if (op === "pause" || op === "cap") {
     if (["admin", "management"].indexOf(me.role) < 0 && String(me.email).toLowerCase() !== ADMIN) throw "Only Management / Admin can change this";
     if (op === "pause") props().setProperty("LG191_PAUSE", d.on ? "1" : "0"); else props().setProperty("LG191_CAP", String(Math.max(1, Math.min(100, Number(d.cap) || 20))));
