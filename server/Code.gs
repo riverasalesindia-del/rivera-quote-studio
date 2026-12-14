@@ -3049,14 +3049,17 @@ function lgLike270(me, d) {
   var key = props().getProperty("GEMINI_KEY"); if (!key) throw "🤖 needs the free Gemini key - Admin adds GEMINI_KEY in Apps Script ▸ Project settings ▸ Script properties. The ready list below works without it.";
   var like = clean(d.like || "Larsen & Toubro", 80), ck = "lk270_" + Utilities.base64EncodeWebSafe(like.toLowerCase()).slice(0, 200), C = CacheService.getScriptCache(), hit = C.get(ck);
   if (hit) return { ok: true, list: JSON.parse(hit), cached: true };
-  var prompt = "List 15 real companies or organisations in India that do the same kind of work as \"" + like + "\" (or are in that industry / place) AND run many HT/LT electric motors, generators, alternators or transformers - so they could buy motor / generator coils or rewinding from a coil manufacturer in Erode, Tamil Nadu.\n"
-    + "Prefer well-known, currently operating companies; include a few in Tamil Nadu / South India if they fit. Do not invent companies, phone numbers or e-mails. If unsure about the website, leave it empty.\n"
-    + "Return JSON: {\"list\":[{\"name\":\"...\",\"city\":\"head office or main plant city\",\"web\":\"official domain or empty\",\"why\":\"one line: what they run and why they may need coils\"}]}";
-  var model = props().getProperty("LG191_MODEL") || gemModel316();
-  var r = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key), { method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }) });
-  if (r.getResponseCode() !== 200) throw "AI did not answer (" + r.getResponseCode() + ") - try again in a minute";
-  var txt = ((((JSON.parse(r.getContentText()).candidates || [])[0] || {}).content || {}).parts || [{}])[0].text || "{}", j = {};
+  /* p344: the fast model first with fall-backs (gem317) - the big model sat on "Thinking…" for minutes. Service / rebuild firms
+     (like TGRS) get firms of the same kind: they repair big generators but have no coil plant - they buy coils from us. */
+  var svc = /rewind|rebuild|repair|overhaul|service|refurb|tgrs|turbine generator|generator (service|rewind)|no coil|without coil/i.test(like);
+  var prompt = (svc
+    ? "List 20 real companies in India that do the same kind of work as \"" + like + "\": repair, rewinding, overhaul or rebuild of large generators, turbo-generators, hydro generators or HT motors for power plants and industry, "
+      + "but do NOT have their own coil-manufacturing plant (they buy stator / rotor coils and Roebel bars from coil makers). These are channel customers for a coil manufacturer in Erode, Tamil Nadu.\n"
+    : "List 20 real companies or organisations in India that do the same kind of work as \"" + like + "\" (or are in that industry / place) AND run or service many HT/LT electric motors, generators, alternators or transformers - so they could buy motor / generator coils or rewinding from a coil manufacturer in Erode, Tamil Nadu.\n")
+    + "Prefer well-known, currently operating companies across India; include some in Tamil Nadu / South India if they fit. Do not invent companies, phone numbers or e-mails. If unsure about the website, leave it empty.\n"
+    + "Return JSON only: {\"list\":[{\"name\":\"...\",\"city\":\"head office or main works city\",\"web\":\"official domain or empty\",\"why\":\"one line: what they do and why they may need our coils\"}]}";
+  var txt = gem317(prompt, true, 4096), j = {};
+  txt = String(txt || "").replace(/^```(json)?\s*/i, "").replace(/```\s*$/, "");
   try { j = JSON.parse(txt); } catch (e) { throw "AI answer was not readable - try again"; }
   var list = (j.list || []).slice(0, 20).map(function (x) { return { name: clean(x.name || "", 120), city: clean(x.city || "", 60), web: clean(String(x.web || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), 80), why: clean(x.why || "", 240) }; }).filter(function (x) { return x.name; });
   try { C.put(ck, JSON.stringify(list), 21600); } catch (e) { }
