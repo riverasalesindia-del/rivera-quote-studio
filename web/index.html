@@ -24955,7 +24955,7 @@ try {
   const lgAll191 = () => all28("lg191").filter(x => !x.cfg);
   const lgCfg191 = () => JSON.parse(JSON.stringify(all28("lg191").find(x => x.cfg) || { kind: "lg191", cfg: 1, name: "(settings)", dnc: [] }));
   const lgPut191 = recs => (recs || []).forEach(r => { if (r && r.id) BIZ.rows[r.id] = r; });
-  const lgCall191 = async (op, extra) => { const r = await AUTH.call("lg191", { op, ...(extra || {}) }); lgPut191(r.recs); return r; };
+  const lgCall191 = async (op, extra) => { const r = await AUTH.call("lg191", { op, ...(extra || {}) }, op === "find" ? 295000 : 90000); lgPut191(r.recs); return r; }; /* p343: map searches take longer than the normal 30 s */
   const lgState191 = async () => { try { LG191.st = await AUTH.call("lg191", { op: "state" }); } catch (e) { LG191.st = { err: e.message || String(e) }; } return LG191.st; };
   const lgDnc191 = () => (lgCfg191().dnc || []).map(x => String(x.v || x).toLowerCase());
   const lgBlocked191 = e => { e = String(e || "").toLowerCase(); const L = lgDnc191(), d = e.split("@")[1]; return !!e && (L.includes(e) || (!!d && L.includes("@" + d))); };
@@ -25026,12 +25026,12 @@ try {
     let body = "";
     if (tab === "find") {
       const pf = (() => { try { return JSON.parse(localStorage.getItem("rqs.lg191") || "{}"); } catch { return {}; } })(), R = LG191.last;
-      body = `<section class="panel"><div class="body"><div class="fields"><label class="f">Area - city, district or state *<input id="lg191A" value="${esc(pf.area || "Erode")}" placeholder="Erode / Coimbatore / Tamil Nadu"></label>
+      body = `<section class="panel"><div class="body"><div class="fields"><label class="f">Search in<select id="lg343S"><option value="area" ${pf.scope !== "india" ? "selected" : ""}>A city, district or state</option><option value="india" ${pf.scope === "india" ? "selected" : ""}>🇮🇳 All India (state by state)</option></select></label><label class="f" id="lg343AL" ${pf.scope === "india" ? 'style="display:none"' : ""}>Area - city, district or state *<input id="lg191A" value="${esc(pf.area || "Erode")}" placeholder="Erode / Coimbatore / Tamil Nadu"></label>
         <label class="f">Type of business<select id="lg191T">${LGT191.map(([k, l]) => `<option value="${k}" ${k === (pf.type || "rewind") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="f">Word in the name (optional)<input id="lg191K" maxlength="40" value="${esc(pf.kw || "")}" placeholder="e.g. rewinding, motor, textile"></label></div>
         <button type="button" class="btn primary" id="lg191F" style="margin-top:8px">🔎 Search the map</button>
-        <p class="small muted">Uses OpenStreetMap - free, public, not complete. Search a few times a day, not in a loop. Businesses already in Prospects or in CRM Leads are skipped.</p></div></section>`
-        + (R ? `<section class="panel"><header><h2>Result</h2><span class="chip">${R.found} on the map · ${R.added} new · ${R.dupProspect} already prospects · ${R.dupCrm} already CRM leads${R.noName ? ` · ${R.noName} without a name` : ""}</span></header><div class="body">
+        <p class="small muted">All India searches state by state for about 3 minutes; tap again to continue from the next state. Uses OpenStreetMap - free, public, not complete. Search a few times a day, not in a loop. Businesses already in Prospects or in CRM Leads are skipped.</p></div></section>`
+        + (R ? `<section class="panel"><header><h2>Result</h2><span class="chip">${R.found} on the map · ${R.added} new · ${R.dupProspect} already prospects · ${R.dupCrm} already CRM leads${R.noName ? ` · ${R.noName} without a name` : ""}</span>${(R.states || []).length ? `<span class="chip">States searched: ${esc(R.states.join(", "))}${R.next ? ` · next tap starts at ${esc(R.next)}` : ""}</span>` : ""}</header><div class="body">
           ${(R.recs || []).length ? `<button type="button" class="btn" id="lg191RA">🌐 Read websites of the ticked ones</button>` : ""}${lgTable191((R.recs || []).map(x => BIZ.rows[x.id] || x).sort((a, b) => (b.score || 0) - (a.score || 0)), true, "Nothing new this time - try another area or type.")}</div></section>` : "");
     } else if (tab === "list") {
       const f = U.lg191f || "all", q = String(U.lg191q || "").toLowerCase();
@@ -25080,9 +25080,10 @@ try {
     lgWire191(v);
     $("#lg191q", v) && ($("#lg191q", v).onchange = e => { U.lg191q = e.target.value; render(); });
     $("#lg191RA", v) && ($("#lg191RA", v).onclick = e => lgResearchBtn191(e.target, lgSel191(v)));
-    $("#lg191F", v) && ($("#lg191F", v).onclick = async e => { const area = $("#lg191A", v).value.trim(), type = $("#lg191T", v).value, keyword = $("#lg191K", v).value.trim(); if (!area) return toast("Type the area", "bad");
-      try { localStorage.setItem("rqs.lg191", JSON.stringify({ area, type, kw: keyword })); } catch { } e.target.disabled = true; e.target.textContent = "Searching the map… (up to a minute)";
-      try { LG191.last = await lgCall191("find", { area, type, keyword }); toast(`${LG191.last.added} new businesses saved`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });
+    $("#lg343S", v) && ($("#lg343S", v).onchange = e => { $("#lg343AL", v).style.display = e.target.value === "india" ? "none" : ""; });
+    $("#lg191F", v) && ($("#lg191F", v).onclick = async e => { const scope = $("#lg343S", v)?.value || "area", area = scope === "india" ? "All India" : $("#lg191A", v).value.trim(), type = $("#lg191T", v).value, keyword = $("#lg191K", v).value.trim(); if (!area) return toast("Type the area", "bad");
+      try { localStorage.setItem("rqs.lg191", JSON.stringify({ area: scope === "india" ? (JSON.parse(localStorage.getItem("rqs.lg191") || "{}").area || "Erode") : area, scope, type, kw: keyword })); } catch { } e.target.disabled = true; e.target.textContent = scope === "india" ? "Searching India state by state… (about 3 minutes)" : "Searching the map… (up to a minute)";
+      try { LG191.last = await lgCall191("find", { area, scope, type, keyword }); toast(`${LG191.last.added} new businesses saved`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });
     $("#lg191S", v) && ($("#lg191S", v).onclick = async e => { const ids = lgSel191(v); if (!ids.length) return toast("Tick the mails to send", "bad"); if (!confirm(`Send ${ids.length} mail(s) now? Each goes once and cannot be taken back.`)) return;
       e.target.disabled = true; e.target.textContent = "Sending…"; try { const r = await lgCall191("send", { ids }); toast(`${r.sent} sent${r.skipped.length ? " · " + r.skipped.length + " skipped: " + r.skipped.slice(0, 3).join("; ") : ""}`, r.skipped.length ? "bad" : ""); } catch (er) { toast(er.message || String(er), "bad"); } LG191.st = null; render(); });
     $("#lg191C", v) && ($("#lg191C", v).onclick = async e => { e.target.disabled = true; e.target.textContent = "Checking Gmail…"; try { const r = await AUTH.call("lg191", { op: "replies" }); await bizSync28?.(); toast(`${r.replied} replied · ${r.bounced} bounced · ${r.optout} asked to stop`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });

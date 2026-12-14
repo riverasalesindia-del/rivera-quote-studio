@@ -2980,24 +2980,49 @@ function lgScore191(p, kw) {
   return { score: Math.min(100, s), why: why.join(" · ") };
 }
 function lgAddEv191(p, src, text) { p.evidence = (p.evidence || []).concat([{ at: new Date().toISOString(), src: String(src || "").slice(0, 300), text: clean(text, 400) }]).slice(-30); }
+/* p343: OpenStreetMap search through several public Overpass servers - overpass-api.de often refuses Google's servers
+   ("Address unavailable"), so the next server is tried by itself. */
+var LG343_EP = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter", "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.osm.ch/api/interpreter"];
+function lgOverpass343(q) {
+  var last = "", busy = 0;
+  for (var i = 0; i < LG343_EP.length; i++) {
+    try {
+      var res = UrlFetchApp.fetch(LG343_EP[i], { method: "post", payload: { data: q }, muteHttpExceptions: true, headers: { "User-Agent": "RiveraERP-LeadFinder/1.0" } }), c = res.getResponseCode();
+      if (c === 200) { var t = res.getContentText(); if (/^\s*\{/.test(t)) return JSON.parse(t).elements || []; last = "not JSON"; continue; }
+      if (c === 429 || c === 504) busy++; last = "HTTP " + c;
+    } catch (e) { last = String(e.message || e).slice(0, 80); }
+  }
+  if (busy) throw "OpenStreetMap servers are busy - try again in a few minutes";
+  throw "OpenStreetMap could not be reached just now (" + last + ") - try again in a few minutes";
+}
+var LG343_STATES = ["Tamil Nadu", "Karnataka", "Kerala", "Andhra Pradesh", "Telangana", "Maharashtra", "Gujarat", "Puducherry", "Goa", "Madhya Pradesh", "Chhattisgarh", "Odisha", "West Bengal", "Jharkhand", "Bihar", "Uttar Pradesh", "Uttarakhand", "Delhi", "Haryana", "Punjab", "Himachal Pradesh", "Rajasthan", "Jammu and Kashmir", "Assam", "Meghalaya", "Tripura", "Manipur", "Nagaland", "Mizoram", "Arunachal Pradesh", "Sikkim", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Ladakh", "Andaman and Nicobar Islands", "Lakshadweep"];
 function lgFind191(me, d) {
   var area = clean(d.area || "", 80).replace(/"/g, ""), type = String(d.type || "rewind"), kw = clean(d.keyword || "", 40).replace(/["\\]/g, "");
-  if (!area) throw "Type the area - city, district or state (e.g. Erode, Coimbatore, Tamil Nadu)";
+  var india = d.scope === "india" || /^(all\s*)?india$|^national$|^nationwide$/i.test(area); if (india) area = "All India";
+  if (!area) throw "Type the area - city, district or state (e.g. Erode, Coimbatore, Tamil Nadu) - or pick All India";
   var sels = type === "custom" ? [] : (LG191_PRESET[type] || LG191_PRESET.rewind).slice();
   if (type === "custom") { if (!kw) throw "Type a word to search for (e.g. rewinding, transformer)"; sels = ['nwr["name"~"' + kw + '",i]']; }
   else if (kw) sels = sels.map(function (s) { return s + '["name"~"' + kw + '",i]'; });
-  var q = '[out:json][timeout:60];area["name"="' + area + '"]["boundary"="administrative"]->.a;(' + sels.map(function (s) { return s + "(area.a);"; }).join("") + ");out tags center 150;";
-  var res = UrlFetchApp.fetch("https://overpass-api.de/api/interpreter", { method: "post", payload: { data: q }, muteHttpExceptions: true, headers: { "User-Agent": "RiveraERP-LeadFinder/1.0" } });
-  if (res.getResponseCode() === 429 || res.getResponseCode() === 504) throw "OpenStreetMap is busy - try again in a few minutes";
-  if (res.getResponseCode() !== 200) throw "OpenStreetMap search failed (" + res.getResponseCode() + ")";
-  var E = (JSON.parse(res.getContentText()).elements || []);
+  var qOf = function (a, n) { return '[out:json][timeout:90];(area["name"="' + a + '"]["boundary"="administrative"];area["name:en"="' + a + '"]["boundary"="administrative"];)->.a;(' + sels.map(function (s) { return s + "(area.a);"; }).join("") + ");out tags center " + n + ";"; };
+  var E = [], done343 = [], next343 = "";
+  if (!india) E = lgOverpass343(qOf(area, 150));
+  else { /* p343: All India - state by state; each tap continues from the state where the last one stopped */
+    var P = props(), ck = "LG343_CUR_" + type + "_" + kw.toLowerCase(), cur = Number(P.getProperty(ck) || 0) % LG343_STATES.length, t0 = Date.now(), fails = 0;
+    for (var k = 0; k < LG343_STATES.length && Date.now() - t0 < 200000; k++) {
+      var st = LG343_STATES[(cur + k) % LG343_STATES.length];
+      try { lgOverpass343(qOf(st, 80)).forEach(function (el) { el._area = st; E.push(el); }); done343.push(st); } catch (e) { fails++; if (fails >= 3) break; }
+      P.setProperty(ck, String((cur + k + 1) % LG343_STATES.length));
+    }
+    next343 = LG343_STATES[Number(P.getProperty(ck) || 0)];
+    if (!done343.length) throw "OpenStreetMap could not be reached just now - try again in a few minutes";
+  }
   var have = rows62("lg191").filter(function (x) { return !x.cfg; }), byOsm = {}, byName = {}, crm = {};
   have.forEach(function (x) { if (x.osm) byOsm[x.osm] = 1; byName[lgNorm191(x.name) + "|" + lgNorm191(x.city)] = 1; });
   rows62("lead").forEach(function (l) { crm[lgNorm191(l.company)] = l.no || l.id; });
   var kwCfg = lgCfg191().kw || LG191_KW, add = [], dupP = 0, dupC = 0, noName = 0;
   E.forEach(function (el) {
     var t = el.tags || {}, name = clean(t.name || t["name:en"] || "", 120); if (!name) { noName++; return; }
-    var osm = el.type + "/" + el.id, city = clean(t["addr:city"] || t["addr:district"] || area, 60), nk = lgNorm191(name);
+    var osm = el.type + "/" + el.id, city = clean(t["addr:city"] || t["addr:district"] || el._area || area, 60), nk = lgNorm191(name);
     if (byOsm[osm] || byName[nk + "|" + lgNorm191(city)]) { dupP++; return; }
     if (crm[nk]) { dupC++; return; }
     var src = "https://www.openstreetmap.org/" + osm, em = String(t.email || t["contact:email"] || "").split(/[;,\s]+/)[0].toLowerCase();
@@ -3006,15 +3031,16 @@ function lgFind191(me, d) {
       phone: clean(t.phone || t["contact:phone"] || t["contact:mobile"] || "", 60), website: clean(t.website || t["contact:website"] || t.url || "", 200),
       email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) ? em : "", emailSrc: "", operator: clean(t.operator || "", 120), osm: osm, srcUrl: src,
       lat: el.lat || (el.center && el.center.lat) || "", lon: el.lon || (el.center && el.center.lon) || "", status: "new", owner: String(me.email).toLowerCase(), foundAt: new Date().toISOString() };
+    if (el._area) p.area = el._area;
     if (p.email) p.emailSrc = src;
     lgAddEv191(p, src, "Listed on OpenStreetMap" + (p.category ? " as " + p.category : "") + (p.operator ? " · operator " + p.operator : "") + (p.address ? " · " + p.address : ""));
     var sc = lgScore191(p, kwCfg); p.score = sc.score; p.scoreWhy = sc.why;
     byOsm[osm] = 1; byName[nk + "|" + lgNorm191(city)] = 1; add.push(p);
   });
-  add = add.slice(0, 120);
+  add = add.slice(0, india ? 300 : 120);
   var saved = add.length ? recPut({ recs: add }, { email: me.email, name: me.name, role: "admin" }).recs : [];
   log(me.email, "lg191-find", area + " · " + type + (kw ? " · " + kw : "") + " → " + saved.length + " new");
-  return { ok: true, found: E.length, added: saved.length, dupProspect: dupP, dupCrm: dupC, noName: noName, recs: saved };
+  return { ok: true, found: E.length, added: saved.length, dupProspect: dupP, dupCrm: dupC, noName: noName, recs: saved, states: done343, next: next343 };
 }
 /* p270: Sales ▸ Find clients ▸ "🤖 More like this" - Gemini lists Indian companies doing the same kind of work as the one typed,
    that run HT/LT motors, generators or alternators (possible coil / rewinding buyers). Shown in the app as AI suggestions to check;
