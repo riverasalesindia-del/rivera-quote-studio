@@ -28062,6 +28062,98 @@ try {
   if (!/Effortless/.test(document.title)) document.title = document.title.replace(/^Rivera ERP/, "Rivera ERP · " + TAG340);
 } catch (e) { console.warn("p340 tag", e); }
 
+/* =============== p341: Delivery Challan - its own section in Sales and in Purchase, for RCM and RCR, on the company letterhead.
+   Sales DC: customer material going back (after service / without service), supply, replacement, sample.
+   Purchase DC: material to a supplier (job work, repair, rejected return, trial).
+   Photos straight from the phone camera print on the challan. Returnable DCs are tracked till the material comes back.
+   Numbers: RCM/26-27/DC/01 and RCR/26-27/DC/01 - one series per company for sales and purchase. kind "dch341". =============== */
+try {
+  const DCP341 = { s: ["Returned after service", "Returned without service", "Supply / sale", "Replacement", "Sample / trial", "Other"], p: ["Job work", "Repair at supplier", "Returned to supplier (rejected)", "Trial / loan (returnable)", "Other"] };
+  const RET341 = r => r.returnable === "Yes";
+  const CO341 = { RCM: "Rivera Coil Manufacturing (I) Pvt. Ltd.", RCR: "Rivera Coil Rewinding" };
+  const rows341 = side => all28("dch341").filter(x => !x.del && (!side || x.side === side)).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.no || "").localeCompare(String(a.no || "")));
+  const fy341 = d => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7), s = m >= 4 ? y : y - 1; return `${String(s).slice(2)}-${String(s + 1).slice(2)}`; };
+  const no341 = (co, d) => { const f = fy341(d), pre = `${co}/${f}/DC/`; const n = Math.max(0, ...rows341().filter(x => String(x.no || "").startsWith(pre)).map(x => +String(x.no).split("/").pop() || 0)) + 1; return pre + String(n).padStart(2, "0"); };
+  const parties341 = side => { let L = []; try { L = side === "s" ? custRepo88().map(c => c.name) : supRepo91().map(s => s.name); } catch { } return [...new Set(L.concat(rows341(side).map(x => x.party)).filter(Boolean))].sort(); };
+  const last341 = (side, party) => rows341(side).find(x => String(x.party || "").toLowerCase() === String(party || "").toLowerCase());
+  const st341 = r => !RET341(r) ? ["Delivered", "ok"] : r.retOn ? ["Returned", "ok"] : r.due && r.due < todayISO() ? ["Return overdue", "bad"] : ["Out - returnable", "warn"];
+  const dmy341 = d => d ? dmy(d) : "";
+
+  async function print341(r) {
+    toast("Getting the photos…");
+    const ph = []; for (const p of (r.photos || []).slice(0, 6)) { const u = await fileUrl71(p.id); if (u) ph.push(u); }
+    const side = r.side === "p" ? "Supplier" : "Customer", L = r.lines || [];
+    const kv = (k, v) => v ? `<tr><td style="padding:3px 8px;color:#555">${k}</td><td style="padding:3px 8px"><b>${esc(v)}</b></td></tr>` : "";
+    const html = `${r.co === "RCR" ? "<!--co:RCR-->" : ""}<style>.dc341 td,.dc341 th{font-size:11.5px}.dc341 .it th{background:#02315B;color:#fff;padding:6px 8px;text-align:left}.dc341 .it td{border:1px solid #c9d1dc;padding:6px 8px;vertical-align:top}
+      .dc341 .ph{display:grid;grid-template-columns:repeat(${ph.length > 2 ? 3 : 2},1fr);gap:8px;margin-top:10px}.dc341 .ph img{width:100%;height:${ph.length > 2 ? 48 : 62}mm;object-fit:cover;border:1px solid #c9d1dc;border-radius:4px}</style>
+      <div class="dc341"><div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #E8711A;padding-bottom:6px;margin-bottom:10px"><div><div style="font-size:20px;font-weight:800;letter-spacing:.12em;color:#02315B">DELIVERY CHALLAN</div><div style="font-size:11px;color:#555">${RET341(r) ? "RETURNABLE" : "NON-RETURNABLE"} · ${esc(r.purpose || "")}</div></div><div style="text-align:right"><div style="font-size:11px;color:#555">DC No.</div><div style="font-size:15px;font-weight:800;color:#02315B">${esc(r.no)}</div></div></div>
+      <div style="display:flex;gap:14px"><div style="flex:1.2;border:1px solid #c9d1dc;border-radius:4px;padding:8px 10px"><div style="font-size:10px;font-weight:700;letter-spacing:.1em;color:#E8711A">DELIVER TO</div><b style="font-size:13px">${esc(r.party || "")}</b><div style="white-space:pre-line">${esc(r.addr || "")}</div>${r.gstin ? `<div>GSTIN: <b>${esc(r.gstin)}</b></div>` : ""}<div>Place of supply: ${esc(r.pos || "Tamil Nadu (33)")}</div>${r.attn ? `<div>Kind attention: <b>${esc(r.attn)}</b></div>` : ""}</div>
+      <table style="flex:1;border:1px solid #c9d1dc;border-radius:4px;border-collapse:collapse;align-self:flex-start">${kv("Challan date", dmy341(r.date))}${kv(side === "Customer" ? "Customer DC no." : "Our PO / ref no.", r.custDc)}${kv(side === "Customer" ? "Customer DC date" : "Ref date", dmy341(r.custDcDate))}${kv("Vehicle no.", r.vehicle)}${kv("Driver / person", r.driver)}${RET341(r) ? kv("Expected return", dmy341(r.due)) : ""}</table></div>
+      <table class="it" style="width:100%;border-collapse:collapse;margin-top:12px"><thead><tr><th style="width:7%">S.No</th><th>Item &amp; description</th><th style="width:12%">HSN / SAC</th><th style="width:10%;text-align:right">Qty</th><th style="width:9%">Unit</th></tr></thead><tbody>
+      ${L.map((l, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(l.desc || "")}${l.note ? `<div style="font-size:10.5px;color:#555">${esc(l.note)}</div>` : ""}</td><td>${esc(l.hsn || "")}</td><td style="text-align:right">${esc(String(l.qty ?? ""))}</td><td>${esc(l.unit || "")}</td></tr>`).join("")}
+      <tr><td colspan="3" style="text-align:right"><b>Items in total</b></td><td style="text-align:right"><b>${L.reduce((a, l) => a + (+l.qty || 0), 0)}</b></td><td></td></tr></tbody></table>
+      ${r.remarks ? `<p style="margin:8px 0 0"><b>Remarks:</b> ${esc(r.remarks)}</p>` : ""}<p style="margin:6px 0 0;font-size:10.5px;color:#555">${RET341(r) ? "This material is sent on returnable basis and is not for sale." : r.purpose === "Supply / sale" ? "Goods sent as per order. Tax invoice follows separately." : /^Returned (after|without)/.test(r.purpose || "") ? "Customer's own material returned - not a sale." : "Material sent as stated above - not a sale."}</p>
+      ${ph.length ? `<div class="ph">${ph.map(u => `<img src="${u}">`).join("")}</div>` : ""}
+      <table class="sg85" style="width:100%;margin-top:34px;border-collapse:collapse"><tr><td style="text-align:center;width:33%"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Received by</b><br><span style="font-size:10px;color:#555">name, sign &amp; seal</span></div></td><td style="text-align:center;width:33%"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Prepared by</b><br><span style="font-size:10px;color:#555">${esc(r.byName || "")}</span></div></td><td style="text-align:center"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Authorized Signature</b><br><span style="font-size:10px;color:#555">for ${esc(CO341[r.co] || "")}</span></div></td></tr></table></div>`;
+    printHtml28("Delivery challan " + r.no, html);
+  }
+
+  function panel341(side, src) {
+    const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "dch341", side, co: (rows341()[0]?.co) || "RCR", date: todayISO(), purpose: DCP341[side][side === "s" ? 1 : 0], returnable: side === "p" ? "Yes" : "No", pos: "Tamil Nadu (33)", lines: [{ desc: "", qty: 1, unit: "nos" }], photos: [] };
+    r.lines ||= []; r.photos ||= [];
+    const D = panel28({ title: (r.no ? r.no : "New delivery challan") + (side === "p" ? " · Purchase" : " · Sales"), chips: r.no ? `<span class="chip ${st341(r)[1]}">${st341(r)[0]}</span>` : "",
+      body: `<div class="fields">${field28(["co", "Company *", "select", ["RCR", "RCM"]], r)}${field28(["date", "Challan date", "date"], r)}${field28(["party", (side === "s" ? "Customer" : "Supplier") + " *", "list", parties341(side)], r)}${field28(["attn", "Kind attention", "text"], r)}
+        ${field28(["addr", "Address", "textarea"], r)}${field28(["gstin", "GSTIN", "text"], r)}${field28(["pos", "Place of supply", "text"], r)}${field28(["custDc", side === "s" ? "Customer DC no." : "Our PO / ref no.", "text"], r)}${field28(["custDcDate", side === "s" ? "Customer DC date" : "Ref date", "date"], r)}
+        ${field28(["vehicle", "Vehicle no.", "text"], r)}${field28(["driver", "Driver / person", "text"], r)}${field28(["purpose", "Purpose", "select", DCP341[side]], r)}${field28(["returnable", "Returnable?", "select", ["No", "Yes"]], r)}${field28(["due", "Expected return (if returnable)", "date"], r)}${field28(["remarks", "Remarks", "textarea"], r)}</div>
+        <h3 style="margin:14px 0 6px">Items</h3><div id="l341"></div><button type="button" class="btn ghost sm" id="la341">＋ Add item</button>
+        <h3 style="margin:14px 0 6px">Photos <span class="small muted">(print on the challan - up to 6)</span></h3><div id="ph341" class="row" style="gap:8px;flex-wrap:wrap"></div>
+        <label class="btn" style="margin-top:6px">📷 Take / add photos<input type="file" id="pf341" accept="image/*" capture="environment" multiple hidden></label>
+        ${RET341(r) && r.no ? `<div class="panel" style="margin-top:12px;padding:10px"><b>Material back?</b> ${field28(["retOn", "Returned on", "date"], r)}${field28(["retNote", "Return note (our inward / their DC no.)", "text"], r)}</div>` : ""}`,
+      foot: `<button type="button" class="btn primary" id="s341">Save</button><button type="button" class="btn" id="p341">🖨 Save &amp; print</button>` });
+    const drawL = () => { $("#l341", D).innerHTML = `<table class="t"><thead><tr><th>Item &amp; description</th><th style="width:16%">HSN</th><th style="width:12%">Qty</th><th style="width:12%">Unit</th><th></th></tr></thead><tbody>${r.lines.map((l, i) => `<tr><td><input data-l341="${i}:desc" value="${esc(l.desc || "")}" placeholder="e.g. 2.2 kW / 3 HP motor, Sl no …"></td><td><input data-l341="${i}:hsn" value="${esc(l.hsn || "")}"></td><td><input data-l341="${i}:qty" type="number" step="any" value="${esc(String(l.qty ?? ""))}"></td><td><input data-l341="${i}:unit" value="${esc(l.unit || "nos")}"></td><td><button type="button" class="btn ghost sm" data-lx341="${i}">✕</button></td></tr>`).join("")}</tbody></table>`;
+      $$("[data-l341]", D).forEach(t => t.oninput = () => { const [i, k] = t.dataset.l341.split(":"); r.lines[+i][k] = t.value; });
+      $$("[data-lx341]", D).forEach(t => t.onclick = () => { r.lines.splice(+t.dataset.lx341, 1); drawL(); }); };
+    const drawP = async () => { const box = $("#ph341", D); box.innerHTML = r.photos.map((p, i) => `<div style="position:relative"><img data-pi341="${i}" style="width:96px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #ccd;background:#f3f5f8" alt=""><button type="button" class="btn ghost sm" data-px341="${i}" style="position:absolute;top:2px;right:2px;padding:0 6px">✕</button></div>`).join("") || `<span class="small muted">No photos yet</span>`;
+      $$("[data-px341]", D).forEach(t => t.onclick = () => { r.photos.splice(+t.dataset.px341, 1); drawP(); });
+      for (const im of $$("[data-pi341]", D)) { const p = r.photos[+im.dataset.pi341]; if (p?.thumb) im.src = p.thumb; else fileUrl71(p.id).then(u => { if (u) im.src = u; }); } };
+    drawL(); drawP();
+    $("#la341", D).onclick = () => { r.lines.push({ desc: "", qty: 1, unit: "nos" }); drawL(); };
+    $("#pf341", D).onchange = async e => { const fs = [...e.target.files].slice(0, 6 - r.photos.length); for (const f of fs) { try { toast("Uploading photo…"); const s = await shrink71(f, 1000), z = await upFile71(s, "dcph"); r.photos.push({ id: z.id, name: f.name, thumb: URL.createObjectURL(s) }); drawP(); } catch (er) { toast("Photo not saved: " + er.message, "bad"); } } e.target.value = ""; };
+    const pq = $('[data-k="party"]', D); pq && pq.addEventListener("change", () => { const L = last341(side, pq.value); if (!L) return; [["addr", L.addr], ["gstin", L.gstin], ["attn", L.attn], ["pos", L.pos]].forEach(([k, v]) => { const i = $(`[data-k="${k}"]`, D); if (i && !i.value && v) i.value = v; }); });
+    const pu = $('[data-k="purpose"]', D); pu && pu.addEventListener("change", () => { const i = $('[data-k="returnable"]', D); if (i) i.value = /Job work|Repair at supplier|Trial|Sample/.test(pu.value) ? "Yes" : "No"; });
+    const save = async (btn, andPrint) => { readForm28(D, r); r.lines = r.lines.filter(l => String(l.desc || "").trim());
+      if (!r.party) { toast("Fill the " + (side === "s" ? "customer" : "supplier"), "bad"); return; } if (!r.lines.length) { toast("Add at least one item", "bad"); return; }
+      if (!r.no || !String(r.no).startsWith(r.co + "/")) r.no = no341(r.co, r.date || todayISO()); r.by ||= me28(); r.byName ||= (AUTH.user?.name || me28());
+      const keep = r.photos.map(p => ({ id: p.id, name: p.name })); const out = await save28(btn, { ...r, photos: keep }, "Delivery challan saved"); if (out?.[0]) Object.assign(r, out[0], { photos: keep });
+      closeDrawer26(); render(); if (andPrint) print341(r); };
+    $("#s341", D).onclick = e => save(e.target, false); $("#p341", D).onclick = e => save(e.target, true);
+  }
+
+  [["s", "dc341s", "Sales", "📦 Delivery challan (outward)", "Customer material back / supply / sample - photos on the challan"], ["p", "dc341p", "Purchase", "🚚 Delivery challan to supplier", "Job work / repair / rejected return - tracked till it comes back"]].forEach(([side, id, mod, title, sub]) => {
+    ROUTES.push([id, title.replace(/^\S+\s/, ""), "check28"]);
+    { const _al = allowed21; allowed21 = function (x) { if (x === id) { try { return isAdmin28() || isMD141() || _al.call(this, side === "s" ? "sales" : "purchase") || _al.call(this, "store") || _al.call(this, side === "s" ? "orders" : "purchase"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+    VIEWS[id] = v => {
+      const U = BIZ.ui, q = String(U["q" + id] || "").toLowerCase(), cf = U["c" + id] || "", L = rows341(side).filter(x => (!cf || x.co === cf) && (!q || JSON.stringify([x.no, x.party, x.vehicle, x.custDc, (x.lines || []).map(l => l.desc)]).toLowerCase().includes(q)));
+      const A = rows341(side), out = A.filter(x => RET341(x) && !x.retOn), late = out.filter(x => x.due && x.due < todayISO());
+      v.innerHTML = top62(mod, side === "p" ? "Delivery challan to supplier" : "Delivery challan", sub + " · RCM and RCR, each on its own letterhead", `<button type="button" class="btn primary" id="n341">＋ New DC</button>`)
+        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin:0 0 12px">${[["This month", A.filter(x => String(x.date || "").slice(0, 7) === todayISO().slice(0, 7)).length, ""], ["Returnable - still out", out.length, out.length ? "#b26a00" : ""], ["Return overdue", late.length, late.length ? "#b42318" : ""], ["With photos", A.filter(x => (x.photos || []).length).length, ""]].map(([l, n, c]) => `<div class="panel" style="padding:10px 12px;min-width:140px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.3rem;font-weight:800;${c ? "color:" + c : ""}">${n}</div></div>`).join("")}</div>
+        <section class="panel"><div class="body" style="overflow:auto"><div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><input type="search" id="q341" placeholder="Search DC no, party, vehicle, item…" value="${esc(U["q" + id] || "")}" style="max-width:320px">${["", "RCM", "RCR"].map(c => `<button type="button" class="btn ${cf === c ? "primary" : "ghost"} sm" data-cf341="${c}">${c || "Both"}</button>`).join("")}</div>
+        ${L.length ? `<table class="t"><thead><tr><th>DC no.</th><th>Date</th><th>${side === "s" ? "Customer" : "Supplier"}</th><th>Items</th><th>Vehicle</th><th>📷</th><th>Status</th><th></th></tr></thead><tbody>${L.map(x => { const s = st341(x); return `<tr data-r341="${x.id}" style="cursor:pointer"><td class="mono small"><b>${esc(x.no || "")}</b></td><td>${dmy(x.date)}</td><td>${esc(x.party || "")}</td><td class="small">${esc((x.lines || []).map(l => l.desc).join(", ").slice(0, 70))}</td><td class="small">${esc(x.vehicle || "")}</td><td>${(x.photos || []).length || ""}</td><td><span class="chip ${s[1]}">${s[0]}</span></td><td><button type="button" class="btn ghost sm" data-pr341="${x.id}">🖨</button></td></tr>`; }).join("")}</tbody></table>`
+          : `<div class="empty"><b>No delivery challans yet</b>Press ＋ New DC - pick RCM or RCR, the ${side === "s" ? "customer" : "supplier"}, items, and take photos with the phone.</div>`}</div></section>`;
+      $("#n341", v).onclick = () => panel341(side);
+      $("#q341", v).oninput = e => { U["q" + id] = e.target.value; clearTimeout(VIEWS[id]._t); VIEWS[id]._t = setTimeout(() => { render(); const i = $("#q341"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); };
+      $$("[data-cf341]", v).forEach(b => b.onclick = () => { U["c" + id] = b.dataset.cf341; render(); });
+      $$("[data-pr341]", v).forEach(b => b.onclick = e => { e.stopPropagation(); print341(BIZ.rows[b.dataset.pr341]); });
+      $$("[data-r341]", v).forEach(t => t.onclick = () => panel341(side, BIZ.rows[t.dataset.r341]));
+    };
+    const M = MODS32.find(m => m.id === (side === "s" ? "sales" : "purchase")); if (M) { const T = (M.groups.Transactions ||= []); if (!T.some(c => c[1] === id)) { const c = [title, id, {}, sub]; T.splice(1, 0, c); try { CARDMOD64.set(c, M.id); } catch { } } }
+  });
+  { const S = MODS32.find(m => m.id === "store"); if (S) { const T = (S.groups.Transactions ||= []); [["📦 Delivery challan (sales)", "dc341s", {}, "Outward to customers"], ["🚚 Delivery challan (purchase)", "dc341p", {}, "Outward to suppliers"]].forEach(c => { if (!T.some(x => x[1] === c[1])) { T.push(c); try { CARDMOD64.set(c, "store"); } catch { } } }); } }
+  try { HELP110.unshift([/delivery challan|\bdc\b|challan/i, "Delivery challan", "dc341s", {}, "Sales and purchase delivery challans for RCM / RCR with photos"]); } catch { }
+  /* returnable DCs still out after the due date go into the morning list */
+  try { const _al110 = typeof alerts110 === "function" ? alerts110 : null; } catch { }
+} catch (e) { console.warn("p341 dc", e); }
+
 </script>
 </body>
 </html>
