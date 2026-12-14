@@ -27839,7 +27839,7 @@ try {
     return { url: c.toDataURL("image/jpeg", 0.92), mm: 210 * im.naturalHeight / im.naturalWidth };
   };
   /* PDF: the page body is laid out between the letterhead's top and bottom bands, then the bands are stamped on every page */
-  window.pdf334 = async (title, inner) => {
+  window.pdf334 = async (title, inner, opt) => {
     if (!window.html2pdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
     let h = String(inner || ""); const nolh = /<!--nolh-->/.test(h); if (!nolh) h = lhClean334(h);
     const co = coOfHtml102(h), H = nolh ? null : await img334(lhImg102(co, "head")).catch(() => null), F = nolh ? null : await img334(lhImg102(co, "foot")).catch(() => null);
@@ -27855,6 +27855,7 @@ try {
         html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fff" }, jsPDF: { unit: "mm", format: "a4" }, pagebreak: { mode: ["css", "legacy"], avoid: ["tr", "li", ".rg7s", ".rg7acc", ".rg7k", ".sgd103", "h1", "h2", "h3", "h4"] } })
         .from(box.querySelector(".p334")).toPdf();
       await w.get("pdf").then(pdf => { const n = pdf.internal.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); if (H) pdf.addImage(H.url, "JPEG", 0, 0, 210, H.mm); if (F) pdf.addImage(F.url, "JPEG", 0, 297 - F.mm, 210, F.mm); } });
+      if (opt && opt.blob) { const pdf = await w.get("pdf"); return pdf.output("blob"); } /* p342: share / email instead of download */
       await w.save(); toast("PDF downloaded");
     } finally { box.remove(); }
   };
@@ -28079,7 +28080,7 @@ try {
   const st341 = r => !RET341(r) ? ["Delivered", "ok"] : r.retOn ? ["Returned", "ok"] : r.due && r.due < todayISO() ? ["Return overdue", "bad"] : ["Out - returnable", "warn"];
   const dmy341 = d => d ? dmy(d) : "";
 
-  async function print341(r) {
+  async function print341(r, mode) {
     toast("Getting the photos…");
     const ph = []; for (const p of (r.photos || []).slice(0, 6)) { const u = await fileUrl71(p.id); if (u) ph.push(u); }
     const side = r.side === "p" ? "Supplier" : "Customer", L = r.lines || [];
@@ -28095,21 +28096,33 @@ try {
       ${r.remarks ? `<p style="margin:8px 0 0"><b>Remarks:</b> ${esc(r.remarks)}</p>` : ""}<p style="margin:6px 0 0;font-size:10.5px;color:#555">${RET341(r) ? "This material is sent on returnable basis and is not for sale." : r.purpose === "Supply / sale" ? "Goods sent as per order. Tax invoice follows separately." : /^Returned (after|without)/.test(r.purpose || "") ? "Customer's own material returned - not a sale." : "Material sent as stated above - not a sale."}</p>
       ${ph.length ? `<div class="ph">${ph.map(u => `<img src="${u}">`).join("")}</div>` : ""}
       <table class="sg85" style="width:100%;margin-top:34px;border-collapse:collapse"><tr><td style="text-align:center;width:33%"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Received by</b><br><span style="font-size:10px;color:#555">name, sign &amp; seal</span></div></td><td style="text-align:center;width:33%"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Prepared by</b><br><span style="font-size:10px;color:#555">${esc(r.byName || "")}</span></div></td><td style="text-align:center"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Authorized Signature</b><br><span style="font-size:10px;color:#555">for ${esc(CO341[r.co] || "")}</span></div></td></tr></table></div>`;
+    if (mode === "html") return html;
     printHtml28("Delivery challan " + r.no, html);
+  }
+  /* p342: paperless - the DC goes to the customer / supplier as a PDF (phone: share sheet - WhatsApp / Gmail; PC: Gmail with the PDF) */
+  async function share341(r) {
+    try { const html = await print341(r, "html"); toast("Making the PDF…"); const blob = await window.pdf334("Delivery challan " + r.no, html, { blob: 1 });
+      let em = ""; try { const L = r.side === "s" ? custRepo88() : supRepo91(); const c = L.find(x => String(x.name || "").toLowerCase() === String(r.party || "").toLowerCase()); em = c?.email || c?.mail || ""; } catch { }
+      const items = (r.lines || []).map((l, i) => `${i + 1}. ${l.desc} - ${l.qty} ${l.unit || ""}`).join("\n");
+      await mailPdf109(blob, `Delivery challan ${r.no}.pdf`.replace(/[\\/:*?"<>|]/g, "-"), r.email || em, `Delivery challan ${r.no} - ${CO341[r.co] || ""}`,
+        `Dear ${r.attn || "Sir / Madam"},\n\nPlease find attached our delivery challan ${r.no} dated ${dmy(r.date)}${r.vehicle ? " (vehicle " + r.vehicle + ")" : ""}${r.custDc ? " against your DC " + r.custDc : ""}.\n\n${items}\n\n${RET341(r) ? "This material is sent on returnable basis." : ""}\n\nRegards,\n${AUTH.user?.name || ""}\n${CO341[r.co] || ""}`.replace(/\n{3,}/g, "\n\n"));
+      try { await save28(null, { ...r, sentOn: todayISO() }, ""); } catch { }
+    } catch (er) { toast("PDF failed - use Print ▸ Save as PDF: " + (er.message || er), "bad"); }
   }
 
   function panel341(side, src) {
     const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "dch341", side, co: (rows341()[0]?.co) || "RCR", date: todayISO(), purpose: DCP341[side][side === "s" ? 1 : 0], returnable: side === "p" ? "Yes" : "No", pos: "Tamil Nadu (33)", lines: [{ desc: "", qty: 1, unit: "nos" }], photos: [] };
-    r.lines ||= []; r.photos ||= [];
-    const D = panel28({ title: (r.no ? r.no : "New delivery challan") + (side === "p" ? " · Purchase" : " · Sales"), chips: r.no ? `<span class="chip ${st341(r)[1]}">${st341(r)[0]}</span>` : "",
-      body: `<div class="fields">${field28(["co", "Company *", "select", ["RCR", "RCM"]], r)}${field28(["date", "Challan date", "date"], r)}${field28(["party", (side === "s" ? "Customer" : "Supplier") + " *", "list", parties341(side)], r)}${field28(["attn", "Kind attention", "text"], r)}
-        ${field28(["addr", "Address", "textarea"], r)}${field28(["gstin", "GSTIN", "text"], r)}${field28(["pos", "Place of supply", "text"], r)}${field28(["custDc", side === "s" ? "Customer DC no." : "Our PO / ref no.", "text"], r)}${field28(["custDcDate", side === "s" ? "Customer DC date" : "Ref date", "date"], r)}
+    r.lines ||= []; r.photos ||= []; if (!r.no) r.no = no341(r.co, r.date || todayISO());
+    const D = panel28({ title: (r.id ? r.no : "New delivery challan") + (side === "p" ? " · Purchase" : " · Sales"), chips: r.no ? `<span class="chip ${st341(r)[1]}">${st341(r)[0]}</span>` : "",
+      body: `<div class="fields">${field28(["co", "Company *", "select", ["RCR", "RCM"]], r)}${field28(["no", "DC no. (auto - change only to continue an old book)", "text"], r)}${field28(["date", "Challan date", "date"], r)}${field28(["party", (side === "s" ? "Customer" : "Supplier") + " *", "list", parties341(side)], r)}${field28(["attn", "Kind attention", "text"], r)}
+        ${field28(["addr", "Address", "textarea"], r)}${field28(["gstin", "GSTIN", "text"], r)}${field28(["email", "Email (for sending the DC)", "text"], r)}${field28(["pos", "Place of supply", "text"], r)}${field28(["custDc", side === "s" ? "Customer DC no." : "Our PO / ref no.", "text"], r)}${field28(["custDcDate", side === "s" ? "Customer DC date" : "Ref date", "date"], r)}
         ${field28(["vehicle", "Vehicle no.", "text"], r)}${field28(["driver", "Driver / person", "text"], r)}${field28(["purpose", "Purpose", "select", DCP341[side]], r)}${field28(["returnable", "Returnable?", "select", ["No", "Yes"]], r)}${field28(["due", "Expected return (if returnable)", "date"], r)}${field28(["remarks", "Remarks", "textarea"], r)}</div>
         <h3 style="margin:14px 0 6px">Items</h3><div id="l341"></div><button type="button" class="btn ghost sm" id="la341">＋ Add item</button>
         <h3 style="margin:14px 0 6px">Photos <span class="small muted">(print on the challan - up to 6)</span></h3><div id="ph341" class="row" style="gap:8px;flex-wrap:wrap"></div>
         <label class="btn" style="margin-top:6px">📷 Take / add photos<input type="file" id="pf341" accept="image/*" capture="environment" multiple hidden></label>
         ${RET341(r) && r.no ? `<div class="panel" style="margin-top:12px;padding:10px"><b>Material back?</b> ${field28(["retOn", "Returned on", "date"], r)}${field28(["retNote", "Return note (our inward / their DC no.)", "text"], r)}</div>` : ""}`,
-      foot: `<button type="button" class="btn primary" id="s341">Save</button><button type="button" class="btn" id="p341">🖨 Save &amp; print</button>` });
+      foot: `<button type="button" class="btn primary" id="s341">Save</button><button type="button" class="btn" id="p341">🖨 Save &amp; print</button><button type="button" class="btn" id="m341" title="PDF to the ${side === "s" ? "customer" : "supplier"} - WhatsApp / mail">📤 Save &amp; send PDF</button>${r.id ? `<button type="button" class="btn ghost" id="c341" title="New DC with the same party and items">⧉ Copy as new</button>` : ""}` });
+    $("#c341", D) && ($("#c341", D).onclick = () => { closeDrawer26(); const c = JSON.parse(JSON.stringify(r)); ["id", "no", "retOn", "retNote", "sentOn", "at", "by", "byName"].forEach(k => delete c[k]); c.date = todayISO(); c.photos = []; panel341(side, c); });
     const drawL = () => { $("#l341", D).innerHTML = `<table class="t"><thead><tr><th>Item &amp; description</th><th style="width:16%">HSN</th><th style="width:12%">Qty</th><th style="width:12%">Unit</th><th></th></tr></thead><tbody>${r.lines.map((l, i) => `<tr><td><input data-l341="${i}:desc" value="${esc(l.desc || "")}" placeholder="e.g. 2.2 kW / 3 HP motor, Sl no …"></td><td><input data-l341="${i}:hsn" value="${esc(l.hsn || "")}"></td><td><input data-l341="${i}:qty" type="number" step="any" value="${esc(String(l.qty ?? ""))}"></td><td><input data-l341="${i}:unit" value="${esc(l.unit || "nos")}"></td><td><button type="button" class="btn ghost sm" data-lx341="${i}">✕</button></td></tr>`).join("")}</tbody></table>`;
       $$("[data-l341]", D).forEach(t => t.oninput = () => { const [i, k] = t.dataset.l341.split(":"); r.lines[+i][k] = t.value; });
       $$("[data-lx341]", D).forEach(t => t.onclick = () => { r.lines.splice(+t.dataset.lx341, 1); drawL(); }); };
@@ -28119,14 +28132,16 @@ try {
     drawL(); drawP();
     $("#la341", D).onclick = () => { r.lines.push({ desc: "", qty: 1, unit: "nos" }); drawL(); };
     $("#pf341", D).onchange = async e => { const fs = [...e.target.files].slice(0, 6 - r.photos.length); for (const f of fs) { try { toast("Uploading photo…"); const s = await shrink71(f, 1000), z = await upFile71(s, "dcph"); r.photos.push({ id: z.id, name: f.name, thumb: URL.createObjectURL(s) }); drawP(); } catch (er) { toast("Photo not saved: " + er.message, "bad"); } } e.target.value = ""; };
-    const pq = $('[data-k="party"]', D); pq && pq.addEventListener("change", () => { const L = last341(side, pq.value); if (!L) return; [["addr", L.addr], ["gstin", L.gstin], ["attn", L.attn], ["pos", L.pos]].forEach(([k, v]) => { const i = $(`[data-k="${k}"]`, D); if (i && !i.value && v) i.value = v; }); });
+    const pq = $('[data-k="party"]', D); pq && pq.addEventListener("change", () => { const L = last341(side, pq.value); if (!L) return; [["addr", L.addr], ["gstin", L.gstin], ["attn", L.attn], ["pos", L.pos], ["email", L.email]].forEach(([k, v]) => { const i = $(`[data-k="${k}"]`, D); if (i && !i.value && v) i.value = v; }); });
+    const cq = $('[data-k="co"]', D), nq = $('[data-k="no"]', D); cq && nq && !r.id && cq.addEventListener("change", () => { nq.value = no341(cq.value, todayISO()); });
     const pu = $('[data-k="purpose"]', D); pu && pu.addEventListener("change", () => { const i = $('[data-k="returnable"]', D); if (i) i.value = /Job work|Repair at supplier|Trial|Sample/.test(pu.value) ? "Yes" : "No"; });
     const save = async (btn, andPrint) => { readForm28(D, r); r.lines = r.lines.filter(l => String(l.desc || "").trim());
       if (!r.party) { toast("Fill the " + (side === "s" ? "customer" : "supplier"), "bad"); return; } if (!r.lines.length) { toast("Add at least one item", "bad"); return; }
-      if (!r.no || !String(r.no).startsWith(r.co + "/")) r.no = no341(r.co, r.date || todayISO()); r.by ||= me28(); r.byName ||= (AUTH.user?.name || me28());
+      r.no = String(r.no || "").trim(); if (!r.no || !String(r.no).startsWith(r.co + "/")) r.no = no341(r.co, r.date || todayISO());
+      if (rows341().some(x => x.no === r.no && x.id !== r.id)) { toast(`${r.no} is already used - pick another number`, "bad"); return; } r.by ||= me28(); r.byName ||= (AUTH.user?.name || me28());
       const keep = r.photos.map(p => ({ id: p.id, name: p.name })); const out = await save28(btn, { ...r, photos: keep }, "Delivery challan saved"); if (out?.[0]) Object.assign(r, out[0], { photos: keep });
-      closeDrawer26(); render(); if (andPrint) print341(r); };
-    $("#s341", D).onclick = e => save(e.target, false); $("#p341", D).onclick = e => save(e.target, true);
+      closeDrawer26(); render(); if (andPrint === "send") share341(r); else if (andPrint) print341(r); };
+    $("#s341", D).onclick = e => save(e.target, false); $("#p341", D).onclick = e => save(e.target, true); $("#m341", D).onclick = e => save(e.target, "send");
   }
 
   [["s", "dc341s", "Sales", "📦 Delivery challan (outward)", "Customer material back / supply / sample - photos on the challan"], ["p", "dc341p", "Purchase", "🚚 Delivery challan to supplier", "Job work / repair / rejected return - tracked till it comes back"]].forEach(([side, id, mod, title, sub]) => {
@@ -28138,12 +28153,13 @@ try {
       v.innerHTML = top62(mod, side === "p" ? "Delivery challan to supplier" : "Delivery challan", sub + " · RCM and RCR, each on its own letterhead", `<button type="button" class="btn primary" id="n341">＋ New DC</button>`)
         + `<div class="row" style="gap:8px;flex-wrap:wrap;margin:0 0 12px">${[["This month", A.filter(x => String(x.date || "").slice(0, 7) === todayISO().slice(0, 7)).length, ""], ["Returnable - still out", out.length, out.length ? "#b26a00" : ""], ["Return overdue", late.length, late.length ? "#b42318" : ""], ["With photos", A.filter(x => (x.photos || []).length).length, ""]].map(([l, n, c]) => `<div class="panel" style="padding:10px 12px;min-width:140px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.3rem;font-weight:800;${c ? "color:" + c : ""}">${n}</div></div>`).join("")}</div>
         <section class="panel"><div class="body" style="overflow:auto"><div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><input type="search" id="q341" placeholder="Search DC no, party, vehicle, item…" value="${esc(U["q" + id] || "")}" style="max-width:320px">${["", "RCM", "RCR"].map(c => `<button type="button" class="btn ${cf === c ? "primary" : "ghost"} sm" data-cf341="${c}">${c || "Both"}</button>`).join("")}</div>
-        ${L.length ? `<table class="t"><thead><tr><th>DC no.</th><th>Date</th><th>${side === "s" ? "Customer" : "Supplier"}</th><th>Items</th><th>Vehicle</th><th>📷</th><th>Status</th><th></th></tr></thead><tbody>${L.map(x => { const s = st341(x); return `<tr data-r341="${x.id}" style="cursor:pointer"><td class="mono small"><b>${esc(x.no || "")}</b></td><td>${dmy(x.date)}</td><td>${esc(x.party || "")}</td><td class="small">${esc((x.lines || []).map(l => l.desc).join(", ").slice(0, 70))}</td><td class="small">${esc(x.vehicle || "")}</td><td>${(x.photos || []).length || ""}</td><td><span class="chip ${s[1]}">${s[0]}</span></td><td><button type="button" class="btn ghost sm" data-pr341="${x.id}">🖨</button></td></tr>`; }).join("")}</tbody></table>`
+        ${L.length ? `<table class="t"><thead><tr><th>DC no.</th><th>Date</th><th>${side === "s" ? "Customer" : "Supplier"}</th><th>Items</th><th>Vehicle</th><th>📷</th><th>Status</th><th></th></tr></thead><tbody>${L.map(x => { const s = st341(x); return `<tr data-r341="${x.id}" style="cursor:pointer"><td class="mono small"><b>${esc(x.no || "")}</b></td><td>${dmy(x.date)}</td><td>${esc(x.party || "")}</td><td class="small">${esc((x.lines || []).map(l => l.desc).join(", ").slice(0, 70))}</td><td class="small">${esc(x.vehicle || "")}</td><td>${(x.photos || []).length || ""}</td><td><span class="chip ${s[1]}">${s[0]}</span></td><td style="white-space:nowrap"><button type="button" class="btn ghost sm" data-pr341="${x.id}" title="Print">🖨</button><button type="button" class="btn ghost sm" data-sh341="${x.id}" title="Send PDF">📤</button>${x.sentOn ? ` <span class="chip ok" title="sent ${dmy(x.sentOn)}">sent</span>` : ""}</td></tr>`; }).join("")}</tbody></table>`
           : `<div class="empty"><b>No delivery challans yet</b>Press ＋ New DC - pick RCM or RCR, the ${side === "s" ? "customer" : "supplier"}, items, and take photos with the phone.</div>`}</div></section>`;
       $("#n341", v).onclick = () => panel341(side);
       $("#q341", v).oninput = e => { U["q" + id] = e.target.value; clearTimeout(VIEWS[id]._t); VIEWS[id]._t = setTimeout(() => { render(); const i = $("#q341"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); };
       $$("[data-cf341]", v).forEach(b => b.onclick = () => { U["c" + id] = b.dataset.cf341; render(); });
       $$("[data-pr341]", v).forEach(b => b.onclick = e => { e.stopPropagation(); print341(BIZ.rows[b.dataset.pr341]); });
+      $$("[data-sh341]", v).forEach(b => b.onclick = e => { e.stopPropagation(); share341(BIZ.rows[b.dataset.sh341]); });
       $$("[data-r341]", v).forEach(t => t.onclick = () => panel341(side, BIZ.rows[t.dataset.r341]));
     };
     const M = MODS32.find(m => m.id === (side === "s" ? "sales" : "purchase")); if (M) { const T = (M.groups.Transactions ||= []); if (!T.some(c => c[1] === id)) { const c = [title, id, {}, sub]; T.splice(1, 0, c); try { CARDMOD64.set(c, M.id); } catch { } } }
