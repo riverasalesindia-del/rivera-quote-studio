@@ -16204,7 +16204,7 @@ LHDOC86.test = () => false;          /* the old letterhead step stands down - th
       table.lhW102{width:100%!important;border:0!important;margin:0!important;border-collapse:collapse}table.lhW102>thead>tr>td,table.lhW102>tfoot>tr>td,table.lhW102>tbody>tr>td{border:0!important;padding:0!important;background:none!important}
       .lhB102{padding:0 17.5mm 0 20mm}.hd,.lh85{display:none!important}.lhB102,.lhB102 *:not(.sgd103){font-family:Cambria,Caladea,Georgia,"Times New Roman",serif!important}.lhB102>:last-child{margin-bottom:0!important}.lhB102 .q99{padding:0!important;max-width:none!important}
       @media screen{.lhH102,.lhF102{position:static}}</style>`;
-    const headH = 50, footH = 34;   /* p334: new corporate letterheads */
+    const headH = 55, footH = 36;   /* p334: new corporate letterheads · p347: a clear line of space under the 47 mm header and above the footer on every page */
     const page = `${head ? `<img class="lhH102" src="${head}" alt="">` : ""}${foot ? `<img class="lhF102" src="${foot}" alt="">` : ""}<table class="lhW102"><thead><tr><td><div style="height:${head ? headH : 12}mm"></div></td></tr></thead><tfoot><tr><td><div style="height:${foot ? footH : 12}mm"></div></td></tr></tfoot><tbody><tr><td><div class="lhB102">${h}</div></td></tr></tbody></table>${css}`;
     return _p.call(this, title, page);
   };
@@ -27956,7 +27956,7 @@ try {
         body.cmp339 .lhB102{line-height:1.25}body.cmp339 .lhB102 td,body.cmp339 .lhB102 th{padding-top:2px!important;padding-bottom:2px!important}body.cmp339 .lhB102 p{margin-top:3px!important;margin-bottom:3px!important}body.cmp339 .lhB102 h1,body.cmp339 .lhB102 h2,body.cmp339 .lhB102 h3{margin-top:2px!important;margin-bottom:6px!important}body.cmp339 .lhB102 table{margin-top:4px!important;margin-bottom:4px!important}body.cmp339 .lhB102 .sg{margin-top:22px!important}</style>`;
       const js = `<script>(function(){function fit(){try{var b=document.querySelector(".lhB102")||document.body,mm=96/25.4;
         var sig=/Authori[sz]ed|Verified|Prepared by|For Rivera/i.test(b.textContent||"");
-        var top=document.querySelector(".lhH102")?50:12,bot=document.querySelector(".lhF102")?34:12,avail=(297-top-bot-4)*mm,h=b.scrollHeight,r=h/avail;
+        var top=document.querySelector(".lhH102")?55:12,bot=document.querySelector(".lhF102")?36:12,avail=(297-top-bot-4)*mm,h=b.scrollHeight,r=h/avail;
         if(sig&&r>1){document.body.classList.add("cmp339");h=b.scrollHeight;r=h/avail;if(r>1&&r<=2.4){var z=1;for(var k=0;k<5;k++){var nz=Math.max(0.57,Math.min(1,avail/b.scrollHeight*0.985));if(Math.abs(nz-z)<0.004)break;z=nz;b.style.zoom=String(z);b.style.width=(210/z)+"mm";b.style.maxWidth="none";}if(b.scrollHeight*z>avail*1.01){b.style.zoom="";b.style.width="";b.style.maxWidth="";}}}}catch(e){}}fit();addEventListener("load",function(){var b=document.querySelector(".lhB102");if(b){b.style.zoom="";b.style.width="";b.style.maxWidth="";}document.body.classList.remove("cmp339");fit();});})();<\/script>`;
       h = css + h + js;
     }
