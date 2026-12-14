@@ -26908,6 +26908,89 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   };
 }
 
+/* ===================== p522: Results & L1 prices — "L1 leaders on this page" (Tender247-style competitor analysis): a small strip under the bidder-price header
+   lists the bidders who were L1 most often on the tenders you see — "ABC Electricals · 4× L1" — Rivera in green. Tap a name to open that competitor's
+   results (with the p508 competitor snapshot). Shown only for keyword / all-results lists, not for one bidder or one tender. Client-side only — no server change ===================== */
+{
+  function lead522(B, S) {
+    const R = S.rq; if (R.bidder || R.bid) return;
+    const body = { q: R.q, bidder: R.bidder, bid: R.bid, page: R.page, size: 100 }, d = S.cache["r:" + JSON.stringify(body)]?.d;
+    if (!d?.rows?.length) return;
+    const hd = $$("section.panel > header", B).find(x => /bidder price/i.test(x.querySelector("h2")?.textContent || ""));
+    if (!hd || $(".ld522", hd.parentNode)) return;
+    const G = {}; d.rows.forEach(r => { if (r.bid) (G[r.bid] ||= []).push(r); });
+    const cnt = {}; let tot = 0;
+    Object.values(G).forEach(rows => {
+      let w = rows.find(r => Number(r.rank) === 1);
+      if (!w) { const P = rows.filter(r => num(r.price) > 0); if (P.length) w = P.reduce((a, b) => num(b.price) < num(a.price) ? b : a); }
+      const n = String(w?.bidder || "").trim(); if (!n) return;
+      const k = n.toLowerCase(); (cnt[k] ||= { n, c: 0 }).c++; tot++;
+    });
+    const L = Object.values(cnt).sort((a, b) => b.c - a.c || a.n.localeCompare(b.n)).slice(0, 6);
+    if (!L.length) return;
+    hd.insertAdjacentHTML("afterend", `<div class="ld522" role="group" aria-label="L1 leaders on this page"><span class="ld522-l">L1 leaders on this page</span>
+      ${L.map((x, i) => `<button type="button" class="ld522-c${/rivera/i.test(x.n) ? " rv" : ""}" data-ld522="${i}" title="Show all results of ${esc(x.n)}"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>${x.c}× L1${tot ? ` · ${Math.round(x.c / tot * 100)}%` : ""}</small></button>`).join("")}</div>`);
+    $$("[data-ld522]", hd.parentNode).forEach(b => b.onclick = () => { const x = L[+b.dataset.ld522]; if (!x) return; S.rq = { q: "", bidder: x.n, bid: "", page: 1 }; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb522 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb522(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
+    try { lead522(B, S); } catch (e) { console.warn("p522", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.ld522{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb)}
+.ld522-l{font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.ld522-c{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff);font:inherit;font-size:.78rem;color:inherit;cursor:pointer;max-width:100%}
+.ld522-c b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ld522-c small{color:var(--muted,#6b7280);white-space:nowrap}
+.ld522-c:hover,.ld522-c:focus-visible{border-color:var(--copper,#E26A0C)}
+.ld522-c.rv{border-color:#1e8e3e;background:rgba(30,142,62,.08)}
+@media print{.ld522{display:none}}
+</style>`);
+
+/* ===================== p523: Tender search — "Closing by day" (Tender247-style closing planner): a row of 7 day buttons — Today, Tomorrow, Wed 16 … — each with
+   how many tenders on this page close that day. Tap a day to see only those tenders (tap again, or "All", to show every tender). Days with none are greyed.
+   Works with "Not for us" and "Not seen yet" hiding. Client-side only — no server change ===================== */
+{
+  const _share523 = tdbListShare42;
+  tdbListShare42 = function (B, S, d) { try { S._d523 = d; } catch { } return _share523.apply(this, arguments); };
+  function day523(B, S) {
+    const tbl = $("table.t", B), d = S._d523; if (!tbl || !d?.rows?.length || $(".cd523", B)) return;
+    const trs = $$("tbody > tr", tbl); if (!trs.length) return;
+    const byBid = {}; d.rows.forEach(r => { if (r.bid) byBid[r.bid] = r; });
+    const close = trs.map((t, i) => { const r = (t.dataset.b271 && byBid[t.dataset.b271]) || (trs.length === d.rows.length ? d.rows[i] : null); return String(r?.closing || "").slice(0, 10); });
+    const base = new Date(todayISO() + "T00:00:00"), days = [];
+    for (let i = 0; i < 7; i++) { const x = new Date(base); x.setDate(base.getDate() + i); const iso = isoOf(x);
+      days.push({ iso, n: close.filter(c => c === iso).length, l: i === 0 ? "Today" : i === 1 ? "Tomorrow" : x.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" }) }); }
+    if (!days.some(x => x.n)) { S.day523 = ""; tbl.classList.remove("d523"); return; }
+    if (S.day523 && !days.some(x => x.iso === S.day523 && x.n)) S.day523 = "";
+    const sel = S.day523 || "";
+    tbl.classList.toggle("d523", !!sel); trs.forEach((t, i) => t.classList.toggle("h523", !!sel && close[i] !== sel));
+    const anchor = $(".s89", B) || tbl.closest("section.panel")?.querySelector("header"); if (!anchor) return;
+    anchor.insertAdjacentHTML("afterend", `<div class="cd523" role="group" aria-label="Tenders closing by day"><span class="cd523-l">Closing by day</span>
+      <button type="button" class="cd523-c${sel ? "" : " on"}" data-cd523="" aria-pressed="${!sel}">All</button>
+      ${days.map(x => `<button type="button" class="cd523-c${sel === x.iso ? " on" : ""}${x.iso === days[0].iso && x.n ? " hot" : ""}" data-cd523="${x.iso}" aria-pressed="${sel === x.iso}" ${x.n ? "" : "disabled"} title="${x.n} tender${x.n === 1 ? "" : "s"} on this page close on ${dmy(x.iso)}">${esc(x.l)} <b>${x.n}</b></button>`).join("")}</div>`);
+    $$("[data-cd523]", B).forEach(b => b.onclick = () => { const k = b.dataset.cd523; S.day523 = S.day523 === k ? "" : k; render(); });
+  }
+  const _tdb523 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb523(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { day523(B, S); } catch (e) { console.warn("p523", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.cd523{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);overflow-x:auto;scrollbar-width:thin}
+.cd523-l{flex:none;font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.cd523-c{flex:none;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff);font:inherit;font-size:.78rem;color:inherit;cursor:pointer;white-space:nowrap}
+.cd523-c b{font-weight:700;margin-left:2px}.cd523-c:disabled{opacity:.45;cursor:default}
+.cd523-c:not(:disabled):hover,.cd523-c:focus-visible{border-color:var(--copper,#E26A0C)}
+.cd523-c.hot b{color:#d93025}.cd523-c.on{border-color:var(--navy,#02315B);background:rgba(2,49,91,.08)}
+table.t.d523 tbody tr.h523{display:none}
+@media print{.cd523{display:none}table.t.d523 tbody tr.h523{display:table-row}}
+</style>`);
+
 boot();
 
 
