@@ -28186,6 +28186,37 @@ try {
   try { const _al110 = typeof alerts110 === "function" ? alerts110 : null; } catch { }
 } catch (e) { console.warn("p341 dc", e); }
 
+/* =============== p346: Work update - (1) a work never shows twice (same work given to me + carried from yesterday + plan:
+   one line, matched by its work id or its first line); (2) a work marked Completed on an earlier day is not shown again the next
+   day; (3) a given work marked Completed in the Work update is closed in the giver's list too (status done). =============== */
+{
+  const _u346 = updItems65;
+  const doneBefore346 = () => { const me = me28(), t = todayISO(), ids = new Set(), keys = new Set();
+    all28("wd").filter(x => x.who === me && x.day < t).forEach(x => (x.items || []).forEach(i => { if (i.state === "done") { if (i.wk) ids.add(i.wk); keys.add(key70(String(i.title || "").split("\n")[0])); } }));
+    all28("wk").filter(w => (w.to === me) && w.status === "done" && String(w.doneAt || w.at || "").slice(0, 10) < t).forEach(w => { ids.add(w.id); keys.add(key70(String(w.title || "").split("\n")[0])); });
+    return { ids, keys }; };
+  let sync346 = 0;
+  updItems65 = function () {
+    const L = _u346.apply(this, arguments);
+    try {
+      if (!Array.isArray(L)) return L;
+      const D = doneBefore346(), seen = new Map(), out = [];
+      for (const i of L) {
+        if (!i || !i.title) continue;
+        const k = key70(String(i.title).split("\n")[0]);
+        if (i.state !== "done" && ((i.wk && D.ids.has(i.wk)) || (i.carried && !i.wk && D.keys.has(k)))) continue;          // finished on an earlier day
+        const prev = (i.wk && seen.get("w:" + i.wk)) || seen.get("t:" + k);
+        if (prev) { const rank = s => ({ done: 3, progress: 2, pending: 1 }[s] || 0); if (rank(i.state) > rank(prev.state)) { prev.state = i.state; prev.pct = Math.max(+prev.pct || 0, +i.pct || 0); } if (!prev.wk && i.wk) prev.wk = i.wk; if (!prev.given && i.given) prev.given = i.given; if (!prev.from && i.from) { prev.from = i.from; prev.to = i.to; } continue; }
+        out.push(i); if (i.wk) seen.set("w:" + i.wk, i); seen.set("t:" + k, i);
+      }
+      if (out.length !== L.length) { L.length = 0; out.forEach(x => L.push(x)); }
+      /* close given works that were completed in the update */
+      clearTimeout(sync346); sync346 = setTimeout(() => { try { const ups = L.filter(i => i.state === "done" && i.wk && BIZ.rows[i.wk] && !["done", "cancelled"].includes(BIZ.rows[i.wk].status)).map(i => { const w = { ...BIZ.rows[i.wk], status: "done", pct: 100, doneAt: now62() }; try { logAdd28(w, "Work update", "Completed"); } catch { } return w; }); if (ups.length) bizPut28(ups).catch(() => { }); } catch { } }, 1500);
+    } catch (e) { console.warn("p346 upd", e); }
+    return L;
+  };
+}
+
 </script>
 </body>
 </html>
