@@ -3047,7 +3047,7 @@ function lgFind191(me, d) {
    nothing is saved or mailed. Cached 6 h per question so repeated taps cost nothing. */
 function lgLike270(me, d) {
   var key = props().getProperty("GEMINI_KEY"); if (!key) throw "🤖 needs the free Gemini key - Admin adds GEMINI_KEY in Apps Script ▸ Project settings ▸ Script properties. The ready list below works without it.";
-  var like = clean(d.like || "Larsen & Toubro", 200), ck = "lk345_" + Utilities.base64EncodeWebSafe(like.toLowerCase()).slice(0, 200), C = CacheService.getScriptCache(), hit = C.get(ck);
+  var like = clean(d.like || "Larsen & Toubro", 200), ck = "lk348_" + Utilities.base64EncodeWebSafe(like.toLowerCase()).slice(0, 200), C = CacheService.getScriptCache(), hit = C.get(ck);
   if (hit) { var hj = JSON.parse(hit); return Array.isArray(hj) ? { ok: true, list: hj, cached: true } : { ok: true, list: hj.list, about: hj.about, site: hj.site, cached: true }; }
   /* p345: a website (or a name + "read the website") - the server reads the company's own site first, so the AI knows exactly what
      they do and finds companies of the same kind */
@@ -3064,11 +3064,22 @@ function lgLike270(me, d) {
     : "List 20 real companies or organisations in India that do the same kind of work as \"" + like + "\" (or are in that industry / place) AND run or service many HT/LT electric motors, generators, alternators or transformers - so they could buy motor / generator coils or rewinding from a coil manufacturer in Erode, Tamil Nadu.\n")
     + "Prefer well-known, currently operating companies across India; include some in Tamil Nadu / South India if they fit. Do not invent companies, phone numbers or e-mails. If unsure about the website, leave it empty.\n"
     + (webTxt ? "\nThis is the text of the company's own website (" + site + ") - read it to understand exactly what they do, then find equivalent companies:\n\"\"\"" + webTxt + "\"\"\"\n" : "")
-    + "Return JSON only: {\"about\":\"two lines: what the given company does and who its customers are\",\"list\":[{\"name\":\"...\",\"city\":\"head office or main works city\",\"web\":\"official domain or empty\",\"why\":\"one line: what they do and why they may need our coils\"}]}";
-  var txt = gem317(prompt, true, 4096), j = {};
+    + "Rivera makes: HT/LT motor coils, turbo-generator stator bars (Roebel bars), rotor coils, hydro generator coils, field / pole coils, copper bars.\n"
+    + "Give at most 15 companies, best first. Phone and e-mail ONLY if they are the company's published public contacts you are sure of, else write \"Not confirmed\". Never guess.\n"
+    + "Return JSON only: {\"about\":\"two lines: what the given company does and who its customers are\",\"list\":[{\"priority\":\"High | Medium | Low (High = rewinding / service work and likely no coil plant; Medium = relevant but partly in-house or unclear; Low = overlap or weak evidence)\","
+    + "\"name\":\"...\",\"location\":\"City, State\",\"segment\":\"business segment\",\"services\":\"relevant services they publicly describe\",\"products\":\"which Rivera products could fit them\",\"web\":\"official domain or empty\",\"phone\":\"...\",\"email\":\"...\","
+    + "\"coil\":\"in-house coil manufacturing status, e.g. Not established from public information\",\"evidence\":\"outsourcing evidence, or what to ask\",\"qual\":\"qualification status\",\"next\":\"suggested next action\",\"note\":\"source / verification note\"}]}";
+  var txt = gem317(prompt, true, 8192), j = {};
   txt = String(txt || "").replace(/^```(json)?\s*/i, "").replace(/```\s*$/, "");
   try { j = JSON.parse(txt); } catch (e) { throw "AI answer was not readable - try again"; }
-  var list = (j.list || []).slice(0, 20).map(function (x) { return { name: clean(x.name || "", 120), city: clean(x.city || "", 60), web: clean(String(x.web || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), 80), why: clean(x.why || "", 240) }; }).filter(function (x) { return x.name; });
+  /* p348: every company comes back as a full prospect-register row (Priority … Source / verification note) */
+  var nc348 = function (v) { v = clean(String(v || ""), 160); return /^(n\/?a|none|unknown|-|null)$/i.test(v) ? "Not confirmed" : v; };
+  var list = (j.list || []).slice(0, 20).map(function (x) { var pr = /high/i.test(x.priority) ? "High" : /low/i.test(x.priority) ? "Low" : "Medium", loc = clean(x.location || x.city || "", 80);
+    return { name: clean(x.name || "", 120), city: clean(loc.split(",")[0], 60), location: loc, web: clean(String(x.web || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), 80), why: clean(x.services || x.why || "", 240),
+      priority: pr, segment: clean(x.segment || "", 120), services: clean(x.services || x.why || "", 300), products: clean(x.products || "", 200), phone: nc348(x.phone) || "Not confirmed", email: nc348(x.email) || "Not confirmed",
+      coil: clean(x.coil || "Not established from public information", 200), evidence: clean(x.evidence || "No direct public confirmation found; ask whether coils are bought from outside", 240),
+      qual: clean(x.qual || "Service relevance identified; outsourcing unconfirmed", 160), next: clean(x.next || "Call the technical / purchase team; confirm coil sourcing", 240), note: clean(x.note || "AI suggestion from public information - verify contacts before outreach", 240) }; }).filter(function (x) { return x.name; });
+  var rk = { High: 0, Medium: 1, Low: 2 }; list.sort(function (a, b) { return rk[a.priority] - rk[b.priority]; });
   var about = clean(j.about || "", 400);
   try { C.put(ck, JSON.stringify({ list: list, about: about, site: webTxt ? site : "" }), 21600); } catch (e) { }
   log(me.email, "lg270-like", like + (webTxt ? " (website read)" : "") + " → " + list.length);
@@ -3086,6 +3097,7 @@ function lgLikeSave345(me, d) {
     var web = clean(String(c.web || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, ""), 80), site = web ? "https://" + (/^www\./i.test(web) ? web : "www." + web) : "";
     var p = { kind: "lg191", name: name, category: "AI: like " + like.slice(0, 60), city: clean(c.city || "", 60), area: clean(c.city || "", 60), type: "ai-like", address: "", phone: "", website: site, email: "", emailSrc: "", operator: "", osm: "",
       srcUrl: site, status: "new", owner: String(me.email).toLowerCase(), foundAt: new Date().toISOString(), why297: clean(c.why || "", 240) };
+    if (c.priority) p.reg348 = { priority: clean(c.priority, 10), location: clean(c.location || "", 80), segment: clean(c.segment || "", 120), services: clean(c.services || "", 300), products: clean(c.products || "", 200), phone: clean(c.phone || "", 80), email: clean(c.email || "", 120), coil: clean(c.coil || "", 200), evidence: clean(c.evidence || "", 240), qual: clean(c.qual || "", 160), next: clean(c.next || "", 240), note: clean(c.note || "", 240) };
     lgAddEv191(p, site || "AI suggestion", "AI suggested as a company like " + like + ": " + (c.why || ""));
     var sc = lgScore191(p, kw); p.score = Math.max(sc.score, 50); p.scoreWhy = (sc.why ? sc.why + " · " : "") + "AI: like " + like.slice(0, 40);
     seen[nk] = 1; add.push(p);
