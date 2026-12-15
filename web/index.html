@@ -26998,6 +26998,73 @@ table.t.d523 tbody tr.h523{display:none}
 @media print{.cd523{display:none}table.t.d523 tbody tr.h523{display:table-row}}
 </style>`);
 
+/* ===================== p524: Tender search — "Top buyers on this page" (Tender247-style buyer analysis): a small strip that lists the buyers with the most
+   tenders on this page — "NTPC Ltd · 5 · ₹1.2 Cr" — followed buyers (☆ My buyers) first in green. Tap a buyer to see only that buyer's tenders
+   (with the p507 buyer snapshot). Hidden when the list is already filtered to one buyer. Client-side only — no server change ===================== */
+{
+  function buy524(B, S) {
+    if (S.f.org || $(".tb524", B)) return;
+    const body = { ...S.f, page: S.page, size: 50 }, d = S.cache["q:" + JSON.stringify(body)]?.d; if (!d?.rows?.length) return;
+    const C = {};
+    d.rows.forEach(r => { const n = String(r.org || "").replace(/\s+/g, " ").trim(); if (!n) return; const k = n.toLowerCase(); const x = (C[k] ||= { n, c: 0, v: 0 }); x.c++; x.v += num(r.value) || 0; });
+    let fol = new Set();
+    try { const a = LS.get("tdbFollow164:" + (AUTH.user?.email || "-"), []); if (Array.isArray(a)) fol = new Set(a.filter(x => typeof x === "string").map(x => x.trim().toLowerCase())); } catch { }
+    const L = Object.values(C).filter(x => x.c > 1 || fol.has(x.n.toLowerCase())).sort((a, b) => (fol.has(b.n.toLowerCase()) - fol.has(a.n.toLowerCase())) || b.c - a.c || b.v - a.v || a.n.localeCompare(b.n)).slice(0, 6);
+    if (!L.length) return;
+    const anchor = $(".cd523", B) || $(".s89", B) || $("table.t", B)?.closest("section.panel")?.querySelector("header"); if (!anchor) return;
+    anchor.insertAdjacentHTML("afterend", `<div class="tb524" role="group" aria-label="Top buyers on this page"><span class="tb524-l">Top buyers on this page</span>
+      ${L.map((x, i) => `<button type="button" class="tb524-c${fol.has(x.n.toLowerCase()) ? " fw" : ""}" data-tb524="${i}" title="Show only tenders from ${esc(x.n)}"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>${x.c} tender${x.c === 1 ? "" : "s"}${x.v ? ` · ₹${tdbMoney(x.v)}` : ""}</small></button>`).join("")}</div>`);
+    $$("[data-tb524]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.tb524]; if (!x) return; S.f.org = x.n; S.page = 1; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb524 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb524(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { buy524(B, S); } catch (e) { console.warn("p524", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.tb524{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);overflow-x:auto;scrollbar-width:thin}
+.tb524-l{flex:none;font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.tb524-c{flex:none;display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff);font:inherit;font-size:.78rem;color:inherit;cursor:pointer;max-width:320px}
+.tb524-c b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tb524-c small{color:var(--muted,#6b7280);white-space:nowrap}
+.tb524-c:hover,.tb524-c:focus-visible{border-color:var(--copper,#E26A0C)}
+.tb524-c.fw{border-color:#1e8e3e;background:rgba(30,142,62,.08)}
+@media print{.tb524{display:none}}
+</style>`);
+
+/* ===================== p525: Results & L1 prices — "Close calls" (Tender247-style win / loss analysis): tenders where Rivera was not L1 but within 3 % of the L1 price
+   get a red "Close call" mark on the Rivera chip, and the bidder-price header adds "lost by 3 % or less in N · average gap X %" — so the sales team sees
+   where a small price cut would have won. Works on the prices already on screen — no server change ===================== */
+{
+  function cc525(B, S) {
+    const hd = $$("section.panel > header", B).find(x => /bidder price/i.test(x.querySelector("h2")?.textContent || ""));
+    const sum = hd && $(".rvs520", hd); if (!sum || $(".cc525s", hd)) return;
+    const R = S.rq, body = { q: R.q, bidder: R.bidder, bid: R.bid, page: R.page, size: 100 }, d = S.cache["r:" + JSON.stringify(body)]?.d;
+    if (!d?.rows?.length) return;
+    const G = []; let g = null; for (const r of d.rows) { if (!g || g.bid !== r.bid) G.push(g = { bid: r.bid, rows: [] }); g.rows.push(r); }
+    const P = $$("section.panel > .body.stack > div.panel", B); if (P.length !== G.length) return;
+    let close = 0, lost = 0, gaps = 0;
+    G.forEach((g, i) => {
+      const rv = g.rows.find(r => /rivera/i.test(r.bidder || "")), p = num(rv?.price); if (!rv || !p) return;
+      const lo = Math.min(...g.rows.map(r => num(r.price)).filter(x => x > 0)); if (!lo || !isFinite(lo) || p <= lo) return;
+      const pct = (p - lo) / lo * 100; lost++; gaps += pct;
+      if (pct <= 3) { close++; const c = $(":scope > header .rv520", P[i]); if (c && !c.classList.contains("cc525")) { c.classList.add("cc525"); c.title = "Close call — Rivera lost by 3 % or less"; c.insertAdjacentHTML("afterbegin", `<b class="cc525-t">Close call</b> `); } }
+    });
+    if (!lost) return;
+    sum.insertAdjacentHTML("beforeend", ` <span class="cc525s">· lost by 3 % or less in <b>${close}</b> · average gap ${(gaps / lost).toFixed(1)} %</span>`);
+  }
+  const _tdb525 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb525(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
+    try { cc525(B, S); } catch (e) { console.warn("p525", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.rv520.cc525{border-color:#d93025}.cc525-t{color:#d93025;font-weight:700}.cc525s b{color:#d93025}
+</style>`);
+
 boot();
 
 
