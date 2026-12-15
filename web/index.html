@@ -16204,7 +16204,7 @@ LHDOC86.test = () => false;          /* the old letterhead step stands down - th
       table.lhW102{width:100%!important;border:0!important;margin:0!important;border-collapse:collapse}table.lhW102>thead>tr>td,table.lhW102>tfoot>tr>td,table.lhW102>tbody>tr>td{border:0!important;padding:0!important;background:none!important}
       .lhB102{padding:0 17.5mm 0 20mm}.hd,.lh85{display:none!important}.lhB102,.lhB102 *:not(.sgd103){font-family:Cambria,Caladea,Georgia,"Times New Roman",serif!important}.lhB102>:last-child{margin-bottom:0!important}.lhB102 .q99{padding:0!important;max-width:none!important}
       @media screen{.lhH102,.lhF102{position:static}}</style>`;
-    const headH = 50, footH = 34;   /* p334: new corporate letterheads */
+    const headH = 55, footH = 36;   /* p334: new corporate letterheads · p347: a clear line of space under the 47 mm header and above the footer on every page */
     const page = `${head ? `<img class="lhH102" src="${head}" alt="">` : ""}${foot ? `<img class="lhF102" src="${foot}" alt="">` : ""}<table class="lhW102"><thead><tr><td><div style="height:${head ? headH : 12}mm"></div></td></tr></thead><tfoot><tr><td><div style="height:${foot ? footH : 12}mm"></div></td></tr></tfoot><tbody><tr><td><div class="lhB102">${h}</div></td></tr></tbody></table>${css}`;
     return _p.call(this, title, page);
   };
@@ -24953,7 +24953,7 @@ try {
   const lgAll191 = () => all28("lg191").filter(x => !x.cfg);
   const lgCfg191 = () => JSON.parse(JSON.stringify(all28("lg191").find(x => x.cfg) || { kind: "lg191", cfg: 1, name: "(settings)", dnc: [] }));
   const lgPut191 = recs => (recs || []).forEach(r => { if (r && r.id) BIZ.rows[r.id] = r; });
-  const lgCall191 = async (op, extra) => { const r = await AUTH.call("lg191", { op, ...(extra || {}) }); lgPut191(r.recs); return r; };
+  const lgCall191 = async (op, extra) => { const r = await AUTH.call("lg191", { op, ...(extra || {}) }, op === "find" ? 295000 : 90000); lgPut191(r.recs); return r; }; /* p343: map searches take longer than the normal 30 s */
   const lgState191 = async () => { try { LG191.st = await AUTH.call("lg191", { op: "state" }); } catch (e) { LG191.st = { err: e.message || String(e) }; } return LG191.st; };
   const lgDnc191 = () => (lgCfg191().dnc || []).map(x => String(x.v || x).toLowerCase());
   const lgBlocked191 = e => { e = String(e || "").toLowerCase(); const L = lgDnc191(), d = e.split("@")[1]; return !!e && (L.includes(e) || (!!d && L.includes("@" + d))); };
@@ -25024,18 +25024,18 @@ try {
     let body = "";
     if (tab === "find") {
       const pf = (() => { try { return JSON.parse(localStorage.getItem("rqs.lg191") || "{}"); } catch { return {}; } })(), R = LG191.last;
-      body = `<section class="panel"><div class="body"><div class="fields"><label class="f">Area - city, district or state *<input id="lg191A" value="${esc(pf.area || "Erode")}" placeholder="Erode / Coimbatore / Tamil Nadu"></label>
+      body = `<section class="panel"><div class="body"><div class="fields"><label class="f">Search in<select id="lg343S"><option value="area" ${pf.scope !== "india" ? "selected" : ""}>A city, district or state</option><option value="india" ${pf.scope === "india" ? "selected" : ""}>🇮🇳 All India (state by state)</option></select></label><label class="f" id="lg343AL" ${pf.scope === "india" ? 'style="display:none"' : ""}>Area - city, district or state *<input id="lg191A" value="${esc(pf.area || "Erode")}" placeholder="Erode / Coimbatore / Tamil Nadu"></label>
         <label class="f">Type of business<select id="lg191T">${LGT191.map(([k, l]) => `<option value="${k}" ${k === (pf.type || "rewind") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="f">Word in the name (optional)<input id="lg191K" maxlength="40" value="${esc(pf.kw || "")}" placeholder="e.g. rewinding, motor, textile"></label></div>
         <button type="button" class="btn primary" id="lg191F" style="margin-top:8px">🔎 Search the map</button>
-        <p class="small muted">Uses OpenStreetMap - free, public, not complete. Search a few times a day, not in a loop. Businesses already in Prospects or in CRM Leads are skipped.</p></div></section>`
-        + (R ? `<section class="panel"><header><h2>Result</h2><span class="chip">${R.found} on the map · ${R.added} new · ${R.dupProspect} already prospects · ${R.dupCrm} already CRM leads${R.noName ? ` · ${R.noName} without a name` : ""}</span></header><div class="body">
+        <p class="small muted">All India searches state by state for about 3 minutes; tap again to continue from the next state. Uses OpenStreetMap - free, public, not complete. Search a few times a day, not in a loop. Businesses already in Prospects or in CRM Leads are skipped.</p></div></section>`
+        + (R ? `<section class="panel"><header><h2>Result</h2><span class="chip">${R.found} on the map · ${R.added} new · ${R.dupProspect} already prospects · ${R.dupCrm} already CRM leads${R.noName ? ` · ${R.noName} without a name` : ""}</span>${(R.states || []).length ? `<span class="chip">States searched: ${esc(R.states.join(", "))}${R.next ? ` · next tap starts at ${esc(R.next)}` : ""}</span>` : ""}</header><div class="body">
           ${(R.recs || []).length ? `<button type="button" class="btn" id="lg191RA">🌐 Read websites of the ticked ones</button>` : ""}${lgTable191((R.recs || []).map(x => BIZ.rows[x.id] || x).sort((a, b) => (b.score || 0) - (a.score || 0)), true, "Nothing new this time - try another area or type.")}</div></section>` : "");
     } else if (tab === "list") {
       const f = U.lg191f || "all", q = String(U.lg191q || "").toLowerCase();
       const L = A.filter(x => (f === "all" || (f === "due" ? lgDue191(x) : x.status === f)) && (!q || [x.name, x.city, x.category, x.email, x.no].join(" ").toLowerCase().includes(q))).sort((a, b) => (b.score || 0) - (a.score || 0));
       body = `<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><button type="button" class="btn sm ${f === "all" ? "primary" : ""}" data-lgf="all">All ${A.length}</button>${LGS191.filter(s => cnt(s[0])).map(s => `<button type="button" class="btn sm ${f === s[0] ? "primary" : ""}" data-lgf="${s[0]}">${s[1]} ${cnt(s[0])}</button>`).join("")}${A.some(lgDue191) ? `<button type="button" class="btn sm ${f === "due" ? "primary" : ""}" data-lgf="due">Follow-up due ${A.filter(lgDue191).length}</button>` : ""}</div>
-        <section class="panel"><div class="body"><div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><input id="lg191q" placeholder="Search name, city, e-mail…" value="${esc(U.lg191q || "")}" style="flex:1;min-width:180px"><button type="button" class="btn" id="lg191RA">🌐 Read websites of the ticked ones</button></div>${lgTable191(L.slice(0, 300), true, "No prospects yet - use 🔎 Find.")}</div></section>`;
+        <section class="panel"><div class="body"><div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><input id="lg191q" placeholder="Search name, city, e-mail…" value="${esc(U.lg191q || "")}" style="flex:1;min-width:180px"><button type="button" class="btn" id="lg191RA">🌐 Read websites of the ticked ones</button><button type="button" class="btn" id="lg348x" title="All prospects shown, in the prospect-register order, as an Excel file">⬇ Download register (Excel)</button><button type="button" class="btn ghost" id="lg348v">${U.lg348v ? "☰ Simple list" : "📋 Register view"}</button></div>${U.lg348v ? regTable348(regSort348(L.slice(0, 300).map(regFromProspect348))) : lgTable191(L.slice(0, 300), true, "No prospects yet - use 🔎 Find.")}</div></section>`;
     } else if (tab === "approve") {
       const S = LG191.st || {}, ready = A.filter(x => x.status === "approved" && !x.sentAt), dr = A.filter(x => x.status === "drafted");
       body = `<div class="hero-strip"><div><span>Drafts to check</span><b>${dr.length}</b></div><div><span>Approved, ready</span><b>${ready.length}</b></div><div><span>Sent today</span><b>${S.sentToday ?? "-"} / ${S.cap ?? "-"}</b></div><div><span>Sending</span><b>${S.err ? "server not updated" : S.paused ? "⏸ paused" : "on"}</b></div></div>
@@ -25077,10 +25077,17 @@ try {
     $$("[data-lgf]", v).forEach(b => b.onclick = () => { U.lg191f = b.dataset.lgf; render(); });
     lgWire191(v);
     $("#lg191q", v) && ($("#lg191q", v).onchange = e => { U.lg191q = e.target.value; render(); });
+    /* p348: register view + Excel in the prospect-register order (whatever filter / search is on screen) */
+    $("#lg348v", v) && ($("#lg348v", v).onclick = () => { U.lg348v = !U.lg348v; render(); });
+    $("#lg348x", v) && ($("#lg348x", v).onclick = async ev => { const f = U.lg191f || "all", q = String(U.lg191q || "").toLowerCase(), AA = lgAll191();
+      const LL = AA.filter(x => (f === "all" || (f === "due" ? lgDue191(x) : x.status === f)) && (!q || [x.name, x.city, x.category, x.email, x.no].join(" ").toLowerCase().includes(q)));
+      if (!LL.length) return toast("No prospects to download", "bad"); const bb = ev.currentTarget; bb.disabled = true;
+      try { await regXlsx348(regSort348(LL.map(regFromProspect348))); toast(`${LL.length} prospects downloaded`); } catch (er) { toast(er.message || String(er), "bad"); } bb.disabled = false; });
     $("#lg191RA", v) && ($("#lg191RA", v).onclick = e => lgResearchBtn191(e.target, lgSel191(v)));
-    $("#lg191F", v) && ($("#lg191F", v).onclick = async e => { const area = $("#lg191A", v).value.trim(), type = $("#lg191T", v).value, keyword = $("#lg191K", v).value.trim(); if (!area) return toast("Type the area", "bad");
-      try { localStorage.setItem("rqs.lg191", JSON.stringify({ area, type, kw: keyword })); } catch { } e.target.disabled = true; e.target.textContent = "Searching the map… (up to a minute)";
-      try { LG191.last = await lgCall191("find", { area, type, keyword }); toast(`${LG191.last.added} new businesses saved`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });
+    $("#lg343S", v) && ($("#lg343S", v).onchange = e => { $("#lg343AL", v).style.display = e.target.value === "india" ? "none" : ""; });
+    $("#lg191F", v) && ($("#lg191F", v).onclick = async e => { const scope = $("#lg343S", v)?.value || "area", area = scope === "india" ? "All India" : $("#lg191A", v).value.trim(), type = $("#lg191T", v).value, keyword = $("#lg191K", v).value.trim(); if (!area) return toast("Type the area", "bad");
+      try { localStorage.setItem("rqs.lg191", JSON.stringify({ area: scope === "india" ? (JSON.parse(localStorage.getItem("rqs.lg191") || "{}").area || "Erode") : area, scope, type, kw: keyword })); } catch { } e.target.disabled = true; e.target.textContent = scope === "india" ? "Searching India state by state… (about 3 minutes)" : "Searching the map… (up to a minute)";
+      try { LG191.last = await lgCall191("find", { area, scope, type, keyword }); toast(`${LG191.last.added} new businesses saved`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });
     $("#lg191S", v) && ($("#lg191S", v).onclick = async e => { const ids = lgSel191(v); if (!ids.length) return toast("Tick the mails to send", "bad"); if (!confirm(`Send ${ids.length} mail(s) now? Each goes once and cannot be taken back.`)) return;
       e.target.disabled = true; e.target.textContent = "Sending…"; try { const r = await lgCall191("send", { ids }); toast(`${r.sent} sent${r.skipped.length ? " · " + r.skipped.length + " skipped: " + r.skipped.slice(0, 3).join("; ") : ""}`, r.skipped.length ? "bad" : ""); } catch (er) { toast(er.message || String(er), "bad"); } LG191.st = null; render(); });
     $("#lg191C", v) && ($("#lg191C", v).onclick = async e => { e.target.disabled = true; e.target.textContent = "Checking Gmail…"; try { const r = await AUTH.call("lg191", { op: "replies" }); await bizSync28?.(); toast(`${r.replied} replied · ${r.bounced} bounced · ${r.optout} asked to stop`); } catch (er) { toast(er.message || String(er), "bad"); } render(); });
@@ -27605,15 +27612,16 @@ try {
     let note = "";
     if (q && L.length && !seg) { const segs = [...new Set(L.map(c => c.seg))]; if (L.length <= 3) { const peers = CO270.filter(c => segs.includes(c.seg) && !L.includes(c)); note = `<p class="small" style="margin:0 0 8px">Companies doing the same kind of work as <b>${esc(L.map(c => c.name).join(", "))}</b> are shown below it.</p>`; L = [...L, ...peers]; } }
     const cnt = Object.fromEntries(Object.keys(SEG270).map(k => [k, CO270.filter(c => c.seg === k).length]));
-    bar.insertAdjacentHTML("afterend", `<section class="panel"><header><h2>🏗️ Companies like L&T - who uses motors, generators & coils</h2><span class="small muted">${CO270.length} big buyers across India · ✔ shows who is already ours</span></header><div class="body">
-      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><input id="fc270q" value="${esc(q)}" placeholder="Type a company or work - e.g. L&T, NTPC, cement, Erode, sugar, wind" style="flex:1;min-width:260px"><button class="btn primary" type="button" id="fc270go">🔎 Show</button>${q || seg ? '<button class="btn" type="button" id="fc270x">✕ Clear</button>' : ""}<button class="btn" type="button" id="fc270ai" title="Ask AI for more companies like the one you typed (needs the Gemini key)">🤖 More like this</button><button class="btn" type="button" id="fc270csv">⬇ Download list</button></div>
+    bar.insertAdjacentHTML("afterend", `<section class="panel"><header><h2>🏗️ Companies like… - type any company or website, the AI finds the same kind of companies</h2><span class="small muted">${CO270.length} big buyers across India · ✔ shows who is already ours</span></header><div class="body">
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><input id="fc270q" value="${esc(q)}" placeholder="Any company name or website - e.g. TGRS, tgrs.in, L&T, NTPC, cement, sugar" style="flex:1;min-width:260px"><button class="btn primary" type="button" id="fc270go">🔎 Show</button>${q || seg ? '<button class="btn" type="button" id="fc270x">✕ Clear</button>' : ""}<button class="btn" type="button" id="fc270ai" title="Ask AI for more companies like the one you typed (needs the Gemini key)">🤖 More like this</button><button class="btn" type="button" id="fc270csv">⬇ Download register (Excel)</button></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="chip ${!seg ? "ok" : ""}" type="button" data-fcs="">All (${CO270.length})</button>${Object.entries(SEG270).map(([k, S]) => `<button class="chip ${seg === k ? "ok" : ""}" type="button" data-fcs="${k}">${esc(S[0])} (${cnt[k]})</button>`).join("")}</div>
       ${seg ? `<div class="fc270-seg" style="border-left:4px solid ${SEG270[seg][1]}"><b>Why they buy:</b> ${esc(SEG270[seg][2])}<br><b>Whom to approach:</b> ${esc(SEG270[seg][3])}<br><b>What to offer:</b> ${esc(SEG270[seg][4])}</div>` : ""}
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin:-4px 0 10px"><span class="small muted">🤖 Quick AI searches:</span><button class="chip" type="button" data-fc344="Turbine generator rebuild and rewinding service companies like TGRS (Turbine Generator Rebuild Solutions) - no own coil manufacturing plant">⚙️ Generator rebuild / rewinding firms (no coil plant)</button><button class="chip" type="button" data-fc344="HT motor and generator rewinding and repair service companies for power plants">🔧 HT motor & generator repair shops</button><button class="chip" type="button" data-fc344="Hydro generator overhaul and renovation contractors">💧 Hydro generator overhaul</button></div>
       ${note}<div id="fc270ai-out"></div>
       <div class="fc270-g">${L.map(c => card270(c, M)).join("") || '<p class="muted">No company matches - try a shorter word, or tap 🤖 More like this.</p>'}</div>
       <h3 style="margin-top:16px">Ready searches for small / local buyers</h3><div class="row" style="gap:6px;flex-wrap:wrap">${[["GeM bids: stator coil", "https://bidplus.gem.gov.in/all-bids?searchBid=stator%20coil"], ["GeM bids: motor rewinding", "https://bidplus.gem.gov.in/all-bids?searchBid=rewinding"], ["Coal India tenders", "https://coalindiatenders.nic.in/"], ["CPPP tenders", "https://eprocure.gov.in/cppp/tendersearch"], ["IREPS (railway) tenders", "https://www.ireps.gov.in/"], ["TN tenders", "https://tntenders.gov.in/"], ["IndiaMART buy leads: coil", "https://seller.indiamart.com/bltxn/?pref=relevant"], ["🎯 Lead Gen (map search by area)", "#lg191"]].map(([t, u]) => `<a class="btn sm" href="${u}" ${u[0] === "#" ? "" : 'target="_blank" rel="noopener"'}>${esc(t)}${u[0] === "#" ? "" : " ↗"}</a>`).join("")}</div>
       <p class="small muted" style="margin-top:10px">Company facts are public information (official website shown). Phone numbers / e-mails are not guessed - use Website, Vendor regn or People to find the right person, then ＋ Make enquiry so the follow-up is tracked.</p></div></section>`);
-    const go = () => { U.fc270q = $("#fc270q", v).value.trim(); U.fc270s = ""; render(); setTimeout(() => $("#fc270q")?.focus(), 30); };
+    const go = () => { U.fc270q = $("#fc270q", v).value.trim(); U.fc270s = ""; const L0 = CO270.filter(c => match270(c, U.fc270q)); if (U.fc270q && (/\.[a-z]{2,}|https?:/i.test(U.fc270q) || !L0.length)) U.fc344auto = U.fc270q; render(); setTimeout(() => $("#fc270q")?.focus(), 30); }; /* p345: a website, or a company not in the list → the AI reads it and finds equivalent companies by itself */
     $("#fc270go", v).onclick = go; $("#fc270q", v).onkeydown = e => { if (e.key === "Enter") go(); };
     $("#fc270x", v) && ($("#fc270x", v).onclick = () => { U.fc270q = ""; U.fc270s = ""; render(); });
     $$("[data-fcs]", v).forEach(b => b.onclick = () => { U.fc270s = b.dataset.fcs; U.fc270q = ""; render(); });
@@ -27621,9 +27629,24 @@ try {
     const enq = (name, seg, city, what) => { const l = all28("lead").find(x => n270(x.company) === n270(name) && !["won", "lost"].includes(x.stage)); if (l) return leadPanel28(l); leadPanel28(null);
       setTimeout(() => { const f = k => $(`#dr26 [data-k="${k}"]`); if (f("company") && !f("company").value) f("company").value = name; if (f("source")) f("source").value = "Find clients - companies like L&T"; if (f("city") && !f("city").value) f("city").value = city || ""; if (f("need") && !f("need").value) f("need").value = (SEG270[seg]?.[4] || "Coils / rewinding") + (what ? " - " + what : ""); }, 60); };
     $$("[data-fce]", v).forEach(b => b.onclick = () => { const c = CO270[+b.dataset.fce]; enq(c.name, c.seg, c.city, c.what); });
-    $("#fc270csv", v).onclick = () => { const rows = [["Company", "Type of work", "HQ", "Website", "Size", "What they run", "Sell them", "Approach", "Status with us"], ...L.map(c => [c.name, SEG270[c.seg][0].replace(/^\S+\s/, ""), c.city, c.web, c.size, c.what, SEG270[c.seg][4], SEG270[c.seg][3], tag270(c, M)])];
-      const csv = "﻿" + rows.map(r => r.map(x => `"${String(x || "").replace(/"/g, '""')}"`).join(",")).join("\r\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `Rivera-find-clients-${todayISO()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-    $("#fc270ai", v).onclick = async e => { const b = e.currentTarget, like = $("#fc270q", v).value.trim() || (seg ? SEG270[seg][0] : "Larsen & Toubro"); b.disabled = true; b.textContent = "🤖 Thinking…"; const out = $("#fc270ai-out", v);
+    $("#fc270csv", v).onclick = async ev => { const bb = ev.currentTarget; bb.disabled = true; /* p348: same register order as the prospect list */
+      const rows = L.map(c => { const t = tag270(c, M), ours = /customer|enquiry|quote|✔/i.test(String(t || "")); return [ours ? "Medium" : "High", c.name, c.city || "", SEG270[c.seg][0].replace(/^\S+\s/, ""), c.what || "", SEG270[c.seg][4] || "", c.web ? (/^https?:/i.test(c.web) ? c.web : "https://" + c.web + "/") : "Not confirmed", "Not confirmed", "Not confirmed", "Large user - check whether they buy coils / rewinding from outside", "Buys / services motors and generators (" + (c.size || "") + ")", t ? "With us: " + String(t).replace(/<[^>]+>/g, "") : "Not contacted yet", SEG270[c.seg][3] || "Contact purchase / maintenance", "Public company information (official website) - verify contacts before outreach"]; });
+      try { await regXlsx348(regSort348(rows), `Rivera_Companies_like_LT_${todayISO()}.xlsx`); toast("Excel downloaded"); } catch (er) { toast(er.message || String(er), "bad"); } bb.disabled = false; };
+    const ai344 = async (b, like) => { b.disabled = true; const t0 = Date.now(), lbl = b.textContent, tick = setInterval(() => { b.textContent = `🤖 Finding… ${Math.round((Date.now() - t0) / 1000)} s`; }, 1000); const out = $("#fc270ai-out", v);
+      out.innerHTML = `<p class="small muted">🤖 ${/\.[a-z]{2,}|https?:/i.test(like) ? "Reading the website and finding" : "Finding"} companies like "${esc(like)}" - usually 5-30 seconds…</p>`;
+      try { const r = await AUTH.call("lg191", { op: "like", like }, 120000); const A = (r.list || []).filter(x => x && x.name && !CO270.some(c => n270(c.name) === n270(x.name))).sort((a, b) => (PRK348[a.priority] ?? 1) - (PRK348[b.priority] ?? 1));
+        out.innerHTML = `<div class="fc270-seg" style="border-left:4px solid #7b3fa0;margin-bottom:10px">${r.about ? `<p style="margin:0 0 8px"><b>${r.site ? "🌐 From their website" : "ℹ️ About"}:</b> ${esc(r.about)}</p>` : ""}<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>🤖 ${A.length} companies like "${esc(like)}"</b> <span class="small muted">- check each one before calling (AI can be wrong)</span></span><span class="row" style="gap:6px;flex-wrap:wrap">${A.length ? `<button class="btn sm primary" type="button" id="fc345sv" title="Saves them in Lead Gen ▸ Prospects - then Read websites, AI first mail, Approve & send and follow-ups run from there">＋ Save all ${A.length} to Prospects</button>` : ""}<button class="btn sm" type="button" id="fc344csv">⬇ Download register (Excel)</button></span></div><div style="margin-top:8px">${A.length ? regTable348(A.map(x => regFromAi348(x, like)), i => `<button class="btn sm primary" type="button" data-fca="${i}">＋ Enquiry</button>`) : '<p class="muted">No new companies this time - try other words.</p>'}</div></div>`;
+        $$("[data-fca]", out).forEach(bb => bb.onclick = () => { const x = A[+bb.dataset.fca]; enq(x.name, "", x.city, x.why); });
+        $("#fc345sv", out) && ($("#fc345sv", out).onclick = async ev => { const bb = ev.currentTarget; bb.disabled = true; bb.textContent = "Saving…";
+          try { const s2 = await AUTH.call("lg191", { op: "like_save", like, list: A }, 90000); (s2.recs || []).forEach(x => { if (x?.id) BIZ.rows[x.id] = x; }); bb.textContent = `✔ ${s2.added} saved to Prospects`; toast(`${s2.added} new prospects saved${s2.dup ? ` · ${s2.dup} were already there` : ""}${s2.inCrm ? ` · ${s2.inCrm} already enquiries` : ""} - open Lead Gen ▸ Prospects ▸ 🌐 Read websites, then ✍️ AI mail`); }
+          catch (er) { bb.disabled = false; bb.textContent = "＋ Save all to Prospects"; toast(er.message || String(er), "bad"); } });
+        $("#fc344csv", out) && ($("#fc344csv", out).onclick = async ev => { const bb = ev.currentTarget; bb.disabled = true; try { await regXlsx348(A.map(x => regFromAi348(x, like)), `Rivera_Prospects_like_${like.replace(/[^a-z0-9]+/gi, "_").slice(0, 30)}_${todayISO()}.xlsx`); toast("Excel downloaded"); } catch (er) { toast(er.message || String(er), "bad"); } bb.disabled = false; }); }
+      catch (er) { out.innerHTML = `<p class="small" style="color:#b42318">${esc(er.message || String(er))}</p>`; }
+      clearInterval(tick); b.disabled = false; b.textContent = lbl; };
+    $$("[data-fc344]", v).forEach(b => b.onclick = () => ai344(b, b.dataset.fc344));
+    if (U.fc344auto) { const l = U.fc344auto; U.fc344auto = ""; setTimeout(() => ai344($("#fc270ai", v), l), 50); }
+    $("#fc270ai", v).onclick = async e => { const b = e.currentTarget, like = $("#fc270q", v).value.trim() || (seg ? SEG270[seg][0] : "Larsen & Toubro"); if (b.disabled) return; return ai344(b, like);
+      b.disabled = true; b.textContent = "🤖 Thinking…"; const out = $("#fc270ai-out", v);
       try { const r = await AUTH.call("lg191", { op: "like", like }, 90000); const A = (r.list || []).filter(x => x && x.name && !CO270.some(c => n270(c.name) === n270(x.name)));
         out.innerHTML = `<div class="fc270-seg" style="border-left:4px solid #7b3fa0;margin-bottom:10px"><b>🤖 AI suggestions like "${esc(like)}"</b> <span class="small muted">- check each one before calling (AI can be wrong)</span><div class="fc270-g" style="margin-top:8px">${A.map((x, k) => `<div class="fc270"><b>${esc(x.name)}</b><div class="small muted">📍 ${esc(x.city || "")}${x.web ? " · " + esc(x.web) : ""}</div><div class="small" style="margin:6px 0">${esc(x.why || "")}</div><div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(x.name)}">🔎 Check</a><button class="btn sm primary" type="button" data-fca="${k}">＋ Make enquiry</button></div></div>`).join("") || '<p class="muted">No new names.</p>'}</div></div>`;
         $$("[data-fca]", out).forEach(bb => bb.onclick = () => { const x = A[+bb.dataset.fca]; enq(x.name, "", x.city, x.why); }); }
@@ -28857,7 +28880,7 @@ try {
     return { url: c.toDataURL("image/jpeg", 0.92), mm: 210 * im.naturalHeight / im.naturalWidth };
   };
   /* PDF: the page body is laid out between the letterhead's top and bottom bands, then the bands are stamped on every page */
-  window.pdf334 = async (title, inner) => {
+  window.pdf334 = async (title, inner, opt) => {
     if (!window.html2pdf) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
     let h = String(inner || ""); const nolh = /<!--nolh-->/.test(h); if (!nolh) h = lhClean334(h);
     const co = coOfHtml102(h), H = nolh ? null : await img334(lhImg102(co, "head")).catch(() => null), F = nolh ? null : await img334(lhImg102(co, "foot")).catch(() => null);
@@ -28873,6 +28896,7 @@ try {
         html2canvas: { scale: 2, useCORS: true, backgroundColor: "#fff" }, jsPDF: { unit: "mm", format: "a4" }, pagebreak: { mode: ["css", "legacy"], avoid: ["tr", "li", ".rg7s", ".rg7acc", ".rg7k", ".sgd103", "h1", "h2", "h3", "h4"] } })
         .from(box.querySelector(".p334")).toPdf();
       await w.get("pdf").then(pdf => { const n = pdf.internal.getNumberOfPages(); for (let i = 1; i <= n; i++) { pdf.setPage(i); if (H) pdf.addImage(H.url, "JPEG", 0, 0, 210, H.mm); if (F) pdf.addImage(F.url, "JPEG", 0, 297 - F.mm, 210, F.mm); } });
+      if (opt && opt.blob) { const pdf = await w.get("pdf"); return pdf.output("blob"); } /* p342: share / email instead of download */
       await w.save(); toast("PDF downloaded");
     } finally { box.remove(); }
   };
@@ -28957,7 +28981,7 @@ try {
         body.cmp339 .lhB102{line-height:1.25}body.cmp339 .lhB102 td,body.cmp339 .lhB102 th{padding-top:2px!important;padding-bottom:2px!important}body.cmp339 .lhB102 p{margin-top:3px!important;margin-bottom:3px!important}body.cmp339 .lhB102 h1,body.cmp339 .lhB102 h2,body.cmp339 .lhB102 h3{margin-top:2px!important;margin-bottom:6px!important}body.cmp339 .lhB102 table{margin-top:4px!important;margin-bottom:4px!important}body.cmp339 .lhB102 .sg{margin-top:22px!important}</style>`;
       const js = `<script>(function(){function fit(){try{var b=document.querySelector(".lhB102")||document.body,mm=96/25.4;
         var sig=/Authori[sz]ed|Verified|Prepared by|For Rivera/i.test(b.textContent||"");
-        var top=document.querySelector(".lhH102")?50:12,bot=document.querySelector(".lhF102")?34:12,avail=(297-top-bot-4)*mm,h=b.scrollHeight,r=h/avail;
+        var top=document.querySelector(".lhH102")?55:12,bot=document.querySelector(".lhF102")?36:12,avail=(297-top-bot-4)*mm,h=b.scrollHeight,r=h/avail;
         if(sig&&r>1){document.body.classList.add("cmp339");h=b.scrollHeight;r=h/avail;if(r>1&&r<=2.4){var z=1;for(var k=0;k<5;k++){var nz=Math.max(0.57,Math.min(1,avail/b.scrollHeight*0.985));if(Math.abs(nz-z)<0.004)break;z=nz;b.style.zoom=String(z);b.style.width=(210/z)+"mm";b.style.maxWidth="none";}if(b.scrollHeight*z>avail*1.01){b.style.zoom="";b.style.width="";b.style.maxWidth="";}}}}catch(e){}}fit();addEventListener("load",function(){var b=document.querySelector(".lhB102");if(b){b.style.zoom="";b.style.width="";b.style.maxWidth="";}document.body.classList.remove("cmp339");fit();});})();<\/script>`;
       h = css + h + js;
     }
@@ -29079,6 +29103,193 @@ try {
   put340(document); new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.(".auth-brand,.as32-brand,.as32,.auth") || n.querySelector?.(".auth-brand,.as32-brand"))) put340(n); }).observe(document.body, { childList: true, subtree: true });
   if (!/Effortless/.test(document.title)) document.title = document.title.replace(/^Rivera ERP/, "Rivera ERP · " + TAG340);
 } catch (e) { console.warn("p340 tag", e); }
+
+/* =============== p341: Delivery Challan - its own section in Sales and in Purchase, for RCM and RCR, on the company letterhead.
+   Sales DC: customer material going back (after service / without service), supply, replacement, sample.
+   Purchase DC: material to a supplier (job work, repair, rejected return, trial).
+   Photos straight from the phone camera print on the challan. Returnable DCs are tracked till the material comes back.
+   Numbers: RCM/26-27/DC/01 and RCR/26-27/DC/01 - one series per company for sales and purchase. kind "dch341". =============== */
+try {
+  const DCP341 = { s: ["Returned after service", "Returned without service", "Supply / sale", "Replacement", "Sample / trial", "Other"], p: ["Job work", "Repair at supplier", "Returned to supplier (rejected)", "Trial / loan (returnable)", "Other"] };
+  const RET341 = r => r.returnable === "Yes";
+  const CO341 = { RCM: "Rivera Coil Manufacturing (I) Pvt. Ltd.", RCR: "Rivera Coil Rewinding" };
+  const rows341 = side => all28("dch341").filter(x => !x.del && (!side || x.side === side)).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.no || "").localeCompare(String(a.no || "")));
+  const fy341 = d => { const y = +String(d).slice(0, 4), m = +String(d).slice(5, 7), s = m >= 4 ? y : y - 1; return `${String(s).slice(2)}-${String(s + 1).slice(2)}`; };
+  const no341 = (co, d) => { const f = fy341(d), pre = `${co}/${f}/DC/`; const n = Math.max(0, ...rows341().filter(x => String(x.no || "").startsWith(pre)).map(x => +String(x.no).split("/").pop() || 0)) + 1; return pre + String(n).padStart(2, "0"); };
+  const parties341 = side => { let L = []; try { L = side === "s" ? custRepo88().map(c => c.name) : supRepo91().map(s => s.name); } catch { } return [...new Set(L.concat(rows341(side).map(x => x.party)).filter(Boolean))].sort(); };
+  const last341 = (side, party) => rows341(side).find(x => String(x.party || "").toLowerCase() === String(party || "").toLowerCase());
+  const st341 = r => !RET341(r) ? ["Delivered", "ok"] : r.retOn ? ["Returned", "ok"] : r.due && r.due < todayISO() ? ["Return overdue", "bad"] : ["Out - returnable", "warn"];
+  const dmy341 = d => d ? dmy(d) : "";
+
+  async function print341(r, mode) {
+    toast("Getting the photos…");
+    const ph = []; for (const p of (r.photos || []).slice(0, 6)) { const u = await fileUrl71(p.id); if (u) ph.push(u); }
+    const side = r.side === "p" ? "Supplier" : "Customer", L = r.lines || [];
+    const kv = (k, v) => v ? `<tr><td style="padding:3px 8px;color:#555">${k}</td><td style="padding:3px 8px"><b>${esc(v)}</b></td></tr>` : "";
+    const html = `${r.co === "RCR" ? "<!--co:RCR-->" : ""}<style>.dc341 td,.dc341 th{font-size:11.5px}.dc341 .it th{background:#02315B;color:#fff;padding:6px 8px;text-align:left}.dc341 .it td{border:1px solid #c9d1dc;padding:6px 8px;vertical-align:top}
+      .dc341 .ph{display:grid;grid-template-columns:repeat(${ph.length > 2 ? 3 : 2},1fr);gap:8px;margin-top:10px}.dc341 .ph img{width:100%;height:${ph.length > 2 ? 48 : 62}mm;object-fit:cover;border:1px solid #c9d1dc;border-radius:4px}</style>
+      <div class="dc341"><div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #E8711A;padding-bottom:6px;margin-bottom:10px"><div><div style="font-size:20px;font-weight:800;letter-spacing:.12em;color:#02315B">DELIVERY CHALLAN</div><div style="font-size:11px;color:#555">${RET341(r) ? "RETURNABLE" : "NON-RETURNABLE"} · ${esc(r.purpose || "")}</div></div><div style="text-align:right"><div style="font-size:11px;color:#555">DC No.</div><div style="font-size:15px;font-weight:800;color:#02315B">${esc(r.no)}</div></div></div>
+      <div style="display:flex;gap:14px"><div style="flex:1.2;border:1px solid #c9d1dc;border-radius:4px;padding:8px 10px"><div style="font-size:10px;font-weight:700;letter-spacing:.1em;color:#E8711A">DELIVER TO</div><b style="font-size:13px">${esc(r.party || "")}</b><div style="white-space:pre-line">${esc(r.addr || "")}</div>${r.gstin ? `<div>GSTIN: <b>${esc(r.gstin)}</b></div>` : ""}<div>Place of supply: ${esc(r.pos || "Tamil Nadu (33)")}</div>${r.attn ? `<div>Kind attention: <b>${esc(r.attn)}</b></div>` : ""}</div>
+      <table style="flex:1;border:1px solid #c9d1dc;border-radius:4px;border-collapse:collapse;align-self:flex-start">${kv("Challan date", dmy341(r.date))}${kv(side === "Customer" ? "Customer DC no." : "Our PO / ref no.", r.custDc)}${kv(side === "Customer" ? "Customer DC date" : "Ref date", dmy341(r.custDcDate))}${kv("Vehicle no.", r.vehicle)}${kv("Driver / person", r.driver)}${RET341(r) ? kv("Expected return", dmy341(r.due)) : ""}</table></div>
+      <table class="it" style="width:100%;border-collapse:collapse;margin-top:12px"><thead><tr><th style="width:7%">S.No</th><th>Item &amp; description</th><th style="width:12%">HSN / SAC</th><th style="width:10%;text-align:right">Qty</th><th style="width:9%">Unit</th></tr></thead><tbody>
+      ${L.map((l, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(l.desc || "")}${l.note ? `<div style="font-size:10.5px;color:#555">${esc(l.note)}</div>` : ""}</td><td>${esc(l.hsn || "")}</td><td style="text-align:right">${esc(String(l.qty ?? ""))}</td><td>${esc(l.unit || "")}</td></tr>`).join("")}
+      <tr><td colspan="3" style="text-align:right"><b>Items in total</b></td><td style="text-align:right"><b>${L.reduce((a, l) => a + (+l.qty || 0), 0)}</b></td><td></td></tr></tbody></table>
+      ${r.remarks ? `<p style="margin:8px 0 0"><b>Remarks:</b> ${esc(r.remarks)}</p>` : ""}<p style="margin:6px 0 0;font-size:10.5px;color:#555">${RET341(r) ? "This material is sent on returnable basis and is not for sale." : r.purpose === "Supply / sale" ? "Goods sent as per order. Tax invoice follows separately." : /^Returned (after|without)/.test(r.purpose || "") ? "Customer's own material returned - not a sale." : "Material sent as stated above - not a sale."}</p>
+      ${ph.length ? `<div class="ph">${ph.map(u => `<img src="${u}">`).join("")}</div>` : ""}
+      <table class="sg85" style="width:100%;margin-top:34px;border-collapse:collapse"><tr><td style="text-align:center;width:33%"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Received by</b><br><span style="font-size:10px;color:#555">name, sign &amp; seal</span></div></td><td style="text-align:center;width:33%"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Prepared by</b><br><span style="font-size:10px;color:#555">${esc(r.byName || "")}</span></div></td><td style="text-align:center"><div style="border-top:1px solid #333;margin:0 14px;padding-top:4px"><b>Authorized Signature</b><br><span style="font-size:10px;color:#555">for ${esc(CO341[r.co] || "")}</span></div></td></tr></table></div>`;
+    if (mode === "html") return html;
+    printHtml28("Delivery challan " + r.no, html);
+  }
+  /* p342: paperless - the DC goes to the customer / supplier as a PDF (phone: share sheet - WhatsApp / Gmail; PC: Gmail with the PDF) */
+  async function share341(r) {
+    try { const html = await print341(r, "html"); toast("Making the PDF…"); const blob = await window.pdf334("Delivery challan " + r.no, html, { blob: 1 });
+      let em = ""; try { const L = r.side === "s" ? custRepo88() : supRepo91(); const c = L.find(x => String(x.name || "").toLowerCase() === String(r.party || "").toLowerCase()); em = c?.email || c?.mail || ""; } catch { }
+      const items = (r.lines || []).map((l, i) => `${i + 1}. ${l.desc} - ${l.qty} ${l.unit || ""}`).join("\n");
+      await mailPdf109(blob, `Delivery challan ${r.no}.pdf`.replace(/[\\/:*?"<>|]/g, "-"), r.email || em, `Delivery challan ${r.no} - ${CO341[r.co] || ""}`,
+        `Dear ${r.attn || "Sir / Madam"},\n\nPlease find attached our delivery challan ${r.no} dated ${dmy(r.date)}${r.vehicle ? " (vehicle " + r.vehicle + ")" : ""}${r.custDc ? " against your DC " + r.custDc : ""}.\n\n${items}\n\n${RET341(r) ? "This material is sent on returnable basis." : ""}\n\nRegards,\n${AUTH.user?.name || ""}\n${CO341[r.co] || ""}`.replace(/\n{3,}/g, "\n\n"));
+      try { await save28(null, { ...r, sentOn: todayISO() }, ""); } catch { }
+    } catch (er) { toast("PDF failed - use Print ▸ Save as PDF: " + (er.message || er), "bad"); }
+  }
+
+  function panel341(side, src) {
+    const r = src ? JSON.parse(JSON.stringify(src)) : { kind: "dch341", side, co: (rows341()[0]?.co) || "RCR", date: todayISO(), purpose: DCP341[side][side === "s" ? 1 : 0], returnable: side === "p" ? "Yes" : "No", pos: "Tamil Nadu (33)", lines: [{ desc: "", qty: 1, unit: "nos" }], photos: [] };
+    r.lines ||= []; r.photos ||= []; if (!r.no) r.no = no341(r.co, r.date || todayISO());
+    const D = panel28({ title: (r.id ? r.no : "New delivery challan") + (side === "p" ? " · Purchase" : " · Sales"), chips: r.no ? `<span class="chip ${st341(r)[1]}">${st341(r)[0]}</span>` : "",
+      body: `<div class="fields">${field28(["co", "Company *", "select", ["RCR", "RCM"]], r)}${field28(["no", "DC no. (auto - change only to continue an old book)", "text"], r)}${field28(["date", "Challan date", "date"], r)}${field28(["party", (side === "s" ? "Customer" : "Supplier") + " *", "list", parties341(side)], r)}${field28(["attn", "Kind attention", "text"], r)}
+        ${field28(["addr", "Address", "textarea"], r)}${field28(["gstin", "GSTIN", "text"], r)}${field28(["email", "Email (for sending the DC)", "text"], r)}${field28(["pos", "Place of supply", "text"], r)}${field28(["custDc", side === "s" ? "Customer DC no." : "Our PO / ref no.", "text"], r)}${field28(["custDcDate", side === "s" ? "Customer DC date" : "Ref date", "date"], r)}
+        ${field28(["vehicle", "Vehicle no.", "text"], r)}${field28(["driver", "Driver / person", "text"], r)}${field28(["purpose", "Purpose", "select", DCP341[side]], r)}${field28(["returnable", "Returnable?", "select", ["No", "Yes"]], r)}${field28(["due", "Expected return (if returnable)", "date"], r)}${field28(["remarks", "Remarks", "textarea"], r)}</div>
+        <h3 style="margin:14px 0 6px">Items</h3><div id="l341"></div><button type="button" class="btn ghost sm" id="la341">＋ Add item</button>
+        <h3 style="margin:14px 0 6px">Photos <span class="small muted">(print on the challan - up to 6)</span></h3><div id="ph341" class="row" style="gap:8px;flex-wrap:wrap"></div>
+        <label class="btn" style="margin-top:6px">📷 Take / add photos<input type="file" id="pf341" accept="image/*" capture="environment" multiple hidden></label>
+        ${RET341(r) && r.no ? `<div class="panel" style="margin-top:12px;padding:10px"><b>Material back?</b> ${field28(["retOn", "Returned on", "date"], r)}${field28(["retNote", "Return note (our inward / their DC no.)", "text"], r)}</div>` : ""}`,
+      foot: `<button type="button" class="btn primary" id="s341">Save</button><button type="button" class="btn" id="p341">🖨 Save &amp; print</button><button type="button" class="btn" id="m341" title="PDF to the ${side === "s" ? "customer" : "supplier"} - WhatsApp / mail">📤 Save &amp; send PDF</button>${r.id ? `<button type="button" class="btn ghost" id="c341" title="New DC with the same party and items">⧉ Copy as new</button>` : ""}` });
+    $("#c341", D) && ($("#c341", D).onclick = () => { closeDrawer26(); const c = JSON.parse(JSON.stringify(r)); ["id", "no", "retOn", "retNote", "sentOn", "at", "by", "byName"].forEach(k => delete c[k]); c.date = todayISO(); c.photos = []; panel341(side, c); });
+    const drawL = () => { $("#l341", D).innerHTML = `<table class="t"><thead><tr><th>Item &amp; description</th><th style="width:16%">HSN</th><th style="width:12%">Qty</th><th style="width:12%">Unit</th><th></th></tr></thead><tbody>${r.lines.map((l, i) => `<tr><td><input data-l341="${i}:desc" value="${esc(l.desc || "")}" placeholder="e.g. 2.2 kW / 3 HP motor, Sl no …"></td><td><input data-l341="${i}:hsn" value="${esc(l.hsn || "")}"></td><td><input data-l341="${i}:qty" type="number" step="any" value="${esc(String(l.qty ?? ""))}"></td><td><input data-l341="${i}:unit" value="${esc(l.unit || "nos")}"></td><td><button type="button" class="btn ghost sm" data-lx341="${i}">✕</button></td></tr>`).join("")}</tbody></table>`;
+      $$("[data-l341]", D).forEach(t => t.oninput = () => { const [i, k] = t.dataset.l341.split(":"); r.lines[+i][k] = t.value; });
+      $$("[data-lx341]", D).forEach(t => t.onclick = () => { r.lines.splice(+t.dataset.lx341, 1); drawL(); }); };
+    const drawP = async () => { const box = $("#ph341", D); box.innerHTML = r.photos.map((p, i) => `<div style="position:relative"><img data-pi341="${i}" style="width:96px;height:72px;object-fit:cover;border-radius:6px;border:1px solid #ccd;background:#f3f5f8" alt=""><button type="button" class="btn ghost sm" data-px341="${i}" style="position:absolute;top:2px;right:2px;padding:0 6px">✕</button></div>`).join("") || `<span class="small muted">No photos yet</span>`;
+      $$("[data-px341]", D).forEach(t => t.onclick = () => { r.photos.splice(+t.dataset.px341, 1); drawP(); });
+      for (const im of $$("[data-pi341]", D)) { const p = r.photos[+im.dataset.pi341]; if (p?.thumb) im.src = p.thumb; else fileUrl71(p.id).then(u => { if (u) im.src = u; }); } };
+    drawL(); drawP();
+    $("#la341", D).onclick = () => { r.lines.push({ desc: "", qty: 1, unit: "nos" }); drawL(); };
+    $("#pf341", D).onchange = async e => { const fs = [...e.target.files].slice(0, 6 - r.photos.length); for (const f of fs) { try { toast("Uploading photo…"); const s = await shrink71(f, 1000), z = await upFile71(s, "dcph"); r.photos.push({ id: z.id, name: f.name, thumb: URL.createObjectURL(s) }); drawP(); } catch (er) { toast("Photo not saved: " + er.message, "bad"); } } e.target.value = ""; };
+    const pq = $('[data-k="party"]', D); pq && pq.addEventListener("change", () => { const L = last341(side, pq.value); if (!L) return; [["addr", L.addr], ["gstin", L.gstin], ["attn", L.attn], ["pos", L.pos], ["email", L.email]].forEach(([k, v]) => { const i = $(`[data-k="${k}"]`, D); if (i && !i.value && v) i.value = v; }); });
+    const cq = $('[data-k="co"]', D), nq = $('[data-k="no"]', D); cq && nq && !r.id && cq.addEventListener("change", () => { nq.value = no341(cq.value, todayISO()); });
+    const pu = $('[data-k="purpose"]', D); pu && pu.addEventListener("change", () => { const i = $('[data-k="returnable"]', D); if (i) i.value = /Job work|Repair at supplier|Trial|Sample/.test(pu.value) ? "Yes" : "No"; });
+    const save = async (btn, andPrint) => { readForm28(D, r); r.lines = r.lines.filter(l => String(l.desc || "").trim());
+      if (!r.party) { toast("Fill the " + (side === "s" ? "customer" : "supplier"), "bad"); return; } if (!r.lines.length) { toast("Add at least one item", "bad"); return; }
+      r.no = String(r.no || "").trim(); if (!r.no || !String(r.no).startsWith(r.co + "/")) r.no = no341(r.co, r.date || todayISO());
+      if (rows341().some(x => x.no === r.no && x.id !== r.id)) { toast(`${r.no} is already used - pick another number`, "bad"); return; } r.by ||= me28(); r.byName ||= (AUTH.user?.name || me28());
+      const keep = r.photos.map(p => ({ id: p.id, name: p.name })); const out = await save28(btn, { ...r, photos: keep }, "Delivery challan saved"); if (out?.[0]) Object.assign(r, out[0], { photos: keep });
+      closeDrawer26(); render(); if (andPrint === "send") share341(r); else if (andPrint) print341(r); };
+    $("#s341", D).onclick = e => save(e.target, false); $("#p341", D).onclick = e => save(e.target, true); $("#m341", D).onclick = e => save(e.target, "send");
+  }
+
+  [["s", "dc341s", "Sales", "📦 Delivery challan (outward)", "Customer material back / supply / sample - photos on the challan"], ["p", "dc341p", "Purchase", "🚚 Delivery challan to supplier", "Job work / repair / rejected return - tracked till it comes back"]].forEach(([side, id, mod, title, sub]) => {
+    ROUTES.push([id, title.replace(/^\S+\s/, ""), "check28"]);
+    { const _al = allowed21; allowed21 = function (x) { if (x === id) { try { return isAdmin28() || isMD141() || _al.call(this, side === "s" ? "sales" : "purchase") || _al.call(this, "store") || _al.call(this, side === "s" ? "orders" : "purchase"); } catch { return isAdmin28(); } } return _al.apply(this, arguments); }; }
+    VIEWS[id] = v => {
+      const U = BIZ.ui, q = String(U["q" + id] || "").toLowerCase(), cf = U["c" + id] || "", L = rows341(side).filter(x => (!cf || x.co === cf) && (!q || JSON.stringify([x.no, x.party, x.vehicle, x.custDc, (x.lines || []).map(l => l.desc)]).toLowerCase().includes(q)));
+      const A = rows341(side), out = A.filter(x => RET341(x) && !x.retOn), late = out.filter(x => x.due && x.due < todayISO());
+      v.innerHTML = top62(mod, side === "p" ? "Delivery challan to supplier" : "Delivery challan", sub + " · RCM and RCR, each on its own letterhead", `<button type="button" class="btn primary" id="n341">＋ New DC</button>`)
+        + `<div class="row" style="gap:8px;flex-wrap:wrap;margin:0 0 12px">${[["This month", A.filter(x => String(x.date || "").slice(0, 7) === todayISO().slice(0, 7)).length, ""], ["Returnable - still out", out.length, out.length ? "#b26a00" : ""], ["Return overdue", late.length, late.length ? "#b42318" : ""], ["With photos", A.filter(x => (x.photos || []).length).length, ""]].map(([l, n, c]) => `<div class="panel" style="padding:10px 12px;min-width:140px;flex:1"><div class="small muted">${l}</div><div style="font-size:1.3rem;font-weight:800;${c ? "color:" + c : ""}">${n}</div></div>`).join("")}</div>
+        <section class="panel"><div class="body" style="overflow:auto"><div class="row" style="gap:8px;margin-bottom:8px;flex-wrap:wrap"><input type="search" id="q341" placeholder="Search DC no, party, vehicle, item…" value="${esc(U["q" + id] || "")}" style="max-width:320px">${["", "RCM", "RCR"].map(c => `<button type="button" class="btn ${cf === c ? "primary" : "ghost"} sm" data-cf341="${c}">${c || "Both"}</button>`).join("")}</div>
+        ${L.length ? `<table class="t"><thead><tr><th>DC no.</th><th>Date</th><th>${side === "s" ? "Customer" : "Supplier"}</th><th>Items</th><th>Vehicle</th><th>📷</th><th>Status</th><th></th></tr></thead><tbody>${L.map(x => { const s = st341(x); return `<tr data-r341="${x.id}" style="cursor:pointer"><td class="mono small"><b>${esc(x.no || "")}</b></td><td>${dmy(x.date)}</td><td>${esc(x.party || "")}</td><td class="small">${esc((x.lines || []).map(l => l.desc).join(", ").slice(0, 70))}</td><td class="small">${esc(x.vehicle || "")}</td><td>${(x.photos || []).length || ""}</td><td><span class="chip ${s[1]}">${s[0]}</span></td><td style="white-space:nowrap"><button type="button" class="btn ghost sm" data-pr341="${x.id}" title="Print">🖨</button><button type="button" class="btn ghost sm" data-sh341="${x.id}" title="Send PDF">📤</button>${x.sentOn ? ` <span class="chip ok" title="sent ${dmy(x.sentOn)}">sent</span>` : ""}</td></tr>`; }).join("")}</tbody></table>`
+          : `<div class="empty"><b>No delivery challans yet</b>Press ＋ New DC - pick RCM or RCR, the ${side === "s" ? "customer" : "supplier"}, items, and take photos with the phone.</div>`}</div></section>`;
+      $("#n341", v).onclick = () => panel341(side);
+      $("#q341", v).oninput = e => { U["q" + id] = e.target.value; clearTimeout(VIEWS[id]._t); VIEWS[id]._t = setTimeout(() => { render(); const i = $("#q341"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); };
+      $$("[data-cf341]", v).forEach(b => b.onclick = () => { U["c" + id] = b.dataset.cf341; render(); });
+      $$("[data-pr341]", v).forEach(b => b.onclick = e => { e.stopPropagation(); print341(BIZ.rows[b.dataset.pr341]); });
+      $$("[data-sh341]", v).forEach(b => b.onclick = e => { e.stopPropagation(); share341(BIZ.rows[b.dataset.sh341]); });
+      $$("[data-r341]", v).forEach(t => t.onclick = () => panel341(side, BIZ.rows[t.dataset.r341]));
+    };
+    const M = MODS32.find(m => m.id === (side === "s" ? "sales" : "purchase")); if (M) { const T = (M.groups.Transactions ||= []); if (!T.some(c => c[1] === id)) { const c = [title, id, {}, sub]; T.splice(1, 0, c); try { CARDMOD64.set(c, M.id); } catch { } } }
+  });
+  { const S = MODS32.find(m => m.id === "store"); if (S) { const T = (S.groups.Transactions ||= []); [["📦 Delivery challan (sales)", "dc341s", {}, "Outward to customers"], ["🚚 Delivery challan (purchase)", "dc341p", {}, "Outward to suppliers"]].forEach(c => { if (!T.some(x => x[1] === c[1])) { T.push(c); try { CARDMOD64.set(c, "store"); } catch { } } }); } }
+  try { HELP110.unshift([/delivery challan|\bdc\b|challan/i, "Delivery challan", "dc341s", {}, "Sales and purchase delivery challans for RCM / RCR with photos"]); } catch { }
+  /* returnable DCs still out after the due date go into the morning list */
+  try { const _al110 = typeof alerts110 === "function" ? alerts110 : null; } catch { }
+} catch (e) { console.warn("p341 dc", e); }
+
+/* =============== p346: Work update - (1) a work never shows twice (same work given to me + carried from yesterday + plan:
+   one line, matched by its work id or its first line); (2) a work marked Completed on an earlier day is not shown again the next
+   day; (3) a given work marked Completed in the Work update is closed in the giver's list too (status done). =============== */
+{
+  const _u346 = updItems65;
+  const doneBefore346 = () => { const me = me28(), t = todayISO(), ids = new Set(), keys = new Set();
+    all28("wd").filter(x => x.who === me && x.day < t).forEach(x => (x.items || []).forEach(i => { if (i.state === "done") { if (i.wk) ids.add(i.wk); keys.add(key70(String(i.title || "").split("\n")[0])); } }));
+    all28("wk").filter(w => (w.to === me) && w.status === "done" && String(w.doneAt || w.at || "").slice(0, 10) < t).forEach(w => { ids.add(w.id); keys.add(key70(String(w.title || "").split("\n")[0])); });
+    return { ids, keys }; };
+  let sync346 = 0;
+  updItems65 = function () {
+    const L = _u346.apply(this, arguments);
+    try {
+      if (!Array.isArray(L)) return L;
+      const D = doneBefore346(), seen = new Map(), out = [];
+      for (const i of L) {
+        if (!i || !i.title) continue;
+        const k = key70(String(i.title).split("\n")[0]);
+        if (i.state !== "done" && ((i.wk && D.ids.has(i.wk)) || (i.carried && !i.wk && D.keys.has(k)))) continue;          // finished on an earlier day
+        const prev = (i.wk && seen.get("w:" + i.wk)) || seen.get("t:" + k);
+        if (prev) { const rank = s => ({ done: 3, progress: 2, pending: 1 }[s] || 0); if (rank(i.state) > rank(prev.state)) { prev.state = i.state; prev.pct = Math.max(+prev.pct || 0, +i.pct || 0); } if (!prev.wk && i.wk) prev.wk = i.wk; if (!prev.given && i.given) prev.given = i.given; if (!prev.from && i.from) { prev.from = i.from; prev.to = i.to; } continue; }
+        out.push(i); if (i.wk) seen.set("w:" + i.wk, i); seen.set("t:" + k, i);
+      }
+      if (out.length !== L.length) { L.length = 0; out.forEach(x => L.push(x)); }
+      /* close given works that were completed in the update */
+      clearTimeout(sync346); sync346 = setTimeout(() => { try { const ups = L.filter(i => i.state === "done" && i.wk && BIZ.rows[i.wk] && !["done", "cancelled"].includes(BIZ.rows[i.wk].status)).map(i => { const w = { ...BIZ.rows[i.wk], status: "done", pct: 100, doneAt: now62() }; try { logAdd28(w, "Work update", "Completed"); } catch { } return w; }); if (ups.length) bizPut28(ups).catch(() => { }); } catch { } }, 1500);
+    } catch (e) { console.warn("p346 upd", e); }
+    return L;
+  };
+}
+
+/* =============== p348: Prospect register - Find clients / Companies like… / Lead Gen prospects show and download in the same order
+   as "Rivera_India_Potential_Customer_Prospect_List.xlsx": Priority · Company · Location · Business segment · Relevant services ·
+   Potential Rivera products · Website · Phone · Email · In-house coil manufacturing status · Outsourcing evidence · Qualification status ·
+   Suggested next action · Source / verification note. Excel download = real .xlsx (navy header, priority colours, wrapped text,
+   frozen header, filter on every column) + a "Read Me" sheet. =============== */
+var REG348 = ["Priority", "Company", "Location", "Business segment", "Relevant services (publicly described)", "Potential Rivera products", "Website", "Phone", "Email", "In-house coil manufacturing status", "Outsourcing evidence", "Qualification status", "Suggested next action", "Source / verification note"];
+var REGW348 = [12, 38, 30, 32, 55, 45, 42, 32, 40, 45, 50, 40, 55, 60];
+var REGREAD348 = [["Field", "Guidance"], ["Purpose", "Identify Indian power-plant and industrial motor/generator service providers that may outsource coil manufacturing."], ["Important limitation", "This is a preliminary prospect register based on public information and AI research. It is not a fully independently re-verified database."], ["Outsourcing evidence", "No company in this sheet is marked as confirmed outsourcing unless stated. Direct confirmation is required from the technical/purchase team."], ["High priority", "Relevant rewinding/service activity identified; coil manufacturing and outsourcing status still require confirmation."], ["Medium priority", "Relevant services, but partial in-house manufacturing or scope uncertainty exists."], ["Low priority", "Manufacturing overlap or insufficient evidence of relevant rewinding scope."], ["Suggested qualification question", "Do you manufacture all stator coils/stator bars in-house, or do you procure any coil types from external manufacturers?"], ["Suggested next step", "Call the technical or purchase department, verify voltage range and coil capability, then update qualification status."], ["Data quality", "Phone numbers, emails, websites, locations and service descriptions should be checked before commercial outreach."]];
+function regFromAi348(x, like) { const w = x.web ? (/^https?:/i.test(x.web) ? x.web : "https://" + x.web.replace(/^www\./i, "www.") + "/") : "Not confirmed";
+  return [x.priority || "Medium", x.name, x.location || x.city || "", x.segment || "", x.services || x.why || "", x.products || "", w, x.phone || "Not confirmed", x.email || "Not confirmed", x.coil || "Not established from public information", x.evidence || "No direct public confirmation found", x.qual || "Service relevance identified; outsourcing unconfirmed", x.next || "Call the technical / purchase team; confirm coil sourcing", x.note || `AI suggestion (like "${like || ""}") - verify before outreach`]; }
+function regFromProspect348(p) { const r = p.reg348 || {}, sc = +p.score || 0, st = String(p.status || "new");
+  const pr = r.priority || (sc >= 70 ? "High" : sc >= 45 ? "Medium" : "Low");
+  const qual = r.qual || ({ new: "Not contacted yet", researched: "Website read; not contacted", drafted: "First mail drafted", approved: "Mail approved", sent: "First mail sent", replied: "Replied - follow up", won: "Converted to enquiry", lost: "Not interested" }[st] || st);
+  const next = st === "replied" ? "Reply / call and move to CRM enquiry" : /sent/.test(st) ? "Follow up by phone in 2-3 days" : (r.next || "Read website, then send first mail / call the technical team");
+  return [pr, p.name, r.location || [p.city, p.area && p.area !== p.city ? p.area : ""].filter(Boolean).join(", "), r.segment || p.category || "", r.services || p.why297 || p.scoreWhy || "", r.products || "HT/LT motor coils; generator coils", p.website || "Not confirmed", p.phone || r.phone || "Not confirmed", p.email || r.email || "Not confirmed",
+    r.coil || "Not established", r.evidence || "No direct public confirmation found; ask about external coil procurement", qual, next, r.note || [p.srcUrl ? "Source: " + p.srcUrl : "OpenStreetMap / research", p.foundAt ? "found " + dmy(String(p.foundAt).slice(0, 10)) : ""].filter(Boolean).join(" · ")]; }
+const PRK348 = { High: 0, Medium: 1, Low: 2 };
+function regSort348(rows) { return rows.slice().sort((a, b) => (PRK348[a[0]] ?? 1) - (PRK348[b[0]] ?? 1)); }
+function regTable348(rows, act) {
+  const pc = { High: "#d9ead3", Medium: "#fff2cc", Low: "#f4cccc" };
+  return `<div style="overflow:auto;max-height:70vh;border:1px solid #e3e8ef;border-radius:10px"><table class="t reg348"><thead><tr><th>#</th>${REG348.map(h => `<th>${esc(h)}</th>`).join("")}${act ? "<th></th>" : ""}</tr></thead><tbody>${rows.map((r, i) => `<tr><td class="small muted">${i + 1}</td>${r.map((c, k) => k === 0 ? `<td style="background:${pc[c] || "#fff"};font-weight:700">${esc(c)}</td>` : k === 6 && /^https?:/.test(c) ? `<td><a href="${esc(c)}" target="_blank" rel="noopener">${esc(c.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</a></td>` : `<td${/^Not confirmed$/.test(c) ? ' class="muted"' : ""}>${esc(c)}</td>`).join("")}${act ? `<td>${act(i)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`; }
+async function regXlsx348(rows, fname) {
+  const JSZip = await getZip(), z = new JSZip(), X = s => xesc(s), col = i => colName(i);
+  const st = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF17365D"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF4CCCC"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const cell = (r, c, v, s) => `<c r="${col(c)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`;
+  const ps = { High: 3, Medium: 4, Low: 5 };
+  const sh1 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:N${rows.length + 1}"/><sheetViews><sheetView workbookViewId="0" zoomScale="90"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>
+<cols>${REGW348.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData><row r="1" ht="45.6" customHeight="1">${REG348.map((h, i) => cell(1, i, h, 1)).join("")}</row>${rows.map((r, ri) => `<row r="${ri + 2}">${r.map((v, ci) => cell(ri + 2, ci, v, ci === 0 ? (ps[v] || 2) : ci === 1 ? 6 : 2)).join("")}</row>`).join("")}</sheetData>
+<autoFilter ref="A1:N${rows.length + 1}"/><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const sh2 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="28" customWidth="1"/><col min="2" max="2" width="115" customWidth="1"/></cols><sheetData>${REGREAD348.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(ri + 1, ci, v, ri === 0 ? 1 : ci === 0 ? 6 : 2)).join("")}</row>`).join("")}</sheetData></worksheet>`;
+  z.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+  z.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  z.file("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Prospect Register" sheetId="1" r:id="rId1"/><sheet name="Read Me" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'Prospect Register'!$A$1:$N$${rows.length + 1}</definedName></definedNames></workbook>`);
+  z.file("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  z.file("xl/styles.xml", st); z.file("xl/worksheets/sheet1.xml", sh1); z.file("xl/worksheets/sheet2.xml", sh2);
+  const blob = await z.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname || `Rivera_India_Potential_Customer_Prospect_List_${todayISO()}.xlsx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  return blob; }
+document.head.insertAdjacentHTML("beforeend", `<style>.reg348{font-size:12.5px;border-collapse:collapse}.reg348 th{background:#17365D;color:#fff;position:sticky;top:0;z-index:1;white-space:normal;min-width:110px;vertical-align:middle}.reg348 th:nth-child(1){min-width:28px}.reg348 th:nth-child(2){min-width:70px}.reg348 th:nth-child(3){min-width:200px}.reg348 td{vertical-align:top;min-width:110px;max-width:340px;white-space:normal}.reg348 td:nth-child(1){min-width:28px}.reg348 td:nth-child(3){font-weight:700}</style>`);
 
 </script>
 </body>
