@@ -27065,6 +27065,43 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .rv520.cc525{border-color:#d93025}.cc525-t{color:#d93025;font-weight:700}.cc525s b{color:#d93025}
 </style>`);
 
+/* ===================== p526: Tender search — "Don't miss" (Tender247-style alert): a small red strip lists up to 5 live tenders on this page that are a strong
+   Rivera match (75 %+), close within 7 days and are NOT tracked yet — soonest first, with "today / tomorrow / N days left". Tap one to open its details
+   (Track, WhatsApp, Copy…). Tenders hidden with "Not for us" are left out. Client-side only — no server change ===================== */
+{
+  function miss526(B, S) {
+    if ($(".dm526", B)) return;
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const today = todayISO(), t0 = new Date(today + "T00:00:00"), lim = new Date(t0); lim.setDate(t0.getDate() + 7);
+    const limIso = isoOf(lim), mine = new Set((STATE.data.tenders || []).map(t => t.bid));
+    let H = {}; try { const o = LS.get("tdbHide131:" + (AUTH.user?.email || "-"), {}); if (o && typeof o === "object") H = o; } catch { }
+    const L = d.rows.filter(r => {
+      const c = String(r?.closing || "").slice(0, 10);
+      return r?.bid && r.status === "live" && c && c >= today && c <= limIso && num(r.fit) >= 75 && !r.tracked && !mine.has(r.bid) && !H[r.bid];
+    }).sort((a, b) => String(a.closing).localeCompare(String(b.closing)) || num(b.fit) - num(a.fit)).slice(0, 5);
+    if (!L.length) return;
+    const left = r => { const n = Math.round((new Date(String(r.closing).slice(0, 10) + "T00:00:00") - t0) / 864e5); return n <= 0 ? "today" : n === 1 ? "tomorrow" : n + " days left"; };
+    const anchor = $(".s89", B) || $("table.t", B)?.closest("section.panel")?.querySelector("header"); if (!anchor) return;
+    anchor.insertAdjacentHTML("afterend", `<div class="dm526" role="group" aria-label="Don't miss — strong matches closing soon, not tracked yet"><span class="dm526-l">⚠ Don't miss</span>
+      ${L.map((r, i) => { const it = String(r.item || r.subject || "").replace(/\s+/g, " ").trim(); return `<button type="button" class="dm526-c" data-dm526="${i}" title="${esc(r.bid)} · ${esc(r.org || "")} · ${num(r.fit)}% match — open details"><b>${esc(it.length > 40 ? it.slice(0, 39) + "…" : it || r.bid)}</b><small>${num(r.fit)}% · <span class="${/today|tomorrow/.test(left(r)) ? "dm526-h" : ""}">${left(r)}</span></small></button>`; }).join("")}</div>`);
+    $$("[data-dm526]", B).forEach(b => b.onclick = () => { const r = L[+b.dataset.dm526]; if (r) drawer26(r); });
+  }
+  const _tdb526 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb526(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { miss526(B, S); } catch (e) { console.warn("p526", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.dm526{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);background:rgba(217,48,37,.05);overflow-x:auto;scrollbar-width:thin}
+.dm526-l{flex:none;font-size:.72rem;font-weight:700;color:#d93025;text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.dm526-c{flex:none;display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid rgba(217,48,37,.35);background:var(--card,#fff);font:inherit;font-size:.78rem;color:inherit;cursor:pointer;max-width:340px}
+.dm526-c b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dm526-c small{color:var(--muted,#6b7280);white-space:nowrap}.dm526-h{color:#d93025;font-weight:700}
+.dm526-c:hover,.dm526-c:focus-visible{border-color:#d93025}
+@media print{.dm526{display:none}}
+</style>`);
+
 boot();
 
 
