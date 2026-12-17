@@ -5259,7 +5259,10 @@ function lm349(me, d) {
   if (op === "send") {
     var to = lm349Mails((d.to || []).join ? d.to.join(",") : d.to), cc = lm349Mails((d.cc || []).join ? d.cc.join(",") : d.cc).filter(function (x) { return to.indexOf(x) < 0; });
     if (!to.length) throw "Add at least one e-mail address in To";
-    if (!clean(d.company || "", 150)) throw "Company name is needed";
+    if (!clean(d.company || "", 150)) { /* p353: only an e-mail is known - name the lead after its domain */
+      var dm = String(to[0]).split("@")[1] || "", u0 = String(to[0]).split("@")[0], free = /^(gmail|yahoo|ymail|hotmail|outlook|live|rediffmail|rediff|icloud|aol|protonmail|zoho)\./i.test(dm);
+      var w = free ? u0.replace(/[._\-0-9]+/g, " ") : dm.replace(/\.(co|com|net|org|gov|nic|ac|edu|ind|res|firm|gen)\.in$|\.(com|in|net|org|co|biz|info|io|co\.uk|ae)$/i, "").split(".").pop().replace(/[-_]+/g, " ");
+      w = String(w || dm).trim(); d.company = w.length <= 5 && !/\s/.test(w) ? w.toUpperCase() : w.replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
     var L = d.id ? (rows62("lm349").filter(function (x) { return x.id === d.id; })[0] || {}) : {};
     ["company", "contact", "desig", "phone", "web", "city", "state", "segment", "source", "notes", "gst", "address"].forEach(function (k) { if (d[k] != null) L[k] = clean(String(d[k]), k === "notes" || k === "address" ? 600 : 160); });
     L.kind = "lm349"; L.to = to; L.cc = cc; L.subject = clean(d.subject || "Introduction – Rivera Group of Companies | Specialized Coils & Contract Manufacturing | Servicing of Motors", 200); L.body = String(d.body || "").slice(0, 20000);

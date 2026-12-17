@@ -28331,6 +28331,10 @@ We would be pleased to meet with your engineering, procurement, and supplier dev
 
 Thank you for your valuable time and consideration. We look forward to establishing a mutually beneficial business relationship.`;
 var LMSUBJ349 = "Introduction – Rivera Group of Companies | Specialized Coils & Contract Manufacturing | Servicing of Motors";
+/* p353: a lead can be just an e-mail - the company name comes from the e-mail domain (mktg@snps.net.in → SNPS) */
+var co349 = e => { e = String(e || "").toLowerCase().trim(); const [u, dmn] = e.split("@"); if (!dmn) return ""; const free = /^(gmail|yahoo|ymail|hotmail|outlook|live|rediffmail|rediff|icloud|aol|protonmail|zoho)\./.test(dmn);
+  const w = free ? u.replace(/[._\-0-9]+/g, " ") : dmn.replace(/\.(co|com|net|org|gov|nic|ac|edu|ind|res|firm|gen)\.in$|\.(com|in|net|org|co|biz|info|io|co\.uk|ae)$/i, "").split(".").pop().replace(/[-_]+/g, " ");
+  const t = w.trim(); return !t ? dmn : (t.length <= 5 && !/\s/.test(t) ? t.toUpperCase() : t.replace(/\b\w/g, c => c.toUpperCase())); };
 const lmAll349 = () => all28("lm349").filter(x => !x.del).sort((a, b) => String(b.sentAt || b.at || "").localeCompare(String(a.sentAt || a.at || "")));
 const lmDocs349 = () => all28("lmdoc349").filter(x => !x.del && x.del !== "1").sort((a, b) => String(a.name).localeCompare(String(b.name)));
 const lmChip349 = x => { const s = LMST349[x.status] || LMST349.draft; return `<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:12px;color:${s[1]};background:${s[2]};border:1px solid ${s[1]}33;white-space:nowrap">${s[0]}</span>${x.auto === false && /^(sent|fu\d)$/.test(x.status) ? ' <span class="chip">⏸ auto off</span>' : ""}`; };
@@ -28352,13 +28356,13 @@ VIEWS.lm349 = v => {
     const to = (r.to || []).length ? r.to : [""], cc = r.cc || ["info@rivera.co.in", "sales@rivera.co.in"], ccAll = [...new Set(LMCC349.concat(cc, [String(me28 && AUTH.user?.email || "").toLowerCase()]).filter(x => /@/.test(x)))];
     const docSel = r.docs || D.filter(d => d.def !== false).map(d => d.id);
     const f = (k, l, ph, w) => `<label class="f"${w ? ` style="grid-column:span ${w}"` : ""}>${l}<input data-lm="${k}" value="${esc(r[k] || "")}" placeholder="${esc(ph || "")}"></label>`;
-    const ST350 = [["1", "🏢 Company details"], ["2", "✉️ To & CC"], ["3", "📝 Mail"], ["4", "📎 Documents"], ["5", "🔁 Follow-ups & Send"]];
+    const ST350 = [["1", "✉️ E-mail (To & CC)"], ["2", "🏢 Company details (optional)"], ["3", "📝 Mail"], ["4", "📎 Documents"], ["5", "🔁 Follow-ups & Send"]];
     body = `<div class="lm350bar">${ST350.map(([k, l], i) => `<button type="button" class="lm350s" data-lm350="${k}"><span>${i + 1}</span>${l.replace(/^\S+\s/, "")}</button>`).join("")}</div>
       <section class="panel"><div class="body">
-      <div class="lm350p" data-lm350p="1"><h3 style="margin:0 0 8px">🏢 Company details</h3>
-      <div class="fields">${f("company", "Company name *", "e.g. SN Power Solution")}${f("contact", "Contact person", "Mr. / Ms. …")}${f("desig", "Designation", "Purchase Manager")}${f("phone", "Phone", "+91 …")}${f("web", "Website", "www.…")}${f("city", "City", "Bengaluru")}${f("state", "State", "Karnataka")}${f("segment", "Business segment", "Generator rewinding / O&M …")}${f("gst", "GSTIN (if known)", "")}${f("source", "Lead source", "Lead Gen / reference / exhibition …")}
+      <div class="lm350p" data-lm350p="2"><h3 style="margin:0 0 8px">🏢 Company details <span class="small muted" style="font-weight:400">- optional; if you leave the name empty it is taken from the e-mail</span></h3>
+      <div class="fields">${f("company", "Company name", "taken from the e-mail if empty")}${f("contact", "Contact person", "Mr. / Ms. …")}${f("desig", "Designation", "Purchase Manager")}${f("phone", "Phone", "+91 …")}${f("web", "Website", "www.…")}${f("city", "City", "Bengaluru")}${f("state", "State", "Karnataka")}${f("segment", "Business segment", "Generator rewinding / O&M …")}${f("gst", "GSTIN (if known)", "")}${f("source", "Lead source", "Lead Gen / reference / exhibition …")}
         <label class="f" style="grid-column:1/-1">Address<input data-lm="address" value="${esc(r.address || "")}" placeholder="Full address"></label><label class="f" style="grid-column:1/-1">Notes<textarea data-lm="notes" rows="2" placeholder="What they do, who referred them…">${esc(r.notes || "")}</textarea></label></div></div>
-      <div class="lm350p" data-lm350p="2"><h3 style="margin:0 0 8px">✉️ To - add as many e-mails as you need</h3>
+      <div class="lm350p" data-lm350p="1"><h3 style="margin:0 0 8px">✉️ To - type the e-mail (add as many as you need)</h3>
       <div id="lm349to">${to.map(e => `<div class="row lm349to" style="gap:6px;margin-bottom:6px"><input type="text" inputmode="email" autocomplete="off" value="${esc(e)}" placeholder="name@company.com" style="flex:1"><button type="button" class="btn ghost sm" data-lmrm title="Remove">✖</button></div>`).join("")}</div>
       <button type="button" class="btn sm" id="lm349add">＋ Add another e-mail</button> <span class="small muted">or paste many separated by commas</span>
       <h3 style="margin:16px 0 8px">📋 CC - tick who gets a copy</h3>
@@ -28408,7 +28412,7 @@ VIEWS.lm349 = v => {
       $$("[data-lm350]", v).forEach(b => b.classList.toggle("on", b.dataset.lm350 === k));
       $("#lm350b", v).style.visibility = k === "1" ? "hidden" : ""; $("#lm350n", v).style.display = k === "5" ? "none" : "";
       if (k === "5") { const g = sel => $(sel, v)?.value || "", co = $('[data-lm="company"]', v).value.trim(), to = $$(".lm349to input", v).map(i => i.value.trim()).filter(Boolean), cc = $$("#lm349cc input:checked", v).map(i => i.value).concat(g("#lm349ccx").split(/[\s,;]+/).filter(x => /@/.test(x))), dc = $$("#lm349d input:checked", v).map(i => i.closest("label").textContent.trim());
-        $("#lm350sum", v).innerHTML = `<div style="background:#f6f8fb;border:1px solid #e3e8ef;border-radius:10px;padding:10px 14px"><b>Check before sending</b><table class="t" style="margin-top:6px"><tbody>${[["Company", co ? esc(co) : '<span style="color:#b42318">missing - go to step 1</span>'], ["To", to.length ? esc(to.join(", ")) : '<span style="color:#b42318">missing - go to step 2</span>'], ["CC", esc(cc.join(", ") || "—")], ["Subject", esc(g("#lm349s"))], ["Documents", esc(dc.join(" · ") || "none")]].map(([a, b]) => `<tr><td style="width:18%"><b>${a}</b></td><td>${b}</td></tr>`).join("")}</tbody></table></div>`; }
+        $("#lm350sum", v).innerHTML = `<div style="background:#f6f8fb;border:1px solid #e3e8ef;border-radius:10px;padding:10px 14px"><b>Check before sending</b><table class="t" style="margin-top:6px"><tbody>${[["Company", co ? esc(co) : (to.length ? esc(co349(to[0])) + ' <span class="small muted">(from the e-mail)</span>' : "—")], ["To", to.length ? esc(to.join(", ")) : '<span style="color:#b42318">missing - go to step 1</span>'], ["CC", esc(cc.join(", ") || "—")], ["Subject", esc(g("#lm349s"))], ["Documents", esc(dc.join(" · ") || "none")]].map(([a, b]) => `<tr><td style="width:18%"><b>${a}</b></td><td>${b}</td></tr>`).join("")}</tbody></table></div>`; }
       window.scrollTo({ top: 0, behavior: "smooth" }); };
     $$("[data-lm350]", v).forEach(b => b.onclick = () => go350(b.dataset.lm350));
     $("#lm350b", v).onclick = () => go350(+U.lm350 - 1); $("#lm350n", v).onclick = () => go350(+U.lm350 + 1);
@@ -28424,7 +28428,7 @@ VIEWS.lm349 = v => {
       d.cc = $$("#lm349cc input:checked", v).map(i => i.value).concat($("#lm349ccx", v).value.split(/[\s,;]+/).filter(x => /@/.test(x)));
       d.subject = $("#lm349s", v).value.trim(); d.body = $("#lm349b", v).value; d.docs = $$("#lm349d input:checked", v).map(i => i.value);
       d.auto = $("#lm349auto", v).checked; d.plan = ["#lm349p1", "#lm349p2", "#lm349p3"].map(s => +$(s, v).value || 2);
-      if (!d.company) { st.innerHTML = '<b style="color:#b42318">Type the company name</b>'; return; } if (!d.to.length) { st.innerHTML = '<b style="color:#b42318">Add at least one e-mail in To</b>'; return; }
+      if (!d.company && d.to.length) d.company = co349(d.to[0]); if (!d.to.length) { st.innerHTML = '<b style="color:#b42318">Add at least one e-mail in To</b>'; return; }
       if (!confirm(`Send the mail to ${d.to.join(", ")}${d.cc.length ? `\nCC: ${d.cc.join(", ")}` : ""}?`)) return;
       b.disabled = true; st.innerHTML = '<span style="color:#1565c0;font-weight:700">⏳ Sending…</span>';
       try { const r = await AUTH.call("lm349", Object.assign({ op: "send" }, d), 280000); lmPut349(r); const x = (r.recs || [])[0];
