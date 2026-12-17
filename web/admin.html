@@ -28352,24 +28352,27 @@ VIEWS.lm349 = v => {
     const to = (r.to || []).length ? r.to : [""], cc = r.cc || ["info@rivera.co.in", "sales@rivera.co.in"], ccAll = [...new Set(LMCC349.concat(cc, [String(me28 && AUTH.user?.email || "").toLowerCase()]).filter(x => /@/.test(x)))];
     const docSel = r.docs || D.filter(d => d.def !== false).map(d => d.id);
     const f = (k, l, ph, w) => `<label class="f"${w ? ` style="grid-column:span ${w}"` : ""}>${l}<input data-lm="${k}" value="${esc(r[k] || "")}" placeholder="${esc(ph || "")}"></label>`;
-    body = `<section class="panel"><div class="body">
-      <h3 style="margin:0 0 8px">🏢 Company details</h3>
+    const ST350 = [["1", "🏢 Company details"], ["2", "✉️ To & CC"], ["3", "📝 Mail"], ["4", "📎 Documents"], ["5", "🔁 Follow-ups & Send"]];
+    body = `<div class="lm350bar">${ST350.map(([k, l], i) => `<button type="button" class="lm350s" data-lm350="${k}"><span>${i + 1}</span>${l.replace(/^\S+\s/, "")}</button>`).join("")}</div>
+      <section class="panel"><div class="body">
+      <div class="lm350p" data-lm350p="1"><h3 style="margin:0 0 8px">🏢 Company details</h3>
       <div class="fields">${f("company", "Company name *", "e.g. SN Power Solution")}${f("contact", "Contact person", "Mr. / Ms. …")}${f("desig", "Designation", "Purchase Manager")}${f("phone", "Phone", "+91 …")}${f("web", "Website", "www.…")}${f("city", "City", "Bengaluru")}${f("state", "State", "Karnataka")}${f("segment", "Business segment", "Generator rewinding / O&M …")}${f("gst", "GSTIN (if known)", "")}${f("source", "Lead source", "Lead Gen / reference / exhibition …")}
-        <label class="f" style="grid-column:1/-1">Address<input data-lm="address" value="${esc(r.address || "")}" placeholder="Full address"></label><label class="f" style="grid-column:1/-1">Notes<textarea data-lm="notes" rows="2" placeholder="What they do, who referred them…">${esc(r.notes || "")}</textarea></label></div>
-      <h3 style="margin:16px 0 8px">✉️ To - add as many e-mails as you need</h3>
+        <label class="f" style="grid-column:1/-1">Address<input data-lm="address" value="${esc(r.address || "")}" placeholder="Full address"></label><label class="f" style="grid-column:1/-1">Notes<textarea data-lm="notes" rows="2" placeholder="What they do, who referred them…">${esc(r.notes || "")}</textarea></label></div></div>
+      <div class="lm350p" data-lm350p="2"><h3 style="margin:0 0 8px">✉️ To - add as many e-mails as you need</h3>
       <div id="lm349to">${to.map(e => `<div class="row lm349to" style="gap:6px;margin-bottom:6px"><input type="text" inputmode="email" autocomplete="off" value="${esc(e)}" placeholder="name@company.com" style="flex:1"><button type="button" class="btn ghost sm" data-lmrm title="Remove">✖</button></div>`).join("")}</div>
       <button type="button" class="btn sm" id="lm349add">＋ Add another e-mail</button> <span class="small muted">or paste many separated by commas</span>
       <h3 style="margin:16px 0 8px">📋 CC - tick who gets a copy</h3>
       <div class="row" style="gap:8px;flex-wrap:wrap" id="lm349cc">${ccAll.map(e => `<label class="chip" style="cursor:pointer;padding:6px 10px"><input type="checkbox" value="${esc(e)}" ${cc.includes(e) ? "checked" : ""}> ${esc(e)}</label>`).join("")}</div>
       <div class="row" style="gap:6px;margin-top:6px"><input id="lm349ccx" placeholder="Other CC e-mails (comma separated) - e.g. their colleague" style="flex:1" value="${esc(cc.filter(e => !ccAll.includes(e)).join(", "))}"></div>
-      <h3 style="margin:16px 0 8px">📝 Mail</h3>
+      </div><div class="lm350p" data-lm350p="3"><h3 style="margin:0 0 8px">📝 Mail</h3>
       <label class="f">Subject<input id="lm349s" value="${esc(r.subject || LMSUBJ349)}"></label>
       <label class="f">Message <span class="small muted">(your signature is added below automatically)</span><textarea id="lm349b" rows="16" style="font-family:inherit">${esc(r.body || LMBODY349)}</textarea></label>
-      <h3 style="margin:16px 0 8px">📎 Attach Lead documents</h3>
+      </div><div class="lm350p" data-lm350p="4"><h3 style="margin:0 0 8px">📎 Attach Lead documents</h3>
       ${D.length ? `<div class="row" style="gap:8px;flex-wrap:wrap" id="lm349d">${D.map(d => `<label class="chip" style="cursor:pointer;padding:6px 10px"><input type="checkbox" value="${d.id}" ${docSel.includes(d.id) ? "checked" : ""}> 📄 ${esc(d.name)} <span class="muted">${lmSz349(+d.size || 0)}</span></label>`).join("")}</div><p class="small muted">Up to about 22 MB goes as attachments; anything bigger goes as a download link in the mail.</p>` : `<p class="small">No documents yet - add the profile, brochure, work orders and factory images once in <a href="#" data-lmt="docs">📁 Lead documents</a>.</p>`}
-      <h3 style="margin:16px 0 8px">🔁 Follow-ups</h3>
+      </div><div class="lm350p" data-lm350p="5"><h3 style="margin:0 0 8px">🔁 Follow-ups</h3>
       <label class="row" style="gap:8px;align-items:center"><input type="checkbox" id="lm349auto" ${r.auto === false ? "" : "checked"}> Send follow-ups automatically when there is no reply - after <input id="lm349p1" type="number" min="1" max="30" value="${(r.plan || [2])[0] || 2}" style="width:56px"> days, then <input id="lm349p2" type="number" min="1" max="30" value="${(r.plan || [2, 3])[1] || 3}" style="width:56px"> days, then <input id="lm349p3" type="number" min="1" max="30" value="${(r.plan || [2, 3, 5])[2] || 5}" style="width:56px"> days</label>
-      <div class="row" style="gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap;border-top:1px solid #e3e8ef;padding-top:12px"><button type="button" class="btn primary" id="lm349send" style="font-size:16px;padding:10px 22px">📤 Send mail</button><span id="lm349st" class="small">${r.status ? lmChip349(r) + " · last mail " + lmWhen349(r.lastMailAt) : '<span class="muted">Not sent yet</span>'}</span>${U.lm349id ? `<button type="button" class="btn ghost" data-lmone="${U.lm349id}">← Back to this lead</button>` : ""}</div>
+      <div id="lm350sum" style="margin-top:14px"></div><div class="row" style="gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap;border-top:1px solid #e3e8ef;padding-top:12px"><button type="button" class="btn primary" id="lm349send" style="font-size:16px;padding:10px 22px">📤 Send mail</button><span id="lm349st" class="small">${r.status ? lmChip349(r) + " · last mail " + lmWhen349(r.lastMailAt) : '<span class="muted">Not sent yet</span>'}</span>${U.lm349id ? `<button type="button" class="btn ghost" data-lmone="${U.lm349id}">← Back to this lead</button>` : ""}</div></div>
+      <div class="row" style="justify-content:space-between;margin-top:14px;border-top:1px solid #e3e8ef;padding-top:12px"><button type="button" class="btn" id="lm350b">← Back</button><button type="button" class="btn primary" id="lm350n">Next →</button></div>
     </div></section>`;
   } else if (tab === "docs") {
     body = `<section class="panel"><div class="body"><p>Upload your standard documents once - Rivera profile, brochure, RCM / RCR work orders, factory images (zip). Tick the ones that go with every new lead by default.</p>
@@ -28395,10 +28398,21 @@ VIEWS.lm349 = v => {
         : `<div class="empty"><b>No leads ${f === "all" && !q ? "yet" : "here"}</b>Press ➕ New lead to mail your first lead.</div>`}</div></section>`;
   }
   v.innerHTML = head + body;
-  $$("[data-lmt]", v).forEach(b => b.onclick = e => { e.preventDefault(); U.lm349 = b.dataset.lmt; if (b.dataset.lmt === "new" && !b.closest("#lm349ed")) { U.lm349id = ""; U.lm349pre = null; } render(); });
+  $$("[data-lmt]", v).forEach(b => b.onclick = e => { e.preventDefault(); U.lm349 = b.dataset.lmt; if (b.dataset.lmt === "new" && !b.closest("#lm349ed")) { U.lm349id = ""; U.lm349pre = null; U.lm350 = "1"; } render(); });
   $$("[data-lmone]", v).forEach(t => t.onclick = e => { if (e.target.closest("button[data-lmfu1]")) return; U.lm349 = "one"; U.lm349one = t.dataset.lmone; render(); });
   $("#lm349chk", v).onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "🔄 Checking…"; try { const r = await AUTH.call("lm349", { op: "check" }, 280000); lmPut349(r); toast(`${r.res?.replied || 0} replies · ${r.res?.followups || 0} follow-ups sent · ${r.res?.closed || 0} closed`); } catch (er) { toast(er.message || String(er), "bad"); } render(); };
   if (tab === "new") {
+    /* p351: one page per step - Company → To & CC → Mail → Documents → Follow-ups & Send (everything typed stays when you move between them) */
+    const go350 = k => { k = String(Math.max(1, Math.min(5, +k || 1))); U.lm350 = k;
+      $$("[data-lm350p]", v).forEach(p => p.style.display = p.dataset.lm350p === k ? "" : "none");
+      $$("[data-lm350]", v).forEach(b => b.classList.toggle("on", b.dataset.lm350 === k));
+      $("#lm350b", v).style.visibility = k === "1" ? "hidden" : ""; $("#lm350n", v).style.display = k === "5" ? "none" : "";
+      if (k === "5") { const g = sel => $(sel, v)?.value || "", co = $('[data-lm="company"]', v).value.trim(), to = $$(".lm349to input", v).map(i => i.value.trim()).filter(Boolean), cc = $$("#lm349cc input:checked", v).map(i => i.value).concat(g("#lm349ccx").split(/[\s,;]+/).filter(x => /@/.test(x))), dc = $$("#lm349d input:checked", v).map(i => i.closest("label").textContent.trim());
+        $("#lm350sum", v).innerHTML = `<div style="background:#f6f8fb;border:1px solid #e3e8ef;border-radius:10px;padding:10px 14px"><b>Check before sending</b><table class="t" style="margin-top:6px"><tbody>${[["Company", co ? esc(co) : '<span style="color:#b42318">missing - go to step 1</span>'], ["To", to.length ? esc(to.join(", ")) : '<span style="color:#b42318">missing - go to step 2</span>'], ["CC", esc(cc.join(", ") || "—")], ["Subject", esc(g("#lm349s"))], ["Documents", esc(dc.join(" · ") || "none")]].map(([a, b]) => `<tr><td style="width:18%"><b>${a}</b></td><td>${b}</td></tr>`).join("")}</tbody></table></div>`; }
+      window.scrollTo({ top: 0, behavior: "smooth" }); };
+    $$("[data-lm350]", v).forEach(b => b.onclick = () => go350(b.dataset.lm350));
+    $("#lm350b", v).onclick = () => go350(+U.lm350 - 1); $("#lm350n", v).onclick = () => go350(+U.lm350 + 1);
+    go350(U.lm350 || "1");
     const T = $("#lm349to", v), addTo = val => { T.insertAdjacentHTML("beforeend", `<div class="row lm349to" style="gap:6px;margin-bottom:6px"><input type="text" inputmode="email" autocomplete="off" value="${esc(val || "")}" placeholder="name@company.com" style="flex:1"><button type="button" class="btn ghost sm" data-lmrm title="Remove">✖</button></div>`); };
     $("#lm349add", v).onclick = () => addTo("");
     T.addEventListener("click", e => { const b = e.target.closest("[data-lmrm]"); if (b && $$(".lm349to", T).length > 1) b.closest(".lm349to").remove(); });
@@ -28442,6 +28456,7 @@ VIEWS.lm349 = v => {
       try { const blob = await buildXlsx([{ name: "Lead history", cells, cols: [12, 30, 20, 18, 32, 32, 16, 24, 14, 14, 24, 16, 8, 18, 18, 20, 50] }]); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Rivera_Lead_History_${todayISO()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch (er) { toast(er.message || String(er), "bad"); } });
   }
 };
+document.head.insertAdjacentHTML("beforeend", `<style>.lm350bar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.lm350s{display:flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid #d5dde6;border-radius:999px;background:#fff;cursor:pointer;font-weight:600;color:#33475a}.lm350s span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e3e8ef;font-size:12px}.lm350s.on{background:#02315B;color:#fff;border-color:#02315B}.lm350s.on span{background:#E8711A;color:#fff}[data-lm]::placeholder,#lm349to input::placeholder,#lm349ccx::placeholder,input::placeholder,textarea::placeholder{-webkit-text-fill-color:#9aa6b2!important;color:#9aa6b2!important}</style>`);
 document.head.insertAdjacentHTML("beforeend", `<style>#lm349to input,#lm349ccx,#lm349s,#lm349b,[data-lm]{background:#fff!important;color:#1f2a3a!important;border:1px solid #c9d3df!important;-webkit-text-fill-color:#1f2a3a}#lm349to input:focus{border-color:#E8711A!important;box-shadow:0 0 0 2px #E8711A33}#lm349to input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px #fff inset!important}.lm349t td{vertical-align:top}.lm349t tr:hover{filter:brightness(.97)}.lm349t th{position:sticky;top:0;z-index:1}</style>`);
 try {
   const GL = MODS32.find(m => m.id === "lg"); const cards = [["➕ New lead (mail)", "lm349", { lm349: "new" }, "Company, To / CC, documents, auto follow-ups"], ["📜 Lead history", "lm349", { lm349: "hist" }, "Every lead, colour-graded status"], ["📁 Lead documents", "lm349", { lm349: "docs" }, "Profile, brochure, work orders, images"]];
