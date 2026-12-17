@@ -333,6 +333,7 @@ function installAutomation() {
   try { meetInstall183(); } catch (e) { }
   try { trackInstall187(); } catch (e) { } /* p187 */
   try { lgInstall191(); } catch (e) { } /* p191 */
+  try { lm349Install(); } catch (e) { } /* p349: lead follow-ups every hour (office hours) */
   try { rec201Install(); meetLink201Install(); } catch (e) { } /* p201: recorder every 10 min + morning Meet link mail */
   try { backupInstall262(); } catch (e) { } /* p262: daily 02:00 backup to Drive */
   try { fuInstall184(); } catch (e) { } /* p332: 11:00 quotation follow-up timer always on (also picks up quotes mailed by hand) */
@@ -1033,6 +1034,7 @@ function api(d) {
   if (a === "hrMail307") return hrMail307(me, d); /* p307: HR mails an offer / appointment / relieving letter PDF */
   if (a === "coil189") return coil189(me, d);
   if (a === "lg191") return lg191(me, d); /* p191: Lead Gen - find, research, draft, send, replies */
+  if (a === "lm349") return lm349(me, d); /* p349: Leads - mail, CC, documents, automatic follow-ups */
   if (a === "rec201") return rec201(me, d); /* p201: 🎙 Rivera Recorder (web/recorder.html) */
   if (a === "cu266") return cu266Api(me, d); /* p266: 🟠 live copper rate (LME + India) */
   if (a === "nas271") return nas271(me, d); /* p271: 🗄 Synology department folders live inside the ERP */
@@ -5150,3 +5152,178 @@ api = function (d) {
   try { return api0_333(d); }
   finally { if (/user|session|logout|pw|pass|login|verify|register|approve|reject/i.test(AU333_ACT)) au333Bump(); AU333_ACT = ""; }
 };
+
+/* =============== p349: 📨 Leads - mail every new lead from the app, CC info@ + sales@ (any Rivera mail can be ticked), attach the
+   Lead documents, and the follow-ups run by themselves: no reply in 2 days → follow-up 1, 3 more days → follow-up 2, 5 more days →
+   follow-up 3, then "No response". A reply (or a manual "Replied / Won / Lost") stops the chain. Every mail, follow-up and reply is
+   kept in the lead's history. Records: kind "lm349" (lead) and "lmdoc349" (document kept in Drive). =============== */
+var LM349_CC = ["info@rivera.co.in", "sales@rivera.co.in"];
+var LM349_PLAN = [2, 3, 5];
+function lm349Folder() {
+  var P = props(), id = P.getProperty("LM349_FOLDER");
+  if (id) try { return DriveApp.getFolderById(id); } catch (e) { }
+  var f = DriveApp.createFolder("Rivera Lead Documents"); P.setProperty("LM349_FOLDER", f.getId()); return f;
+}
+function lm349Install() {
+  if (!ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "lm349Job"; })) ScriptApp.newTrigger("lm349Job").timeBased().everyHours(1).create();
+}
+AUTO167.push("lm349Job");
+AUTORUN167.lm349Job = function () { return lm349Job(true); };
+function lm349Sys() { return { email: "automation", name: "Lead follow-ups", role: "admin" }; }
+function lm349Ok(me) {
+  if (!me || !me.email) throw "Sign in first";
+  if (me.role === "viewer" || me.access === "view") throw "View-only login";
+  return String(me.email).toLowerCase();
+}
+function lm349Mails(s) { return String(s || "").split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(function (x) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); }).filter(function (x, i, a) { return a.indexOf(x) === i; }); }
+function lm349Html(body, sign) {
+  var t = String(body || "").trim(), h = /<\/?(p|div|br|ul|li|b|table)\b/i.test(t) ? t : esc(t).replace(/\n/g, "<br>");
+  return '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222;line-height:1.55">' + h + (sign ? "<br><br>" + esc(sign).replace(/\n/g, "<br>") : "") + "</div>";
+}
+function lm349Sign(me) { var c = rows62("lmcfg349")[0] || {}; return String(c.sign || ("Thanks & Regards\n" + (me && me.name && me.email !== "automation" ? me.name + "\n" : "") + "Rivera Group of Companies\nRivera Coil Manufacturing (India) Pvt Ltd · Rivera Coil Rewinding\nErode, Tamil Nadu · www.rivera.co.in · sales@rivera.co.in")); }
+function lm349Atts(ids) {
+  var docs = rows62("lmdoc349"), att = [], links = [], tot = 0;
+  (ids || []).forEach(function (id) {
+    var d = docs.filter(function (x) { return x.id === id; })[0]; if (!d || !d.fileId) return;
+    try { var f = DriveApp.getFileById(d.fileId), sz = f.getSize();
+      if (tot + sz <= 22e6) { att.push(f.getBlob().setName(d.name || f.getName())); tot += sz; }
+      else { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { } links.push({ name: d.name || f.getName(), url: f.getUrl() }); } } catch (e) { }
+  });
+  return { att: att, links: links };
+}
+/* send one mail - from sales@ when the Gmail has it as "Send mail as", else from the owner's Gmail with Reply-To sales@ */
+function lm349SendMail(L, subject, html, att, me) {
+  var fr = salesFrom257(), o = { htmlBody: html, cc: (L.cc || []).join(","), replyTo: fr, name: "Rivera Sales", attachments: att };
+  if (alias257(fr)) o.from = fr;
+  var dr = GmailApp.createDraft((L.to || []).join(","), subject, "", o), msg = dr.send();
+  return msg;
+}
+function lm349Followup(L, n, me, custom) {
+  var who = L.contact ? "Dear " + L.contact + "," : "Dear Sir / Madam,";
+  var txt = custom || (n === 1 ? who + "\n\nI hope you received our introduction mail about Rivera Group of Companies - specialised coils, contract manufacturing and servicing of motors and generators.\n\nCould you please let us know the right person in your engineering / purchase team, or a convenient time for a short call or visit?"
+    : n === 2 ? who + "\n\nJust following up on our earlier mail. We make HV diamond coils (VPI & Resin Rich), Roebel bars for turbo & hydro generators, rotor / pole coils and traction motor coils, and support refurbishment and emergency replacements.\n\nIf you have any current or upcoming requirement, we would be glad to send our offer."
+    : who + "\n\nThis is our last follow-up for now. Whenever you need coils, rewinding support or a quick quotation, please reply to this mail or call us - we will be happy to help.");
+  /* sent as "Re: <same subject>" to the same To + CC - the customer's mail program files it with the first mail */
+  var html = lm349Html(txt, lm349Sign(me)), msg = lm349SendMail(L, "Re: " + String(L.subject || "Introduction - Rivera Group of Companies").replace(/^(re:\s*)+/i, ""), html, [], me);
+  try { L.threads = (L.threads || []).concat([msg.getThread().getId()]).slice(-6); } catch (e) { }
+  return { msg: msg, text: txt };
+}
+function lm349Check(L) {
+  var at = Date.parse(L.lastMailAt || L.sentAt || 0) || 0, rx = null;
+  var ours = /@rivera\.co\.in|riverasalesindia@gmail\.com|mailer-daemon|postmaster/i;
+  try { [L.thread].concat(L.threads || []).filter(String).forEach(function (tid) { var th = GmailApp.getThreadById(tid);
+    if (th) th.getMessages().forEach(function (m) { var f = String(m.getFrom()); if (m.getDate().getTime() > Date.parse(L.sentAt) && !ours.test(f)) rx = m; if (/mailer-daemon|postmaster/i.test(f) && m.getDate().getTime() > Date.parse(L.sentAt)) L._bounce = 1; }); }); } catch (e) { }
+  if (!rx && (L.to || []).length) { try { var q = GmailApp.search("from:(" + L.to.join(" OR ") + ") after:" + Utilities.formatDate(new Date(Date.parse(L.sentAt)), "Asia/Kolkata", "yyyy/MM/dd"), 0, 3); if (q.length) rx = q[0].getMessages().slice(-1)[0]; } catch (e) { } }
+  return rx;
+}
+function lm349Next(L) { var n = (L.fu || 0), plan = L.plan || LM349_PLAN; if (n >= plan.length) return ""; return new Date(Date.parse(L.lastMailAt || L.sentAt) + plan[n] * 864e5).toISOString(); }
+function lm349Job(force) {
+  var t = new Date(), hh = Number(Utilities.formatDate(t, "Asia/Kolkata", "H")), dow = Utilities.formatDate(t, "Asia/Kolkata", "u");
+  var L = rows62("lm349").filter(function (x) { return ["sent", "fu1", "fu2", "fu3"].indexOf(x.status) >= 0 && x.thread; }), upd = [], res = { checked: L.length, replied: 0, followups: 0, closed: 0 };
+  L.forEach(function (x) {
+    try {
+      var rx = lm349Check(x);
+      if (x._bounce && !rx) { delete x._bounce; x.status = "bounced"; x.hist = (x.hist || []).concat([{ at: new Date().toISOString(), what: "Mail bounced - check the e-mail address" }]); upd.push(x); return; }
+      delete x._bounce;
+      if (rx) { x.status = "replied"; x.replyAt = rx.getDate().toISOString(); x.replyFrom = clean(String(rx.getFrom()), 120); x.replyText = clean(String(rx.getPlainBody() || "").split(/\n\s*(on .+wrote:|-{2,}\s*original message)/i)[0], 800); x.nextAt = "";
+        x.hist = (x.hist || []).concat([{ at: x.replyAt, what: "Reply received from " + x.replyFrom + ": " + clean(x.replyText, 200) }]); upd.push(x); res.replied++;
+        try { mail([x.owner || ADMIN].concat(LM349_CC), "Lead replied: " + clean(x.company, 80), "<p><b>" + esc(x.company) + "</b> replied to the lead mail:</p><blockquote>" + esc(clean(x.replyText, 600)) + "</blockquote>" + btn(link62("lm349"), "Open Leads", "#02315B")); } catch (e) { }
+        return; }
+      if (x.auto === false) return;
+      var plan = x.plan || LM349_PLAN;
+      if ((x.fu || 0) >= plan.length) { /* all follow-ups sent: wait 3 more days, then close as "No response" */
+        var end = Date.parse(x.lastMailAt || x.sentAt) + 3 * 864e5; if (end > Date.now()) return;
+        x.status = "noresp"; x.nextAt = ""; x.hist = (x.hist || []).concat([{ at: new Date().toISOString(), what: "No response after " + plan.length + " follow-ups - closed (you can still follow up by hand)" }]); upd.push(x); res.closed++; return; }
+      var due = x.nextAt || lm349Next(x); if (!due || Date.parse(due) > Date.now()) return;
+      if (force !== true && (hh < 10 || hh > 17 || dow === "7")) return; /* office hours, not on Sunday (a timer passes an event object, not true) */
+      var n = (x.fu || 0) + 1; lm349Followup(x, n, lm349Sys());
+      x.fu = n; x.status = "fu" + Math.min(n, 3); x.lastMailAt = new Date().toISOString(); x.nextAt = n < plan.length ? lm349Next(x) : new Date(Date.now() + 3 * 864e5).toISOString();
+      x.hist = (x.hist || []).concat([{ at: x.lastMailAt, what: "Automatic follow-up " + n + " sent to " + (x.to || []).join(", "), by: "automation" }]);
+      upd.push(x); res.followups++;
+    } catch (e) { log("automation", "lm349-error", String(x.company) + " " + String(e).slice(0, 200)); }
+  });
+  /* p354: fill company details from the website / reply for leads not done yet (4 per run - keeps the run short) */
+  var ups = {}; upd.forEach(function (x) { ups[x.id] = x; });
+  rows62("lm349").filter(function (x) { return x.to && x.to.length && (!x.enriched || (x.replyText && x.enriched !== "reply")); }).slice(0, 4).forEach(function (x) {
+    var y = ups[x.id] || x; try { lm354Enrich(y); ups[y.id] = y; } catch (e) { } });
+  upd = Object.keys(ups).map(function (k) { return ups[k]; }); res.enriched = upd.filter(function (x) { return x.enriched; }).length;
+  if (upd.length) recPut({ recs: upd }, lm349Sys());
+  log("automation", "lm349", JSON.stringify(res));
+  return res;
+}
+function lm349(me, d) {
+  var em = lm349Ok(me), op = String(d.op || "");
+  try { lm349Install(); } catch (e) { }
+  if (op === "cfg") { var c = rows62("lmcfg349")[0] || { kind: "lmcfg349" }; if (d.sign != null) c.sign = clean(String(d.sign), 600); if (d.cc) c.cc = lm349Mails(d.cc.join ? d.cc.join(",") : d.cc); return { ok: true, recs: recPut({ recs: [c] }, me).recs }; }
+  if (op === "doc_put") {
+    var b64 = String(d.b64 || ""); if (!b64) throw "No file"; if (b64.length > 34e6) throw "File is bigger than 25 MB";
+    var f = lm349Folder().createFile(Utilities.newBlob(Utilities.base64Decode(b64), d.type || "application/octet-stream", clean(d.name || "document", 120)));
+    var rec = { kind: "lmdoc349", title: clean(d.title || "", 80), name: clean(d.name || f.getName(), 120), fileId: f.getId(), size: f.getSize(), type: clean(d.type || "", 80), def: d.def !== false, by: em, at: new Date().toISOString() };
+    log(em, "lm349-doc", rec.name); return { ok: true, recs: recPut({ recs: [rec] }, me).recs };
+  }
+  if (op === "send") {
+    var to = lm349Mails((d.to || []).join ? d.to.join(",") : d.to), cc = lm349Mails((d.cc || []).join ? d.cc.join(",") : d.cc).filter(function (x) { return to.indexOf(x) < 0; });
+    if (!to.length) throw "Add at least one e-mail address in To";
+    if (!clean(d.company || "", 150)) { /* p353: only an e-mail is known - name the lead after its domain */
+      var dm = String(to[0]).split("@")[1] || "", u0 = String(to[0]).split("@")[0], free = /^(gmail|yahoo|ymail|hotmail|outlook|live|rediffmail|rediff|icloud|aol|protonmail|zoho)\./i.test(dm);
+      var w = free ? u0.replace(/[._\-0-9]+/g, " ") : dm.replace(/\.(co|com|net|org|gov|nic|ac|edu|ind|res|firm|gen)\.in$|\.(com|in|net|org|co|biz|info|io|co\.uk|ae)$/i, "").split(".").pop().replace(/[-_]+/g, " ");
+      w = String(w || dm).trim(); d.autoName354 = 1; d.company = w.length <= 5 && !/\s/.test(w) ? w.toUpperCase() : w.replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+    var L = d.id ? (rows62("lm349").filter(function (x) { return x.id === d.id; })[0] || {}) : {};
+    ["company", "contact", "desig", "phone", "web", "city", "state", "segment", "source", "notes", "gst", "address"].forEach(function (k) { if (d[k] != null) L[k] = clean(String(d[k]), k === "notes" || k === "address" ? 600 : 160); });
+    if (d.autoName354) L.autoName = true; else if (d.company) L.autoName = false;
+    L.kind = "lm349"; L.to = to; L.cc = cc; L.subject = clean(d.subject || "Introduction – Rivera Group of Companies | Specialized Coils & Contract Manufacturing | Servicing of Motors", 200); L.body = String(d.body || "").slice(0, 20000);
+    L.docs = (d.docs || []).slice(0, 12); L.auto = d.auto !== false; L.plan = (d.plan && d.plan.length ? d.plan : LM349_PLAN).map(function (n) { return Math.max(1, Math.min(30, Number(n) || 2)); }).slice(0, 5);
+    var A = lm349Atts(L.docs), html = lm349Html(L.body, "") + (A.links.length ? '<p style="font-family:Arial,sans-serif;font-size:14px">Also for your review (download links):<br>' + A.links.map(function (x) { return '• <a href="' + x.url + '">' + esc(x.name) + "</a>"; }).join("<br>") + "</p>" : "") + lm349Html("", lm349Sign(me)).replace(/^<div[^>]*><br><br>/, '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">');
+    var msg = lm349SendMail(L, L.subject, html, A.att, me), now = new Date().toISOString();
+    L.status = "sent"; L.sentAt = now; L.lastMailAt = now; L.fu = 0; L.thread = msg.getThread().getId(); L.msgId = msg.getId(); L.owner = L.owner || em; L.sentBy = em; L.sentName = me.name || em;
+    L.nextAt = L.auto ? lm349Next(L) : ""; L.date = L.date || Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+    L.hist = (L.hist || []).concat([{ at: now, what: "Introduction mail sent to " + to.join(", ") + (cc.length ? " · CC " + cc.join(", ") : "") + (L.docs.length ? " · " + (A.att.length + A.links.length) + " documents" : ""), by: me.name || em }]);
+    var out = recPut({ recs: [L] }, me).recs; log(em, "lm349-send", L.company + " → " + to.join(",")); return { ok: true, recs: out };
+  }
+  var L2 = rows62("lm349").filter(function (x) { return x.id === d.id; })[0]; if (!L2 && op !== "check") throw "Lead not found";
+  if (op === "followup") {
+    if (!L2.thread) throw "Send the first mail before a follow-up";
+    var n = (L2.fu || 0) + 1, r = lm349Followup(L2, Math.min(n, 3), me, d.text ? String(d.text).slice(0, 8000) : "");
+    L2.fu = n; L2.status = n <= 3 ? "fu" + n : L2.status; L2.lastMailAt = new Date().toISOString(); L2.nextAt = L2.auto !== false ? lm349Next(L2) : "";
+    L2.hist = (L2.hist || []).concat([{ at: L2.lastMailAt, what: "Follow-up " + n + " sent by hand", by: me.name || em }]);
+    return { ok: true, recs: recPut({ recs: [L2] }, me).recs };
+  }
+  if (op === "status") {
+    var st = String(d.status || ""); if (["replied", "won", "lost", "noresp", "sent", "paused"].indexOf(st) < 0) throw "Unknown status";
+    if (st === "paused") { L2.auto = false; L2.nextAt = ""; } else if (st === "sent") { L2.auto = true; L2.status = L2.fu ? "fu" + Math.min(L2.fu, 3) : "sent"; L2.nextAt = lm349Next(L2); }
+    else { L2.status = st; L2.nextAt = ""; }
+    L2.hist = (L2.hist || []).concat([{ at: new Date().toISOString(), what: st === "paused" ? "Automatic follow-ups paused" : st === "sent" ? "Automatic follow-ups resumed" : "Marked " + ({ replied: "Replied", won: "Won / order", lost: "Lost / not interested", noresp: "No response - closed" }[st]) + (d.note ? ": " + clean(d.note, 300) : ""), by: me.name || em }]);
+    return { ok: true, recs: recPut({ recs: [L2] }, me).recs };
+  }
+  if (op === "check") { var r2 = lm349Job(true); return { ok: true, res: r2, recs: rows62("lm349") }; }
+  if (op === "enrich") { lm354Enrich(L2); return { ok: true, recs: recPut({ recs: [L2] }, me).recs }; }
+  throw "Unknown lead action";
+}
+
+/* =============== p354: Leads - details pulled automatically from the e-mail: the company's own website (from the e-mail domain) is
+   read and the AI fills company name, address, city, state, country, phone, business segment and products; a reply's signature fills the
+   contact person / designation / phone. Runs right after sending (client asks) and every hour for any lead not done yet. =============== */
+var LM354_FREE = /^(gmail|yahoo|ymail|hotmail|outlook|live|rediffmail|rediff|icloud|aol|protonmail|zoho|msn)\./i;
+function lm354Enrich(L) {
+  var to = (L.to || []).filter(function (e) { return !LM354_FREE.test(String(e).split("@")[1] || ""); })[0];
+  var site = L.web ? (/^https?:/i.test(L.web) ? L.web : "https://" + L.web) : (to ? "https://" + String(to).split("@")[1] : "");
+  var txt = "";
+  if (site) { var h = lgGet191(site) || lgGet191(site.replace(/^https:\/\/(?!www\.)/i, "https://www.")) || lgGet191(site.replace(/^https:/i, "http:"));
+    if (h) { var tt = (h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "", md = (h.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)/i) || [])[1] || "";
+      var tel = (h.match(/href=["']tel:([^"']+)/i) || [])[1] || "";
+      txt = clean((tt + " . " + md + " . tel " + tel + " . " + h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;|&#\d+;/g, " ")).replace(/\s+/g, " "), 6000); } }
+  var sig = L.replyText ? clean(String(L.replyText), 1500) : "";
+  if (!txt && !sig) { L.enriched = site ? "no-site" : "free-mail"; return false; }
+  var prompt = "From the text below, fill the details of the company that owns the e-mail " + (L.to || []).join(", ") + ". Use ONLY what the text says - never guess; leave a field empty if it is not there.\n"
+    + "Return JSON only: {\"company\":\"official company name\",\"address\":\"full postal address\",\"city\":\"\",\"state\":\"\",\"country\":\"\",\"phone\":\"main phone\",\"segment\":\"what business they are in (short)\",\"products\":\"their main products / services (short)\",\"contact\":\"person who wrote the reply, if any\",\"desig\":\"that person's designation\",\"mobile\":\"that person's phone\"}\n"
+    + (txt ? "\nWEBSITE (" + site + "):\n\"\"\"" + txt + "\"\"\"\n" : "") + (sig ? "\nTHEIR REPLY / SIGNATURE:\n\"\"\"" + sig + "\"\"\"\n" : "");
+  var j = {}; try { var a = String(gem317(prompt, true, 1500) || "").replace(/^```(json)?\s*/i, "").replace(/```\s*$/, ""); j = JSON.parse(a); } catch (e) { L.enriched = "ai-failed"; return false; }
+  var got = [];
+  var put = function (k, v, n) { v = clean(String(v || ""), n || 160); if (v && !/^(n\/?a|none|unknown|-|null|not (given|available|found))$/i.test(v) && !L[k]) { L[k] = v; got.push(k); } };
+  if (j.company && (!L.company || L.autoName)) { L.company = clean(j.company, 150); L.autoName = false; got.push("company"); }
+  put("address", j.address, 400); put("city", j.city, 80); put("state", j.state, 80); put("country", j.country, 60); put("phone", j.phone || j.mobile, 80); put("segment", j.segment, 160); put("products", j.products, 300); put("contact", j.contact, 100); put("desig", j.desig, 100);
+  if (!L.web && site && txt) { L.web = site.replace(/^https?:\/\//i, ""); got.push("web"); }
+  L.enriched = sig ? "reply" : "site";
+  if (got.length) L.hist = (L.hist || []).concat([{ at: new Date().toISOString(), what: "Details filled automatically from " + (sig ? "their reply" : "their website " + site) + ": " + got.join(", ") }]);
+  return got.length > 0;
+}
