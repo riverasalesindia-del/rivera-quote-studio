@@ -5242,6 +5242,11 @@ function lm349Job(force) {
       upd.push(x); res.followups++;
     } catch (e) { log("automation", "lm349-error", String(x.company) + " " + String(e).slice(0, 200)); }
   });
+  /* p354: fill company details from the website / reply for leads not done yet (4 per run - keeps the run short) */
+  var ups = {}; upd.forEach(function (x) { ups[x.id] = x; });
+  rows62("lm349").filter(function (x) { return x.to && x.to.length && (!x.enriched || (x.replyText && x.enriched !== "reply")); }).slice(0, 4).forEach(function (x) {
+    var y = ups[x.id] || x; try { lm354Enrich(y); ups[y.id] = y; } catch (e) { } });
+  upd = Object.keys(ups).map(function (k) { return ups[k]; }); res.enriched = upd.filter(function (x) { return x.enriched; }).length;
   if (upd.length) recPut({ recs: upd }, lm349Sys());
   log("automation", "lm349", JSON.stringify(res));
   return res;
@@ -5253,7 +5258,7 @@ function lm349(me, d) {
   if (op === "doc_put") {
     var b64 = String(d.b64 || ""); if (!b64) throw "No file"; if (b64.length > 34e6) throw "File is bigger than 25 MB";
     var f = lm349Folder().createFile(Utilities.newBlob(Utilities.base64Decode(b64), d.type || "application/octet-stream", clean(d.name || "document", 120)));
-    var rec = { kind: "lmdoc349", name: clean(d.name || f.getName(), 120), fileId: f.getId(), size: f.getSize(), type: clean(d.type || "", 80), def: d.def !== false, by: em, at: new Date().toISOString() };
+    var rec = { kind: "lmdoc349", title: clean(d.title || "", 80), name: clean(d.name || f.getName(), 120), fileId: f.getId(), size: f.getSize(), type: clean(d.type || "", 80), def: d.def !== false, by: em, at: new Date().toISOString() };
     log(em, "lm349-doc", rec.name); return { ok: true, recs: recPut({ recs: [rec] }, me).recs };
   }
   if (op === "send") {
@@ -5262,9 +5267,10 @@ function lm349(me, d) {
     if (!clean(d.company || "", 150)) { /* p353: only an e-mail is known - name the lead after its domain */
       var dm = String(to[0]).split("@")[1] || "", u0 = String(to[0]).split("@")[0], free = /^(gmail|yahoo|ymail|hotmail|outlook|live|rediffmail|rediff|icloud|aol|protonmail|zoho)\./i.test(dm);
       var w = free ? u0.replace(/[._\-0-9]+/g, " ") : dm.replace(/\.(co|com|net|org|gov|nic|ac|edu|ind|res|firm|gen)\.in$|\.(com|in|net|org|co|biz|info|io|co\.uk|ae)$/i, "").split(".").pop().replace(/[-_]+/g, " ");
-      w = String(w || dm).trim(); d.company = w.length <= 5 && !/\s/.test(w) ? w.toUpperCase() : w.replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+      w = String(w || dm).trim(); d.autoName354 = 1; d.company = w.length <= 5 && !/\s/.test(w) ? w.toUpperCase() : w.replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
     var L = d.id ? (rows62("lm349").filter(function (x) { return x.id === d.id; })[0] || {}) : {};
     ["company", "contact", "desig", "phone", "web", "city", "state", "segment", "source", "notes", "gst", "address"].forEach(function (k) { if (d[k] != null) L[k] = clean(String(d[k]), k === "notes" || k === "address" ? 600 : 160); });
+    if (d.autoName354) L.autoName = true; else if (d.company) L.autoName = false;
     L.kind = "lm349"; L.to = to; L.cc = cc; L.subject = clean(d.subject || "Introduction – Rivera Group of Companies | Specialized Coils & Contract Manufacturing | Servicing of Motors", 200); L.body = String(d.body || "").slice(0, 20000);
     L.docs = (d.docs || []).slice(0, 12); L.auto = d.auto !== false; L.plan = (d.plan && d.plan.length ? d.plan : LM349_PLAN).map(function (n) { return Math.max(1, Math.min(30, Number(n) || 2)); }).slice(0, 5);
     var A = lm349Atts(L.docs), html = lm349Html(L.body, "") + (A.links.length ? '<p style="font-family:Arial,sans-serif;font-size:14px">Also for your review (download links):<br>' + A.links.map(function (x) { return '• <a href="' + x.url + '">' + esc(x.name) + "</a>"; }).join("<br>") + "</p>" : "") + lm349Html("", lm349Sign(me)).replace(/^<div[^>]*><br><br>/, '<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">');
@@ -5290,5 +5296,34 @@ function lm349(me, d) {
     return { ok: true, recs: recPut({ recs: [L2] }, me).recs };
   }
   if (op === "check") { var r2 = lm349Job(true); return { ok: true, res: r2, recs: rows62("lm349") }; }
+  if (op === "enrich") { lm354Enrich(L2); return { ok: true, recs: recPut({ recs: [L2] }, me).recs }; }
   throw "Unknown lead action";
+}
+
+/* =============== p354: Leads - details pulled automatically from the e-mail: the company's own website (from the e-mail domain) is
+   read and the AI fills company name, address, city, state, country, phone, business segment and products; a reply's signature fills the
+   contact person / designation / phone. Runs right after sending (client asks) and every hour for any lead not done yet. =============== */
+var LM354_FREE = /^(gmail|yahoo|ymail|hotmail|outlook|live|rediffmail|rediff|icloud|aol|protonmail|zoho|msn)\./i;
+function lm354Enrich(L) {
+  var to = (L.to || []).filter(function (e) { return !LM354_FREE.test(String(e).split("@")[1] || ""); })[0];
+  var site = L.web ? (/^https?:/i.test(L.web) ? L.web : "https://" + L.web) : (to ? "https://" + String(to).split("@")[1] : "");
+  var txt = "";
+  if (site) { var h = lgGet191(site) || lgGet191(site.replace(/^https:\/\/(?!www\.)/i, "https://www.")) || lgGet191(site.replace(/^https:/i, "http:"));
+    if (h) { var tt = (h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "", md = (h.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)/i) || [])[1] || "";
+      var tel = (h.match(/href=["']tel:([^"']+)/i) || [])[1] || "";
+      txt = clean((tt + " . " + md + " . tel " + tel + " . " + h.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&amp;|&#\d+;/g, " ")).replace(/\s+/g, " "), 6000); } }
+  var sig = L.replyText ? clean(String(L.replyText), 1500) : "";
+  if (!txt && !sig) { L.enriched = site ? "no-site" : "free-mail"; return false; }
+  var prompt = "From the text below, fill the details of the company that owns the e-mail " + (L.to || []).join(", ") + ". Use ONLY what the text says - never guess; leave a field empty if it is not there.\n"
+    + "Return JSON only: {\"company\":\"official company name\",\"address\":\"full postal address\",\"city\":\"\",\"state\":\"\",\"country\":\"\",\"phone\":\"main phone\",\"segment\":\"what business they are in (short)\",\"products\":\"their main products / services (short)\",\"contact\":\"person who wrote the reply, if any\",\"desig\":\"that person's designation\",\"mobile\":\"that person's phone\"}\n"
+    + (txt ? "\nWEBSITE (" + site + "):\n\"\"\"" + txt + "\"\"\"\n" : "") + (sig ? "\nTHEIR REPLY / SIGNATURE:\n\"\"\"" + sig + "\"\"\"\n" : "");
+  var j = {}; try { var a = String(gem317(prompt, true, 1500) || "").replace(/^```(json)?\s*/i, "").replace(/```\s*$/, ""); j = JSON.parse(a); } catch (e) { L.enriched = "ai-failed"; return false; }
+  var got = [];
+  var put = function (k, v, n) { v = clean(String(v || ""), n || 160); if (v && !/^(n\/?a|none|unknown|-|null|not (given|available|found))$/i.test(v) && !L[k]) { L[k] = v; got.push(k); } };
+  if (j.company && (!L.company || L.autoName)) { L.company = clean(j.company, 150); L.autoName = false; got.push("company"); }
+  put("address", j.address, 400); put("city", j.city, 80); put("state", j.state, 80); put("country", j.country, 60); put("phone", j.phone || j.mobile, 80); put("segment", j.segment, 160); put("products", j.products, 300); put("contact", j.contact, 100); put("desig", j.desig, 100);
+  if (!L.web && site && txt) { L.web = site.replace(/^https?:\/\//i, ""); got.push("web"); }
+  L.enriched = sig ? "reply" : "site";
+  if (got.length) L.hist = (L.hist || []).concat([{ at: new Date().toISOString(), what: "Details filled automatically from " + (sig ? "their reply" : "their website " + site) + ": " + got.join(", ") }]);
+  return got.length > 0;
 }
