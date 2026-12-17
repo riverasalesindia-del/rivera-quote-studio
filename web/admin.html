@@ -27102,6 +27102,53 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.dm526{display:none}}
 </style>`);
 
+/* ===================== p527: Tender details — arrow keys fixed: with the details panel open, ← / → now only move to the previous / next tender in the panel
+   (p515). Before, the same key also flipped the Tender search page behind the panel (p130), so the list jumped to page 2 while you were reading.
+   With the panel open and no list position, the arrow keys do nothing to the page. Client-side only — no server change ===================== */
+{
+  addEventListener("keydown", e => {
+    if (!["ArrowLeft", "ArrowRight"].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const D = $("#dr26"); if (!D) return;
+    const t = e.target, tag = (t?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select" || t?.isContentEditable) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    try { const b = $(e.key === "ArrowRight" ? "#n320n" : "#n320p", D); if (b && !b.disabled) b.click(); } catch (er) { console.warn("p527", er); }
+  }, true);
+}
+
+/* ===================== p528: Tender search — "Top states on this page" (Tender247-style location analysis): a small strip lists the states with the most
+   tenders on this page — "Tamil Nadu · 8 · ₹2.4 Cr" — biggest first. Tap a state to see only that state's tenders (same as the State filter).
+   Hidden when the list is already filtered to one state or the page has tenders from only one state. Client-side only — no server change ===================== */
+{
+  function st528(B, S) {
+    if (S.f.state || $(".ts528", B)) return;
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const C = {};
+    d.rows.forEach(r => { const n = String(r?.state || "").trim(); if (!n) return; const x = (C[n] ||= { n, c: 0, v: 0 }); x.c++; x.v += num(r.value) || 0; });
+    const L = Object.values(C).sort((a, b) => b.c - a.c || b.v - a.v || a.n.localeCompare(b.n));
+    if (L.length < 2) return;
+    const T = L.slice(0, 6), anchor = $(".tb524", B) || $(".cd523", B) || $(".s89", B) || $("table.t", B)?.closest("section.panel")?.querySelector("header"); if (!anchor) return;
+    anchor.insertAdjacentHTML("afterend", `<div class="ts528" role="group" aria-label="Top states on this page"><span class="ts528-l">Top states on this page</span>
+      ${T.map((x, i) => `<button type="button" class="ts528-c" data-ts528="${i}" title="Show only tenders from ${esc(x.n)}"><b>${esc(x.n.length > 28 ? x.n.slice(0, 27) + "…" : x.n)}</b><small>${x.c} tender${x.c === 1 ? "" : "s"}${x.v ? ` · ₹${tdbMoney(x.v)}` : ""}</small></button>`).join("")}${L.length > T.length ? `<span class="ts528-m">+${L.length - T.length} more</span>` : ""}</div>`);
+    $$("[data-ts528]", B).forEach(b => b.onclick = () => { const x = T[+b.dataset.ts528]; if (!x) return; S.f.state = x.n; S.page = 1; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb528 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb528(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { st528(B, S); } catch (e) { console.warn("p528", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.ts528{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);overflow-x:auto;scrollbar-width:thin}
+.ts528-l{flex:none;font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.ts528-c{flex:none;display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff);font:inherit;font-size:.78rem;color:inherit;cursor:pointer;max-width:300px}
+.ts528-c b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ts528-c small{color:var(--muted,#6b7280);white-space:nowrap}
+.ts528-c:hover,.ts528-c:focus-visible{border-color:var(--copper,#E26A0C)}
+.ts528-m{flex:none;font-size:.74rem;color:var(--muted,#6b7280)}
+@media print{.ts528{display:none}}
+</style>`);
+
 boot();
 
 
