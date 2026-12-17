@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head>
+<head><script>try{localStorage.removeItem("rqs.theme");document.documentElement.setAttribute("data-theme","light")}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Rivera ERP · Admin</title>
@@ -28357,7 +28357,7 @@ VIEWS.lm349 = v => {
       <div class="fields">${f("company", "Company name *", "e.g. SN Power Solution")}${f("contact", "Contact person", "Mr. / Ms. …")}${f("desig", "Designation", "Purchase Manager")}${f("phone", "Phone", "+91 …")}${f("web", "Website", "www.…")}${f("city", "City", "Bengaluru")}${f("state", "State", "Karnataka")}${f("segment", "Business segment", "Generator rewinding / O&M …")}${f("gst", "GSTIN (if known)", "")}${f("source", "Lead source", "Lead Gen / reference / exhibition …")}
         <label class="f" style="grid-column:1/-1">Address<input data-lm="address" value="${esc(r.address || "")}" placeholder="Full address"></label><label class="f" style="grid-column:1/-1">Notes<textarea data-lm="notes" rows="2" placeholder="What they do, who referred them…">${esc(r.notes || "")}</textarea></label></div>
       <h3 style="margin:16px 0 8px">✉️ To - add as many e-mails as you need</h3>
-      <div id="lm349to">${to.map(e => `<div class="row lm349to" style="gap:6px;margin-bottom:6px"><input type="email" value="${esc(e)}" placeholder="name@company.com" style="flex:1"><button type="button" class="btn ghost sm" data-lmrm title="Remove">✖</button></div>`).join("")}</div>
+      <div id="lm349to">${to.map(e => `<div class="row lm349to" style="gap:6px;margin-bottom:6px"><input type="text" inputmode="email" autocomplete="off" value="${esc(e)}" placeholder="name@company.com" style="flex:1"><button type="button" class="btn ghost sm" data-lmrm title="Remove">✖</button></div>`).join("")}</div>
       <button type="button" class="btn sm" id="lm349add">＋ Add another e-mail</button> <span class="small muted">or paste many separated by commas</span>
       <h3 style="margin:16px 0 8px">📋 CC - tick who gets a copy</h3>
       <div class="row" style="gap:8px;flex-wrap:wrap" id="lm349cc">${ccAll.map(e => `<label class="chip" style="cursor:pointer;padding:6px 10px"><input type="checkbox" value="${esc(e)}" ${cc.includes(e) ? "checked" : ""}> ${esc(e)}</label>`).join("")}</div>
@@ -28399,7 +28399,7 @@ VIEWS.lm349 = v => {
   $$("[data-lmone]", v).forEach(t => t.onclick = e => { if (e.target.closest("button[data-lmfu1]")) return; U.lm349 = "one"; U.lm349one = t.dataset.lmone; render(); });
   $("#lm349chk", v).onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = "🔄 Checking…"; try { const r = await AUTH.call("lm349", { op: "check" }, 280000); lmPut349(r); toast(`${r.res?.replied || 0} replies · ${r.res?.followups || 0} follow-ups sent · ${r.res?.closed || 0} closed`); } catch (er) { toast(er.message || String(er), "bad"); } render(); };
   if (tab === "new") {
-    const T = $("#lm349to", v), addTo = val => { T.insertAdjacentHTML("beforeend", `<div class="row lm349to" style="gap:6px;margin-bottom:6px"><input type="email" value="${esc(val || "")}" placeholder="name@company.com" style="flex:1"><button type="button" class="btn ghost sm" data-lmrm title="Remove">✖</button></div>`); };
+    const T = $("#lm349to", v), addTo = val => { T.insertAdjacentHTML("beforeend", `<div class="row lm349to" style="gap:6px;margin-bottom:6px"><input type="text" inputmode="email" autocomplete="off" value="${esc(val || "")}" placeholder="name@company.com" style="flex:1"><button type="button" class="btn ghost sm" data-lmrm title="Remove">✖</button></div>`); };
     $("#lm349add", v).onclick = () => addTo("");
     T.addEventListener("click", e => { const b = e.target.closest("[data-lmrm]"); if (b && $$(".lm349to", T).length > 1) b.closest(".lm349to").remove(); });
     T.addEventListener("paste", e => { const t = (e.clipboardData || window.clipboardData).getData("text"); const L = t.split(/[\s,;]+/).filter(x => /@/.test(x)); if (L.length > 1) { e.preventDefault(); e.target.value = L[0]; L.slice(1).forEach(addTo); } });
@@ -28442,7 +28442,7 @@ VIEWS.lm349 = v => {
       try { const blob = await buildXlsx([{ name: "Lead history", cells, cols: [12, 30, 20, 18, 32, 32, 16, 24, 14, 14, 24, 16, 8, 18, 18, 20, 50] }]); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Rivera_Lead_History_${todayISO()}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); } catch (er) { toast(er.message || String(er), "bad"); } });
   }
 };
-document.head.insertAdjacentHTML("beforeend", `<style>.lm349t td{vertical-align:top}.lm349t tr:hover{filter:brightness(.97)}.lm349t th{position:sticky;top:0;z-index:1}</style>`);
+document.head.insertAdjacentHTML("beforeend", `<style>#lm349to input,#lm349ccx,#lm349s,#lm349b,[data-lm]{background:#fff!important;color:#1f2a3a!important;border:1px solid #c9d3df!important;-webkit-text-fill-color:#1f2a3a}#lm349to input:focus{border-color:#E8711A!important;box-shadow:0 0 0 2px #E8711A33}#lm349to input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px #fff inset!important}.lm349t td{vertical-align:top}.lm349t tr:hover{filter:brightness(.97)}.lm349t th{position:sticky;top:0;z-index:1}</style>`);
 try {
   const GL = MODS32.find(m => m.id === "lg"); const cards = [["➕ New lead (mail)", "lm349", { lm349: "new" }, "Company, To / CC, documents, auto follow-ups"], ["📜 Lead history", "lm349", { lm349: "hist" }, "Every lead, colour-graded status"], ["📁 Lead documents", "lm349", { lm349: "docs" }, "Profile, brochure, work orders, images"]];
   if (GL) { const T = (GL.groups.Transactions ||= []); cards.slice().reverse().forEach(c => { if (!T.some(x => x[0] === c[0])) { T.unshift(c); try { CARDMOD64.set(c, "lg"); } catch { } } }); }
@@ -28455,6 +28455,18 @@ try { const _lg = VIEWS.lg191; VIEWS.lg191 = function (v) { _lg.apply(this, argu
   $$("[data-lm349go]", v).forEach(a => a.onclick = () => { BIZ.ui.lm349 = a.dataset.lm349go; BIZ.ui.lm349id = ""; }); } catch { } }; } catch (e) { console.warn("p349 lg", e); }
 /* a Lead Gen prospect → New lead, filled in */
 try { if (typeof lgTable191 === "function") document.addEventListener("click", e => { const b = e.target.closest("[data-lm349p]"); if (!b) return; const p = BIZ.rows[b.dataset.lm349p]; if (!p) return; BIZ.ui.lm349 = "new"; BIZ.ui.lm349id = ""; BIZ.ui.lm349pre = { company: p.name, phone: p.phone, web: p.website, city: p.city, state: p.area !== p.city ? p.area : "", segment: p.category, source: "Lead Gen", to: p.email ? [p.email] : [], address: p.address }; location.hash = "#lm349"; render(); }, true); } catch { }
+
+/* p350: always the light look - no black / dark boxes anywhere (forms, chat, Ask Rivera), even when the computer or phone is in dark mode */
+try {
+  try { localStorage.removeItem("rqs.theme"); } catch { }
+  document.documentElement.setAttribute("data-theme", "light");
+  new MutationObserver(() => { if (document.documentElement.getAttribute("data-theme") !== "light") document.documentElement.setAttribute("data-theme", "light"); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  document.head.insertAdjacentHTML("beforeend", `<meta name="color-scheme" content="light only"><style>:root{color-scheme:light only!important}
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,select{background-color:#fff!important;color:#1b2430!important;caret-color:#1b2430}
+    input::placeholder,textarea::placeholder{color:#8a97a5!important;opacity:1}
+    input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill{-webkit-box-shadow:0 0 0 40px #fff inset!important;-webkit-text-fill-color:#1b2430!important}
+    [data-th56]{display:none!important}</style>`);
+} catch (e) { console.warn("p350 light", e); }
 
 </script>
 </body>
