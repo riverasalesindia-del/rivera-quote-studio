@@ -28429,7 +28429,7 @@ VIEWS.lm349 = v => {
       b.disabled = true; st.innerHTML = '<span style="color:#1565c0;font-weight:700">⏳ Sending…</span>';
       try { const r = await AUTH.call("lm349", Object.assign({ op: "send" }, d), 280000); lmPut349(r); const x = (r.recs || [])[0];
         st.innerHTML = `${x ? lmChip349(x) : ""} <b style="color:#1a7f37">✔ Sent ${lmWhen349(x?.sentAt)}</b>${x?.nextAt ? ` · next follow-up ${lmWhen349(x.nextAt)}` : ""}`; toast("Mail sent - follow-ups are on"); U.lm349id = x?.id || ""; b.disabled = false; b.textContent = "📤 Send again";
-        if (x?.id) setTimeout(() => { if ((BIZ.ui.lm349 || "") === "new") { BIZ.ui.lm349 = "one"; BIZ.ui.lm349one = x.id; render(); } }, 2500); }
+        if (x?.id) setTimeout(() => { if ((BIZ.ui.lm349 || "") === "new") { BIZ.ui.lm349one = x.id; if (/^#lmnew349/.test(location.hash)) location.hash = "#lmone349"; else { BIZ.ui.lm349 = "one"; render(); } } }, 2500); }
       catch (er) { b.disabled = false; st.innerHTML = `<b style="color:#b42318">✖ Not sent: ${esc(er.message || String(er))}</b>`; }
     };
   }
@@ -28482,6 +28482,40 @@ try {
     input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,textarea:-webkit-autofill{-webkit-box-shadow:0 0 0 40px #fff inset!important;-webkit-text-fill-color:#1b2430!important}
     [data-th56]{display:none!important}</style>`);
 } catch (e) { console.warn("p350 light", e); }
+
+/* =============== p352: 📨 Leads is its own section (next to Marketing, not in Sales). ➕ New lead, 📜 Lead history, 📁 Lead documents
+   and each lead open as separate pages (#lmnew349 · #lmhist349 · #lmdocs349 · #lmone349) - the browser Back button works between them. =============== */
+try {
+  const PG352 = { lmnew349: ["new", "➕ New lead"], lmhist349: ["hist", "📜 Lead history"], lmdocs349: ["docs", "📁 Lead documents"], lmone349: ["one", "Lead"] };
+  const TAB352 = { new: "lmnew349", hist: "lmhist349", docs: "lmdocs349", one: "lmone349" };
+  Object.entries(PG352).forEach(([id, [tab, t]]) => {
+    ROUTES.push([id, "Leads · " + t.replace(/^\S+\s/, ""), "funnel28"]);
+    { const _al = allowed21; allowed21 = function (r) { if (r === id) return _al.call(this, "lm349"); return _al.apply(this, arguments); }; }
+    VIEWS[id] = v => { BIZ.ui.lm349 = tab; VIEWS.lm349(v);
+      /* every tab button / lead row now opens its own page */
+      $$("[data-lmt]", v).forEach(b => b.onclick = e => { e.preventDefault(); const k = b.dataset.lmt; if (k === "new" && !b.closest("#lm349ed")) { BIZ.ui.lm349id = ""; BIZ.ui.lm349pre = null; BIZ.ui.lm350 = "1"; } location.hash = "#" + TAB352[k]; });
+      $$("[data-lmone]", v).forEach(t => t.onclick = e => { if (e.target.closest("button[data-lmfu1]")) return; BIZ.ui.lm349one = t.dataset.lmone; location.hash = "#lmone349"; });
+      const ed = $("#lm349ed", v); if (ed) ed.onclick = () => { BIZ.ui.lm349id = BIZ.ui.lm349one; BIZ.ui.lm350 = "1"; location.hash = "#lmnew349"; };
+      $$('[data-lmt]', v).forEach(b => b.classList.toggle("primary", b.dataset.lmt === tab || (tab === "one" && b.dataset.lmt === "hist")));
+    };
+  });
+  /* the old single page opens Lead history */
+  { const _v = VIEWS.lm349; VIEWS.lm349 = function (v) { if (STATE.route === "lm349") { const t = BIZ.ui.lm349 || "hist"; setTimeout(() => { if (location.hash === "#lm349") location.replace("#" + (TAB352[t] || "lmhist349")); }, 0); } return _v.apply(this, arguments); }; }
+  /* after sending, jump to that lead's own page */
+  addEventListener("hashchange", () => { if (location.hash === "#lmnew349" && !BIZ.ui.lm349id && !BIZ.ui.lm349pre) BIZ.ui.lm350 = BIZ.ui.lm350 || "1"; });
+  /* section: its own "Leads" module next to Marketing; out of Sales and Lead Gen card lists */
+  const rmCards = mid => { const M = MODS32.find(m => m.id === mid); if (!M) return; Object.keys(M.groups).forEach(g => { M.groups[g] = M.groups[g].filter(c => c[1] !== "lm349"); }); };
+  rmCards("sales"); rmCards("lg");
+  const CARDS = [["➕ New lead", "lmnew349", {}, "Company, To / CC, mail, documents, auto follow-ups → Send"], ["📜 Lead history", "lmhist349", {}, "Every lead, colour-graded status, timeline"], ["📁 Lead documents", "lmdocs349", {}, "Profile, brochure, work orders, factory images"]];
+  if (!MODS32.some(m => m.id === "leads352")) { const m = { id: "leads352", name: "Leads", icon: "funnel28", tone: "#0b8043", blurb: "Mail new leads · automatic follow-ups", groups: { Transactions: CARDS.slice(0, 2), Masters: [CARDS[2]] } };
+    const i = MODS32.findIndex(x => x.id === "mkt"); MODS32.splice(i >= 0 ? i + 1 : MODS32.length, 0, m); try { Object.values(m.groups).flat().forEach(c => CARDMOD64.set(c, "leads352")); } catch { } }
+  const MK = MODS32.find(m => m.id === "mkt"); if (MK) { const T = (MK.groups.Transactions ||= []); CARDS.slice().reverse().forEach(c => { if (!T.some(x => x[1] === c[1])) { T.unshift(c); try { CARDMOD64.set(c, "mkt"); } catch { } } }); }
+  { const _al = allowed21; allowed21 = function (r) { if (r === "leads352") return _al.call(this, "lm349"); return _al.apply(this, arguments); }; }
+  try { DASHK111.forEach(d => { if (d[3] === "lm349") { d[0] = "mkt"; d[3] = "lmhist349"; } }); } catch { }
+  try { HELP110.forEach(h => { if (h[2] === "lm349") h[2] = "lmnew349"; }); } catch { }
+  /* Lead Gen top buttons → the separate pages */
+  const _lg = VIEWS.lg191; VIEWS.lg191 = function (v) { _lg.apply(this, arguments); $$("[data-lm349go]", v).forEach(a => { a.setAttribute("href", "#" + TAB352[a.dataset.lm349go]); a.onclick = () => { if (a.dataset.lm349go === "new") { BIZ.ui.lm349id = ""; BIZ.ui.lm349pre = null; BIZ.ui.lm350 = "1"; } }; }); };
+} catch (e) { console.warn("p352", e); }
 
 </script>
 </body>
