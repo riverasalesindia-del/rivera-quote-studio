@@ -27149,6 +27149,94 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.ts528{display:none}}
 </style>`);
 
+/* ===================== p529: Tender search — "Top items on this page" (Tender247-style category analysis): a small strip lists the words that come up most
+   in the item names of the tenders you see — "transformer · 9", "coil · 6", "copper · 4" — skipping common words and the words already searched.
+   Tap a word to search for it (tap "+" to add it to the current search instead). Client-side only — no server change ===================== */
+{
+  const STOP529 = new Set("supply with from that this into other than them they will shall make type item items nos qty work works tender bid bids repair repairing service services procurement purchase providing provision required various along including include against under over each only also unit units size sizes rate rates annual contract maintenance comprehensive equivalent approved specification specifications standard quality material materials description complete etc and the for".split(" "));
+  function it529(B, S) {
+    if ($(".ti529", B)) return;
+    const d = S.cache["q:" + JSON.stringify({ ...S.f, page: S.page, size: 50 })]?.d; if (!d?.rows?.length) return;
+    const have = new Set(String(S.f.q || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean));
+    const C = {};
+    d.rows.forEach(r => {
+      const w = new Set(String(r?.item || r?.subject || "").toLowerCase().replace(/[^a-z ]+/g, " ").split(/\s+/).filter(x => x.length > 3 && x.length < 24 && !STOP529.has(x)).map(x => x.length > 4 && x.endsWith("s") && !x.endsWith("ss") ? x.slice(0, -1) : x));
+      w.forEach(x => { if (!have.has(x) && !have.has(x + "s")) C[x] = (C[x] || 0) + 1; });
+    });
+    const L = Object.entries(C).filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
+    if (L.length < 2) return;
+    const anchor = $(".ts528", B) || $(".tb524", B) || $(".cd523", B) || $(".s89", B) || $("table.t", B)?.closest("section.panel")?.querySelector("header"); if (!anchor) return;
+    const q = String(S.f.q || "").trim();
+    anchor.insertAdjacentHTML("afterend", `<div class="ti529" role="group" aria-label="Top items on this page"><span class="ti529-l">Top items on this page</span>
+      ${L.map(([w, c], i) => `<span class="ti529-g"><button type="button" class="ti529-c" data-ti529="${i}" title="Search for “${esc(w)}”"><b>${esc(w)}</b><small>${c}</small></button>${q ? `<button type="button" class="ti529-p" data-ti529p="${i}" title="Add “${esc(w)}” to the current search" aria-label="Add ${esc(w)} to the search">+</button>` : ""}</span>`).join("")}</div>`);
+    const go = (w, add) => { S.f.q = add && q ? q + " " + w : w; S.page = 1; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+    $$("[data-ti529]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.ti529]; if (x) go(x[0], false); });
+    $$("[data-ti529p]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.ti529p]; if (x) go(x[0], true); });
+  }
+  const _tdb529 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb529(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { it529(B, S); } catch (e) { console.warn("p529", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.ti529{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);overflow-x:auto;scrollbar-width:thin}
+.ti529-l{flex:none;font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.ti529-g{flex:none;display:inline-flex;border:1px solid var(--line,#e5e7eb);border-radius:999px;background:var(--card,#fff);overflow:hidden}
+.ti529-c,.ti529-p{display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border:0;background:none;font:inherit;font-size:.78rem;color:inherit;cursor:pointer;white-space:nowrap}
+.ti529-c b{font-weight:600}.ti529-c small{color:var(--muted,#6b7280)}
+.ti529-p{padding:4px 8px;border-left:1px solid var(--line,#e5e7eb);font-weight:700;color:var(--muted,#6b7280)}
+.ti529-g:hover,.ti529-g:focus-within{border-color:var(--copper,#E26A0C)}
+@media print{.ti529{display:none}}
+</style>`);
+
+/* ===================== p530: Results & L1 prices — "Rivera head-to-head" (Tender247-style competitor analysis): on the tenders on this page where Rivera put a price,
+   a strip lists the bidders Rivera met most often — "ABC Electricals · met 5 · beat Rivera 3" — red when they were cheaper more often than not, green when
+   Rivera was cheaper. Tap a name to open that competitor's results. Works on the prices already on screen — no server change ===================== */
+{
+  function h2h530(B, S) {
+    const R = S.rq; if (R.bid) return;
+    const d = S.cache["r:" + JSON.stringify({ q: R.q, bidder: R.bidder, bid: R.bid, page: R.page, size: 100 })]?.d;
+    if (!d?.rows?.length) return;
+    const hd = $$("section.panel > header", B).find(x => /bidder price/i.test(x.querySelector("h2")?.textContent || ""));
+    if (!hd || $(".hh530", hd.parentNode)) return;
+    const G = {}; d.rows.forEach(r => { if (r?.bid) (G[r.bid] ||= []).push(r); });
+    const C = {};
+    Object.values(G).forEach(rows => {
+      const rv = rows.find(r => /rivera/i.test(r.bidder || "")), p = num(rv?.price); if (!p) return;
+      const seen = new Set();
+      rows.forEach(r => {
+        const n = String(r.bidder || "").replace(/\s+/g, " ").trim(), q = num(r.price), k = n.toLowerCase();
+        if (!n || /rivera/i.test(n) || !(q > 0) || seen.has(k)) return; seen.add(k);
+        const x = (C[k] ||= { n, m: 0, w: 0 }); x.m++; if (q < p) x.w++;
+      });
+    });
+    const L = Object.values(C).sort((a, b) => b.m - a.m || b.w - a.w || a.n.localeCompare(b.n)).slice(0, 6);
+    if (!L.length) return;
+    const after = $(".ld522", hd.parentNode) || hd;
+    after.insertAdjacentHTML("afterend", `<div class="hh530" role="group" aria-label="Rivera head-to-head on this page"><span class="hh530-l">Rivera head-to-head</span>
+      ${L.map((x, i) => `<button type="button" class="hh530-c${x.w * 2 > x.m ? " bad" : x.w * 2 < x.m ? " ok" : ""}" data-hh530="${i}" title="Met Rivera on ${x.m} tender${x.m === 1 ? "" : "s"} on this page; cheaper than Rivera in ${x.w}. Tap to see all results of ${esc(x.n)}"><b>${esc(x.n.length > 30 ? x.n.slice(0, 29) + "…" : x.n)}</b><small>met ${x.m} · beat Rivera ${x.w}</small></button>`).join("")}</div>`);
+    $$("[data-hh530]", hd.parentNode).forEach(b => b.onclick = () => { const x = L[+b.dataset.hh530]; if (!x) return; S.rq = { q: "", bidder: x.n, bid: "", page: 1 }; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb530 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb530(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
+    try { h2h530(B, S); } catch (e) { console.warn("p530", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.hh530{display:flex;align-items:center;gap:6px;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);overflow-x:auto;scrollbar-width:thin}
+.hh530-l{flex:none;font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.hh530-c{flex:none;display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff);font:inherit;font-size:.78rem;color:inherit;cursor:pointer;max-width:320px}
+.hh530-c b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hh530-c small{color:var(--muted,#6b7280);white-space:nowrap}
+.hh530-c:hover,.hh530-c:focus-visible{border-color:var(--copper,#E26A0C)}
+.hh530-c.bad{border-color:rgba(217,48,37,.45)}.hh530-c.bad small{color:#d93025}
+.hh530-c.ok{border-color:#1e8e3e;background:rgba(30,142,62,.08)}
+@media print{.hh530{display:none}}
+</style>`);
+
 boot();
 
 
