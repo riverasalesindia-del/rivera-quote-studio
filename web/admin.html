@@ -27237,6 +27237,68 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.hh530{display:none}}
 </style>`);
 
+/* ===================== p531: Tender search & Results — "Insights" fold (neater page, faster to reach the list): the analysis strips (Top buyers, Top states,
+   Top items on Tender search; L1 leaders, Rivera head-to-head on Results) can be folded away with one small "Insights ▴ / ▾" button. The summary strip,
+   "Closing by day" and the red "Don't miss" alert always stay. The choice is remembered on this device. Client-side only — no server change ===================== */
+{
+  const K531 = "rqs.ins531", SEL531 = { search: [".tb524", ".ts528", ".ti529"], results: [".ld522", ".hh530"] };
+  const get531 = () => { try { return localStorage.getItem(K531) === "0"; } catch { return false; } };
+  const set531 = v => { try { localStorage.setItem(K531, v ? "0" : "1"); } catch { } };
+  function fold531(B, tab) {
+    const L = SEL531[tab].flatMap(s => $$(s, B)).sort((a, b) => a.compareDocumentPosition(b) & 4 ? -1 : 1); if (!L.length) return;
+    const hide = get531();
+    L.forEach(x => x.classList.toggle("f531", hide));
+    let b = $(".fb531", B);
+    if (!b) {
+      const first = L[0];
+      first.insertAdjacentHTML("beforebegin", `<div class="fw531"><button type="button" class="fb531"></button></div>`);
+      b = $(".fb531", B);
+      b.onclick = () => { set531(!get531()); fold531(B, tab); };
+    }
+    b.textContent = hide ? `Insights (${L.length}) ▾` : "Hide insights ▴";
+    b.title = hide ? "Show the page insights (top buyers, states, items, competitors)" : "Fold the page insights away to see the list sooner";
+    b.setAttribute("aria-expanded", String(!hide));
+  }
+  const _tdb531 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb531(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || !SEL531[S.tab] || !AUTH.api || !AUTH.user) return;
+    try { fold531(B, S.tab); } catch (e) { console.warn("p531", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.f531{display:none!important}
+.fw531{display:flex;justify-content:flex-end;padding:4px 16px 0}
+.fb531{border:0;background:none;font:inherit;font-size:.74rem;color:var(--muted,#6b7280);cursor:pointer;padding:2px 6px;border-radius:6px}
+.fb531:hover,.fb531:focus-visible{color:var(--copper,#E26A0C);background:rgba(226,106,12,.08)}
+@media print{.fw531{display:none}}
+</style>`);
+
+/* ===================== p532: Tender search — the "Strong match 75%+" box in the "On this page" strip (p501) can now be tapped: it shows only strong matches
+   (same as Rivera match → 75%+). When that filter is already on, the box says "Strong match only" and a tap takes the filter off again.
+   Client-side only — no server change ===================== */
+{
+  function sm532(B, S) {
+    const s = $(".s89", B); if (!s || $("#s532", s)) return;
+    const box = $$(".s89-i", s).find(x => /strong match/i.test(x.querySelector("span")?.textContent || "")); if (!box) return;
+    const n = box.querySelector("b")?.textContent || "0", on = String(S.f.fit) === "75";
+    if (!on && !(+n > 0)) return;
+    box.outerHTML = `<button type="button" class="s89-i s532${on ? " on" : ""}" id="s532" aria-pressed="${on}" title="${on ? "Showing strong matches only — tap to show all matches" : "Show only strong matches (75%+)"}"><span>${on ? "Strong match only ✕" : "Strong match 75%+"}</span><b>${esc(n)}</b></button>`;
+    $("#s532", s).onclick = () => { S.f.fit = on ? "" : "75"; S.page = 1; render(); };
+  }
+  const _tdb532 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb532(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "search" || !AUTH.api || !AUTH.user) return;
+    try { sm532(B, S); } catch (e) { console.warn("p532", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+button.s532{font:inherit;color:inherit;cursor:pointer;text-align:left;border-color:rgba(30,142,62,.35)}
+button.s532:hover,button.s532:focus-visible{border-color:#1e8e3e}
+button.s532.on{background:rgba(30,142,62,.1);border-color:#1e8e3e}
+</style>`);
+
 boot();
 
 
