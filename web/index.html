@@ -27299,6 +27299,59 @@ button.s532:hover,button.s532:focus-visible{border-color:#1e8e3e}
 button.s532.on{background:rgba(30,142,62,.1);border-color:#1e8e3e}
 </style>`);
 
+/* ===================== p533: Competitors — "Toughest rivals" (Tender247-style competitor analysis): a small strip above the competitors table lists up to
+   6 competitors who beat Rivera's price most often on the same tenders — "ABC Electricals · beat us 3 of 4 · L1 42%". Red when they beat Rivera more
+   than half the time. Tap a name to open their results & prices (with the p508 competitor snapshot). Client-side only — no server change ===================== */
+{
+  function riv533(B, S) {
+    if ($(".rv533", B)) return;
+    const d = S.cache.stats?.d; if (!d?.competitors?.length) return;
+    const L = d.competitors.filter(x => num(x.vsRivera) >= 2 && num(x.beatRivera) > 0 && !/rivera/i.test(x.name || ""))
+      .map(x => ({ n: String(x.name || "").trim(), b: num(x.beatRivera), m: num(x.vsRivera), l1: num(x.bids) ? Math.round(num(x.l1) / num(x.bids) * 100) : 0 }))
+      .filter(x => x.n).sort((a, b) => b.b / b.m - a.b / a.m || b.b - a.b || a.n.localeCompare(b.n)).slice(0, 6);
+    if (!L.length) return;
+    const h = $("table.t", B)?.closest(".panel")?.querySelector("header"); if (!h) return;
+    h.insertAdjacentHTML("afterend", `<div class="tb524 rv533" role="group" aria-label="Toughest rivals"><span class="tb524-l">Toughest rivals</span>
+      ${L.map((x, i) => `<button type="button" class="tb524-c${x.b / x.m > .5 ? " bad533" : ""}" data-rv533="${i}" title="Open ${esc(x.n)}'s results and prices"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>beat us ${x.b} of ${x.m}${x.l1 ? ` · L1 ${x.l1}%` : ""}</small></button>`).join("")}</div>`);
+    $$("[data-rv533]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.rv533]; if (!x) return; S.rq = { q: "", bidder: x.n, bid: "", page: 1 }; S.tab = "results"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb533 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb533(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "comp" || !AUTH.api || !AUTH.user) return;
+    try { riv533(B, S); } catch (e) { console.warn("p533", e); }
+  };
+}
+
+/* ===================== p534: Buyers — "New buyers" (Tender247-style new-buyer alert): a small strip above the buyers table lists buyers whose first tender
+   reached the database in the last 60 days — "BHEL Trichy · first tender 12-11 · 2 live". New buyers are fresh chances to get registered and quote early.
+   Tap a name to see that buyer's tenders. Client-side only — no server change ===================== */
+{
+  function new534(B, S) {
+    if ($(".nb534", B)) return;
+    const d = S.cache.stats?.d; if (!d?.buyers?.length) return;
+    const lim = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+    const L = d.buyers.map(b => ({ n: String(b.org || "").trim(), f: String(b.first || "").slice(0, 10), live: num(b.live), c: num(b.n) }))
+      .filter(x => x.n && x.n !== "(buyer not given)" && /^\d{4}-\d{2}-\d{2}$/.test(x.f) && x.f >= lim)
+      .sort((a, b) => b.live - a.live || b.f.localeCompare(a.f) || a.n.localeCompare(b.n)).slice(0, 8);
+    if (!L.length) return;
+    const h = $("table.t", B)?.closest(".panel")?.querySelector("header"); if (!h) return;
+    h.insertAdjacentHTML("afterend", `<div class="tb524 nb534" role="group" aria-label="New buyers in the last 60 days"><span class="tb524-l">New buyers · 60 days</span>
+      ${L.map((x, i) => `<button type="button" class="tb524-c${x.live ? " fw" : ""}" data-nb534="${i}" title="Show ${esc(x.n)}'s tenders"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>first tender ${esc(dmy(x.f).slice(0, 5))}${x.live ? ` · ${x.live} live` : ` · ${x.c} tender${x.c === 1 ? "" : "s"}`}</small></button>`).join("")}</div>`);
+    $$("[data-nb534]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.nb534]; if (!x) return; Object.assign(S.f, { org: x.n, status: "all", q: "" }); S.page = 1; S.tab = "search"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb534 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb534(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "buyers" || !AUTH.api || !AUTH.user) return;
+    try { new534(B, S); } catch (e) { console.warn("p534", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.tb524-c.bad533{border-color:rgba(217,48,37,.45)}.tb524-c.bad533 small{color:#d93025}
+</style>`);
+
+
 boot();
 
 
