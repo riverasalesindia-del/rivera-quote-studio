@@ -27351,6 +27351,55 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 .tb524-c.bad533{border-color:rgba(217,48,37,.45)}.tb524-c.bad533 small{color:#d93025}
 </style>`);
 
+/* ===================== p535: Buyers — "Not tracked yet" (Tender247-style untapped-buyer alert): a small strip above the buyers table lists up to 8 buyers
+   that have live tenders right now but none of their tenders is in Rivera's Tenders list yet — "SAIL Bhilai · 3 live · ₹42 L". These are open chances
+   the sales team has not picked up. Tap a name to see that buyer's live tenders (then Track the right one). Client-side only — no server change ===================== */
+{
+  function unt535(B, S) {
+    if ($(".ut535", B)) return;
+    const d = S.cache.stats?.d; if (!d?.buyers?.length) return;
+    const L = d.buyers.map(b => ({ n: String(b.org || "").trim(), live: num(b.live), tr: num(b.tracked), v: num(b.value), c: num(b.n) }))
+      .filter(x => x.n && x.n !== "(buyer not given)" && x.live > 0 && !x.tr)
+      .sort((a, b) => b.live - a.live || b.v - a.v || a.n.localeCompare(b.n)).slice(0, 8);
+    if (!L.length) return;
+    const at = $(".nb534", B) || $("table.t", B)?.closest(".panel")?.querySelector("header"); if (!at) return;
+    at.insertAdjacentHTML("afterend", `<div class="tb524 ut535" role="group" aria-label="Buyers with live tenders not tracked yet"><span class="tb524-l">Not tracked yet</span>
+      ${L.map((x, i) => `<button type="button" class="tb524-c" data-ut535="${i}" title="Show ${esc(x.n)}'s live tenders — none tracked by Rivera yet"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>${x.live} live${x.v ? ` · ₹${esc(tdbMoney(x.v))}` : ""}</small></button>`).join("")}</div>`);
+    $$("[data-ut535]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.ut535]; if (!x) return; Object.assign(S.f, { org: x.n, status: "live", q: "" }); S.page = 1; S.tab = "search"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb535 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb535(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "buyers" || !AUTH.api || !AUTH.user) return;
+    try { unt535(B, S); } catch (e) { console.warn("p535", e); }
+  };
+}
+
+/* ===================== p536: Competitors — "Active lately · 90 days" (Tender247-style competitor watch): a small strip above the competitors table lists up to
+   8 competitors with a tender result in the last 90 days, newest first — "ABC Electricals · last 12-12 · L1 3 of 5". Shows who is bidding hard right now.
+   Tap a name to open their results & prices. Client-side only — no server change ===================== */
+{
+  function act536(B, S) {
+    if ($(".ac536", B)) return;
+    const d = S.cache.stats?.d; if (!d?.competitors?.length) return;
+    const lim = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    const L = d.competitors.map(x => ({ n: String(x.name || "").trim(), last: String(x.last || "").slice(0, 10), b: num(x.bids), l1: num(x.l1) }))
+      .filter(x => x.n && !/rivera/i.test(x.n) && /^\d{4}-\d{2}-\d{2}$/.test(x.last) && x.last >= lim)
+      .sort((a, b) => b.last.localeCompare(a.last) || b.b - a.b || a.n.localeCompare(b.n)).slice(0, 8);
+    if (!L.length) return;
+    const at = $(".rv533", B) || $("table.t", B)?.closest(".panel")?.querySelector("header"); if (!at) return;
+    at.insertAdjacentHTML("afterend", `<div class="tb524 ac536" role="group" aria-label="Competitors active in the last 90 days"><span class="tb524-l">Active lately · 90 days</span>
+      ${L.map((x, i) => `<button type="button" class="tb524-c" data-ac536="${i}" title="Open ${esc(x.n)}'s results and prices"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>last ${esc(dmy(x.last).slice(0, 5))}${x.b ? ` · L1 ${x.l1} of ${x.b}` : ""}</small></button>`).join("")}</div>`);
+    $$("[data-ac536]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.ac536]; if (!x) return; S.rq = { q: "", bidder: x.n, bid: "", page: 1 }; S.tab = "results"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb536 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb536(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "comp" || !AUTH.api || !AUTH.user) return;
+    try { act536(B, S); } catch (e) { console.warn("p536", e); }
+  };
+}
+
 
 boot();
 
