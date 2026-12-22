@@ -27401,6 +27401,58 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 }
 
 
+/* ===================== p537: Buyers — "Repeat buyers" (Tender247-style buyer loyalty): a small strip above the buyers table lists up to 8 buyers who already
+   gave Rivera an order (an awarded tender in Rivera's Tenders list) — "NTPC Ramagundam · won 2 of 3 · 1 live". These buyers know Rivera; their new tenders
+   are the easiest wins. Green when they have a live tender now. Tap a name to see that buyer's tenders. Client-side only — no server change ===================== */
+{
+  function rep537(B, S) {
+    if ($(".rb537", B)) return;
+    const d = S.cache.stats?.d; if (!d?.buyers?.length) return;
+    const L = d.buyers.map(b => ({ n: String(b.org || "").trim(), w: num(b.won), tr: num(b.tracked), live: num(b.live) }))
+      .filter(x => x.n && x.n !== "(buyer not given)" && x.w > 0)
+      .sort((a, b) => b.live - a.live || b.w - a.w || a.n.localeCompare(b.n)).slice(0, 8);
+    if (!L.length) return;
+    const at = $(".ut535", B) || $(".nb534", B) || $("table.t", B)?.closest(".panel")?.querySelector("header"); if (!at) return;
+    at.insertAdjacentHTML("afterend", `<div class="tb524 rb537" role="group" aria-label="Buyers who already gave Rivera an order"><span class="tb524-l">Repeat buyers</span>
+      ${L.map((x, i) => `<button type="button" class="tb524-c${x.live ? " ok537" : ""}" data-rb537="${i}" title="Show ${esc(x.n)}'s tenders — Rivera won ${x.w} before"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>won ${x.w}${x.tr ? ` of ${x.tr}` : ""}${x.live ? ` · ${x.live} live` : ""}</small></button>`).join("")}</div>`);
+    $$("[data-rb537]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.rb537]; if (!x) return; Object.assign(S.f, { org: x.n, status: x.live ? "live" : "all", q: "" }); S.page = 1; S.tab = "search"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb537 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb537(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "buyers" || !AUTH.api || !AUTH.user) return;
+    try { rep537(B, S); } catch (e) { console.warn("p537", e); }
+  };
+}
+
+/* ===================== p538: Competitors — "We beat them" (Tender247-style win / loss analysis, the other side of p533 "Toughest rivals"): a small strip lists
+   up to 6 competitors whose price Rivera beat most often on the same tenders — "XYZ Industries · we beat them 4 of 5". Good to know where Rivera's price is
+   safe. Tap a name to open their results & prices. Client-side only — no server change ===================== */
+{
+  function win538(B, S) {
+    if ($(".wb538", B)) return;
+    const d = S.cache.stats?.d; if (!d?.competitors?.length) return;
+    const L = d.competitors.filter(x => num(x.vsRivera) >= 2 && num(x.vsRivera) > num(x.beatRivera) && !/rivera/i.test(x.name || ""))
+      .map(x => ({ n: String(x.name || "").trim(), w: num(x.vsRivera) - num(x.beatRivera), m: num(x.vsRivera) }))
+      .filter(x => x.n).sort((a, b) => b.w / b.m - a.w / a.m || b.w - a.w || a.n.localeCompare(b.n)).slice(0, 6);
+    if (!L.length) return;
+    const at = $(".ac536", B) || $(".rv533", B) || $("table.t", B)?.closest(".panel")?.querySelector("header"); if (!at) return;
+    at.insertAdjacentHTML("afterend", `<div class="tb524 wb538" role="group" aria-label="Competitors Rivera beat most often"><span class="tb524-l">We beat them</span>
+      ${L.map((x, i) => `<button type="button" class="tb524-c${x.w / x.m > .5 ? " ok537" : ""}" data-wb538="${i}" title="Open ${esc(x.n)}'s results and prices"><b>${esc(x.n.length > 34 ? x.n.slice(0, 33) + "…" : x.n)}</b><small>we beat them ${x.w} of ${x.m}</small></button>`).join("")}</div>`);
+    $$("[data-wb538]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.wb538]; if (!x) return; S.rq = { q: "", bidder: x.n, bid: "", page: 1 }; S.tab = "results"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb538 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb538(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "comp" || !AUTH.api || !AUTH.user) return;
+    try { win538(B, S); } catch (e) { console.warn("p538", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.tb524-c.ok537{border-color:rgba(24,128,56,.45)}.tb524-c.ok537 small{color:#188038}
+</style>`);
+
+
 boot();
 
 
