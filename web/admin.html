@@ -27453,6 +27453,72 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 </style>`);
 
 
+/* ===================== p539: Buyers & Competitors — "Insights" fold (same as p531 on Tender search & Results): the small strips above the buyers table
+   (New buyers, Not tracked yet, Repeat buyers) and above the competitors table (Toughest rivals, Active lately, We beat them) can be folded away with the
+   same small "Hide insights ▴ / Insights ▾" button, so the list is reached sooner on the phone. Uses the same remembered choice as p531 (this device).
+   Client-side only — no server change ===================== */
+{
+  const K539 = "rqs.ins531", SEL539 = { buyers: [".nb534", ".ut535", ".rb537"], comp: [".rv533", ".ac536", ".wb538"] };
+  const get539 = () => { try { return localStorage.getItem(K539) === "0"; } catch { return false; } };
+  const set539 = v => { try { localStorage.setItem(K539, v ? "0" : "1"); } catch { } };
+  function fold539(B, tab) {
+    const L = SEL539[tab].flatMap(s => $$(s, B)).sort((a, b) => a.compareDocumentPosition(b) & 4 ? -1 : 1); if (!L.length) return;
+    const hide = get539();
+    L.forEach(x => x.classList.toggle("f531", hide));
+    let b = $(".fb531", B);
+    if (!b) {
+      L[0].insertAdjacentHTML("beforebegin", `<div class="fw531"><button type="button" class="fb531"></button></div>`);
+      b = $(".fb531", B); if (!b) return;
+      b.onclick = () => { set539(!get539()); fold539(B, tab); };
+    }
+    b.textContent = hide ? `Insights (${L.length}) ▾` : "Hide insights ▴";
+    b.title = hide ? (tab === "buyers" ? "Show the buyer insights (new, not tracked, repeat buyers)" : "Show the competitor insights (toughest rivals, active lately, we beat them)") : "Fold the insights away to see the list sooner";
+    b.setAttribute("aria-expanded", String(!hide));
+  }
+  const _tdb539 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb539(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || !SEL539[S.tab] || !AUTH.api || !AUTH.user) return;
+    try { fold539(B, S.tab); } catch (e) { console.warn("p539", e); }
+  };
+}
+
+/* ===================== p540: Buyers — follow a buyer straight from the Buyers list (Tender247-style buyer watchlist): every buyer row gets the same small ☆
+   as Tender search (p509). Tap ☆ to follow (★) — the buyer then shows in "★ My buyers" on top of Tender search with its live count; tap ★ to stop.
+   Followed buyers get the copper mark on the left of the row. Same list as p509, saved on this device for this login. Client-side only — no server change ===================== */
+{
+  const key540 = () => "tdbFollow164:" + (AUTH.user?.email || "-");
+  const get540 = () => { try { const a = LS.get(key540(), []); return Array.isArray(a) ? a.filter(x => typeof x === "string" && x.trim()).slice(0, 30) : []; } catch { return []; } };
+  const has540 = (A, org) => { const lo = String(org || "").trim().toLowerCase(); return !!lo && A.some(x => x.toLowerCase() === lo); };
+  const toggle540 = org => {
+    org = String(org || "").trim(); if (!org) return;
+    const A = get540(), lo = org.toLowerCase(), on = A.some(x => x.toLowerCase() === lo);
+    if (!on && A.length >= 30) return toast("You can follow up to 30 buyers — stop following one first", "bad");
+    try { LS.set(key540(), [...new Set(on ? A.filter(x => x.toLowerCase() !== lo) : [org, ...A])].slice(0, 30)); } catch { }
+    toast(on ? "Stopped following " + org : "Following " + org + " — see “My buyers” on top of Tender search");
+    render();
+  };
+  function rows540(B) {
+    const tbl = $("table.t", B); if (!tbl) return;
+    const A = get540();
+    $$("tbody > tr[data-bo]", tbl).forEach(tr => {
+      const org = tr.dataset.bo, td = tr.children[0]; if (!org || org === "(buyer not given)" || !td || td.querySelector(".f164")) return;
+      const on = has540(A, org); tr.classList.toggle("fr164", on);
+      const b = document.createElement("button"); b.type = "button"; b.className = "f164" + (on ? " on" : "");
+      b.textContent = on ? "★" : "☆"; b.title = on ? "Following this buyer — tap to stop" : "Follow this buyer (My buyers on Tender search)";
+      b.setAttribute("aria-label", (on ? "Stop following " : "Follow ") + org); b.setAttribute("aria-pressed", String(on));
+      b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggle540(org); });
+      td.appendChild(b);
+    });
+  }
+  const _tdb540 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb540(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "buyers" || !AUTH.api || !AUTH.user) return;
+    try { rows540(B); } catch (e) { console.warn("p540", e); }
+  };
+}
+
 boot();
 
 
