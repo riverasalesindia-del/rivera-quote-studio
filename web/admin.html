@@ -27519,6 +27519,82 @@ document.head.insertAdjacentHTML("beforeend", `<style>
   };
 }
 
+/* ===================== p541: Competitors — "Watched competitors" (Tender247-style competitor watchlist): every competitor row gets a small ☆ (same look as
+   "My buyers" p509 / p540). Tap ☆ to watch (★) — the competitor then shows in a "★ Watched competitors" strip on top of the Competitors tab with
+   "L1 3 of 7 · last 12/12", red when they beat Rivera more than half the time. Tap a name in the strip to open their results & prices; tap ★ to stop.
+   Up to 20, saved on this device for this login. Client-side only — no server change ===================== */
+const key541 = () => "tdbWatchComp541:" + (AUTH.user?.email || "-");
+const get541 = () => { try { const a = LS.get(key541(), []); return Array.isArray(a) ? a.filter(x => typeof x === "string" && x.trim()).slice(0, 20) : []; } catch { return []; } };
+const has541 = (A, n) => { const lo = String(n || "").trim().toLowerCase(); return !!lo && A.some(x => x.toLowerCase() === lo); };
+{
+  const toggle541 = n => {
+    n = String(n || "").trim(); if (!n) return;
+    const A = get541(), lo = n.toLowerCase(), on = A.some(x => x.toLowerCase() === lo);
+    if (!on && A.length >= 20) return toast("You can watch up to 20 competitors — stop watching one first", "bad");
+    try { LS.set(key541(), [...new Set(on ? A.filter(x => x.toLowerCase() !== lo) : [n, ...A])].slice(0, 20)); } catch { }
+    toast(on ? "Stopped watching " + n : "Watching " + n + " — see “Watched competitors” on top");
+    render();
+  };
+  function rows541(B, A) {
+    const tbl = $("table.t", B); if (!tbl) return;
+    $$("tbody > tr[data-cb]", tbl).forEach(tr => {
+      const n = tr.dataset.cb, td = tr.children[0]; if (!n || /rivera/i.test(n) || !td || td.querySelector(".f164")) return;
+      const on = has541(A, n); tr.classList.toggle("fr164", on);
+      const b = document.createElement("button"); b.type = "button"; b.className = "f164" + (on ? " on" : "");
+      b.textContent = on ? "★" : "☆"; b.title = on ? "Watching this competitor — tap to stop" : "Watch this competitor (shows on top of this tab)";
+      b.setAttribute("aria-label", (on ? "Stop watching " : "Watch ") + n); b.setAttribute("aria-pressed", String(on));
+      b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggle541(n); });
+      td.appendChild(b);
+    });
+  }
+  function strip541(B, S, A) {
+    if (!A.length || $(".wc541", B)) return;
+    const at = $("#cq", B)?.closest(".panel"); if (!at) return;
+    const C = S.cache.stats?.d?.competitors || [], by = new Map(C.map(x => [String(x.name || "").trim().toLowerCase(), x]));
+    const L = A.map(n => ({ n, x: by.get(n.toLowerCase()) }));
+    at.insertAdjacentHTML("afterend", `<div class="tb524 wc541" role="group" aria-label="Watched competitors"><span class="tb524-l">★ Watched competitors</span>
+      ${L.map(({ n, x }, i) => { const bad = x && num(x.vsRivera) >= 2 && num(x.beatRivera) / num(x.vsRivera) > .5; return `<button type="button" class="tb524-c${bad ? " bad541" : ""}" data-wc541="${i}" title="Open ${esc(n)}'s results and prices"><b>${esc(n.length > 34 ? n.slice(0, 33) + "…" : n)}</b><small>${x ? `L1 ${num(x.l1)} of ${num(x.bids)}${x.vsRivera ? ` · beat us ${num(x.beatRivera)}/${num(x.vsRivera)}` : ""}${x.last ? " · last " + esc(dmy(String(x.last).slice(0, 10)).slice(0, 5)) : ""}` : "no results yet"}</small></button>`; }).join("")}</div>`);
+    $$("[data-wc541]", B).forEach(b => b.onclick = () => { const x = L[+b.dataset.wc541]; if (!x) return; S.rq = { q: "", bidder: x.x?.name || x.n, bid: "", page: 1 }; S.tab = "results"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); });
+  }
+  const _tdb541 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb541(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "comp" || !AUTH.api || !AUTH.user) return;
+    try { const A = get541(); rows541(B, A); strip541(B, S, A); } catch (e) { console.warn("p541", e); }
+  };
+}
+
+/* ===================== p542: Results & L1 prices — watched competitors stand out: in every tender's bidder table, the rows of competitors you watch (p541)
+   get a small copper ★ next to the name and the copper mark on the left, so you see at once where they bid and at what price. Tap the ★ to stop
+   watching. Client-side only — no server change ===================== */
+{
+  function mark542(B) {
+    const A = get541(); if (!A.length) return;
+    $$("a[data-rbd]", B).forEach(a => {
+      const n = a.dataset.rbd, tr = a.closest("tr"); if (!n || !tr || !has541(A, n) || tr.querySelector(".w542")) return;
+      tr.classList.add("fr164");
+      const b = document.createElement("button"); b.type = "button"; b.className = "f164 on w542"; b.textContent = "★";
+      b.title = "You watch this competitor — tap to stop"; b.setAttribute("aria-label", "Stop watching " + n); b.setAttribute("aria-pressed", "true");
+      b.addEventListener("click", e => {
+        e.preventDefault(); e.stopPropagation();
+        const lo = n.trim().toLowerCase(); try { LS.set(key541(), get541().filter(x => x.toLowerCase() !== lo)); } catch { }
+        toast("Stopped watching " + n); render();
+      });
+      a.insertAdjacentElement("afterend", b);
+    });
+  }
+  const _tdb542 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb542(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "results" || !AUTH.api || !AUTH.user) return;
+    try { mark542(B); } catch (e) { console.warn("p542", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.tb524-c.bad541{border-color:rgba(197,34,31,.45)}.tb524-c.bad541 small{color:#c5221f}
+</style>`);
+
+
 boot();
 
 
