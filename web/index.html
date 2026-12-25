@@ -27595,6 +27595,80 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 </style>`);
 
 
+/* ===================== p543: Buyers & Competitors — "CSV" download (Tender247-style export, same as p519 on Tender search & Results): a small CSV button
+   next to the "Buyers (N)" / "Competitors (N)" heading saves the whole list you see — search box, "live only", ★ only and the column sort are kept —
+   as a .csv file for Excel / Google Sheets (buyers: tenders, live, value, items, states, portals, first, last, Rivera tracked / won; competitors: bids,
+   L1, awarded, avg price, met / beat Rivera, price gap, items, buyers, last). Client-side only — no server change ===================== */
+const fol543 = () => { try { const a = LS.get("tdbFollow164:" + (AUTH.user?.email || "-"), []); return Array.isArray(a) ? a.filter(x => typeof x === "string" && x.trim()) : []; } catch { return []; } };
+const inL543 = (A, n) => { const lo = String(n || "").trim().toLowerCase(); return !!lo && A.some(x => x.toLowerCase() === lo); };
+function list543(S, tab) {
+  const d = S.cache.stats?.d; if (!d) return [];
+  const st = S.star543 || {};
+  if (tab === "buyers") {
+    const q = (S.bq || "").toLowerCase(), F = st.buyers ? fol543() : null;
+    return (d.buyers || []).filter(b => (!q || (b.org + " " + (b.states || []).join(" ") + " " + (b.items || []).join(" ")).toLowerCase().includes(q)) && (!F || inL543(F, b.org)));
+  }
+  const q = (S.cq || "").toLowerCase(), W = st.comp ? get541() : null;
+  return (d.competitors || []).filter(x => (!q || (x.name + " " + (x.items || []).join(" ") + " " + (x.buyers || []).join(" ")).toLowerCase().includes(q)) && (!W || inL543(W, x.name)));
+}
+const head543 = (B, tab) => $$("section.panel > header", B).find(h => (tab === "buyers" ? /^Buyers\b/ : /^Competitors\b/).test((h.querySelector("h2")?.textContent || "").trim()));
+{
+  const j = a => (a || []).join("; "), dd = s => s ? dmy(s) : "";
+  function csv543(S, tab) {
+    const L = list543(S, tab); if (!L.length) return toast("Nothing on screen to download", "bad");
+    const stamp = todayISO().replace(/-/g, "");
+    if (tab === "buyers") {
+      const head = ["Sl", "Buyer", "Tenders", "Live now", "Total value (Rs)", "Usual items", "States", "Portals", "First tender", "Last tender", "Rivera tracked", "Rivera won"];
+      const rows = L.map((b, i) => [i + 1, b.org || "", num(b.n) || 0, num(b.live) || 0, num(b.value) || "", j(b.items), j(b.states), j(b.portals), dd(b.first), dd(b.last), num(b.tracked) || "", num(b.won) || ""]);
+      return saveFile(`Rivera-buyers-${stamp}.csv`, csvBlob([head, ...rows]), "text/csv");
+    }
+    const head = ["Sl", "Competitor", "Bids seen", "Times L1", "Awarded", "Avg price (Rs)", "Met Rivera", "Beat Rivera", "Rivera vs them (%)", "Items", "Buyers", "Last result"];
+    const rows = L.map((x, i) => [i + 1, x.name || "", num(x.bids) || 0, num(x.l1) || 0, num(x.won) || 0, num(x.avgPrice) || "", num(x.vsRivera) || "", x.vsRivera ? num(x.beatRivera) : "",
+      x.avgGap == null || x.avgGap === "" ? "" : num(x.avgGap).toFixed(1), j(x.items), j(x.buyers), dd(x.last)]);
+    saveFile(`Rivera-competitors-${stamp}.csv`, csvBlob([head, ...rows]), "text/csv");
+  }
+  const _tdb543 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb543(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"), tab = S.tab; if (!B || (tab !== "buyers" && tab !== "comp") || !AUTH.api || !AUTH.user || !S.cache.stats?.d) return;
+      const h = head543(B, tab); if (!h || $(".xl543", h)) return;
+      h.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm xl519 xl543" title="Download this ${tab === "buyers" ? "buyer" : "competitor"} list as a CSV file (opens in Excel / Google Sheets)">${icon("dl")}CSV</button>`);
+      $(".xl543", h).onclick = () => { try { csv543(S, tab); } catch (e) { console.warn("p543", e); toast("Could not make the file — try again", "bad"); } };
+    } catch (e) { console.warn("p543", e); }
+  };
+}
+
+/* ===================== p544: Buyers & Competitors — "★ only" (Tender247-style watchlist filter): a small chip next to the heading — "★ My buyers only (3)" on the
+   Buyers tab, "★ Watched only (2)" on the Competitors tab — shows only the buyers you follow (p509 / p540) or competitors you watch (p541). Tap again for
+   the full list. The heading count follows the filter, and the CSV (p543) saves the same rows. Chip shows only when you follow / watch someone.
+   Client-side only — no server change ===================== */
+{
+  const _tdb544 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb544(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"), tab = S.tab; if (!B || (tab !== "buyers" && tab !== "comp") || !AUTH.api || !AUTH.user || !S.cache.stats?.d) return;
+      const st = S.star543 ||= {}, A = tab === "buyers" ? fol543() : get541(), h = head543(B, tab); if (!h || $(".st544", h)) return;
+      if (!A.length) { if (st[tab]) { st[tab] = false; render(); } return; }
+      const on = !!st[tab], lab = tab === "buyers" ? "★ My buyers only" : "★ Watched only";
+      const btn = document.createElement("button"); btn.type = "button"; btn.className = "chip st544" + (on ? " navy" : "");
+      btn.textContent = `${lab} (${A.length})`; btn.setAttribute("aria-pressed", String(on));
+      btn.title = on ? "Showing only your ★ list — tap to show everyone" : "Show only the " + (tab === "buyers" ? "buyers you follow" : "competitors you watch");
+      btn.onclick = () => { st[tab] = !on; render(); };
+      h.querySelector("h2")?.insertAdjacentElement("afterend", btn);
+      if (!on) return;
+      const attr = tab === "buyers" ? "bo" : "cb", tbl = $("table.t", h.closest(".panel"));
+      let n = 0;
+      if (tbl) $$(`tbody > tr[data-${attr}]`, tbl).forEach(tr => { const k = inL543(A, tr.dataset[attr]); tr.style.display = k ? "" : "none"; if (k) n++; });
+      const h2 = h.querySelector("h2"); if (h2) h2.textContent = `${tab === "buyers" ? "Buyers" : "Competitors"} (${n} of ${list543({ ...S, star543: {} }, tab).length})`;
+      if (!n) h.closest(".panel").insertAdjacentHTML("beforeend", `<div class="empty st544e"><b>None of your ★ ${tab === "buyers" ? "buyers" : "competitors"} match</b>Clear the search box, or tap “${lab}” to see the full list.</div>`);
+    } catch (e) { console.warn("p544", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>.st544{margin-left:8px;cursor:pointer;border:1px solid var(--line,#d9dee5)}@media print{.st544,.xl543{display:none}}</style>`);
+
+
 boot();
 
 
