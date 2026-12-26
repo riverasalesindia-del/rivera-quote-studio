@@ -27669,6 +27669,67 @@ const head543 = (B, tab) => $$("section.panel > header", B).find(h => (tab === "
 document.head.insertAdjacentHTML("beforeend", `<style>.st544{margin-left:8px;cursor:pointer;border:1px solid var(--line,#d9dee5)}@media print{.st544,.xl543{display:none}}</style>`);
 
 
+/* ===================== p545: Buyers — "Live" number opens the live tenders (Tender247-style buyer drill-down): on the Buyers tab the "Live" count of every
+   buyer becomes a small green "3 live ›" button. Tap it to open Tender search with only that buyer's LIVE tenders (tapping the rest of the row still shows
+   all their tenders, old and new). Client-side only — no server change ===================== */
+{
+  const _tdb545 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb545(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"); if (!B || S.tab !== "buyers" || !AUTH.api || !AUTH.user || !S.cache.stats?.d) return;
+      const tbl = $("table.t", B); if (!tbl) return;
+      const col = $$("thead th", tbl).findIndex(th => /^live\b/i.test((th.textContent || "").trim())); if (col < 0) return;
+      $$("tbody > tr[data-bo]", tbl).forEach(tr => {
+        const td = tr.children[col], org = tr.dataset.bo, n = parseInt((td?.textContent || "").replace(/[^\d]/g, ""), 10);
+        if (!td || !org || org === "(buyer not given)" || !(n > 0) || td.querySelector(".lv545")) return;
+        td.innerHTML = `<button type="button" class="lv545" title="Show only ${esc(org)}'s live tenders">${n} live ›</button>`;
+        $(".lv545", td).onclick = e => { e.preventDefault(); e.stopPropagation(); Object.assign(S.f, { org, status: "live", q: "" }); S.page = 1; S.tab = "search"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+      });
+    } catch (e) { console.warn("p545", e); }
+  };
+}
+
+/* ===================== p546: Tender pages — one-tap clear for the search boxes (faster, neater): when a search box on Tender search, Results & L1 prices,
+   Buyers or Competitors has text, a small ✕ shows at its right end — tap it (or press Esc while typing) to empty the box and see the full list again.
+   Client-side only — no server change ===================== */
+{
+  const BOX546 = {
+    tq: S => [() => S.f.q, () => { S.f.q = ""; S.page = 1; }],
+    rq: S => [() => S.rq?.q, () => { S.rq.q = ""; S.rq.page = 1; }],
+    bq: S => [() => S.bq, () => { S.bq = ""; }],
+    cq: S => [() => S.cq, () => { S.cq = ""; }]
+  };
+  const clear546 = (S, id) => { clearTimeout(S._t); BOX546[id](S)[1](); render(); const i = $("#" + id); if (i) i.focus(); };
+  const _tdb546 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb546(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"); if (!B || !AUTH.api || !AUTH.user) return;
+      Object.keys(BOX546).forEach(id => {
+        const inp = $("#" + id, B); if (!inp || inp.dataset.cx546) return;
+        inp.dataset.cx546 = "1";
+        inp.addEventListener("keydown", e => { if (e.key === "Escape" && inp.value) { e.preventDefault(); e.stopPropagation(); clear546(S, id); } });
+        if (!String(BOX546[id](S)[0]() || "").trim() && !inp.value) return;
+        const w = document.createElement("span"); w.className = "cx546w";
+        inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+        const b = document.createElement("button"); b.type = "button"; b.className = "cx546"; b.textContent = "✕";
+        b.title = "Clear the search box (Esc)"; b.setAttribute("aria-label", "Clear the search box");
+        b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); clear546(S, id); });
+        w.appendChild(b);
+      });
+    } catch (e) { console.warn("p546", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.lv545{font-family:var(--f-body);border:1px solid rgba(24,128,56,.35);background:var(--ok-soft,#e6f4ea);color:#137333;border-radius:999px;padding:2px 9px;font-size:.74rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.lv545:hover,.lv545:focus-visible{background:#137333;color:#fff}
+.cx546w{position:relative;display:block}.cx546w>input{width:100%;padding-right:34px!important}
+.cx546{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:0;border-radius:50%;background:var(--line,#e3e7ec);color:var(--ink,#1b2733);font-size:.72rem;line-height:24px;padding:0;cursor:pointer}
+.cx546:hover,.cx546:focus-visible{background:var(--navy,#02315B);color:#fff}
+@media print{.cx546{display:none}}
+</style>`);
+
 boot();
 
 
