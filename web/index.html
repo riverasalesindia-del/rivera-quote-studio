@@ -27730,6 +27730,53 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.cx546{display:none}}
 </style>`);
 
+/* ===================== p547: Competitors — tap a buyer or an item in the table (Tender247-style drill-down): in the Competitors list the "Buyers" and
+   "Items" cells become small tap links. Tap a buyer → Tender search with all that buyer's tenders (old and new); tap an item → Results & L1 prices for that
+   competitor and that item only. Tapping the rest of the row still opens all their results. Client-side only — no server change ===================== */
+/* ===================== p548: Buyers — tap an item in "Usual items" (Tender247-style buyer drill-down): every item in the Buyers list becomes a small tap
+   link. Tap it → Tender search with that buyer's tenders for that item (old and new), so you see at once how often and how big they buy it.
+   Client-side only — no server change ===================== */
+{
+  const col547 = (tbl, re) => $$("thead th", tbl).findIndex(th => re.test((th.textContent || "").trim()));
+  const short547 = s => { s = String(s || ""); return s.length > 40 ? s.slice(0, 39) + "…" : s; };
+  function links547(td, list, attr, tip) {
+    const L = (list || []).map(x => String(x || "").trim()).filter(Boolean); if (!td || !L.length || td.querySelector(".lk547")) return false;
+    td.innerHTML = L.map((x, i) => `<a href="#tdb" class="lk547" data-${attr}="${i}" title="${esc(tip(x))}">${esc(short547(x))}</a>`).join('<span class="muted">; </span>');
+    return true;
+  }
+  const go547 = () => { render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+  const _tdb547 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb547(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"), d = S.cache.stats?.d; if (!B || !AUTH.api || !AUTH.user || !d) return;
+      const tbl = $("table.t", B); if (!tbl) return;
+      if (S.tab === "comp") {
+        const by = new Map((d.competitors || []).map(x => [x.name, x])), cB = col547(tbl, /^buyers\b/i), cI = col547(tbl, /^items\b/i);
+        $$("tbody > tr[data-cb]", tbl).forEach(tr => {
+          const x = by.get(tr.dataset.cb); if (!x) return;
+          if (cB >= 0 && links547(tr.children[cB], x.buyers, "cb547", o => "Show all tenders of " + o))
+            $$("[data-cb547]", tr.children[cB]).forEach(a => a.onclick = e => { e.preventDefault(); e.stopPropagation(); const o = String(x.buyers[+a.dataset.cb547] || "").trim(); Object.assign(S.f, { org: o, status: "all", q: "" }); S.page = 1; S.tab = "search"; go547(); });
+          if (cI >= 0 && links547(tr.children[cI], x.items, "ci547", it => `Show ${x.name}'s results for ${it}`))
+            $$("[data-ci547]", tr.children[cI]).forEach(a => a.onclick = e => { e.preventDefault(); e.stopPropagation(); S.rq = { q: String(x.items[+a.dataset.ci547] || "").trim(), bidder: x.name, bid: "", page: 1 }; S.tab = "results"; go547(); });
+        });
+      } else if (S.tab === "buyers") {
+        const by = new Map((d.buyers || []).map(b => [b.org, b])), cI = col547(tbl, /^usual items\b/i); if (cI < 0) return;
+        $$("tbody > tr[data-bo]", tbl).forEach(tr => {
+          const b = by.get(tr.dataset.bo); if (!b || b.org === "(buyer not given)") return;
+          if (links547(tr.children[cI], b.items, "bi548", it => `Show ${b.org}'s tenders for ${it}`))
+            $$("[data-bi548]", tr.children[cI]).forEach(a => a.onclick = e => { e.preventDefault(); e.stopPropagation(); Object.assign(S.f, { org: b.org, status: "all", q: String(b.items[+a.dataset.bi548] || "").trim() }); S.page = 1; S.tab = "search"; go547(); });
+        });
+      }
+    } catch (e) { console.warn("p547", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.lk547{color:var(--navy,#02315B);text-decoration:none;border-bottom:1px dotted rgba(2,49,91,.4);cursor:pointer}
+.lk547:hover,.lk547:focus-visible{color:var(--copper,#b8642b);border-bottom-color:currentColor}
+@media print{.lk547{border:0;color:inherit}}
+</style>`);
+
 boot();
 
 
