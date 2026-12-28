@@ -27777,6 +27777,69 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.lk547{border:0;color:inherit}}
 </style>`);
 
+/* ===================== p549: Buyers — tap a state or a portal (Tender247-style buyer drill-down): in the Buyers list every name in the "State / portal"
+   cell becomes a small tap link. Tap a state → Tender search with that buyer's tenders in that state; tap a portal → that buyer's tenders on that portal
+   (old and new). Tapping the rest of the row still shows all their tenders. Client-side only — no server change ===================== */
+/* ===================== p550: Tender pages — "‹ Back to Buyers / Competitors" (faster drill-down): after you tap a buyer, item, state, live count or
+   competitor on the Buyers or Competitors tab, Tender search / Results shows a small "‹ Back to Buyers" button on top. Tap it (or press Alt+←) to go back
+   to the list you came from with your search, filters, page and scroll place as they were. Client-side only — no server change ===================== */
+{
+  const short549 = s => { s = String(s || ""); return s.length > 30 ? s.slice(0, 29) + "…" : s; };
+  const _tdb549 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb549(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"), d = S.cache.stats?.d; if (!B || S.tab !== "buyers" || !AUTH.api || !AUTH.user || !d) return;
+      const tbl = $("table.t", B); if (!tbl) return;
+      const col = $$("thead th", tbl).findIndex(th => /^state\s*\/\s*portal\b/i.test((th.textContent || "").trim())); if (col < 0) return;
+      const by = new Map((d.buyers || []).map(b => [b.org, b]));
+      $$("tbody > tr[data-bo]", tbl).forEach(tr => {
+        const b = by.get(tr.dataset.bo), td = tr.children[col]; if (!b || !td || b.org === "(buyer not given)" || td.querySelector(".lk549")) return;
+        const L = [...(b.states || []).map(x => ["state", x]), ...(b.portals || []).map(x => ["portal", x])].map(([k, x]) => [k, String(x || "").trim()]).filter(x => x[1]);
+        if (!L.length) return;
+        td.innerHTML = L.map(([k, x], i) => `<a href="#tdb" class="lk547 lk549" data-k549="${i}" title="${esc(`Show ${b.org}'s tenders ${k === "state" ? "in" : "on"} ${x}`)}">${esc(short549(x))}</a>`).join('<span class="muted">, </span>');
+        $$("[data-k549]", td).forEach(a => a.onclick = e => {
+          e.preventDefault(); e.stopPropagation();
+          const [k, x] = L[+a.dataset.k549] || []; if (!k) return;
+          Object.assign(S.f, { org: b.org, status: "all", q: "", state: k === "state" ? x : "", portal: k === "portal" ? x : "" });
+          S.page = 1; S.tab = "search"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" });
+        });
+      });
+    } catch (e) { console.warn("p549", e); }
+  };
+}
+{
+  const NAME550 = { buyers: "Buyers", comp: "Competitors" };
+  const cp550 = o => JSON.parse(JSON.stringify(o || {}));
+  document.addEventListener("click", e => { if (e.target.closest?.("[data-ttab]")) TDB().man550 = true; }, true);
+  function back550(S) {
+    const b = S.back550; if (!b) return;
+    S.back550 = null; S.tab = b.tab; S.f = cp550(b.f); S.rq = cp550(b.rq); S.page = b.page || 1; S.bq = b.bq || ""; S.cq = b.cq || "";
+    S.last550 = b.tab; render(); const y = b.y || 0; requestAnimationFrame(() => window.scrollTo?.(0, y));
+  }
+  document.addEventListener("keydown", e => {
+    if (!e.altKey || e.key !== "ArrowLeft" || STATE.route !== "tdb") return;
+    const S = TDB(); if (!S.back550 || S.tab !== S.back550.to) return;
+    e.preventDefault(); back550(S);
+  });
+  const _tdb550 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb550(v);
+    try {
+      const S = TDB(), B = $("#tdbBody"), tab = S.tab, man = S.man550; S.man550 = false;
+      if (S.back550 && (tab !== S.back550.to || man)) S.back550 = null;
+      if (NAME550[S.last550] && S.snap550 && (tab === "search" || tab === "results") && !man) S.back550 = { ...S.snap550, to: tab };
+      if (NAME550[tab]) S.snap550 = { tab, f: cp550(S.f), rq: cp550(S.rq), page: S.page, bq: S.bq, cq: S.cq, y: window.scrollY || 0 };
+      S.last550 = tab;
+      if (!B || !S.back550 || !AUTH.api || !AUTH.user || $(".bk550", B)) return;
+      B.insertAdjacentHTML("afterbegin", `<div class="bk550w"><button type="button" class="btn sm bk550" title="Go back to the ${NAME550[S.back550.tab]} list as you left it (Alt+←)">‹ Back to ${NAME550[S.back550.tab]}</button></div>`);
+      $(".bk550", B).onclick = () => back550(S);
+    } catch (e) { console.warn("p550", e); }
+  };
+  window.addEventListener("scroll", () => { try { const S = STATE.tdb; if (S && STATE.route === "tdb" && NAME550[S.tab] && S.snap550 && S.snap550.tab === S.tab) S.snap550.y = window.scrollY || 0; } catch {} }, { passive: true });
+}
+document.head.insertAdjacentHTML("beforeend", `<style>.bk550w{margin:0 0 10px}.bk550{font-weight:600}@media print{.bk550w{display:none}}</style>`);
+
 boot();
 
 
