@@ -27840,6 +27840,93 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 }
 document.head.insertAdjacentHTML("beforeend", `<style>.bk550w{margin:0 0 10px}.bk550{font-weight:600}@media print{.bk550w{display:none}}</style>`);
 
+/* ===================== p551: Results & L1 prices — "L1 price by year" (Tender247-style price trend): when you search an item (e.g. "stator coil") or open one
+   competitor, a small strip under the bidder-price header shows the middle (median) L1 price per tender for each year on this page — "2024 ₹4.85 L (3) →
+   2025 ₹5.10 L (5) · ▲ 5%" — so sales sees at a glance whether the winning price is going up or down before quoting. Tenders differ in quantity, so it is a
+   guide, not a rate. Folds away with the "Insights" button. Client-side only — no server change ===================== */
+/* ===================== p552: Tender search — "🔗 Copy link" (Tender247-style shared search, faster teamwork): one button next to "Download list" copies a link
+   to the exact search on screen (keyword, buyer, state, portal, dates, value, match, sort). A teammate who opens the link (signed in) lands on Tender search
+   with the same filters. Only the filters go in the link — no tender data, no login. Client-side only — no server change ===================== */
+{
+  const med551 = a => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  function trend551(B, S) {
+    const R = S.rq; if (R.bid || !(String(R.q || "").trim() || R.bidder)) return;
+    const body = { q: R.q, bidder: R.bidder, bid: R.bid, page: R.page, size: 100 }, d = S.cache["r:" + JSON.stringify(body)]?.d;
+    if (!d?.rows?.length) return;
+    const hd = $$("section.panel > header", B).find(x => /bidder price/i.test(x.querySelector("h2")?.textContent || ""));
+    if (!hd || $(".tr551", hd.parentNode)) return;
+    const G = {}; d.rows.forEach(r => { if (r.bid) (G[r.bid] ||= []).push(r); });
+    const Y = {};
+    Object.values(G).forEach(rows => {
+      let w = rows.find(r => Number(r.rank) === 1 && num(r.price) > 0);
+      if (!w) { const P = rows.filter(r => num(r.price) > 0); if (P.length) w = P.reduce((a, b) => num(b.price) < num(a.price) ? b : a); }
+      if (!w) return;
+      const dt = String(rows.map(r => r.resultDate || r.closing).find(Boolean) || ""), y = (dt.match(/\b(20\d\d)\b/) || [])[1];
+      if (y) (Y[y] ||= []).push(num(w.price));
+    });
+    const L = Object.keys(Y).sort().map(y => ({ y, n: Y[y].length, p: med551(Y[y]) }));
+    if (L.length < 2) return;
+    const a = L[0].p, z = L[L.length - 1].p, ch = a ? (z - a) / a * 100 : 0;
+    const what = R.bidder ? `${R.bidder}'s` : "L1";
+    const at551 = $$(".ld522, .hh530", hd.parentNode).pop() || hd;
+    at551.insertAdjacentHTML("afterend", `<div class="tr551" role="group" aria-label="L1 price by year" title="Middle (median) ${esc(what)} price per tender, by year, on this page. Tenders differ in quantity — use it as a guide."><span class="tr551-l">${R.bidder ? "Their L1 price by year" : "L1 price by year"}</span>
+      ${L.map((x, i) => `${i ? '<span class="tr551-a" aria-hidden="true">→</span>' : ""}<span class="tr551-c"><small>${x.y}</small><b>₹${tdbMoney(x.p)}</b><small>(${x.n})</small></span>`).join("")}
+      ${isFinite(ch) && Math.abs(ch) >= 0.5 ? `<span class="tr551-d ${ch > 0 ? "up" : "dn"}">${ch > 0 ? "▲" : "▼"} ${Math.abs(ch).toFixed(0)}% since ${L[0].y}</span>` : `<span class="tr551-d">steady since ${L[0].y}</span>`}</div>`);
+    try { if (localStorage.getItem("rqs.ins531") === "0") $(".tr551", hd.parentNode)?.classList.add("f531"); } catch { }
+  }
+  document.addEventListener("click", e => { if (!e.target.closest?.(".fb531")) return; setTimeout(() => { try { const h = localStorage.getItem("rqs.ins531") === "0"; $$(".tr551").forEach(x => x.classList.toggle("f531", h)); } catch { } }, 0); });
+
+  /* p552 — shared search link */
+  const KEYS552 = ["q", "status", "portal", "state", "org", "from", "to", "vmin", "vmax", "fit", "sort", "hasResult", "exclude"];
+  try {
+    const raw = new URLSearchParams(location.search).get("tdbf");
+    if (raw) {
+      const o = JSON.parse(raw), S = TDB();
+      if (o && typeof o === "object" && !Array.isArray(o)) {
+        const f = { q: "", status: "all", portal: "", state: "", org: "", from: "", to: "", vmin: "", vmax: "", fit: "", sort: "", hasResult: false, exclude: "" };
+        KEYS552.forEach(k => { if (!(k in o)) return; if (k === "hasResult") f[k] = o[k] === true || o[k] === 1 || o[k] === "1"; else f[k] = String(o[k] ?? "").trim().slice(0, 200); });
+        if (!["live", "closed", "all"].includes(f.status)) f.status = "all";
+        if (f.from && !/^\d{4}-\d{2}-\d{2}$/.test(f.from)) f.from = ""; if (f.to && !/^\d{4}-\d{2}-\d{2}$/.test(f.to)) f.to = "";
+        S.f = Object.assign(S.f || {}, f); S.page = 1; S.tab = "search";
+      }
+      const u = new URL(location.href); u.searchParams.delete("tdbf"); if (!u.hash) u.hash = "#tdb";
+      history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+    }
+  } catch (e) { console.warn("p552 link", e); }
+  function link552(S) {
+    const o = {}; KEYS552.forEach(k => { const v = S.f[k]; if (k === "hasResult" ? v : String(v ?? "").trim()) o[k] = k === "hasResult" ? true : String(v).trim(); });
+    if (!o.status) o.status = "all";
+    const u = new URL(location.href); u.search = ""; u.hash = "#tdb"; u.searchParams.set("tdbf", JSON.stringify(o));
+    return u.toString();
+  }
+  async function copy552(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch { }
+    try { const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.cssText = "position:fixed;left:-9999px;top:0"; document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok; } catch { return false; }
+  }
+  const _tdb551 = VIEWS.tdb;
+  VIEWS.tdb = v => {
+    _tdb551(v);
+    const S = TDB(), B = $("#tdbBody"); if (!B || !AUTH.api || !AUTH.user) return;
+    if (S.tab === "results") { try { trend551(B, S); } catch (e) { console.warn("p551", e); } }
+    if (S.tab === "search") {
+      try {
+        const x = $("#txl", B); if (!x || $(".ln552", B)) return;
+        x.insertAdjacentHTML("afterend", `<button type="button" class="btn sm ln552" title="Copy a link to this exact search — send it to a teammate on WhatsApp or mail">🔗 Copy link</button>`);
+        $(".ln552", B).onclick = async () => { const t = link552(S); if (await copy552(t)) toast("Link copied — a teammate who opens it (signed in) sees this same search"); else prompt("Copy this link", t); };
+      } catch (e) { console.warn("p552", e); }
+    }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.tr551{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 16px;border-bottom:1px solid var(--line,#e5e7eb);font-size:.78rem}
+.tr551-l{font-size:.7rem;color:var(--muted,#6b7280);text-transform:uppercase;letter-spacing:.03em;margin-right:4px}
+.tr551-c{display:inline-flex;align-items:baseline;gap:5px;padding:3px 10px;border-radius:999px;border:1px solid var(--line,#e5e7eb);background:var(--card,#fff)}
+.tr551-c small{color:var(--muted,#6b7280)}.tr551-c b{font-weight:600}
+.tr551-a{color:var(--muted,#6b7280)}
+.tr551-d{margin-left:6px;font-weight:600;color:var(--muted,#6b7280)}.tr551-d.up{color:#137333}.tr551-d.dn{color:#b3261e}
+@media print{.tr551{display:none}.ln552{display:none}}
+</style>`);
+
 boot();
 
 
