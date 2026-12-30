@@ -27927,6 +27927,62 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.tr551{display:none}.ln552{display:none}}
 </style>`);
 
+/* ===================== p553: Expected re-tenders — "When" chips (Tender247-style tender alerts): a chip row on top of the list — Overdue (N) · Next 30 days
+   (N) · 31–90 days (N) · Later (N) · All — shows only the re-tenders due in that window, with the count of each, and a "Soonest first" chip sorts the list by
+   the expected date instead of by match. The choice is remembered on this device. Client-side only — no server change ===================== */
+/* ===================== p554: Expected re-tenders — tap to dig in (Tender247-style buyer drill-down): the buyer name is a tap link → Tender search with all
+   that buyer's tenders (old and new — the new tender shows there once it is out); the "Last tender" cell shows the last tender's value and a small "Last
+   result ›" button → Results & L1 prices for that bid, so sales sees who won last time and at what price before the re-tender. Client-side only ===================== */
+{
+  const WIN553 = [["over", "Overdue", r => r.inDays < 0], ["30", "Next 30 days", r => r.inDays >= 0 && r.inDays <= 30], ["90", "31–90 days", r => r.inDays > 30 && r.inDays <= 90], ["later", "Later", r => r.inDays > 90], ["", "All", () => true]];
+  const ls553 = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+  const base553 = (all, S) => { const q = (S.uq || "").toLowerCase(); return (all || []).filter(r => (!S.ufit || r.fit >= 50) && (!q || `${r.org} ${r.item} ${r.state}`.toLowerCase().includes(q))); };
+  const _up553 = tdbUpcoming19;
+  tdbUpcoming19 = (B, S) => {
+    if (S.uw553 === undefined) { S.uw553 = ls553("rqs.uw553") || ""; S.us553 = ls553("rqs.us553") === "1"; }
+    const c = S.cache.predict, all = c?.d?.rows;
+    if (!Array.isArray(all)) return _up553(B, S);
+    const W = WIN553.find(w => w[0] === S.uw553) || WIN553[WIN553.length - 1];
+    let pass = all.filter(W[2]);
+    if (S.us553) pass = pass.slice().sort((a, b) => (a.inDays - b.inDays) || (b.fit - a.fit));
+    c.d.rows = pass;
+    try { _up553(B, S); } finally { c.d.rows = all; }
+    try {
+      const L = base553(pass, S), base = base553(all, S);
+      const hd = $$("section.panel > header", B).find(h => /expected re-tenders/i.test(h.querySelector("h2")?.textContent || "")); if (!hd) return;
+      hd.style.flexWrap = "wrap";
+      hd.insertAdjacentHTML("beforeend", `<div class="row uw553" role="group" aria-label="When is it expected">${WIN553.map(([k, l, fn]) => { const n = base.filter(fn).length; return `<button type="button" class="chip uw553b ${S.uw553 === k ? "on" : ""} ${k === "over" && n ? "bad" : ""}" data-uw553="${k}" aria-pressed="${S.uw553 === k}">${l} <b>${n}</b></button>`; }).join("")}<label class="chip"><input type="checkbox" id="us553" ${S.us553 ? "checked" : ""}> Soonest first</label></div>`);
+      $$("[data-uw553]", hd).forEach(b => b.onclick = () => { S.uw553 = b.dataset.uw553; ls553("rqs.uw553", S.uw553); render(); });
+      $("#us553", hd).onchange = e => { S.us553 = e.target.checked; ls553("rqs.us553", S.us553 ? "1" : "0"); render(); };
+      if (!L.length && base.length) { const em = $(".empty", hd.parentNode); if (em) em.innerHTML = `<b>None in “${esc(W[1])}”</b>${base.length} expected re-tender${base.length === 1 ? "" : "s"} in other windows — tap “All” to see them.`; }
+      /* p554 — drill-down links */
+      const tbl = $("table.t", hd.parentNode); if (!tbl) return;
+      $$("tbody > tr", tbl).forEach((tr, i) => {
+        const r = L[i]; if (!r || tr.dataset.r554) return; tr.dataset.r554 = "1";
+        const bc = tr.children[1]?.querySelector("b");
+        if (bc && r.org) {
+          bc.innerHTML = `<a href="#tdb" class="lk547 lk554" title="${esc("Show all tenders of " + r.org + " (old and new)")}">${esc(r.org)}</a>`;
+          bc.querySelector("a").onclick = e => { e.preventDefault(); e.stopPropagation(); Object.assign(S.f, { org: r.org, status: "all", q: "", state: "", portal: "" }); S.page = 1; S.tab = "search"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+        }
+        const lc = tr.children[5];
+        if (lc && r.lastBid) {
+          lc.insertAdjacentHTML("beforeend", `${num(r.value) ? `<div class="muted">₹${tdbMoney(r.value)}</div>` : ""}<button type="button" class="btn sm lr554" title="${esc("Who bid on " + r.lastBid + " and at what price")}">Last result ›</button>`);
+          lc.querySelector(".lr554").onclick = e => { e.preventDefault(); e.stopPropagation(); S.rq = { q: "", bidder: "", bid: String(r.lastBid).trim(), page: 1 }; S.tab = "results"; render(); window.scrollTo?.({ top: 0, behavior: "smooth" }); };
+        }
+      });
+    } catch (e) { console.warn("p553", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.uw553{gap:6px;flex-wrap:wrap;margin-left:auto}
+.uw553b{cursor:pointer;font-family:var(--f-body);border:1px solid var(--line,#e3e7ec);background:var(--card,#fff)}
+.uw553b b{font-weight:700;margin-left:2px}
+.uw553b.on{background:var(--navy,#02315B);color:#fff;border-color:var(--navy,#02315B)}
+.uw553b.bad:not(.on){color:#b3261e;border-color:rgba(179,38,30,.35)}
+.lr554{margin-top:4px;font-size:.72rem;padding:2px 8px}
+@media print{.uw553,.lr554{display:none}}
+</style>`);
+
 boot();
 
 
