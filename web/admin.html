@@ -27983,6 +27983,73 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.uw553,.lr554{display:none}}
 </style>`);
 
+/* ===================== p555: Expected re-tenders — "CSV" download (Tender247-style export, same as p519 / p543): a small CSV button next to the "Expected
+   re-tenders (N)" heading saves the list you see — search box, "Rivera match" filter, the "When" chip (p553) and "Soonest first" are kept — as a .csv file for
+   Excel / Google Sheets (expected date, days left, buyer, state, portal, item, times, every, last tender, last date, last value, match). Client-side only ===================== */
+/* ===================== p556: Expected re-tenders — "📅 Remind me" (Tender247-style tender alert): every row gets a small 📅 button that saves a calendar
+   reminder (.ics — opens in Google Calendar, Outlook or the phone calendar) on the expected date, with an alert 7 days before, so sales gets documents, rates
+   and approvals ready before the tender comes out; a "📅 Add all to calendar" button next to CSV puts every re-tender you see into one calendar file. Client-side only ===================== */
+{
+  const W555 = { over: r => r.inDays < 0, "30": r => r.inDays >= 0 && r.inDays <= 30, "90": r => r.inDays > 30 && r.inDays <= 90, later: r => r.inDays > 90 };
+  const list555 = S => {
+    const all = S.cache.predict?.d?.rows; if (!Array.isArray(all)) return [];
+    const q = (S.uq || "").toLowerCase(), w = W555[S.uw553 || ""] || (() => true);
+    let L = all.filter(r => w(r) && (!S.ufit || r.fit >= 50) && (!q || `${r.org} ${r.item} ${r.state}`.toLowerCase().includes(q)));
+    if (S.us553) L = L.slice().sort((a, b) => (a.inDays - b.inDays) || (b.fit - a.fit));
+    return L;
+  };
+  const dd = s => s ? dmy(s) : "", stamp = () => todayISO().replace(/-/g, "");
+  function csv555(S) {
+    const L = list555(S); if (!L.length) return toast("Nothing on screen to download", "bad");
+    const head = ["Sl", "Expected", "Days left", "Buyer", "State", "Portal", "Item", "Times tendered", "Every (days)", "Last tender", "Last date", "Last value (Rs)", "Match (%)"];
+    const rows = L.map((r, i) => [i + 1, dd(r.next), num(r.inDays), r.org || "", r.state || "", r.portal || "", String(r.item || ""), num(r.times) || "", num(r.every) || "", r.lastBid || "", dd(r.lastDate), num(r.value) || "", num(r.fit) || ""]);
+    saveFile(`Rivera-expected-retenders-${stamp()}.csv`, csvBlob([head, ...rows]), "text/csv");
+  }
+  const t556 = s => String(s || "").replace(/[,;\\]/g, m => "\\" + m).replace(/\r?\n/g, "\\n");
+  const uid556 = r => (String(r.org || "") + "-" + String(r.item || "").slice(0, 40)).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "RETENDER";
+  function ev556(r, now) {
+    const over = num(r.inDays) < 0, soon = !over && num(r.inDays) < 7;
+    /* an overdue re-tender goes in tomorrow as "check the portal" — a reminder in the past is no use */
+    const d = (over ? new Date(Date.now() + 864e5).toISOString().slice(0, 10) : String(r.next || "")).replace(/-/g, "").slice(0, 8); if (!/^\d{8}$/.test(d)) return null;
+    const desc = [`Expected re-tender — ${r.org || ""}${r.state ? " (" + r.state + ")" : ""}`, String(r.item || ""), `Tendered ${r.times || "?"} times, about every ${r.every || "?"} days.`, r.lastBid ? `Last tender: ${r.lastBid}${r.lastDate ? " on " + dd(r.lastDate) : ""}${num(r.value) ? " · Rs " + tdbMoney(r.value) : ""}` : "", r.link || "", "Get documents, rates and approvals ready."].filter(Boolean).join("\n");
+    return ["BEGIN:VEVENT", `UID:RT-${uid556(r)}-${d}@rivera`, `DTSTAMP:${now}`, `DTSTART;VALUE=DATE:${d}`, `SUMMARY:${t556((over ? "Re-tender overdue - check the portal: " : "Re-tender expected: ") + String(r.org || "").slice(0, 60) + " · " + String(r.item || "").slice(0, 60))}`, `DESCRIPTION:${t556(desc)}`,
+      "BEGIN:VALARM", over || soon ? "TRIGGER:-PT12H" : "TRIGGER:-P7D", "ACTION:DISPLAY", over || soon ? "DESCRIPTION:Re-tender due - check the portal" : "DESCRIPTION:Re-tender expected in 7 days - get ready", "END:VALARM", "END:VEVENT"];
+  }
+  function ics556(L, name) {
+    const now = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", ev = [];
+    L.forEach(r => { const e = ev556(r, now); if (e) ev.push(...e); });
+    if (!ev.length) return toast("No expected date to put in the calendar", "bad");
+    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Rivera//Quote Studio//EN", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR"].join("\r\n");
+    saveFile(name, new Blob([body], { type: "text/calendar" }), "text/calendar");
+  }
+  const _up555 = tdbUpcoming19;
+  tdbUpcoming19 = (B, S) => {
+    _up555(B, S);
+    try {
+      if (!Array.isArray(S.cache.predict?.d?.rows)) return;
+      const hd = $$("section.panel > header", B).find(h => /expected re-tenders/i.test(h.querySelector("h2")?.textContent || "")); if (!hd || $(".xl555", hd)) return;
+      const L = list555(S);
+      if (L.length) {
+        const h2 = hd.querySelector("h2");
+        h2.insertAdjacentHTML("afterend", `<span class="row xr555"><button type="button" class="btn sm xl519 xl555" title="Download this list as a CSV file (opens in Excel / Google Sheets)">${icon("dl")}CSV</button><button type="button" class="btn sm ca556" title="Put every re-tender you see into your calendar (alert 7 days before)">📅 Add all to calendar (${L.length})</button></span>`);
+        $(".xl555", hd).onclick = () => { try { csv555(S); } catch (e) { console.warn("p555", e); toast("Could not make the file — try again", "bad"); } };
+        $(".ca556", hd).onclick = () => { try { ics556(L, `Rivera-retenders-${stamp()}.ics`); } catch (e) { console.warn("p556", e); toast("Could not make the calendar file — try again", "bad"); } };
+      }
+      const tbl = $("table.t", hd.parentNode); if (!tbl) return;
+      $$("tbody > tr", tbl).forEach((tr, i) => {
+        const r = L[i], c = tr.children[0]; if (!r || !c || $(".rm556", c)) return;
+        c.insertAdjacentHTML("beforeend", `<button type="button" class="btn sm rm556" title="${esc("Save a calendar reminder for " + (r.org || "this re-tender") + " (alert 7 days before)")}" aria-label="Remind me">📅 Remind me</button>`);
+        $(".rm556", c).onclick = e => { e.preventDefault(); e.stopPropagation(); try { ics556([r], `Retender-${uid556(r).slice(0, 40)}.ics`); } catch (er) { console.warn("p556", er); toast("Could not make the calendar file — try again", "bad"); } };
+      });
+    } catch (e) { console.warn("p555", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>
+.xr555{gap:6px;margin-left:8px;flex-wrap:wrap}
+.rm556{display:block;margin-top:4px;font-size:.72rem;padding:2px 8px;white-space:nowrap}
+@media print{.xr555,.rm556{display:none}}
+</style>`);
+
 boot();
 
 
