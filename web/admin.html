@@ -28050,6 +28050,58 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 @media print{.xr555,.rm556{display:none}}
 </style>`);
 
+/* ===================== p557: Expected re-tenders — "★ My buyers" (Tender247-style buyer watchlist alert): every buyer in the Expected re-tenders list gets
+   the same small ☆ as Tender search / Buyers (p509 / p540) — tap to follow (★), tap again to stop; followed buyers get the copper mark on the left of the row.
+   A "★ My buyers only (N)" chip next to the heading shows only the re-tenders of buyers you follow, so sales sees at a glance which of their own customers
+   will tender again soon. The "When" chips (p553), CSV (p555) and "📅 Add all to calendar" (p556) follow the same list. Chip remembered on this device.
+   Same follow list as p509 / p540 (this device, this login). Client-side only — no server change ===================== */
+{
+  const key557 = () => "tdbFollow164:" + (AUTH.user?.email || "-");
+  const get557 = () => { try { const a = LS.get(key557(), []); return Array.isArray(a) ? a.filter(x => typeof x === "string" && x.trim()).slice(0, 30) : []; } catch { return []; } };
+  const has557 = (A, org) => { const lo = String(org || "").trim().toLowerCase(); return !!lo && A.some(x => x.toLowerCase() === lo); };
+  const ls557 = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+  const toggle557 = org => {
+    org = String(org || "").trim(); if (!org) return;
+    const A = get557(), lo = org.toLowerCase(), on = A.some(x => x.toLowerCase() === lo);
+    if (!on && A.length >= 30) return toast("You can follow up to 30 buyers — stop following one first", "bad");
+    try { LS.set(key557(), [...new Set(on ? A.filter(x => x.toLowerCase() !== lo) : [org, ...A])].slice(0, 30)); } catch { }
+    toast(on ? "Stopped following " + org : "Following " + org + " — see “My buyers” on top of Tender search");
+    render();
+  };
+  const _up557 = tdbUpcoming19;
+  tdbUpcoming19 = (B, S) => {
+    if (S.my557 === undefined) S.my557 = ls557("rqs.my557") === "1";
+    const c = S.cache.predict, all = c?.d?.rows, A = get557();
+    if (!Array.isArray(all)) return _up557(B, S);
+    if (!A.length && S.my557) S.my557 = false;
+    const mine = all.filter(r => has557(A, r.org)), on = !!S.my557;
+    if (on) c.d.rows = mine;
+    try { _up557(B, S); } finally { c.d.rows = all; }
+    try {
+      const hd = $$("section.panel > header", B).find(h => /expected re-tenders/i.test(h.querySelector("h2")?.textContent || "")); if (!hd || $(".my557", hd)) return;
+      if (A.length) {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "chip my557" + (on ? " navy" : "");
+        btn.textContent = `★ My buyers only (${mine.length})`; btn.setAttribute("aria-pressed", String(on));
+        btn.title = on ? "Showing only buyers you follow — tap to show everyone" : "Show only the re-tenders of buyers you follow";
+        btn.onclick = () => { S.my557 = !on; ls557("rqs.my557", S.my557 ? "1" : "0"); render(); };
+        const h2 = hd.querySelector("h2"), after = $(".xr555", hd) || h2; after?.insertAdjacentElement("afterend", btn);
+        if (on && !mine.length) { const em = $(".empty", hd.parentNode); if (em) em.innerHTML = `<b>No re-tenders expected from your ★ buyers</b>None of the ${A.length} buyer${A.length === 1 ? "" : "s"} you follow has a repeat pattern yet — tap “★ My buyers only” to see everyone.`; }
+      }
+      const tbl = $("table.t", hd.parentNode); if (!tbl) return;
+      $$("tbody > tr", tbl).forEach(tr => {
+        const td = tr.children[1], b = td?.querySelector("b"), org = (b?.textContent || "").trim(); if (!org || td.querySelector(".f164")) return;
+        const f = has557(A, org); tr.classList.toggle("fr164", f);
+        const k = document.createElement("button"); k.type = "button"; k.className = "f164" + (f ? " on" : "");
+        k.textContent = f ? "★" : "☆"; k.title = f ? "Following this buyer — tap to stop" : "Follow this buyer (My buyers on Tender search)";
+        k.setAttribute("aria-label", (f ? "Stop following " : "Follow ") + org); k.setAttribute("aria-pressed", String(f));
+        k.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggle557(org); });
+        b.insertAdjacentElement("afterend", k);
+      });
+    } catch (e) { console.warn("p557", e); }
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>.my557{margin-left:8px;cursor:pointer;border:1px solid var(--line,#d9dee5)}@media print{.my557{display:none}}</style>`);
+
 boot();
 
 
