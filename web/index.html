@@ -28102,6 +28102,52 @@ document.head.insertAdjacentHTML("beforeend", `<style>
 }
 document.head.insertAdjacentHTML("beforeend", `<style>.my557{margin-left:8px;cursor:pointer;border:1px solid var(--line,#d9dee5)}@media print{.my557{display:none}}</style>`);
 
+/* ===================== p558: Tender search — "📅 Calendar" (Tender247-style closing alerts for the whole list): a small button next to CSV (p519) puts the
+   closing date of every LIVE tender you see on this page into one calendar file (.ics — opens in Google Calendar, Outlook or the phone calendar), with an alert
+   2 days before closing (and 7 days before when it is more than a week away). Rows hidden with "Not for us" / "Not seen yet" are left out, closed tenders and
+   past dates are skipped. Same event id as the single "Add to calendar" in the details panel (p26), so adding both does not make a double entry.
+   Client-side only — no server change ===================== */
+{
+  const vis558 = (B, rows) => {
+    const trs = $$("table.t tbody > tr", B);
+    if (!rows.length || trs.length !== rows.length) return rows;
+    return rows.filter((r, i) => getComputedStyle(trs[i]).display !== "none");
+  };
+  const t558 = s => String(s || "").replace(/[,;\\]/g, m => "\\" + m).replace(/\r?\n/g, "\\n");
+  const live558 = L => L.filter(r => r && r.bid && r.status === "live" && /^\d{4}-\d{2}-\d{2}/.test(String(r.closing || "")) && daysLeft40(String(r.closing).slice(0, 10)) >= 0);
+  function ev558(r, now) {
+    const c = String(r.closing).slice(0, 10), d = c.replace(/-/g, ""), n = daysLeft40(c), link = r.link || (typeof portalUrl21 === "function" ? portalUrl21(r) : "");
+    const desc = [`Tender closes ${dmy(c)} — ${r.bid}`, r.org || "", String(r.item || r.subject || "").replace(/\s+/g, " ").trim().slice(0, 300), [r.state, r.portal].filter(Boolean).join(" · "),
+      num(r.value) ? "Value Rs " + tdbMoney(r.value) : "", num(r.emd) ? "EMD Rs " + tdbMoney(r.emd) : "", link].filter(Boolean).join("\n");
+    const al = (tr, msg) => ["BEGIN:VALARM", "TRIGGER:" + tr, "ACTION:DISPLAY", "DESCRIPTION:" + msg, "END:VALARM"];
+    return ["BEGIN:VEVENT", `UID:${tkey26(r.bid)}@rivera`, `DTSTAMP:${now}`, `DTSTART;VALUE=DATE:${d}`, `SUMMARY:${t558("Tender closes: " + r.bid + (r.org ? " · " + String(r.org).slice(0, 60) : ""))}`, `DESCRIPTION:${t558(desc)}`,
+      ...(n > 7 ? al("-P7D", "Tender closing in 7 days - get documents and rates ready") : []), ...(n >= 2 ? al("-P2D", "Tender closing in 2 days") : al("-PT12H", "Tender closing - submit today")), "END:VEVENT"];
+  }
+  function ics558(B, S, d) {
+    const V = vis558(B, d.rows || []), L = live558(V);
+    if (!L.length) return toast(V.length ? "No live tenders with a closing date on screen" : "No tenders on screen", "bad");
+    const now = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", seen = new Set(), ev = [];
+    L.forEach(r => { const k = tkey26(r.bid); if (seen.has(k)) return; seen.add(k); ev.push(...ev558(r, now)); });
+    const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Rivera//Quote Studio//EN", "CALSCALE:GREGORIAN", ...ev, "END:VCALENDAR"].join("\r\n");
+    saveFile(`Rivera-tenders-closing-${todayISO().replace(/-/g, "")}-p${S.page || 1}.ics`, new Blob([body], { type: "text/calendar" }), "text/calendar");
+    toast(`${seen.size} closing date${seen.size > 1 ? "s" : ""} in the calendar file — open it to add`);
+  }
+  const _share558 = tdbListShare42;
+  tdbListShare42 = function (B, S, d) {
+    const out = _share558.apply(this, arguments);
+    try {
+      const h = $("table.t", B)?.closest(".panel")?.querySelector("header");
+      if (h && !$(".ca558", h) && live558(d?.rows || []).length) {
+        const x = $(".xl519", h), html = `<button type="button" class="btn sm ca558" title="Put the closing date of every live tender you see into your calendar (alert 2 days before)">📅 Calendar</button>`;
+        x ? x.insertAdjacentHTML("afterend", html) : h.insertAdjacentHTML("beforeend", html);
+        $(".ca558", h).onclick = () => { try { ics558(B, S, d); } catch (e) { console.warn("p558", e); toast("Could not make the calendar file — try again", "bad"); } };
+      }
+    } catch (e) { console.warn("p558", e); }
+    return out;
+  };
+}
+document.head.insertAdjacentHTML("beforeend", `<style>.ca558{margin-left:6px}@media print{.ca558{display:none}}</style>`);
+
 boot();
 
 
